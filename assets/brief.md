@@ -80,6 +80,7 @@ Standard: the named practice for this, stated flat.
 Two or three options. Under a heading that opens with Does, an option is one word with its full stop, `- A) Yes.`; the Why and Costs lines carry the rest. Two options that answer the heading the same way are one option. <!-- from: 178a232e-b51c-4122-a1a9-9e9ed6970748, b3cb190d-d6f1-4930-bdcd-7827e31ac62a, 43778946-d44c-4acf-a766-0a4915fce199 -->
 A decision binds by its option sentence; Why and Costs explain it, and on a clash the option holds. <!-- from: 28b5837d-46ae-459e-ba4c-12265ef07ac1 -->
 A question holds nothing of the day it was written: no word on what the code does now ("already", "currently", "as built", "unchanged"), who said what ("agreed", "decided", "in chat", an agent's name), or a date. <!-- from: 149c9a73-16eb-46aa-9806-2950423ee1a2 -->
+An origin or another system is read for the problem it solved, not for its mechanism; the question asks whether this repository has that problem. <!-- from: a469ecb9-a4f1-4a2a-89c5-7378cc1138b4 -->
 
 ### Plan
 
