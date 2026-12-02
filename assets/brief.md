@@ -30,6 +30,7 @@ Behaviour no current decision covers is a question for the owner before it is bu
 ### Build
 
 Build a decision when a move names it, and not before; never one whose question this session wrote. <!-- from: 9ba58b6a-bc85-44a5-a720-d8e7a6ff7b31, f8d92841-aef7-4cd7-bd94-0e07c03e4cb6, 9a2ff21b-c20b-4c63-95f2-a7a3cbe236b8 -->
+A builder that finds a gap names the decisions it read and why none settles it; the planner weighs the gap and writes a question only when the record does not settle it, saying in chat what it found settled and by which decision. <!-- from: c3127af2-4c96-48d5-a164-bac49a9a09ec -->
 A decision's id is on the `id:` line under its heading; `adr show --ids` prints it. <!-- from: cdc905a2-5b58-4c38-beff-4a8bd3b6f42e, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 7a1e7b81-0967-4ed2-8a8a-c7153056836f, c5e10ae8-258d-4f29-b9fe-13cb7ad2a550 -->
 A decision is built once a test outside `adrdom/` carries the comment `adr: <id>` and shows the code follows it; write the test if none exists. One test may carry several `adr:` comments. <!-- from: 4319a653-6901-446c-94ab-6420ef472134, 3460d220-e523-448b-aeff-baa8051b7d06, c49997ee-10e7-48e0-b66b-43f8b09758a6 -->
 `adr check` reports each untested current decision until a test names it. A test whose `adr: <id>` names a decision that is not current is reported and fails nothing: change its `adr:` comment to the decision that took its place, or remove the comment. <!-- from: 3460d220-e523-448b-aeff-baa8051b7d06, 2381d759-f85f-484e-9031-fadbe6ea045a, 50b31713-4fea-4aa3-842a-79c2750660ba -->
@@ -56,7 +57,7 @@ definition: What the thing is, never what it does.
 aliases: the other forms of the name, comma separated
 ```
 
-A term's identifier carries its meaning: the name may change, and a former name goes to `aliases:`. A retired term, `retired: yes` in its entry, holds no words. A term is retired only once no question names it: the decisions naming it are superseded first. Terms are approved before any topic file that names them, one entry at a time: `owner runs: adr approve adrdom/terms.md <name>`. <!-- from: 7c306235-6243-4d79-b9aa-08ed19662779, 5577f646-a9d4-4785-9193-2317b9aa502d, c584a68d-e54a-4ad2-8a6b-9d64ed098ae5, fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94, aa475aa3-05b2-429a-b33a-46b1dcb52049, da0dc8b1-58cd-4a16-8e64-234e4bfd5320, 528fe6f6-6d77-42d5-9086-017048d1448d -->
+When a name means more than its definition says, narrow the name with a qualifier or widen the definition. A term's identifier carries its meaning: the name may change, and a former name goes to `aliases:`. A retired term, `retired: yes` in its entry, holds no words. A term is retired only once no question names it: the decisions naming it are superseded first. Terms are approved before any topic file that names them, one entry at a time: `owner runs: adr approve adrdom/terms.md <name>`. <!-- from: fcc1c1ec-d8e8-428e-9731-9817cdeb8e76, 7c306235-6243-4d79-b9aa-08ed19662779, 5577f646-a9d4-4785-9193-2317b9aa502d, c584a68d-e54a-4ad2-8a6b-9d64ed098ae5, fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94, aa475aa3-05b2-429a-b33a-46b1dcb52049, da0dc8b1-58cd-4a16-8e64-234e4bfd5320, 528fe6f6-6d77-42d5-9086-017048d1448d -->
 
 ### Topic files
 
@@ -80,6 +81,7 @@ Standard: the named practice for this, stated flat.
 Two or three options. Under a heading that opens with Does, an option is one word with its full stop, `- A) Yes.`; the Why and Costs lines carry the rest. Two options that answer the heading the same way are one option. <!-- from: 178a232e-b51c-4122-a1a9-9e9ed6970748, b3cb190d-d6f1-4930-bdcd-7827e31ac62a, 43778946-d44c-4acf-a766-0a4915fce199 -->
 A decision binds by its option sentence; Why and Costs explain it, and on a clash the option holds. <!-- from: 28b5837d-46ae-459e-ba4c-12265ef07ac1 -->
 A question holds nothing of the day it was written: no word on what the code does now ("already", "currently", "as built", "unchanged"), who said what ("agreed", "decided", "in chat", an agent's name), or a date. <!-- from: 149c9a73-16eb-46aa-9806-2950423ee1a2 -->
+An origin or another system is read for the problem it solved, not for its mechanism; the question asks whether this repository has that problem. <!-- from: a469ecb9-a4f1-4a2a-89c5-7378cc1138b4 -->
 
 ### Plan
 
