@@ -394,3 +394,71 @@ Standard: a review tool puts a change up for decision at the step it accepts the
   Costs: every approval is followed by an ask run and a commit that carry nothing of the owner's.
 
 **Answer:** A
+
+### What does an answer leave free to change in a question?
+depends: dad5273c-afe2-4ab1-a451-e2a5d4d9a26d
+id: 9d443eeb-dcb9-4f67-b975-ebc70a48d187
+terms: answer=b36113a1-1384-4e4c-a798-8399f4181366, asked=3c8d4c9c-abca-4faa-b7c1-aae39951376c, asking=3c8d4c9c-abca-4faa-b7c1-aae39951376c, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, depends=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, question=277a8338-c57a-43cc-8b28-6b42e9347f6a
+
+Problem: a question that stands in the wrong place is put right only by asking it again, and every decision standing on it leaves force.
+Standard: a change keeps its identity while its parent changes (a Jujutsu change ID, a Gerrit Change-Id).
+
+- A) Its depends line alone.
+  Why: what the owner picked stays fixed, and a wrong place is put right without a new question.
+  Costs: where a decision stands is not fixed by its answer.
+- B) Nothing.
+  Why: an answer fixes all the owner read, the place of the question with it.
+  Costs: a question in the wrong place is asked again, under a new identifier, with every test comment rewritten.
+
+**Answer:** A
+
+### What does change the depends line of an answered question?
+depends: 9d443eeb-dcb9-4f67-b975-ebc70a48d187=A
+id: 1ae15839-2d24-49bd-9d32-ff7204b068f6
+terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, answered=b36113a1-1384-4e4c-a798-8399f4181366, approval=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, depends=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, supersede=2bae531b-c4df-48a0-89a0-3d52726741ea, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6
+
+Problem: a depends line free to change says what falls at a supersede, and an agent may change it so that nothing falls.
+Standard: a new patch set of a merged structure goes through review again (Gerrit).
+
+- A) An approval of its topic file.
+  Why: the owner accepted where each question stands, and accepts each change of it.
+  Costs: a wrong change passes when the owner misses it at the approval.
+- B) A commit that carries the changed line.
+  Why: a wrong place is put right with no act of the owner.
+  Costs: an agent alone settles what a supersede takes out of force.
+
+**Answer:** A
+
+### What does the ledger hold of the depends lines of an answered question?
+depends: 9d443eeb-dcb9-4f67-b975-ebc70a48d187=A
+id: 68982893-6a13-42f7-aac2-c038a1caec30
+terms: answer=b36113a1-1384-4e4c-a798-8399f4181366, answered=b36113a1-1384-4e4c-a798-8399f4181366, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, depends=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6
+
+Problem: once a depends line changes after the answer, the topic file shows only where the decision stands now.
+Standard: a rewrite leaves a marker from the old version to the new (Mercurial obsolescence markers).
+
+- A) Every depends line it had since its answer.
+  Why: the ledger alone says where a decision stood at any time.
+  Costs: the ledger grows with each change of a line.
+- B) Nothing; git history holds them.
+  Why: the ledger holds no new kind of row.
+  Costs: where a decision stood is found only by reading git history.
+
+**Answer:** A
+
+### What does the owner see of a decision that stays current through a changed depends line?
+depends: 1ae15839-2d24-49bd-9d32-ff7204b068f6=A
+id: 5a9d5075-6e44-48ac-8c86-f5e4d7280f74
+terms: approval=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, approvals=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, approve=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, current=e2533580-1486-4dc9-8697-e6c53605fe72, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, depends=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, plan=94677ed8-eaf6-46e2-bc71-7392fa0805bf, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, refuses=0942e445-0163-423e-8ba7-84dd8ac07045, supersedes=2bae531b-c4df-48a0-89a0-3d52726741ea
+
+Problem: a decision taken off a question that the same plan supersedes stays current, whether or not its meaning stood on that question.
+Standard: a changed requirement marks each link to it suspect for a person to clear (DOORS suspect links).
+
+- A) At the approval, each such decision apart from every other change of the plan.
+  Why: the owner reads the few changes that keep a decision current, not all of them alike.
+  Costs: what is shown judges nothing; a right change and a wrong one look the same.
+- B) Nothing: approve refuses a plan that supersedes a question and changes a depends line naming it.
+  Why: no decision stays current by a change the owner could miss.
+  Costs: two approvals for one reordering, and the first alone hides what the second does.
+
+**Answer:** A
