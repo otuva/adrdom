@@ -65,7 +65,6 @@ pub enum Subject {
 pub enum Class {
     Parse,
     Plan,
-    PlanFrozen,
     Tells,
     Answers,
     Ids,

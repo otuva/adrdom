@@ -355,25 +355,11 @@ pub fn record_refusals(
     // `rf.derive_error`); any other `Text` entry must resolve to exactly one non-retired term. An
     // answered or refused question whose depends line alone changed is judged as an open one is
     // (per "What does change the depends line of an answered question?"), and approve turns its
-    // `Text` entries into ids. A `Text` entry found inside a superseded section refuses instead
-    // of being silently rewritten (per "Does a decision change after it is answered?"): its
-    // decision has left force, and an edit there is the agent's to remove, not approve's to carry
-    // forward.
+    // `Text` entries into ids. Any other closed question's line is held by its text
+    // (`closed_findings`).
     for (si, sec) in rf.sections.iter().enumerate() {
-        let st = status::question_status(led, sec);
-        let superseded = st == status::QuestionStatus::Superseded;
         let judged = state::depends_line_judged(root, led, rf, sec);
         for d in &sec.depends {
-            if let (true, record::Dep::Text { text, .. }) = (superseded, d) {
-                out.push(
-                    Finding::said(
-                        Class::PlanFrozen,
-                        msg::frozen_depends_text(rel, &sec.heading_text, st, text),
-                    )
-                    .in_section(si),
-                );
-                continue;
-            }
             if let record::Dep::Text { text, .. } = d {
                 if text.trim().ends_with('?') {
                     // Dangling/cycle/self-dep is reported once, below, via

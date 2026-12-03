@@ -417,7 +417,7 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
-    // adr: 9d443eeb-dcb9-4f67-b975-ebc70a48d187
+    // adr: cd83e277-ebf0-4458-a77a-c526ab4cfeca
     //
     // The answer line names the ruling in force: a letter an earlier answer
     // held does not stand once a later answer of the same text ruled
