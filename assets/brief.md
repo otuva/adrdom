@@ -15,7 +15,8 @@ The owner's commands are `adr approve`, `adr answer`, `adr unban`, `adr serve` a
 
 ### Moves
 
-`adr show` prints every current decision, then the findings and the moves; a clean repository prints decisions only. <!-- from: c5e10ae8-258d-4f29-b9fe-13cb7ad2a550, 1af76f91-5644-42ef-97ea-8f70f934c26c -->
+Ask the tool for a thing in the records instead of searching the files for it: `adr show <what>` takes an identifier or its opening, a heading, a term, a topic, a file, or words, and prints what they name; with no argument it prints what has a move. <!-- from: 0b065754-5de8-45ee-8831-7e73629d830f, d6281523-7525-41ec-8cb5-ab10eb345d44 -->
+Before a question, code or a reply on a subject, look the subject up by its words. When no question holds them, show prints the three nearest: read them before calling the subject uncovered, it may be written in other words. <!-- from: 87e93b8e-885a-4ab0-ad9d-62aa658fdbc6, ca2ec4d5-78d5-4013-93b4-1b7d19b0d521 -->
 A finding is what the tool found and the one move that clears it. A move opens with who makes it: <!-- from: 50b31713-4fea-4aa3-842a-79c2750660ba, ce1bfaa9-0ae8-4065-b8f5-4dc8a67fa862, b0e865b4-9204-4c55-9f5b-dcb755b3a03b, d904dc0d-231f-4e93-ac74-7babe888107d, 9a2ff21b-c20b-4c63-95f2-a7a3cbe236b8 -->
 - `agent`: make it, in the order printed. <!-- from: d904dc0d-231f-4e93-ac74-7babe888107d, 9a2ff21b-c20b-4c63-95f2-a7a3cbe236b8 -->
 - `builder`: another session's; leave it. <!-- from: d904dc0d-231f-4e93-ac74-7babe888107d, 9a2ff21b-c20b-4c63-95f2-a7a3cbe236b8, 9ba58b6a-bc85-44a5-a720-d8e7a6ff7b31 -->
@@ -31,7 +32,7 @@ Behaviour no current decision covers is a question for the owner before it is bu
 
 Build a decision when a move names it, and not before; never one whose question this session wrote. <!-- from: 9ba58b6a-bc85-44a5-a720-d8e7a6ff7b31, f8d92841-aef7-4cd7-bd94-0e07c03e4cb6, 9a2ff21b-c20b-4c63-95f2-a7a3cbe236b8 -->
 A builder that finds a gap names the decisions it read and why none settles it; the planner weighs the gap and writes a question only when the record does not settle it, saying in chat what it found settled and by which decision. <!-- from: c3127af2-4c96-48d5-a164-bac49a9a09ec -->
-A decision's id is on the `id:` line under its heading; `adr show --ids` prints it. <!-- from: cdc905a2-5b58-4c38-beff-4a8bd3b6f42e, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 7a1e7b81-0967-4ed2-8a8a-c7153056836f, c5e10ae8-258d-4f29-b9fe-13cb7ad2a550 -->
+A decision's id is on the `id:` line under its heading, and opens every line the tool prints of it. <!-- from: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 7a1e7b81-0967-4ed2-8a8a-c7153056836f -->
 A decision is built once a test outside `adrdom/` carries the comment `adr: <id>` and shows the code follows it; write the test if none exists. One test may carry several `adr:` comments. <!-- from: 4319a653-6901-446c-94ab-6420ef472134, 3460d220-e523-448b-aeff-baa8051b7d06, c49997ee-10e7-48e0-b66b-43f8b09758a6 -->
 `adr check` reports each untested current decision until a test names it. A test whose `adr: <id>` names a decision that is not current is reported and fails nothing: change its `adr:` comment to the decision that took its place, or remove the comment. <!-- from: 3460d220-e523-448b-aeff-baa8051b7d06, 2381d759-f85f-484e-9031-fadbe6ea045a, 50b31713-4fea-4aa3-842a-79c2750660ba -->
 Code that follows a decision may carry the comment `adr-code: <id>`, found by search; it counts as no test and no rule judges it. <!-- from: 1259323f-cdec-4101-9d47-a165a286089f -->
@@ -116,7 +117,6 @@ The owner reads the whole plan at each approval; a plan changes as a whole, not 
 `adr approve <file>` asks every unanswered question of the file at once and prints one line per ledger row it writes; or it prints everything that stops it, each with its move. A question carries no lean; the agent's lean goes in chat. <!-- from: 1d7c758d-1fd5-4e0c-8559-517315b15aaa, 0a742360-83c2-479d-b858-4bea646c9b36, 8846f6d1-cd8c-4b87-b6f2-35bc8adf6763, b0e865b4-9204-4c55-9f5b-dcb755b3a03b, 3762e14b-6dfe-45ee-b407-d2718e817348 -->
 After approve: commit, post the lean for each question, post the `owner runs: adr answer ...` lines `adr show` prints, and stop. The owner answers with a letter or `refuse`. <!-- from: 0a742360-83c2-479d-b858-4bea646c9b36, b782664f-7465-4e1e-99e0-13f6dd2de774, c3127af2-4c96-48d5-a164-bac49a9a09ec, 9ba58b6a-bc85-44a5-a720-d8e7a6ff7b31 -->
 An answer outside a question's answer set removes that question and every question standing on it from the file. An answer strikes the section of every superseded question; the next commit carries those files. <!-- from: 462e22c6-8b23-4061-9a2a-bbf8691fce60, f5c242b6-e2f6-45a3-8c61-c743f3ad794f, 9d634996-475e-4ddc-8113-05c404ad9d5c, b5ca161f-c88c-4f02-a9d9-1d406cf3a252, dfd32ef6-c2ac-40ef-b8b3-9c58732516b1 -->
-`adr show <file>` prints each question with its status: `[no body]`, `[not asked]`, `[asked @<version>]`, `[changed since asked]`, `[answered A]`, `[refused]`, `[superseded]`, `[withdrawn]`. <!-- from: b0acc95b-3dd5-4158-ac5c-65a2159972a9, 209081f4-864f-4ef6-8909-65da87f135e5, f53ac3b9-efde-427c-8027-19988aa8fda7 -->
 
 ### Blame
 
