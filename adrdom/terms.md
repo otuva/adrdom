@@ -273,3 +273,9 @@ id: c6fc0041-dead-4e31-9c19-8913c1bdfa29
 terms: record=68536615-d17e-4399-ad6c-2a2cf8622b2b, satellite=dd50488e-a8cd-4778-aecc-72295ffd8671
 definition: The repository that holds a satellite's record.
 aliases: primaries
+
+## handoff
+id: d0ff8120-df20-439e-8aa0-e6fa708909ea
+terms: builder=c49997ee-10e7-48e0-b66b-43f8b09758a6, planner=3aedf314-f25f-49cb-b7b3-d2302e4543ca
+definition: A planner's file for the builder of one build.
+aliases: handoffs
