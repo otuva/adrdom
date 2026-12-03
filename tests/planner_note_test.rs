@@ -33,12 +33,13 @@ fn build_line(heading: &str) -> String {
 // adr: 640f10f8-6c4e-43a1-b4fe-8eacaad3ab50
 // adr: c95e9dbe-ffc9-4bd5-ab0a-09dd9196a5a9
 #[test]
-fn install_keeps_the_planner_notes_out_of_git_and_writes_no_directory_for_them() {
+fn install_makes_the_planner_notes_directories_and_keeps_them_out_of_git() {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let ignore = std::fs::read_to_string(dir.join("adrdom/.gitignore")).unwrap();
     assert!(ignore.lines().any(|l| l == "/notes/"), "{}", ignore);
-    assert!(!dir.join("adrdom/notes").exists());
+    assert!(dir.join("adrdom/notes/handoff").is_dir());
+    assert!(dir.join("adrdom/notes/research").is_dir());
 
     put_note(&dir, "handoff/build.md", "decisions: \n");
     put_note(&dir, "research/topic/survey.md", "seen\n");
