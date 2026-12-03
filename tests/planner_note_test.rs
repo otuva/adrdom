@@ -37,7 +37,7 @@ fn install_keeps_the_planner_notes_out_of_git_and_writes_no_directory_for_them()
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let ignore = std::fs::read_to_string(dir.join("adrdom/.gitignore")).unwrap();
-    assert!(ignore.lines().any(|l| l == "notes/"), "{}", ignore);
+    assert!(ignore.lines().any(|l| l == "/notes/"), "{}", ignore);
     assert!(!dir.join("adrdom/notes").exists());
 
     put_note(&dir, "handoff/build.md", "decisions: \n");

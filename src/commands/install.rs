@@ -141,7 +141,7 @@ pub(crate) const GITATTRIBUTES_CONTENT: &str =
 /// ("What does keep the planner notes of a repository?", 640f10f8 A).
 /// Install writes no directory for them.
 pub(crate) const GITIGNORE_CONTENT: &str =
-    "cache/\nstate/roles.tsv\nstate/neighbours.tsv\nnotes/\n";
+    "cache/\nstate/roles.tsv\nstate/neighbours.tsv\n/notes/\n";
 
 /// `.codex/rules/adrdom.rules`'s content: one `prefix_rule` block per
 /// `OWNER_COMMANDS` entry (`commands::OWNER_COMMANDS`), `decision =

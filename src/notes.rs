@@ -74,8 +74,9 @@ impl Notes {
     }
 }
 
-/// The files directly in `dir`, sorted; a directory in it is no planner
-/// note, and nothing under it is read.
+/// The files directly in `dir`, sorted; a hidden file (an editor's swap
+/// file) or a directory in it is no planner note, and nothing under a
+/// directory is read.
 fn files(dir: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
@@ -83,14 +84,19 @@ fn files(dir: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = entries
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.is_file())
+        .filter(|p| {
+            p.is_file()
+                && !p
+                    .file_name()
+                    .is_some_and(|n| n.to_string_lossy().starts_with('.'))
+        })
         .collect();
     out.sort();
     out
 }
 
 /// The decisions the handoff at `path` names: the identifiers of its first
-/// `decisions:` line, and nothing else of the file.
+/// `decisions:` line, each once, and nothing else of the file.
 fn named(path: &Path) -> Vec<String> {
     let Ok(text) = std::fs::read_to_string(path) else {
         return Vec::new();
@@ -98,9 +104,11 @@ fn named(path: &Path) -> Vec<String> {
     let Some(line) = text.lines().find_map(|l| l.strip_prefix(DECISIONS_LINE)) else {
         return Vec::new();
     };
-    line.split(',')
-        .map(str::trim)
-        .filter(|s| crate::record::is_uuid(s))
-        .map(str::to_string)
-        .collect()
+    let mut ids: Vec<String> = Vec::new();
+    for id in line.split(',').map(str::trim) {
+        if crate::record::is_uuid(id) && !ids.iter().any(|seen| seen == id) {
+            ids.push(id.to_string());
+        }
+    }
+    ids
 }
