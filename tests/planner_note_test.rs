@@ -40,6 +40,7 @@ fn install_makes_the_planner_notes_directories_and_keeps_them_out_of_git() {
     assert!(ignore.lines().any(|l| l == "/notes/"), "{}", ignore);
     assert!(dir.join("adrdom/notes/handoff").is_dir());
     assert!(dir.join("adrdom/notes/research").is_dir());
+    assert!(dir.join("adrdom/blame").is_dir());
 
     put_note(&dir, "handoff/build.md", "decisions: \n");
     put_note(&dir, "research/topic/survey.md", "seen\n");
