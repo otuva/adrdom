@@ -57,6 +57,9 @@ pub enum Line {
         depth: usize,
         entry: crate::entry::Entry,
         mark: Option<Side>,
+        /// The answer set a reference to the thing carries (`=A`, `=A|B`,
+        /// `=*`), written after the entry's head on its line.
+        set: Option<String>,
     },
     /// A rule one thing in the records breaks: found and the move.
     Finding(Finding),
@@ -79,6 +82,23 @@ impl Line {
             depth,
             entry,
             mark: None,
+            set: None,
+        }
+    }
+
+    /// This line with `set` as the answer set its entry carries; any other
+    /// line is returned as it is.
+    pub fn with_set(self, set: String) -> Line {
+        match self {
+            Line::Entry {
+                depth, entry, mark, ..
+            } => Line::Entry {
+                depth,
+                entry,
+                mark,
+                set: Some(set),
+            },
+            other => other,
         }
     }
 }

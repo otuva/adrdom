@@ -17,6 +17,7 @@ use crate::record::{self, Dep, RecordFile, Section};
 use crate::state;
 use crate::status::{self, QuestionStatus};
 use crate::terms::Term;
+use crate::view::named;
 
 /// The lines of the things `targets` name, each whole, in order.
 pub(super) fn targets(r: &Records, targets: &[Target], views: Views) -> Result<Vec<Line>, String> {
@@ -129,6 +130,13 @@ fn text_lines(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
         } else if !line.starts_with(char::is_whitespace) {
             in_picked = false;
         }
+        // A `blame:` line names its file as the file form does, not by its
+        // identifier.
+        let line = if line.starts_with("blame:") {
+            named(&line, r.names())
+        } else {
+            line
+        };
         lines.push(Line::Record {
             depth: 1,
             text: format!("{}{}", if in_picked { "* " } else { "  " }, line),
@@ -173,7 +181,7 @@ fn references(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
             text: msg::show_stands_on(),
         });
         for d in &sec.depends {
-            lines.push(match d {
+            let line = match d {
                 Dep::Id { id, .. } => match r.book().of_id(id) {
                     Some(e) => Line::entry(1, e),
                     None => Line::Record {
@@ -182,7 +190,8 @@ fn references(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
                     },
                 },
                 Dep::Text { text, .. } => stood_on_by_name(r, rf, text),
-            });
+            };
+            lines.push(with_set(line, d.set()));
         }
     }
     if !sec.supersedes.is_empty() {
@@ -201,6 +210,23 @@ fn references(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
         }
     }
     lines
+}
+
+/// `line` with the answer set its depends entry carries after it on the same
+/// line (`=A`, `=A|B`, `=*`), spelled as the depends line spells it.
+fn with_set(line: Line, set: Option<&record::AnswerSet>) -> Line {
+    let suffix = record::set_suffix(&set.cloned());
+    if suffix.is_empty() {
+        return line;
+    }
+    match line {
+        entry @ Line::Entry { .. } => entry.with_set(suffix),
+        Line::Record { depth, text } => Line::Record {
+            depth,
+            text: format!("{} {}", text, suffix),
+        },
+        other => other,
+    }
 }
 
 /// A depends entry written as a name: the term of that name or alias, or the

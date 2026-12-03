@@ -246,6 +246,37 @@ fn a_question_named_by_its_identifier_prints_whole() {
         "a question stands on a question: {}",
         whole_three
     );
+    assert!(
+        ls[on + 1].ends_with(" =A"),
+        "the answer set of the depends entry stays: {}",
+        whole_three
+    );
+    // An entry written without a set prints none.
+    assert!(!shown.contains(" =A"), "{}", shown);
+}
+
+// adr: 8de020ad-a554-4b3a-82f5-9b0ddd254c39
+//
+// The whole form names the blame file on a `blame:` line as the file form
+// does, never by its identifier.
+#[test]
+fn the_whole_form_names_the_blame_file_on_its_blame_line() {
+    let dir = widget_repo();
+    let rows = "1-1\tdecision\n2-2\tdetail\n";
+    let blame = approved_blame_file(&dir, "x", "docs/x.md", "one\ntwo\n", rows);
+    let blame_id = id_line_of(&blame);
+    let topic = "adrdom/decisions/gate.md";
+    let path = write_record(
+        &dir,
+        topic,
+        &gate_topic("Does the widget gate open?", "blame: x 1-1\n"),
+    );
+    approve_record(&dir, topic);
+    let id = id_of(&path, "Does the widget gate open?");
+    assert!(std::fs::read_to_string(&path).unwrap().contains(&blame_id));
+    let shown = show(&dir, &[&id]);
+    assert!(shown.contains("  blame: x 1-1"), "{}", shown);
+    assert!(!shown.contains(&blame_id), "{}", shown);
 }
 
 // adr: d6281523-7525-41ec-8cb5-ab10eb345d44

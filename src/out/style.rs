@@ -199,10 +199,16 @@ fn painted(line: &Line) -> String {
             "same" => sgr("1;33", &t),
             _ => sgr(DIM, &t),
         },
-        Line::Entry { depth, entry, mark } => entry_lines(
+        Line::Entry {
+            depth,
+            entry,
+            mark,
+            set,
+        } => entry_lines(
             *depth,
             entry,
             *mark,
+            set.as_deref(),
             Style {
                 colour: true,
                 shape: false,
@@ -230,6 +236,7 @@ fn entry_lines(
     depth: usize,
     entry: &crate::entry::Entry,
     mark: Option<Side>,
+    set: Option<&str>,
     style: Style,
 ) -> Vec<String> {
     let dim = |s: String| if style.colour { sgr(DIM, &s) } else { s };
@@ -244,7 +251,7 @@ fn entry_lines(
         return vec![format!("{}{}{}", indent, mark_of(mark), id)];
     }
     let space = if id.is_empty() { "" } else { " " };
-    let head = format!(
+    let mut head = format!(
         "{}{}{}{}{}",
         indent,
         mark_of(mark),
@@ -252,6 +259,7 @@ fn entry_lines(
         space,
         super::visible(&entry.quoted())
     );
+    let set = set.map(|s| format!(" {}", s)).unwrap_or_default();
     let tail = super::visible(&entry.tail_text());
     let tail = match &entry.tail {
         crate::entry::Tail::Status(st) if style.colour => match status_colour(st) {
@@ -261,9 +269,10 @@ fn entry_lines(
         _ => tail,
     };
     if style.shape {
+        head.push_str(&set);
         vec![head, format!("{}{}{}", indent, INDENT, tail)]
     } else {
-        vec![format!("{}: {}", head, tail)]
+        vec![format!("{}: {}{}", head, tail, set)]
     }
 }
 
@@ -298,9 +307,12 @@ fn render_after(lines: &[Line], style: Style, last: &mut Option<Group>) -> Vec<S
         }
         for l in run {
             match l {
-                Line::Entry { depth, entry, mark } => {
-                    out.extend(entry_lines(*depth, entry, *mark, style))
-                }
+                Line::Entry {
+                    depth,
+                    entry,
+                    mark,
+                    set,
+                } => out.extend(entry_lines(*depth, entry, *mark, set.as_deref(), style)),
                 _ => out.push(paint(l)),
             }
         }
@@ -553,6 +565,41 @@ mod tests {
             vec!["show: a"]
         );
         assert_eq!(none, None);
+    }
+
+    // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
+    //
+    // An entry that carries an answer set keeps its shape: the set ends the
+    // head line and the tail stays on the line under it.
+    #[test]
+    fn an_entry_with_an_answer_set_ends_its_head_line_with_the_set() {
+        use crate::entry::{Entry, Tail};
+        let entry = Entry {
+            id: Some("11111111-1111-4111-8111-111111111111".to_string()),
+            name: "Does it?".to_string(),
+            file: "x.md".to_string(),
+            tail: Tail::Status(Status::Question {
+                status: QuestionStatus::Answered,
+                letter: Some('A'),
+                version: None,
+            }),
+        };
+        let l = [Line::entry(1, entry).with_set("=A|B".to_string())];
+        let shaped = Style {
+            colour: false,
+            shape: true,
+        };
+        assert_eq!(
+            render_lines(&l, shaped),
+            vec![
+                "  11111111-1111-4111-8111-111111111111 \"Does it?\" x.md =A|B",
+                "    [answered A]"
+            ]
+        );
+        assert_eq!(
+            render_lines(&l, Style::PLAIN),
+            vec!["  11111111-1111-4111-8111-111111111111 \"Does it?\" x.md (answered A) =A|B"]
+        );
     }
 
     // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee

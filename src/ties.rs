@@ -76,7 +76,7 @@ fn grep(
     only: Option<&[&str]>,
     found: &mut HashMap<String, Vec<String>>,
 ) {
-    let mut args: Vec<&str> = vec!["grep", "-n", "-I", "-z"];
+    let mut args: Vec<&str> = vec!["grep", "--no-color", "-n", "-I", "-z"];
     if *source == Source::Index {
         args.push("--cached");
     }
@@ -170,6 +170,17 @@ mod tests {
         assert_eq!(got.len(), 2, "{:?}", got);
         assert_eq!(got[A], vec!["a:b.rs:2".to_string()]);
         assert_eq!(got[B], vec!["a:b.rs:3".to_string()]);
+    }
+
+    // adr: 39745cad-29da-4e1a-8d45-88d41511f2e0
+    #[test]
+    fn a_repository_that_colours_grep_output_reads_the_same_ties() {
+        let dir = repo_with_ties();
+        git(dir.path(), &["config", "color.grep", "always"]);
+        git(dir.path(), &["config", "color.ui", "always"]);
+        let got = all(dir.path(), &Source::WorkingTree);
+        assert_eq!(got[A], vec!["a:b.rs:2".to_string()]);
+        assert_eq!(of(dir.path(), &Source::WorkingTree, &[B])[B].len(), 1);
     }
 
     // adr: 39745cad-29da-4e1a-8d45-88d41511f2e0

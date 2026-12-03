@@ -14,11 +14,17 @@ pub fn text(line: &Line) -> String {
             mark,
         } => format!("{}[{}] {}", mark_of(*mark), status.name(), subject),
         Line::Word { word, entry } => format!("{}[{}] {}", INDENT, word, entry.inline()),
-        Line::Entry { depth, entry, mark } => format!(
-            "{}{}{}",
+        Line::Entry {
+            depth,
+            entry,
+            mark,
+            set,
+        } => format!(
+            "{}{}{}{}",
             INDENT.repeat(*depth),
             mark_of(*mark),
-            entry.inline()
+            entry.inline(),
+            set.as_ref().map(|s| format!(" {}", s)).unwrap_or_default()
         ),
         Line::Finding(f) => f.text(),
         Line::Stop { command, text } => format!("{}: {}", command, text),
@@ -86,7 +92,12 @@ pub fn html(line: &Line) -> String {
                 esc(&entry.inline())
             )
         }
-        Line::Entry { depth, entry, mark } => {
+        Line::Entry {
+            depth,
+            entry,
+            mark,
+            set,
+        } => {
             let id = entry
                 .id
                 .as_ref()
@@ -102,12 +113,15 @@ pub fn html(line: &Line) -> String {
                     format!(" <span class=\"file\">{}</span>", esc(&entry.file))
                 };
                 format!(
-                    "{}<span class=\"name\">{}</span>{} <span class=\"tail s-{}\">{}</span>",
+                    "{}<span class=\"name\">{}</span>{} <span class=\"tail s-{}\">{}</span>{}",
                     if id.is_empty() { "" } else { " " },
                     esc(&format!("\"{}\"", entry.name)),
                     file,
                     tail_class(&entry.tail),
-                    esc(&entry.tail_text())
+                    esc(&entry.tail_text()),
+                    set.as_ref()
+                        .map(|s| format!(" <span class=\"set\">{}</span>", esc(s)))
+                        .unwrap_or_default()
                 )
             };
             format!(
