@@ -173,7 +173,10 @@ pub fn term_removed_but_carried(
         &crate::rule::TERM_STAYS_WHILE_USED,
         format!(
             "adrdom/terms.md: term {} removed but used by {}",
-            named(uuid, word),
+            match word {
+                Some(w) => format!("{} \"{}\"", uuid, w),
+                None => uuid.to_string(),
+            },
             source
         ),
         next,

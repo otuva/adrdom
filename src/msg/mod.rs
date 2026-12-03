@@ -10,6 +10,7 @@
 //! most don't, since the same text is reused under `approve: `, `check`'s
 //! per-category prefix, and so on, exactly as before this module existed.
 
+use crate::entry::Entry;
 use crate::moves::{command, Cmd, MoveKind};
 use crate::rule;
 use std::fmt::Display;
@@ -541,6 +542,24 @@ mod tests {
     // or "owner runs: ", so a stop with no legal move (the failure mode an
     // override would otherwise paper over) is caught here rather than left
     // for callers to notice.
+    /// A question of `x.md` in the one form.
+    fn q(heading: &str) -> Entry {
+        Entry {
+            id: Some("id-1".to_string()),
+            ..Entry::bare(heading, "x.md", crate::status::QuestionStatus::Asked)
+        }
+    }
+
+    /// A term in the one form.
+    fn term_entry() -> Entry {
+        Entry {
+            id: Some("uuid-1".to_string()),
+            name: "term".to_string(),
+            file: "adrdom/terms.md".to_string(),
+            tail: crate::entry::Tail::Definition("A thing.".to_string()),
+        }
+    }
+
     #[test]
     fn every_refusal_names_its_next_move() {
         let e = "boom";
@@ -593,7 +612,7 @@ mod tests {
             definition_too_long("x", 3).text(),
             terms_banned_word(3, "").text(),
             shape_error("x.md", "missing h1").text(),
-            section_shape_error("x.md", "heading", "stray line 4").text(),
+            section_shape_error(&q("heading"), "stray line 4").text(),
             tell(
                 "x.md",
                 3,
@@ -602,50 +621,47 @@ mod tests {
                 crate::tells::TellKind::Provenance,
             )
             .text(),
-            no_depends_line("x.md", "heading").text(),
-            no_depends_line_bare("heading").text(),
-            section_no_terms_line("x.md", "heading", false).text(),
-            section_no_terms_line("x.md", "heading", true).text(),
-            section_terms_line_malformed("x.md", "heading", false).text(),
-            section_terms_line_malformed("x.md", "heading", true).text(),
-            section_term_not_found("x.md", "heading", "word", false).text(),
-            section_term_not_found("x.md", "heading", "word", true).text(),
-            section_term_retired("x.md", "heading", "term", false).text(),
-            section_term_retired("x.md", "heading", "term", true).text(),
+            no_depends_line(&q("heading")).text(),
+            section_no_terms_line(&q("heading"), false).text(),
+            section_no_terms_line(&q("heading"), true).text(),
+            section_terms_line_malformed(&q("heading"), false).text(),
+            section_terms_line_malformed(&q("heading"), true).text(),
+            section_term_not_found(&q("heading"), "word", false).text(),
+            section_term_not_found(&q("heading"), "word", true).text(),
+            section_term_retired(&q("heading"), &term_entry(), false).text(),
+            section_term_retired(&q("heading"), &term_entry(), true).text(),
             term_definition_term_not_found("term", "word").text(),
             term_definition_term_retired("term", "retired-term").text(),
             term_definition_terms_line_malformed("term").text(),
-            dep_not_current_decision("x.md", "heading", "id-1", Some("name")).text(),
-            dep_retired_term_id("x.md", "heading", "id-1", Some("name")).text(),
-            dep_no_term("x.md", "heading", "widget").text(),
-            bad_option_letter("x.md", "dependent", "target", 'Z').text(),
+            dep_not_current_decision(&q("heading"), "id-1", Some(&q("name"))).text(),
+            dep_retired_term_id(&q("heading"), "id-1", Some(&term_entry())).text(),
+            dep_no_term(&q("heading"), "widget").text(),
+            bad_option_letter(&q("dependent"), &q("target"), 'Z').text(),
             crate::moves::answer_waits(
-                "heading",
+                &q("heading"),
                 "x.md",
                 vec![
                     crate::moves::Waits::Unanswered {
-                        heading: "target".to_string(),
+                        entry: q("target"),
                         answer: crate::moves::Move::new(crate::moves::MoveKind::Answer {
                             id: "id-1".to_string(),
                             version: "abcd1234".to_string(),
-                            heading: "target".to_string(),
+                            entry: Some(q("target")),
                         }),
                     },
                     crate::moves::Waits::RefusedTarget {
-                        heading: "refused".to_string(),
+                        entry: q("refused"),
                     },
-                    crate::moves::Waits::RefusedTier {
-                        heading: "other".to_string(),
-                    },
+                    crate::moves::Waits::RefusedTier { entry: q("other") },
                 ],
             )
             .0
             .text(),
             crate::moves::answer_waits(
-                "heading",
+                &q("heading"),
                 "x.md",
                 vec![crate::moves::Waits::Asking {
-                    heading: "target".to_string(),
+                    entry: q("target"),
                     report: approve_x.clone(),
                 }],
             )
@@ -654,52 +670,51 @@ mod tests {
             stand_cap_exceeded("x.md", None, &["heading".to_string()], 0, 4).text(),
             stand_cap_exceeded("x.md", Some("parent?"), &["heading".to_string()], 3, 4).text(),
             derive_error("x.md", &DeriveError::SelfDep("heading".to_string())).text(),
-            answered_id_missing("id-1", "heading").text(),
+            answered_id_missing(&q("heading")).text(),
             id_not_found("id-1"),
-            already_closed("heading", crate::status::QuestionStatus::Refused),
-            already_closed("heading", crate::status::QuestionStatus::Answered),
-            letter_not_an_option('Z', "heading", &['A', 'B'], "id-1", "abcd1234"),
-            not_in_asked_state("heading", &approve_x),
+            already_closed(&q("heading"), crate::status::QuestionStatus::Refused),
+            already_closed(&q("heading"), crate::status::QuestionStatus::Answered),
+            letter_not_an_option('Z', &q("heading"), &['A', 'B'], "id-1", "abcd1234"),
+            not_in_asked_state(&q("heading"), &approve_x),
             answer_missing_version("id-1", None),
-            answer_missing_version("id-1", Some(("heading", "12345678"))),
-            stale_version("heading", "x.md"),
-            already_closed("heading", crate::status::QuestionStatus::Withdrawn),
-            already_closed("heading", crate::status::QuestionStatus::Superseded),
-            not_asked_yet("heading", "x.md", &approve_x),
-            not_written("heading", &approve_x),
-            dep_retired_term("x.md", "heading", "widget").text(),
+            answer_missing_version("id-1", Some((&q("heading"), "12345678"))),
+            stale_version(&q("heading")),
+            already_closed(&q("heading"), crate::status::QuestionStatus::Withdrawn),
+            already_closed(&q("heading"), crate::status::QuestionStatus::Superseded),
+            not_asked_yet(&q("heading"), &approve_x),
+            not_written(&q("heading"), &approve_x),
+            dep_retired_term(&q("heading"), "widget").text(),
             show_not_a_file_approve_takes("x.md"),
             invalid_version_format("Z0ZZZZZZ"),
-            no_terms_line("x.md", "id-1", "heading").text(),
-            malformed_terms_line("x.md", "id-1", "heading").text(),
-            terms_line_names_gone_term("x.md", "id-1", "heading", "uuid-1", "word").text(),
-            terms_line_names_retired_term("x.md", "id-1", "heading", "term").text(),
-            missing_answer_set("x.md", "dependent", "target").text(),
-            set_on_answered_question("x.md", "dependent", "target").text(),
-            question_without_body("x.md", "heading").text(),
-            ask_supersedes_not_current("x.md", "heading", "id-1", Some("name")).text(),
-            banned_word_in_candidate("x.md", "heading", "").text(),
-            pairs_no_term("x.md", "heading").text(),
-            pairs_no_term_at_write("x.md", "heading").text(),
+            no_terms_line(&q("heading")).text(),
+            malformed_terms_line(&q("heading")).text(),
+            terms_line_names_gone_term(&q("heading"), "uuid-1", "word").text(),
+            terms_line_names_retired_term(&q("heading"), &term_entry()).text(),
+            missing_answer_set(&q("dependent"), &q("target")).text(),
+            set_on_answered_question(&q("dependent"), &q("target")).text(),
+            question_without_body(&q("heading")).text(),
+            ask_supersedes_not_current(&q("heading"), "id-1", Some(&q("name"))).text(),
+            banned_word_in_candidate(&q("heading"), "").text(),
+            pairs_no_term(&q("heading")).text(),
+            pairs_no_term_at_write(&q("heading")).text(),
             invalid_letter("z", "id-1@abcd1234"),
             no_such_term("widget"),
             already_in_use().text(),
             settings_not_json_object("path", Next::agent(Act::RunsAgain)),
             settings_permissions_not_object("path", Next::agent(Act::RunsAgain)),
             settings_deny_not_array("path", Next::agent(Act::RunsAgain)),
-            check_parse_error("x.md", "heading", "duplicate id line").text(),
-            duplicate_id("id-1", "x.md:heading", "y.md", "heading").text(),
-            removed_from_plan("id-1", "heading", "asked", "x.md").text(),
-            ledger_id_not_found("id-1", Some("heading")).text(),
-            withdrawn_id_present("id-1", "heading", "x.md").text(),
-            refusal_without_row("x.md", "heading").text(),
-            answer_without_row("x.md", "heading").text(),
-            answered_text_changed("x.md", "heading").text(),
-            answered_row_without_line("x.md", "heading").text(),
-            refused_row_without_line("x.md", "heading").text(),
+            check_parse_error(&q("heading"), "duplicate id line").text(),
+            duplicate_id(&q("heading"), &q("heading")).text(),
+            removed_from_plan(&q("heading"), "x.md").text(),
+            ledger_id_not_found("id-1", Some(&q("heading"))).text(),
+            withdrawn_id_present(&q("heading")).text(),
+            refusal_without_row(&q("heading")).text(),
+            answer_without_row(&q("heading")).text(),
+            answered_text_changed(&q("heading")).text(),
+            answered_row_without_line(&q("heading")).text(),
+            refused_row_without_line(&q("heading")).text(),
             edited_after_asking(
-                "x.md",
-                "heading",
+                &q("heading"),
                 &crate::moves::Report {
                     stops: Vec::new(),
                     findings: Vec::new(),
@@ -709,8 +724,8 @@ mod tests {
                 },
             )
             .text(),
-            answer_set_changed("x.md", "dependent", "heading").text(),
-            answer_conflict("x.md", "heading", "A", "B").text(),
+            answer_set_changed(&q("dependent"), &q("heading")).text(),
+            answer_conflict(&q("heading"), "A", "B").text(),
             banned_word_at("x.md:3", "").text(),
             banned_missing_from_file("abcdef123456").text(),
             banned_missing_from_ledger("abcdef123456").text(),
@@ -755,14 +770,14 @@ mod tests {
             reader_missing("claude"),
             reader_missing("codex"),
             reader_no_agent(),
-            blame_entry_without_range("x.md", "Does X?", "notes").text(),
-            blame_names_no_file("x.md", "Does X?", "notes").text(),
-            blame_range_of_no_row("x.md", "Does X?", "adrdom/blame/notes.md", 3, 4).text(),
-            plan_neighbours_missing("x.md", "Does X?").text(),
-            plan_rows_missing("x.md", "Does X?").text(),
+            blame_entry_without_range(&q("Does X?"), "notes").text(),
+            blame_names_no_file(&q("Does X?"), "notes").text(),
+            blame_range_of_no_row(&q("Does X?"), "adrdom/blame/notes.md", 3, 4).text(),
+            plan_neighbours_missing(&q("Does X?")).text(),
+            plan_rows_missing(&q("Does X?")).text(),
             reader_no_word(
-                "x.md: \"Does X?\"",
-                "id-1",
+                &q("Does X?"),
+                &q("Other?"),
                 "no answer",
                 Next::agent(Act::RunsAgain),
             )
@@ -777,7 +792,7 @@ mod tests {
             ledger_not_append_only().text(),
             ledger_merge_drops_rows().text(),
             ledger_merge_parents_unreadable(),
-            ledger_answered_without_asked("id-1", Some("heading")).text(),
+            ledger_answered_without_asked("id-1", Some(&q("heading"))).text(),
             ledger_push_drops_rows("refs/heads/feat", "refs/heads/main").text(),
             ledger_push_remote_unreadable("refs/heads/main"),
             ledger_since_drops_rows("abc123").text(),
@@ -853,15 +868,15 @@ mod tests {
             blame_hash_failed("adrdom/blame/x.md", "docs/x.md"),
             blame_origin_unreadable("adrdom/blame/x.md", "docs/x.md"),
             // Added with the one-printer build: each names its move too.
-            already_closed("heading", crate::status::QuestionStatus::Dropped),
+            already_closed(&q("heading"), crate::status::QuestionStatus::Dropped),
             in_use_at("x.md:3", command(&["ban"])).text(),
-            supersedes_names_twice("x.md", "heading", "entry").text(),
-            depends_names_twice("x.md", "heading", "entry").text(),
+            supersedes_names_twice(&q("heading"), "entry").text(),
+            depends_names_twice(&q("heading"), "entry").text(),
             stdout_write_failed(e, Actor::Owner, command(&["approve", "x.md"])),
             stdout_write_failed(e, Actor::Agent, command(&["show"])),
             file_unreadable("adrdom/terms.md", e),
             plan_not_a_topic_file("adrdom/terms.md"),
-            no_terms_line("x.md", "id-1", "heading").text(),
+            no_terms_line(&q("heading")).text(),
             remove_failed("x", e, Next::agent(Act::Rewrites(Part::Pending))),
             hooks_path_failed("set", Next::agent(Act::Rewrites(Part::Pending))),
             hooks_path_foreign(".husky", command(&["install"])),
@@ -880,61 +895,31 @@ mod tests {
             hooks_path_not_ours(".husky").text(),
             heading_not_a_question("x.md", 3).text(),
             approve_not_a_file_approve_takes("README.md"),
-            dep_names_decision_of_other_file("x.md", "H?", "id-1", None).text(),
-            dep_names_heading_of_other_file("x.md", "H?", "E?").text(),
-            depends_line_over_limit(
-                "x.md",
-                "H?",
-                &["A?".to_string(), "B?".to_string(), "C?".to_string()],
-                2,
-            )
-            .text(),
+            dep_names_decision_of_other_file(&q("H?"), "id-1", None).text(),
+            dep_names_heading_of_other_file(&q("H?"), "E?").text(),
+            depends_line_over_limit(&q("H?"), &[q("A?"), q("B?"), q("C?")], 2).text(),
             id_not_found_some_unread("id-1", &["y.md".to_string()]),
-            drop_without_id("H?", "x.md").text(),
-            drop_of_closed("H?", true, "x.md").text(),
-            drop_of_closed("H?", false, "x.md").text(),
-            drop_not_approved("H?", "x.md").text(),
-            set_on_term("x.md", "H?").text(),
-            supersedes_leaves_out(
-                "x.md",
-                "H?",
-                &[("y.md".to_string(), "G?".to_string(), "id-2".to_string())],
-                SupersedesMoment::Approve,
-            )
-            .text(),
-            supersedes_leaves_out(
-                "x.md",
-                "H?",
-                &[("x.md".to_string(), "G?".to_string(), "id-2".to_string())],
-                SupersedesMoment::Asked,
-            )
-            .text(),
-            stands_on_what_it_supersedes("x.md", "H?", "G?").text(),
-            stands_on_what_the_plan_supersedes("x.md", "H?", "G?", "F?").text(),
-            ask_supersedes_ambiguous(
-                "x.md",
-                "H?",
-                "G?",
-                &["y.md".to_string(), "z.md".to_string()],
-            )
-            .text(),
+            drop_without_id(&q("H?")).text(),
+            drop_of_closed(&q("H?")).text(),
+            drop_not_approved(&q("H?")).text(),
+            set_on_term(&q("H?")).text(),
+            supersedes_leaves_out(&q("H?"), &[q("G?")], SupersedesMoment::Approve).text(),
+            supersedes_leaves_out(&q("H?"), &[q("G?")], SupersedesMoment::Asked).text(),
+            stands_on_what_it_supersedes(&q("H?"), &q("G?")).text(),
+            stands_on_what_the_plan_supersedes(&q("H?"), &q("G?"), &q("F?")).text(),
+            ask_supersedes_ambiguous(&q("H?"), "G?", &["y.md".to_string(), "z.md".to_string()])
+                .text(),
             no_terms_file_for_term("widget"),
-            removed_with_file(
-                "id-1",
-                "H?",
-                "asked",
-                Next::owner_runs(command(&["approve", "x.md"])),
-            )
-            .text(),
-            refused_text_changed("x.md", "H?").text(),
-            asked_terms_line_unreadable("x.md", "H?").text(),
+            removed_with_file(&q("H?"), Next::owner_runs(command(&["approve", "x.md"]))).text(),
+            refused_text_changed(&q("H?")).text(),
+            asked_terms_line_unreadable(&q("H?")).text(),
             install_file_not_staged(".githooks/pre-commit").text(),
             ledger_dropped_malformed("id-1", "x y z").text(),
             ledger_dropped_without_cause("id-1", "id-2").text(),
             ledger_dropped_not_approved("id-1").text(),
             ledger_dropped_closed("id-1", "answered").text(),
             ledger_dropped_still_in_file("id-1", "x.md").text(),
-            ledger_superseded_still_in_file("Q?", "x.md").text(),
+            ledger_superseded_still_in_file(&q("Q?")).text(),
             ledger_dropped_text_differs("id-1").text(),
             ledger_dropped_set_holds_letter("id-1", "A").text(),
             ledger_dropped_not_standing_on("id-1", "id-2").text(),
@@ -1070,13 +1055,13 @@ mod tests {
             moved
         );
         assert!(!moved.contains("or writes a question"), "{}", moved);
-        assert!(section_no_terms_line("x.md", "H?", true)
+        assert!(section_no_terms_line(&q("H?"), true)
             .text()
             .contains("agent restores the terms line"));
-        let no_term = dep_no_term("x.md", "H?", "w").text();
+        let no_term = dep_no_term(&q("H?"), "w").text();
         assert!(no_term.ends_with("agent writes the term"), "{}", no_term);
         assert!(!no_term.contains("or names another"), "{}", no_term);
-        let not_current = dep_not_current_decision("x.md", "H?", "id-1", None).text();
+        let not_current = dep_not_current_decision(&q("H?"), "id-1", None).text();
         assert!(
             not_current.ends_with("agent rewrites the entry"),
             "{}",
@@ -1090,8 +1075,7 @@ mod tests {
             .text()
             .contains("\"x y z\""));
         let hold = crate::moves::RemovalHold {
-            id: "id-1".into(),
-            heading: "H?".into(),
+            entry: q("H?"),
             status: crate::status::QuestionStatus::Answered,
         };
         let line = removal_holds_open("x.md", &hold).text();

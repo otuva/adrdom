@@ -8,29 +8,29 @@ use super::*;
 /// refused question the plan has to drop or replace.
 pub enum Waits {
     Unanswered {
-        heading: String,
+        entry: Entry,
         answer: Move,
     },
     Asking {
-        heading: String,
+        entry: Entry,
         report: Report,
     },
     /// No decision yet and no question to answer first: the chain it waits
     /// on ends on `refused`, a refused question.
     Stuck {
-        heading: String,
-        refused: String,
+        entry: Entry,
+        refused: Entry,
     },
     /// No decision yet and no body written.
     Unwritten {
-        heading: String,
+        entry: Entry,
         report: Report,
     },
     RefusedTarget {
-        heading: String,
+        entry: Entry,
     },
     RefusedTier {
-        heading: String,
+        entry: Entry,
     },
 }
 
@@ -40,18 +40,18 @@ pub enum Waits {
 /// "Does a refused question hold the tiers above it?"). Every question it waits on is named, each
 /// with the move that clears it: the agent's moves first, and the one owner move last.
 pub fn answer_waits(
-    heading: &str,
+    entry: &Entry,
     rel: &str,
     waits: Vec<Waits>,
 ) -> (crate::msg::Said, Vec<Finding>) {
     let mut parts = Vec::new();
     let mut answer: Option<Move> = None;
-    let mut refused: Vec<String> = Vec::new();
+    let mut refused: Vec<Entry> = Vec::new();
     let mut found: Vec<Finding> = Vec::new();
     let mut agent: Vec<Move> = Vec::new();
     let mut owner: Option<Move> = None;
-    let mut unwritten: Vec<String> = Vec::new();
-    let mut asking: Vec<String> = Vec::new();
+    let mut unwritten: Vec<Entry> = Vec::new();
+    let mut asking: Vec<Entry> = Vec::new();
     let add = |report: Report,
                found: &mut Vec<Finding>,
                agent: &mut Vec<Move>,
@@ -69,54 +69,54 @@ pub fn answer_waits(
             }
         }
     };
-    let refuse_on = |h: String, refused: &mut Vec<String>| {
-        if !refused.contains(&h) {
-            refused.push(h);
+    let refuse_on = |e: Entry, refused: &mut Vec<Entry>| {
+        if !refused.contains(&e) {
+            refused.push(e);
         }
     };
     for w in waits {
         match w {
             Waits::Stuck {
-                heading: h,
+                entry: e,
                 refused: r,
             } => {
                 parts.push(format!(
-                    "\"{}\" has no decision yet and waits on the refused \"{}\"",
-                    h, r
+                    "{} has no decision yet and waits on the refused {}",
+                    e.inline(),
+                    r.inline()
                 ));
                 refuse_on(r, &mut refused);
             }
-            Waits::Unwritten { heading: h, report } => {
-                parts.push(format!(
-                    "\"{}\" has no decision yet and is [{}]",
-                    h,
-                    QuestionStatus::NoBody.name()
-                ));
-                unwritten.push(h.clone());
+            Waits::Unwritten { entry: e, report } => {
+                parts.push(format!("{} has no decision yet", e.inline()));
+                unwritten.push(e);
                 add(report, &mut found, &mut agent, &mut owner);
             }
-            Waits::Asking { heading: h, report } => {
-                parts.push(format!("\"{}\" has no decision yet", h));
-                asking.push(h.clone());
+            Waits::Asking { entry: e, report } => {
+                parts.push(format!("{} has no decision yet", e.inline()));
+                asking.push(e);
                 add(report, &mut found, &mut agent, &mut owner);
             }
             Waits::Unanswered {
-                heading: h,
+                entry: e,
                 answer: m,
             } => {
-                parts.push(format!("\"{}\" has no decision yet", h));
+                parts.push(format!("{} has no decision yet", e.inline()));
                 answer = answer.or(Some(m));
             }
-            Waits::RefusedTarget { heading: h } => {
+            Waits::RefusedTarget { entry: e } => {
                 parts.push(format!(
-                    "\"{}\" is refused and the question stands on it",
-                    h
+                    "{} is refused and the question stands on it",
+                    e.inline()
                 ));
-                refuse_on(h, &mut refused);
+                refuse_on(e, &mut refused);
             }
-            Waits::RefusedTier { heading: h } => {
-                parts.push(format!("\"{}\" is refused and holds the tiers above it", h));
-                refuse_on(h, &mut refused);
+            Waits::RefusedTier { entry: e } => {
+                parts.push(format!(
+                    "{} is refused and holds the tiers above it",
+                    e.inline()
+                ));
+                refuse_on(e, &mut refused);
             }
         }
     }
@@ -153,7 +153,7 @@ pub fn answer_waits(
     (
         crate::msg::said(
             rule,
-            format!("\"{}\" waits: {}", heading, parts.join(", ")),
+            format!("{} waits: {}", entry.inline(), parts.join(", ")),
             Next::all(clauses),
         ),
         found,
@@ -164,19 +164,23 @@ pub fn answer_waits(
 mod tests {
     use super::*;
 
+    fn bare(h: &str) -> Entry {
+        Entry::bare(h, "x.md", QuestionStatus::NoBody)
+    }
+
     #[test]
     fn answer_waits_merges_the_agent_moves_and_puts_the_owner_last() {
         let ask = |h: &str| {
             Move::new(MoveKind::WriteBodies {
-                headings: vec![h.into()],
+                questions: vec![bare(h)],
             })
         };
         let (said, _) = answer_waits(
-            "heading",
+            &bare("heading"),
             "x.md",
             vec![
                 Waits::Asking {
-                    heading: "a".into(),
+                    entry: bare("a"),
                     report: Report {
                         stops: Vec::new(),
                         findings: Vec::new(),
@@ -184,7 +188,7 @@ mod tests {
                     },
                 },
                 Waits::Asking {
-                    heading: "b".into(),
+                    entry: bare("b"),
                     report: Report {
                         stops: Vec::new(),
                         findings: Vec::new(),
@@ -201,11 +205,11 @@ mod tests {
         );
         assert_eq!(
             said.found,
-            "\"heading\" waits: \"a\" has no decision yet, \"b\" has no decision yet"
+            "\"heading\" x.md: [no body] waits: \"a\" x.md: [no body] has no decision yet, \"b\" x.md: [no body] has no decision yet"
         );
         assert_eq!(
             said.next.render(),
-            "agent writes the body of \"a\", agent writes the body of \"b\", owner runs: adr approve x.md"
+            "agent writes the body of \"a\" x.md: [no body], agent writes the body of \"b\" x.md: [no body], owner runs: adr approve x.md"
         );
     }
 }

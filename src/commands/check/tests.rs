@@ -1,3 +1,4 @@
+use crate::entry::{Book, Entry};
 use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::RecordFile;
@@ -86,51 +87,42 @@ pub(super) fn check_tests(
         // the untested line says so.
         let mv = if rf.tiers.is_none() {
             crate::moves::Move::new(crate::moves::MoveKind::BuildWaitsTiers {
-                heading: rf.sections[i].heading_text.clone(),
+                entry: Entry::of_section(led, rf, &rf.sections[i]),
             })
         } else {
-            crate::moves::of_untested(rf, i, id, role)
+            crate::moves::of_untested(led, rf, i, role)
         };
         notes.push(
-            Finding::said(
-                Class::Untested,
-                msg::untested(&rf.rel, &rf.sections[i].heading_text, mv.clause()),
-            )
-            .about(Subject::TopicFile(rf.rel.clone()))
-            .in_section(i),
+            Finding::said(Class::Untested, msg::untested(mv.clause()))
+                .about(Subject::TopicFile(rf.rel.clone()))
+                .in_section(i),
         );
     }
 
+    let book = Book::new(records, &[], led);
     let mut stale: Vec<(&String, &Vec<String>)> = test_ids
         .iter()
         .filter(|(id, _)| !current.contains(*id))
         .collect();
     stale.sort();
     for (id, locations) in stale {
-        // A superseded question no file holds is named by the heading its
-        // `asked` row carries (adr-code: b5ca161f-c88c-4f02-a9d9-1d406cf3a252).
-        let heading = place
-            .get(id.as_str())
-            .map(|&(rf, i)| rf.sections[i].heading_text.as_str())
-            .or_else(|| {
-                led.latest_asked(id)
-                    .map(|r| r.detail.as_str())
-                    .filter(|d| !d.is_empty())
-            });
+        // A superseded question no file holds is named by what its `asked`
+        // and `approved` rows carry (adr-code: b5ca161f-c88c-4f02-a9d9-1d406cf3a252).
+        let decision = book.of_id(id);
         // The tie moves to the current decisions that took the decision's
         // place, or goes when none did (2381d759): a note, never a failure.
-        let to: Vec<(String, String)> = crate::state::current_successors(led, id)
+        let to: Vec<Entry> = crate::state::current_successors(led, id)
             .into_iter()
             .filter_map(|n| {
                 place
                     .get(n.as_str())
-                    .map(|&(rf, i)| (rf.sections[i].heading_text.clone(), n.clone()))
+                    .map(|&(rf, i)| Entry::of_section(led, rf, &rf.sections[i]))
             })
             .collect();
         let mv = crate::moves::Move::new(crate::moves::MoveKind::Retie { to }).in_session(role);
         notes.push(Finding::said(
             Class::Tested,
-            msg::stale_test(id, heading, locations, mv.clause()),
+            msg::stale_test(id, decision.as_ref(), locations, mv.clause()),
         ));
     }
 

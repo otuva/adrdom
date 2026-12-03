@@ -1,6 +1,7 @@
 //! Answer and refuse: the owner picks an option of an asked question, or refuses it.
 use super::{event_names_in, finding, findings_of, require_terms, stop, Outcome, Stops};
 use crate::depends;
+use crate::entry::Entry;
 use crate::ledger::{self, Ledger};
 use crate::msg::{self, Next};
 use crate::record::{self, RecordFile};
@@ -62,13 +63,12 @@ fn locate_asked(
         // b5ca161f-c88c-4f02-a9d9-1d406cf3a252): the ledger still says it is
         // closed, by the heading its `asked` row carries.
         if unread.is_empty() && state::is_superseded(&led, id) {
-            let heading = led
-                .latest_asked(id)
-                .map(|r| r.detail.clone())
-                .unwrap_or_default();
+            let q = crate::entry::Book::new(&[], &[], &led)
+                .of_id(id)
+                .expect("a superseded question has an asked row");
             return Err(stop(
                 Command::Answer,
-                msg::already_closed(&heading, crate::status::QuestionStatus::Superseded),
+                msg::already_closed(&q, crate::status::QuestionStatus::Superseded),
             ));
         }
         if unread.is_empty() {
@@ -105,7 +105,7 @@ fn locate_asked(
         {
             return Err(stop(
                 Command::Answer,
-                msg::already_closed(&sec.heading_text, st),
+                msg::already_closed(&Entry::of_section(&led, &rf, sec), st),
             ));
         }
         // A closing line the ledger does not hold is hand-written: the
@@ -113,13 +113,13 @@ fn locate_asked(
         if sec.is_refused() {
             return Err(finding(
                 Class::Answers,
-                msg::refusal_without_row(&rel, &sec.heading_text),
+                msg::refusal_without_row(&Entry::of_section(&led, &rf, sec)),
             ));
         }
         if sec.answer_line.is_some() {
             return Err(finding(
                 Class::Answers,
-                msg::answer_without_row(&rel, &sec.heading_text),
+                msg::answer_without_row(&Entry::of_section(&led, &rf, sec)),
             ));
         }
         cur_hash = record::section_hash(&rf.lines, sec);
@@ -158,14 +158,15 @@ fn locate_asked(
                 crate::moves::of_unasked_question_in(&j, &rf, sec.is_skeleton)
             };
             let report = moves();
+            let q = Entry::of_section(&led, &rf, sec);
             let mut lines = stop(
                 Command::Answer,
                 if sec.is_skeleton {
-                    msg::not_written(&sec.heading_text, &report)
+                    msg::not_written(&q, &report)
                 } else if led.latest_asked(id).is_none() {
-                    msg::not_asked_yet(&sec.heading_text, &rf.rel, &report)
+                    msg::not_asked_yet(&q, &report)
                 } else {
-                    msg::not_in_asked_state(&sec.heading_text, &report)
+                    msg::not_in_asked_state(&q, &report)
                 },
             );
             lines.extend(findings_of(report.findings));
@@ -174,7 +175,7 @@ fn locate_asked(
         if version_lower != cur_hash[..record::VERSION_LEN] {
             return Err(stop(
                 Command::Answer,
-                msg::stale_version(&sec.heading_text, &rel),
+                msg::stale_version(&Entry::of_section(&led, &rf, sec)),
             ));
         }
         // Checked once the identifier and the version are good, so the
@@ -184,7 +185,13 @@ fn locate_asked(
                 let letters: Vec<char> = sec.options.iter().map(|o| o.letter).collect();
                 return Err(stop(
                     Command::Answer,
-                    msg::letter_not_an_option(letter, &sec.heading_text, &letters, id, version),
+                    msg::letter_not_an_option(
+                        letter,
+                        &Entry::of_section(&led, &rf, sec),
+                        &letters,
+                        id,
+                        version,
+                    ),
                 ));
             }
         }
@@ -243,30 +250,34 @@ fn answer_gate(
         };
         crate::moves::of_unasked_question_in(&j, rf, unwritten)
     };
+    let entry = |i: usize| Entry::of_section(led, rf, &rf.sections[i]);
     for &t in &w.unanswered {
-        let heading = rf.sections[t].heading_text.clone();
+        let heading = entry(t);
         waits.push(match answer_leaf(rf, t) {
             Err(refused) => Waits::Stuck {
-                heading,
-                refused: rf.sections[refused].heading_text.clone(),
+                entry: heading,
+                refused: entry(refused),
             },
             Ok(leaf) => {
                 let sec = &rf.sections[leaf];
                 match &sec.id {
                     _ if sec.is_skeleton => Waits::Unwritten {
-                        heading,
+                        entry: heading,
                         report: moves_for(true),
                     },
                     Some(id) if crate::view::asked_text_stands(led, rf, sec) => {
                         let answer = Move::new(MoveKind::Answer {
                             id: id.clone(),
                             version: record::version_of(&rf.lines, sec),
-                            heading: sec.heading_text.clone(),
+                            entry: Some(entry(leaf)),
                         });
-                        Waits::Unanswered { heading, answer }
+                        Waits::Unanswered {
+                            entry: heading,
+                            answer,
+                        }
                     }
                     _ => Waits::Asking {
-                        heading,
+                        entry: heading,
                         report: moves_for(false),
                     },
                 }
@@ -274,17 +285,12 @@ fn answer_gate(
         });
     }
     for &t in &w.refused_target {
-        waits.push(Waits::RefusedTarget {
-            heading: rf.sections[t].heading_text.clone(),
-        });
+        waits.push(Waits::RefusedTarget { entry: entry(t) });
     }
     for &t in &w.refused_tier {
-        waits.push(Waits::RefusedTier {
-            heading: rf.sections[t].heading_text.clone(),
-        });
+        waits.push(Waits::RefusedTier { entry: entry(t) });
     }
-    let (waits_line, found) =
-        crate::moves::answer_waits(&rf.sections[idx].heading_text, rel, waits);
+    let (waits_line, found) = crate::moves::answer_waits(&entry(idx), rel, waits);
     let mut lines = finding(Class::Answers, waits_line);
     lines.extend(findings_of(found));
     Some(lines)
@@ -528,7 +534,7 @@ fn collect_drops(
         let Some(qid) = sec.id.clone() else {
             return Err(finding(
                 Class::Answers,
-                msg::drop_without_id(&sec.heading_text, rel),
+                msg::drop_without_id(&Entry::of_section(led, rf, sec)),
             ));
         };
         let closed = sec.answer_value.is_some()
@@ -539,7 +545,7 @@ fn collect_drops(
         if closed {
             return Err(finding(
                 Class::Answers,
-                msg::drop_of_closed(&sec.heading_text, sec.is_refused(), rel),
+                msg::drop_of_closed(&Entry::of_section(led, rf, sec)),
             ));
         }
         let hash = record::question_hash(rf, sec);
@@ -550,7 +556,7 @@ fn collect_drops(
         if !approved {
             return Err(finding(
                 Class::Answers,
-                msg::drop_not_approved(&sec.heading_text, rel),
+                msg::drop_not_approved(&Entry::of_section(led, rf, sec)),
             ));
         }
         out.push(Drop {
@@ -594,14 +600,14 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
         let Some(terms_line_idx) = sec.terms_line else {
             return Err(finding(
                 Class::Terms,
-                msg::no_terms_line(&rel, id, &sec.heading_text),
+                msg::no_terms_line(&Entry::of_section(&led, &rf, sec)),
             ));
         };
         let problems =
             terms::validate_pairs(rf.lines[terms_line_idx].trim_end(), &tf).map_err(|_| {
                 finding(
                     Class::Terms,
-                    msg::malformed_terms_line(&rel, id, &sec.heading_text),
+                    msg::malformed_terms_line(&Entry::of_section(&led, &rf, sec)),
                 )
             })?;
         if let Some(p) = problems.first() {
@@ -609,14 +615,20 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
                 Class::Terms,
                 match &p.kind {
                     terms::ProblemKind::Gone => msg::terms_line_names_gone_term(
-                        &rel,
-                        id,
-                        &sec.heading_text,
+                        &Entry::of_section(&led, &rf, sec),
                         &p.uuid,
                         &p.word,
                     ),
-                    terms::ProblemKind::Retired(name) => {
-                        msg::terms_line_names_retired_term(&rel, id, &sec.heading_text, name)
+                    terms::ProblemKind::Retired(_) => {
+                        let term = tf
+                            .terms
+                            .iter()
+                            .find(|t| t.id.as_deref() == Some(p.uuid.as_str()))
+                            .expect("a retired term is in the terms file");
+                        msg::terms_line_names_retired_term(
+                            &Entry::of_section(&led, &rf, sec),
+                            &Entry::of_term(term),
+                        )
                     }
                 },
             ));
@@ -629,16 +641,7 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
     let all = record::load_all(root);
     {
         let cross_file_headings = depends::cross_file_heading_index(&all, &led);
-        let names = crate::view::heading_names(&all, &led);
-        let refusals = rules::supersedes_refusals(
-            &rf.rel,
-            &rf,
-            &cross_file_headings,
-            &names,
-            &all,
-            &led,
-            Some(idx),
-        );
+        let refusals = rules::supersedes_refusals(&rf, &cross_file_headings, &all, &led, Some(idx));
         if !refusals.is_empty() {
             return Err(findings_of(refusals));
         }

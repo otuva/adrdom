@@ -20,6 +20,7 @@
 //! whose move is this command again, and the rest of the reading goes on.
 //! The model and the reader are loaded only here and in `adr plan`.
 use crate::embed;
+use crate::entry::{Book, Entry};
 use crate::index::{self, Rec};
 use crate::ledger;
 use crate::msg::{self, Actor};
@@ -62,9 +63,10 @@ pub fn run() -> i32 {
     }
 }
 
-/// The plain heading of a decision's text.
-fn heading_of(text: &str) -> &str {
-    text.split('\n').next().unwrap_or(text)
+/// The current decision `id` of the pool, in the one form.
+fn decision_of(book: &Book, id: &str) -> Entry {
+    book.of_id(id)
+        .expect("a decision of the pool is in the book")
 }
 
 /// Every marked pair as a finding, sorted same, then inconsistent, and
@@ -73,6 +75,7 @@ fn read_all(root: &std::path::Path) -> Result<Vec<Line>, String> {
     let led = ledger::read(&root.join(repo::LEDGER_PATH));
     let files = record::load_all(root);
     let terms = state::load_terms(root).map(|t| t.terms).unwrap_or_default();
+    let book = Book::new(&files, &terms, &led);
     let recs = index::pool(&files, &led, &terms);
     let decisions: Vec<&Rec> = recs.iter().filter(|r| r.kind == "decision").collect();
     if decisions.len() < 2 {
@@ -125,8 +128,8 @@ fn read_all(root: &std::path::Path) -> Result<Vec<Line>, String> {
         for f in &got.failed {
             let (a, b) = ordered[c * CHUNK + f.index];
             let said = msg::reader_no_word(
-                &format!("\"{}\"", heading_of(&decisions[a].text)),
-                &format!("\"{}\"", heading_of(&decisions[b].text)),
+                &decision_of(&book, &decisions[a].id),
+                &decision_of(&book, &decisions[b].id),
                 &f.error,
                 msg::Next::agent(msg::Act::RunsAgain),
             );
@@ -146,8 +149,8 @@ fn read_all(root: &std::path::Path) -> Result<Vec<Line>, String> {
         let next = msg::Next::agent(msg::Act::Writes(msg::Part::Question));
         let said = msg::read_pair(
             &row.word,
-            heading_of(&decisions[a].text),
-            heading_of(&decisions[b].text),
+            &decision_of(&book, &decisions[a].id),
+            &decision_of(&book, &decisions[b].id),
             &reader::flatten(&row.reason),
             next,
         );

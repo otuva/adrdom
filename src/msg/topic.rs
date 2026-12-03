@@ -35,8 +35,8 @@ pub fn heading_not_a_question(rel: &str, line: usize) -> Said {
     )
 }
 
-pub fn section_shape_error(rel: &str, heading: &str, e: &str) -> Said {
-    let at = format!("{}: \"{}\": ", rel, heading);
+pub fn section_shape_error(q: &crate::entry::Entry, e: &str) -> Said {
+    let at = format!("{}: ", q.inline());
     if e.starts_with("depends: duplicate entry") {
         return said(
             &rule::DEPENDS_ENTRY_ONCE,
@@ -174,39 +174,21 @@ pub fn too_long(
     )
 }
 
-pub fn no_depends_line(rel: &str, heading: &str) -> Said {
+pub fn no_depends_line(q: &Entry) -> Said {
     said(
         &rule::QUESTION_HAS_DEPENDS_LINE,
-        format!("{}: \"{}\" has no depends line", rel, heading),
-        Next::agent(Act::Writes(Part::LineUnder(
-            LineKind::Depends,
-            heading.to_string(),
-        ))),
+        format!("{} has no depends line", q.inline()),
+        Next::agent(Act::Writes(Part::LineUnder(LineKind::Depends, q.clone()))),
     )
 }
 
-/// Same as `no_depends_line`, without naming the file: `approve`'s own
-/// defensive fallback in `insert_missing_ids`, unreachable in practice
-/// since `record_refusals` already refuses on this first.
-pub fn no_depends_line_bare(heading: &str) -> Said {
-    said(
-        &rule::QUESTION_HAS_DEPENDS_LINE,
-        format!("\"{}\" has no depends line", heading),
-        Next::agent(Act::Writes(Part::LineUnder(
-            LineKind::Depends,
-            heading.to_string(),
-        ))),
-    )
-}
-
-pub fn dep_not_current_decision(rel: &str, heading: &str, id: &str, name: Option<&str>) -> Said {
+pub fn dep_not_current_decision(q: &Entry, id: &str, named: Option<&Entry>) -> Said {
     said(
         &rule::DEPENDS_ENTRY_RESOLVES,
         format!(
-            "{}: \"{}\" depends on {} which names no term and no question of this file",
-            rel,
-            heading,
-            named(id, name)
+            "{} depends on {} which names no term and no question of this file",
+            q.inline(),
+            entry_or_id(id, named)
         ),
         Next::agent(Act::Rewrites(Part::Entry)),
     )
@@ -214,82 +196,67 @@ pub fn dep_not_current_decision(rel: &str, heading: &str, id: &str, name: Option
 
 /// A live section's depends line names, by identifier, a term that is
 /// retired.
-pub fn dep_retired_term_id(rel: &str, heading: &str, id: &str, name: Option<&str>) -> Said {
+pub fn dep_retired_term_id(q: &Entry, id: &str, term: Option<&Entry>) -> Said {
     said(
         &rule::DEPENDS_TERM_IS_LIVE,
         format!(
-            "{}: \"{}\" depends on the term {}, which is retired",
-            rel,
-            heading,
-            name.map_or_else(|| id.to_string(), |n| format!("\"{}\"", n))
+            "{} depends on the term {}, which is retired",
+            q.inline(),
+            entry_or_id(id, term)
         ),
         Next::agent(Act::Rewrites(Part::Entry)),
     )
 }
 
-pub fn dep_no_term(rel: &str, heading: &str, text: &str) -> Said {
+pub fn dep_no_term(q: &Entry, text: &str) -> Said {
     said(
         &rule::DEPENDS_TERM_EXISTS,
-        format!(
-            "{}: \"{}\" depends on \"{}\" which is no term",
-            rel, heading, text
-        ),
+        format!("{} depends on \"{}\" which is no term", q.inline(), text),
         Next::agent(Act::Writes(Part::Term)),
     )
 }
 
 /// A `depends:` entry, on a question being judged, names a current decision
 /// of another topic file by its identifier.
-pub fn dep_names_decision_of_other_file(
-    rel: &str,
-    heading: &str,
-    id: &str,
-    name: Option<&str>,
-) -> Said {
-    dep_names_other_file(rel, heading, &named(id, name))
+pub fn dep_names_decision_of_other_file(q: &Entry, id: &str, named: Option<&Entry>) -> Said {
+    dep_names_other_file(q, &entry_or_id(id, named))
 }
 
 /// The same, written as the heading of that decision.
-pub fn dep_names_heading_of_other_file(rel: &str, heading: &str, text: &str) -> Said {
-    dep_names_other_file(rel, heading, &format!("\"{}\"", text))
+pub fn dep_names_heading_of_other_file(q: &Entry, text: &str) -> Said {
+    dep_names_other_file(q, &format!("\"{}\"", text))
 }
 
-fn dep_names_other_file(rel: &str, heading: &str, target: &str) -> Said {
+fn dep_names_other_file(q: &Entry, target: &str) -> Said {
     said(
         &rule::DEPENDS_ENTRY_NAMES_TERM_OR_FILE_QUESTION,
         format!(
-            "{}: \"{}\" depends on {}, a decision of another topic file",
-            rel, heading, target
+            "{} depends on {}, a decision of another topic file",
+            q.inline(),
+            target
         ),
-        Next::agent(Act::Rewrites(Part::LineUnder(
-            LineKind::Depends,
-            heading.to_string(),
-        ))),
+        Next::agent(Act::Rewrites(Part::LineUnder(LineKind::Depends, q.clone()))),
     )
 }
 
 /// The depends line of a question being judged names more questions than the
 /// cap: `names` are the questions its entries name, in line order.
-pub fn depends_line_over_limit(rel: &str, heading: &str, names: &[String], cap: usize) -> Said {
+pub fn depends_line_over_limit(q: &Entry, names: &[Entry], cap: usize) -> Said {
     let list = names
         .iter()
-        .map(|n| format!("\"{}\"", n))
+        .map(Entry::inline)
         .collect::<Vec<_>>()
         .join(", ");
     said(
         &rule::DEPENDS_LINE_QUESTION_LIMIT,
         format!(
-            "{}: \"{}\" depends on {} questions, the most is {}: {}",
-            rel,
-            heading,
+            "{} depends on {} questions, the most is {}: {}",
+            q.inline(),
             names.len(),
             cap,
             list
         ),
-        Next::agent(Act::Rewrites(Part::LineUnder(
-            LineKind::Depends,
-            heading.to_string(),
-        ))),
+        Next::agent(Act::Rewrites(Part::LineUnder(LineKind::Depends, q.clone()))),
     )
 }
 
@@ -322,13 +289,10 @@ pub fn show_not_a_file_approve_takes(rel: &str) -> String {
     )
 }
 
-pub fn dep_retired_term(rel: &str, heading: &str, text: &str) -> Said {
+pub fn dep_retired_term(q: &Entry, text: &str) -> Said {
     said(
         &rule::DEPENDS_TERM_IS_LIVE,
-        format!(
-            "{}: \"{}\" names the retired term \"{}\"",
-            rel, heading, text
-        ),
+        format!("{} names the retired term \"{}\"", q.inline(), text),
         Next::agent(Act::Rewrites(Part::Entry)),
     )
 }
@@ -339,12 +303,14 @@ pub(super) fn ambiguous_heading_next() -> Next {
 
 /// A heading `depends:` entry's `=A|B` set names a letter its target
 /// doesn't have.
-pub fn bad_option_letter(rel: &str, dependent: &str, target: &str, letter: char) -> Said {
+pub fn bad_option_letter(dependent: &Entry, target: &Entry, letter: char) -> Said {
     said(
         &rule::ANSWER_SET_NAMES_TARGET_OPTIONS,
         format!(
-            "{}: \"{}\" depends on \"{}\" under an answer set naming option {}, which it does not have",
-            rel, dependent, target, letter
+            "{} depends on {} under an answer set naming option {}, which it does not have",
+            dependent.inline(),
+            target.inline(),
+            letter
         ),
         Next::agent(Act::Rewrites(Part::AnswerSet)),
     )
@@ -436,13 +402,10 @@ pub fn derive_error(rel: &str, e: &DeriveError) -> Said {
     said(r, found, next)
 }
 
-pub fn answered_id_missing(id: &str, heading: &str) -> Said {
+pub fn answered_id_missing(q: &Entry) -> Said {
     said(
         &crate::rule::ANSWERED_QUESTION_STAYS_IN_FILES,
-        format!(
-            "id {} (\"{}\") is answered and current but missing from every topic file",
-            id, heading
-        ),
+        format!("{} is missing from every topic file", q.inline()),
         Next::agent(Act::Restores(Part::Section)),
     )
 }
@@ -465,8 +428,12 @@ mod tests {
     #[test]
     fn a_second_blame_line_is_a_reference_line_given_twice() {
         assert_eq!(
-            section_shape_error("x.md", "Does X?", "blame: second blame line, line 6").text(),
-            "x.md: \"Does X?\": blame second line, line 6; agent rewrites the blame line"
+            section_shape_error(
+                &Entry::bare("Does X?", "x.md", crate::status::QuestionStatus::NotAsked),
+                "blame: second blame line, line 6"
+            )
+            .text(),
+            "\"Does X?\" x.md: [not asked]: blame second line, line 6; agent rewrites the blame line"
         );
     }
 

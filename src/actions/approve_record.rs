@@ -91,7 +91,6 @@ pub(super) fn do_approve_record(
     // here (`record_refusals`, shared with `check`) instead of returned at
     // the first, so one `approve` call tells the agent everything it owes
     // the owner before asking again.
-    let names = crate::view::heading_names(&all_records, led);
     // `all_records` is still as loaded, so its plan hashes are the raw ones.
     let replaced_base = depends::replaced_base(
         &all_records,
@@ -116,7 +115,6 @@ pub(super) fn do_approve_record(
         terms_list,
         phrase_lookup: &phrase_lookup,
         cross_file_headings: &cross_file_headings,
-        names: &names,
         replaced: &replaced,
         blame: &blame_index,
         led,

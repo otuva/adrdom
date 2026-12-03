@@ -83,8 +83,37 @@ impl Entry {
     /// The thing without its tail: `<id> "<name>" <file>`.
     pub fn head(&self) -> String {
         match &self.id {
-            Some(id) => format!("{} \"{}\" {}", id, self.name, self.file),
-            None => format!("\"{}\" {}", self.name, self.file),
+            Some(id) => format!("{} {}", id, self.quoted()),
+            None => self.quoted(),
+        }
+    }
+
+    /// The thing in `file` when the records name no file for it: a question
+    /// struck from the plan of a file the ledger holds no approval of.
+    pub fn in_file(mut self, file: &str) -> Entry {
+        if self.file.is_empty() {
+            self.file = file.to_string();
+        }
+        self
+    }
+
+    /// The thing without its identifier and its tail: `"<name>" <file>`.
+    pub fn quoted(&self) -> String {
+        format!("\"{}\" {}", self.name, self.file)
+    }
+
+    /// A question of `file` the records hold no identifier for, a heading
+    /// the agent wrote, with the status it stands at.
+    pub fn bare(name: &str, file: &str, status: QuestionStatus) -> Entry {
+        Entry {
+            id: None,
+            name: name.to_string(),
+            file: file.to_string(),
+            tail: Tail::Status(Status::Question {
+                status,
+                letter: None,
+                version: None,
+            }),
         }
     }
 }

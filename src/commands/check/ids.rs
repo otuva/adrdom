@@ -1,4 +1,5 @@
 use super::Failure;
+use crate::entry::Book;
 use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::RecordFile;
@@ -60,11 +61,14 @@ pub(super) fn check_ids(
     // plan: the one judgement show and plan print too (`rules::struck_asked`).
     let mut struck: HashSet<String> = HashSet::new();
     let sole = stale.len() == 1;
+    // Every question these ids name has an `asked` row, so the book holds it.
+    let book = Book::new(records, &[], led);
+    let question = |id: &str| book.of_id(id).expect("the ledger asked the question");
     for rel in &stale {
-        for (id, heading, event) in crate::rules::struck_asked_ids(rel, sole, records, led) {
+        for (id, _, _) in crate::rules::struck_asked_ids(rel, sole, records, led) {
             out.push(Failure::said(
                 Class::Ids,
-                msg::removed_from_plan(&id, &heading, event, rel),
+                msg::removed_from_plan(&question(&id).in_file(rel), rel),
             ));
             struck.insert(id);
         }
@@ -117,18 +121,9 @@ pub(super) fn check_ids(
             .map(|r| r.detail.as_str())
             .and_then(|rel| removed.iter().find(|(d, _)| d == rel))
         {
-            let heading = led
-                .latest_asked(&id)
-                .map(|r| r.detail.clone())
-                .unwrap_or_else(|| id.clone());
             out.push(Failure::said(
                 Class::Ids,
-                msg::removed_with_file(
-                    &id,
-                    &heading,
-                    event.unwrap_or("unknown"),
-                    crate::moves::removal_next(rel, holds),
-                ),
+                msg::removed_with_file(&question(&id), crate::moves::removal_next(rel, holds)),
             ));
             continue;
         }
@@ -137,7 +132,7 @@ pub(super) fn check_ids(
         }
         out.push(Failure::said(
             Class::Ids,
-            msg::ledger_id_not_found(&id, led.latest_asked(&id).map(|r| r.detail.as_str())),
+            msg::ledger_id_not_found(&id, book.of_id(&id).as_ref()),
         ));
     }
 

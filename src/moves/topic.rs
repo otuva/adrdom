@@ -73,24 +73,24 @@ pub fn of_topic_file(
                     answers.push(Move::new(MoveKind::Answer {
                         id: id.clone(),
                         version: record::version_of(&rf.lines, sec),
-                        heading: heading.to_string(),
+                        entry: Some(Entry::of_section(led, rf, sec)),
                     }));
                 } else {
-                    let on: Vec<String> = w
+                    let on: Vec<Entry> = w
                         .unanswered
                         .iter()
                         .chain(&w.refused_target)
                         .chain(&w.refused_tier)
-                        .map(|&j| rf.sections[j].heading_text.clone())
+                        .map(|&j| Entry::of_section(led, rf, &rf.sections[j]))
                         .collect();
                     waiting.push(Move::new(MoveKind::AnswerWaits {
-                        heading: heading.to_string(),
+                        entry: Entry::of_section(led, rf, sec),
                         on,
                     }));
                 }
             }
             QuestionStatus::Refused => held.push(Move::new(MoveKind::Refused {
-                heading: heading.to_string(),
+                entry: Entry::of_section(led, rf, sec),
             })),
             QuestionStatus::Answered => {
                 let Some(id) = &sec.id else { continue };
@@ -106,7 +106,7 @@ pub fn of_topic_file(
                 if state::conflicting_rulings(led, id).is_some() {
                     continue;
                 }
-                let m = of_untested(rf, i, id, role);
+                let m = of_untested(led, rf, i, role);
                 match m.kind {
                     MoveKind::Build { .. } => build.push(m),
                     _ => build_waits.push(m),
@@ -316,8 +316,10 @@ pub fn with_notes(report: &mut Report, rf: &RecordFile, notes: &crate::notes::No
         notes.of_topic(&topic).to_vec()
     };
     for m in &mut report.moves {
-        if let MoveKind::Build { id, .. } = &m.kind {
-            m.notes = notes.of_decision(id).to_vec();
+        if let MoveKind::Build { entry } = &m.kind {
+            m.notes = notes
+                .of_decision(entry.id.as_deref().unwrap_or_default())
+                .to_vec();
         } else if m.next().is_some_and(|n| n.is_planning_step(&rf.rel)) {
             m.notes = of_topic(&rf.rel);
         }
@@ -331,31 +333,27 @@ pub fn with_notes(report: &mut Report, rf: &RecordFile, notes: &crate::notes::No
     }
 }
 
-/// The move of the answered decision `id`, section `i` of `rf`, that no
-/// test names yet: the agent builds it, or nobody yet while a question
-/// beside it waits for an answer or is refused (per "Does the agent build
-/// on a decision before its tier is fully answered?"). The same move
+/// The move of the answered decision, section `i` of `rf`, that no test
+/// names yet: the agent builds it, or nobody yet while a question beside it
+/// waits for an answer or is refused (per "Does the agent build on a
+/// decision before its tier is fully answered?"). The same move
 /// `of_topic_file` names for it; what `check` prints beside an untested
 /// decision.
-pub fn of_untested(rf: &RecordFile, i: usize, id: &str, role: crate::session::Role) -> Move {
-    let heading = rf.sections[i].heading_text.clone();
+pub fn of_untested(led: &Ledger, rf: &RecordFile, i: usize, role: crate::session::Role) -> Move {
+    let entry = Entry::of_section(led, rf, &rf.sections[i]);
     // A question beside it that still waits for an answer is named ahead of
     // a refused one: the refused one has its own line, and the answer is
     // what the build waits for longest.
     match state::unresolved_sibling(rf, i) {
         Some(s) if s.is_refused() => Move::new(MoveKind::BuildWaitsRefused {
-            heading,
-            beside: s.heading_text.clone(),
+            entry,
+            beside: Entry::of_section(led, rf, s),
         }),
         Some(s) => Move::new(MoveKind::BuildWaits {
-            heading,
-            beside: s.heading_text.clone(),
+            entry,
+            beside: Entry::of_section(led, rf, s),
         }),
-        None => Move::new(MoveKind::Build {
-            heading,
-            id: id.to_string(),
-        })
-        .in_session(role),
+        None => Move::new(MoveKind::Build { entry }).in_session(role),
     }
 }
 
@@ -409,7 +407,12 @@ pub fn of_planning(rf: &RecordFile, p: &crate::plan::Planning) -> Vec<Move> {
         NextMove::Plan => vec![Move::new(MoveKind::Plan {
             rel: rf.rel.clone(),
         })],
-        NextMove::WriteBodies(headings) => vec![Move::new(MoveKind::WriteBodies { headings })],
+        NextMove::WriteBodies(headings) => vec![Move::new(MoveKind::WriteBodies {
+            questions: headings
+                .iter()
+                .map(|h| Entry::bare(h, &rf.rel, QuestionStatus::NoBody))
+                .collect(),
+        })],
         NextMove::Ready => approve(),
     }
 }

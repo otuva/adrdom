@@ -1,4 +1,5 @@
 use super::Failure;
+use crate::entry::Entry;
 use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::{self, RecordFile};
@@ -26,7 +27,7 @@ pub(super) fn check_answers(
         // approve, ask, show and plan read (`rules::closed_findings`), and
         // each depends line changed since its approval, which approve takes
         // and check fails until then (`rules::depends_line_changes`).
-        out.extend(crate::rules::closed_findings(root, &rf.rel, rf, led));
+        out.extend(crate::rules::closed_findings(root, rf, led));
         out.extend(crate::rules::depends_line_changes(root, &rf.rel, rf, led));
         // The file's report, judged once for every question of it edited
         // after asking: the moves a refusal's line names are the file's, the
@@ -66,7 +67,7 @@ pub(super) fn check_answers(
                         });
                         out.push(Failure::said(
                             Class::Answers,
-                            msg::edited_after_asking(&rf.rel, &sec.heading_text, moves),
+                            msg::edited_after_asking(&Entry::of_section(led, rf, sec), moves),
                         ));
                     }
                 }
@@ -119,7 +120,6 @@ fn check_frozen_sets(
         if state::is_frozen(led, &rf.sections[*di]) {
             continue;
         }
-        let dep_heading = rf.sections[*di].heading_text.clone();
         // No set at all (the depends line lost its `=...` suffix since
         // asking) hashes `"<dep_id>="`, an empty-set text that never
         // matches a recorded `assumes` hash, which is always written for a
@@ -131,7 +131,10 @@ fn check_frozen_sets(
         if expected != row.hash {
             out.push(Failure::said(
                 Class::Answers,
-                msg::answer_set_changed(&rf.rel, &dep_heading, &sec.heading_text),
+                msg::answer_set_changed(
+                    &Entry::of_section(led, rf, &rf.sections[*di]),
+                    &Entry::of_section(led, rf, sec),
+                ),
             ));
         }
     }

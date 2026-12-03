@@ -1,5 +1,6 @@
 use super::Failure;
 use crate::commands::install::TIE_OPEN;
+use crate::entry::{Book, Entry};
 use crate::ledger::Ledger;
 use crate::moves::{Move, MoveKind};
 use crate::msg;
@@ -35,15 +36,8 @@ pub(super) fn check_brief(
         return (failures, notes);
     }
 
-    // Where each question sits, for the heading a finding names.
-    let mut headings: HashMap<&str, &str> = HashMap::new();
-    for rf in records {
-        for s in &rf.sections {
-            if let Some(id) = &s.id {
-                headings.insert(id.as_str(), s.heading_text.as_str());
-            }
-        }
-    }
+    // What the records hold of each question and term, for what a finding names.
+    let book = Book::new(records, terms, led);
     let term_of: HashMap<&str, &Term> = terms
         .iter()
         .filter_map(|t| t.id.as_deref().map(|id| (id, t)))
@@ -106,26 +100,31 @@ pub(super) fn check_brief(
                     let mv = Move::new(MoveKind::BriefTieRetie { to: Vec::new() }).in_session(role);
                     notes.push(Finding::said(
                         Class::Brief,
-                        msg::brief_comment_stale(n, tok, Some(&t.name), true, mv.clause()),
+                        msg::brief_comment_stale(
+                            n,
+                            tok,
+                            Some(&Entry::of_term(t)),
+                            true,
+                            mv.clause(),
+                        ),
                     ));
                 }
-            } else if headings.contains_key(tok) || led.latest_state(tok).is_some() {
+            } else if book.of_id(tok).is_some() || led.latest_state(tok).is_some() {
                 if !crate::state::is_current(led, tok) {
-                    let heading = headings.get(tok).copied().or_else(|| {
-                        led.latest_asked(tok)
-                            .map(|r| r.detail.as_str())
-                            .filter(|d| !d.is_empty())
-                    });
-                    let to: Vec<(String, String)> = crate::state::current_successors(led, tok)
+                    let to: Vec<Entry> = crate::state::current_successors(led, tok)
                         .into_iter()
-                        .filter_map(|s| {
-                            headings.get(s.as_str()).map(|h| (h.to_string(), s.clone()))
-                        })
+                        .filter_map(|s| book.of_id(&s))
                         .collect();
                     let mv = Move::new(MoveKind::BriefTieRetie { to }).in_session(role);
                     notes.push(Finding::said(
                         Class::Brief,
-                        msg::brief_comment_stale(n, tok, heading, false, mv.clause()),
+                        msg::brief_comment_stale(
+                            n,
+                            tok,
+                            book.of_id(tok).as_ref(),
+                            false,
+                            mv.clause(),
+                        ),
                     ));
                 }
             } else {
