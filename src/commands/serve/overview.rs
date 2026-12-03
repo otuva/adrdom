@@ -83,6 +83,28 @@ pub(super) fn render_index(r: &Records, last: &[Line], token: &str) -> String {
     page("Overview", "/", &body, false)
 }
 
+/// Every current decision of `rf` as its heading and the option picked.
+fn decision_lines(rf: &RecordFile, led: &crate::ledger::Ledger) -> Vec<Line> {
+    let mut lines = Vec::new();
+    for sec in rf
+        .sections
+        .iter()
+        .filter(|s| crate::status::question_status(led, s) == QuestionStatus::Answered)
+    {
+        lines.push(Line::Record {
+            depth: 1,
+            text: sec.heading_text.clone(),
+        });
+        if let Some(sentence) = crate::entry::chosen_sentence(led, sec) {
+            lines.push(Line::Record {
+                depth: 2,
+                text: sentence.to_string(),
+            });
+        }
+    }
+    lines
+}
+
 fn topic_card(r: &Records, f: &File, token: &str, shown: &mut Vec<String>) -> String {
     let rf = f.rf;
     let mut s = String::from("<article class=\"topic\">\n");
@@ -127,9 +149,12 @@ fn topic_card(r: &Records, f: &File, token: &str, shown: &mut Vec<String>) -> St
             .filter(|l| {
                 matches!(
                     l,
-                    Line::Status {
-                        status: Status::Question {
-                            status: QuestionStatus::NoBody | QuestionStatus::NotAsked,
+                    Line::Entry {
+                        entry: crate::entry::Entry {
+                            tail: crate::entry::Tail::Status(Status::Question {
+                                status: QuestionStatus::NoBody | QuestionStatus::NotAsked,
+                                ..
+                            }),
                             ..
                         },
                         ..
@@ -210,8 +235,8 @@ fn topic_card(r: &Records, f: &File, token: &str, shown: &mut Vec<String>) -> St
         s.push_str("</ul>\n");
     }
 
-    // Decisions: the heading and the option picked, as `adr show` lists them.
-    let answered = show::decision_lines(rf, &r.led, false);
+    // Decisions: the heading and the option picked.
+    let answered = decision_lines(rf, &r.led);
     let count = answered
         .iter()
         .filter(|l| matches!(l, Line::Record { depth: 1, .. }))
@@ -500,11 +525,31 @@ fn change_block(r: &Records, path: &str, rf: Option<&RecordFile>) -> String {
     for l in all {
         match l {
             Line::Move(_) | Line::Finding(_) => {}
-            Line::Status {
-                ref subject,
-                ref status,
-                ref mark,
-            } => {
+            Line::Status { .. } | Line::Entry { .. } => {
+                // A thing's subject, its status when its tail is one, the
+                // side of a change it is on and whether it is a question.
+                let (subject, status, mark, is_question) = match &l {
+                    Line::Status {
+                        subject,
+                        status,
+                        mark,
+                    } => (
+                        subject.clone(),
+                        Some(status.clone()),
+                        *mark,
+                        matches!(status, Status::Question { .. }),
+                    ),
+                    Line::Entry { entry, mark, .. } => (
+                        entry.name.clone(),
+                        match &entry.tail {
+                            crate::entry::Tail::Status(s) => Some(s.clone()),
+                            _ => None,
+                        },
+                        *mark,
+                        !matches!(entry.tail, crate::entry::Tail::Definition(_)),
+                    ),
+                    _ => unreachable!("matched above"),
+                };
                 if first {
                     // The file's own status line, shown on the card.
                     first = false;
@@ -521,19 +566,20 @@ fn change_block(r: &Records, path: &str, rf: Option<&RecordFile>) -> String {
                     },
                 ));
                 cur.keep = mark.is_some()
-                    || match status {
-                        Status::Question { status, .. } => {
+                    || match &status {
+                        Some(Status::Question { status, .. }) => {
                             matches!(status, QuestionStatus::NoBody | QuestionStatus::NotAsked)
                         }
-                        Status::File(s) => *s != FileStatus::Approved,
-                        Status::Term(t) => !matches!(
+                        Some(Status::File(s)) => *s != FileStatus::Approved,
+                        Some(Status::Term(t)) => !matches!(
                             t,
                             crate::status::TermStatus::Approved
                                 | crate::status::TermStatus::Retired
                         ),
+                        None => false,
                     };
-                if let Status::Question { .. } = status {
-                    cur.question = Some(subject.clone());
+                if is_question {
+                    cur.question = Some(subject);
                 }
                 cur.head = Some(l.clone());
             }
@@ -562,8 +608,16 @@ fn change_block(r: &Records, path: &str, rf: Option<&RecordFile>) -> String {
                 Line::Status {
                     mark: Some(crate::approval::Side::Added),
                     ..
+                }
+                | Line::Entry {
+                    mark: Some(crate::approval::Side::Added),
+                    ..
                 } => "+",
                 Line::Status {
+                    mark: Some(crate::approval::Side::Removed),
+                    ..
+                }
+                | Line::Entry {
                     mark: Some(crate::approval::Side::Removed),
                     ..
                 } => "\u{2212}",

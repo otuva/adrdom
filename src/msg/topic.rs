@@ -315,13 +315,6 @@ pub fn approve_not_a_file_approve_takes(path: &str) -> String {
     )
 }
 
-pub fn show_not_a_file_approve_takes(rel: &str) -> String {
-    refuse(
-        format!("{} is not a file approve takes", rel),
-        Next::agent(Act::Rewrites(Part::Path)),
-    )
-}
-
 pub fn dep_retired_term(rel: &str, heading: &str, text: &str) -> Said {
     said(
         &rule::DEPENDS_TERM_IS_LIVE,

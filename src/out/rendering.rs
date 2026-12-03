@@ -15,7 +15,12 @@ pub fn text(line: &Line) -> String {
             mark,
         } => format!("{}[{}] {}", mark_of(*mark), status.name(), subject),
         Line::Word { word, name } => format!("{}[{}] {}", INDENT, word, name),
-        Line::Entry { depth, entry } => format!("{}{}", INDENT.repeat(*depth), entry.inline()),
+        Line::Entry { depth, entry, mark } => format!(
+            "{}{}{}",
+            INDENT.repeat(*depth),
+            mark_of(*mark),
+            entry.inline()
+        ),
         Line::Finding(f) => f.text(),
         Line::Stop { command, text } => format!("{}: {}", command, text),
         Line::Move(m) => m.text(),
@@ -83,9 +88,10 @@ pub fn html(line: &Line) -> String {
                 esc(name)
             )
         }
-        Line::Entry { depth, entry } => format!(
-            "<p class=\"entry depth-{}\">{}<span class=\"name\">{}</span> <span class=\"file\">{}</span> <span class=\"tail s-{}\">{}</span></p>",
+        Line::Entry { depth, entry, mark } => format!(
+            "<p class=\"entry depth-{}\">{}{}<span class=\"name\">{}</span> <span class=\"file\">{}</span> <span class=\"tail s-{}\">{}</span></p>",
             depth,
+            esc(mark_of(*mark)),
             entry
                 .id
                 .as_ref()

@@ -24,6 +24,7 @@ pub mod repo;
 pub mod rule;
 pub mod rules;
 pub mod satellite;
+pub mod search;
 pub mod session;
 pub mod state;
 pub mod status;

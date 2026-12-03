@@ -2,8 +2,8 @@
 //! exactly two renderings, one for the terminal (`text`) and one for the page
 //! (`html`), so the page shows what the terminal prints (per "Does the ui
 //! show what the terminal prints?", 7857d633 A). A command that writes
-//! nothing prints what it read, statuses, findings and moves (per "What does
-//! a command print when it writes nothing?", 1af76f91 A); a command that writes
+//! nothing prints what it read, with the findings and the moves (per "What
+//! does a command print of what it reads in the records?", f699dd2d A); a command that writes
 //! prints one event per row or file it wrote, or the finding that stopped it
 //! (per "What does a command that writes print?", 069a6b4a A).
 mod kinds;
@@ -38,16 +38,16 @@ pub enum Line {
     /// A thing in the records and its status; `mark` is the side of a
     /// change beyond its latest approval the thing is on as a whole: a thing
     /// new since that approval (`Added`) or struck from it (`Removed`), the
-    /// marks of a diff (per "Does show print what a file holds past its latest
-    /// approval?", 91f9652a A).
+    /// marks of a diff (per "Does show print what changed in a file since its
+    /// latest approval?", a99d89df A).
     Status {
         subject: String,
         status: Status,
         mark: Option<Side>,
     },
     /// The reader's word on a neighbour of a question, one line under the
-    /// question (per "What does show print of a reader's word on a
-    /// question?", 6e72f34e A). A view: no move stands on it. The reader's
+    /// question (per "What does show print of the word a reader gave on a
+    /// question?", 4e2c1edd A). A view: no move stands on it. The reader's
     /// words are not statuses (a closed list), so the line is no `Status`.
     Word {
         word: String,
@@ -56,10 +56,12 @@ pub enum Line {
     /// A thing in the records in the one form every command prints it in
     /// (per "What does the tool print of a thing in the records it names?",
     /// d9e7a3fc A): `<id> "<name>" <file>: <tail>`, on a terminal the tail on
-    /// a line of its own under it.
+    /// a line of its own under it. `mark` is the side of a change beyond its
+    /// latest approval the thing is on as a whole, as on a `Status`.
     Entry {
         depth: usize,
         entry: crate::entry::Entry,
+        mark: Option<Side>,
     },
     /// A rule one thing in the records breaks: found and the move.
     Finding(Finding),
@@ -74,6 +76,17 @@ pub enum Line {
 }
 
 const INDENT: &str = "  ";
+
+impl Line {
+    /// `entry` at `depth`, on no side of a change.
+    pub fn entry(depth: usize, entry: crate::entry::Entry) -> Line {
+        Line::Entry {
+            depth,
+            entry,
+            mark: None,
+        }
+    }
+}
 
 /// A report as lines: the builds of what is answered first, as the moves
 /// are taken (what is answered is built before anything new is written),

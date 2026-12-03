@@ -1,6 +1,7 @@
 //! How a listing is presented and dressed: the order and dedupe of its lines, colour, groups and shape.
 use super::rendering::{mark_of, text, word_class};
 use super::{Line, Status, INDENT};
+use crate::approval::Side;
 use crate::status::{FileStatus, QuestionStatus, TermStatus};
 
 /// The lines as every output shows them, the terminal's standard output and
@@ -201,9 +202,10 @@ fn painted(line: &Line) -> String {
             "same" => sgr("1;33", &t),
             _ => sgr(DIM, &t),
         },
-        Line::Entry { depth, entry } => entry_lines(
+        Line::Entry { depth, entry, mark } => entry_lines(
             *depth,
             entry,
+            *mark,
             Style {
                 colour: true,
                 shape: false,
@@ -227,7 +229,12 @@ fn painted(line: &Line) -> String {
 /// colour the id is dim and the status bracket of the tail takes the colour
 /// of a status line; the option picked and the definition stay plain. The
 /// words are `visible`, as `text` writes them.
-fn entry_lines(depth: usize, entry: &crate::entry::Entry, style: Style) -> Vec<String> {
+fn entry_lines(
+    depth: usize,
+    entry: &crate::entry::Entry,
+    mark: Option<Side>,
+    style: Style,
+) -> Vec<String> {
     let dim = |s: String| if style.colour { sgr(DIM, &s) } else { s };
     let indent = INDENT.repeat(depth);
     let id = entry
@@ -236,8 +243,9 @@ fn entry_lines(depth: usize, entry: &crate::entry::Entry, style: Style) -> Vec<S
         .map(|id| format!("{} ", dim(super::visible(id))))
         .unwrap_or_default();
     let head = format!(
-        "{}{}{}",
+        "{}{}{}{}",
         indent,
+        mark_of(mark),
         id,
         super::visible(&format!("\"{}\" {}", entry.name, entry.file))
     );
@@ -297,7 +305,9 @@ fn render_after(lines: &[Line], style: Style, last: &mut Option<Group>) -> Vec<S
                 out.push(String::new());
             }
             match l {
-                Line::Entry { depth, entry } => out.extend(entry_lines(*depth, entry, style)),
+                Line::Entry { depth, entry, mark } => {
+                    out.extend(entry_lines(*depth, entry, *mark, style))
+                }
                 _ => out.push(paint(l)),
             }
         }
@@ -583,7 +593,7 @@ mod tests {
                 version: None,
             }),
         };
-        let l = [Line::Entry { depth: 1, entry }];
+        let l = [Line::entry(1, entry)];
         assert_eq!(
             render_lines(&l, Style::PLAIN),
             vec![
