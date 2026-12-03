@@ -216,12 +216,24 @@ pub(super) fn do_approve_record(
     // (skeletons included), reparse so every heading's id is available, then
     // rewrite each section's single `depends:` line to one line of ids
     // (per "Does a reference line hold its whole list on one line?"), entry
-    // by entry, keeping any `=set` suffix.
+    // by entry, keeping any `=set` suffix. Only a line judged as an open
+    // line is (`state::depends_line_judged`) is rewritten: an answered or
+    // refused question's line is taken only when it alone changed (per "What
+    // does change the depends line of an answered question?").
     let work_lines = insert_missing_ids(&rf, rf.lines.clone())?;
     let mut work_rf = record::build(rf.path.clone(), rel.to_string(), work_lines);
 
     let sections_snapshot = work_rf.sections.clone();
-    for sec in &sections_snapshot {
+    let judged: Vec<bool> = sections_snapshot
+        .iter()
+        .map(|sec| state::depends_line_judged(root, led, &work_rf, sec))
+        .collect();
+    let taken: std::collections::HashSet<String> = sections_snapshot
+        .iter()
+        .filter(|sec| state::depends_line_changed(root, led, &work_rf, sec))
+        .filter_map(|sec| sec.id.clone())
+        .collect();
+    for (sec, _) in sections_snapshot.iter().zip(&judged).filter(|(_, j)| **j) {
         let Some(line_idx) = record::depends_line_at(&work_rf.lines, sec) else {
             continue;
         };
@@ -326,20 +338,15 @@ pub(super) fn do_approve_record(
             });
         }
     }
-    // An answered or refused question whose text is not its in-force text
-    // had its depends line alone changed (any other change is a refusal
-    // above, `rules::closed_findings`): this approval takes it, and the
-    // ledger holds the line as it stands now (per "What does change the
-    // depends line of an answered question?" and "What does the ledger hold
-    // of the depends lines of an answered question?").
+    // An answered or refused question whose depends line alone changed
+    // (`taken`): this approval takes the line, and the ledger holds it as it
+    // stands now, after the rewrite (per "What does change the depends line
+    // of an answered question?" and "What does the ledger hold of the
+    // depends lines of an answered question?").
     for sec in &work_rf.sections {
-        let Some(id) = &sec.id else { continue };
-        if !matches!(
-            crate::status::question_status(led, sec),
-            crate::status::QuestionStatus::Answered | crate::status::QuestionStatus::Refused
-        ) {
+        let Some(id) = sec.id.as_ref().filter(|id| taken.contains(*id)) else {
             continue;
-        }
+        };
         let hash = record::section_hash(&work_rf.lines, sec);
         if state::in_force_hash(led, id) == Some(hash.as_str()) {
             continue;
