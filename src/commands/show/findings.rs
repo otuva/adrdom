@@ -7,6 +7,7 @@ use crate::rules::Command;
 use crate::rules::{self, Finding};
 use crate::status::{self, FileStatus};
 use crate::terms::TermsFile;
+use std::collections::HashMap;
 
 // --- findings and moves -----------------------------------------------------
 
@@ -18,13 +19,25 @@ pub(crate) fn topic_file_report(r: &Records, rf: &RecordFile) -> Report {
 /// each move and finding with the planner notes its move is for
 /// (`moves::with_notes`), and the file's own judgement.
 pub(crate) fn topic_file_report_judged(r: &Records, rf: &RecordFile) -> (Report, Vec<Finding>) {
+    topic_file_report_with(r, rf, r.ties())
+}
+
+/// `topic_file_report_judged` with the test ties `ties` in place of every
+/// tie of the repository: a command that prints some things reads the ties
+/// of those alone (per "Does a command read the records for what it does not
+/// print?", 39745cad A), and every decision beside them reads as untested.
+pub(super) fn topic_file_report_with(
+    r: &Records,
+    rf: &RecordFile,
+    ties: &HashMap<String, Vec<String>>,
+) -> (Report, Vec<Finding>) {
     let (mut report, judged) = moves::of_topic_file_judged(
         &r.root,
         rf,
         &r.topic_files,
         &r.terms_list,
         &r.led,
-        r.ties(),
+        ties,
         r.index(),
         r.builds(),
     );

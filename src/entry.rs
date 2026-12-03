@@ -74,10 +74,17 @@ impl Entry {
         }
     }
 
-    /// The thing on one line: `<id> "<name>" <file>: <tail>`, the id and its
-    /// space left out when the thing has none.
+    /// The thing on one line, as a finding, a move or a piped listing names
+    /// it: `<id> "<name>" <file> (<tail>)`, a status without its brackets,
+    /// the id and its space left out when the thing has none. The tail sits
+    /// in parentheses so the line reads on when the entry stands inside a
+    /// sentence.
     pub fn inline(&self) -> String {
-        format!("{}: {}", self.head(), self.tail_text())
+        let tail = match &self.tail {
+            Tail::Option(s) | Tail::Definition(s) => s.clone(),
+            Tail::Status(st) => st.name(),
+        };
+        format!("{} ({})", self.head(), tail)
     }
 
     /// The thing without its tail: `<id> "<name>" <file>`.

@@ -58,32 +58,22 @@ enum Command {
         /// The letter of the option picked, or the word refuse
         letter: String,
     },
-    /// Print the current decisions and the moves
-    #[command(group(clap::ArgGroup::new("whole").args(["topic_file", "all"]).multiple(true)))]
+    /// Print what the arguments name, or what has a move
     Show {
-        /// A topic file, adrdom/terms.md, or a blame file under adrdom/blame
-        topic_file: Option<PathBuf>,
-        /// Every file approve takes, as with each named
-        #[arg(long, conflicts_with = "topic_file")]
+        /// An identifier or the opening of one, a heading, a term, a topic, a file approve takes, or words
+        args: Vec<String>,
+        /// Every match or move, not the first ten
+        #[arg(long)]
         all: bool,
         /// Each unanswered question's neighbours, with the agent's line and the reader's word
-        #[arg(long, requires = "whole")]
+        #[arg(long)]
         neighbours: bool,
-        /// What depends on each question or term entry
-        #[arg(long, requires = "whole")]
-        dependents: bool,
-        /// Each superseded question, with what replaced it
-        #[arg(long, requires = "whole")]
-        superseded: bool,
         /// For a blame file: how many rows each question names, and how many none does
-        #[arg(long, requires = "whole")]
+        #[arg(long)]
         questions: bool,
         /// Every word the reader gave on each neighbour, with its reason
-        #[arg(long, requires = "whole")]
-        reader: bool,
-        /// Each decision's id under its heading
         #[arg(long)]
-        ids: bool,
+        reader: bool,
     },
     /// Ban words read from stdin
     Ban {
@@ -141,24 +131,18 @@ fn main() {
         Command::Approve { file, entry } => commands::approve::run(file, entry),
         Command::Answer { id, letter } => commands::answer::run(id, letter),
         Command::Show {
-            topic_file,
+            args,
             all,
             neighbours,
-            dependents,
             questions,
             reader,
-            superseded,
-            ids,
         } => commands::show::run(
-            topic_file,
+            args,
             all,
             commands::show::Views {
                 neighbours,
-                dependents,
                 questions,
                 reader,
-                superseded,
-                ids,
             },
         ),
         Command::Ban { term, rebuild } => commands::ban::run(term, rebuild),

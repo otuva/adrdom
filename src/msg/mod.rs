@@ -684,7 +684,6 @@ mod tests {
             not_asked_yet(&q("heading"), &approve_x),
             not_written(&q("heading"), &approve_x),
             dep_retired_term(&q("heading"), "widget").text(),
-            show_not_a_file_approve_takes("x.md"),
             invalid_version_format("Z0ZZZZZZ"),
             no_terms_line(&q("heading")).text(),
             malformed_terms_line(&q("heading")).text(),

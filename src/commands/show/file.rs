@@ -1,20 +1,16 @@
 //! The file form: one file approve takes, its status line, changes and moves; the terms file, a removed topic file and a blame file.
 use super::findings::{blame_report, removed_report, terms_report};
-use super::listing::unreadable_blame_lines;
-use super::topic::{
-    chosen_line, is_answered, reference_and_body_lines, replaced_by_lines, term_dependents,
-    topic_file, topic_file_lines,
-};
+use super::topic::{is_answered, reference_and_body_lines, topic_file, topic_file_lines};
 use super::{Records, Views};
 use crate::approval::{self, Change, Side};
 use crate::blame;
+use crate::entry::Entry;
 use crate::ledger::Ledger;
 use crate::msg::{self};
 use crate::out::{self, Line, Status};
 use crate::plan;
 use crate::record::{self, RecordFile};
 use crate::repo;
-use crate::rules::Command;
 use crate::rules::{self};
 use crate::status::{self, FileStatus, QuestionStatus};
 use crate::terms::TermsFile;
@@ -23,44 +19,29 @@ use std::collections::HashMap;
 
 // --- the file form -------------------------------------------------------------
 
-/// Every file approve takes, each in the file form.
-pub(super) fn whole(r: &Records, views: Views) -> Vec<Line> {
-    let mut lines = Vec::new();
-    for (rel, e) in &r.unreadable_topic_files {
-        lines.push(out::refusal(
-            Command::Show,
-            &msg::topic_file_unreadable(rel, e),
-        ));
-    }
-    for rf in &r.topic_files {
-        lines.extend(topic_file(r, rf, views));
-    }
-    for rel in r.removed_topic_files() {
-        lines.extend(removed_topic_file(r, &rel, views));
-    }
-    lines.extend(r.terms_unreadable_finding());
-    if let Some(tf) = &r.terms_file {
-        lines.extend(terms_file(r, tf, views));
-    }
-    for e in r.blame().entries() {
-        lines.extend(blame_file(r, e, views));
-    }
-    lines.extend(unreadable_blame_lines(r));
-    lines
+/// Whether `rel` names a file `file_form` prints: a file approve takes, or
+/// one that cannot be read. The blame files are read only for a path under
+/// their directory (per "Does a command read the records for what it does
+/// not print?", 39745cad A).
+pub(super) fn names_file(r: &Records, rel: &str) -> bool {
+    rel == repo::TERMS_PATH
+        || r.topic_files.iter().any(|rf| rf.rel == rel)
+        || r.unreadable_topic_files.iter().any(|(f, _)| f == rel)
+        || (rel
+            .strip_prefix(repo::BLAME_DIR)
+            .is_some_and(|t| t.starts_with('/'))
+            && (r.blame().entries().iter().any(|e| e.rel() == rel)
+                || r.unreadable_blame_files().iter().any(|(f, _)| f == rel)))
+        || r.removed_topic_files().iter().any(|f| f == rel)
 }
 
-/// The file form of `rel`, or the refusal when it is not a file approve
-/// takes.
+/// The file form of `rel`, or the refusal when it cannot be read.
 pub(crate) fn file_form(r: &Records, rel: &str, views: Views) -> Result<Vec<Line>, String> {
     if rel == repo::TERMS_PATH {
         return match (&r.terms_file, &r.terms_unreadable) {
-            (Some(tf), _) => Ok(terms_file(r, tf, views)),
+            (Some(tf), _) => Ok(terms_file(r, tf)),
             (None, Some(e)) => Err(msg::file_unreadable(rel, e)),
-            (None, None) => Err(msg::read_failed(
-                rel,
-                "no such file",
-                msg::Next::agent(msg::Act::Rewrites(msg::Part::Path)),
-            )),
+            (None, None) => Err(no_such_file(rel)),
         };
     }
     if let Some(rf) = r.topic_files.iter().find(|rf| rf.rel == rel) {
@@ -77,9 +58,17 @@ pub(crate) fn file_form(r: &Records, rel: &str, views: Views) -> Result<Vec<Line
         return Err(msg::blame_file_unreadable(rel));
     }
     if r.removed_topic_files().iter().any(|f| f == rel) {
-        return Ok(removed_topic_file(r, rel, views));
+        return Ok(removed_topic_file(r, rel));
     }
-    Err(msg::show_not_a_file_approve_takes(rel))
+    Err(no_such_file(rel))
+}
+
+fn no_such_file(rel: &str) -> String {
+    msg::read_failed(
+        rel,
+        "no such file",
+        msg::Next::agent(msg::Act::Rewrites(msg::Part::Path)),
+    )
 }
 
 /// The file form of a topic file or the terms file without its findings and
@@ -91,8 +80,8 @@ pub(crate) fn file_form_lines(r: &Records, rel: &str, views: Views) -> Result<Ve
             return Ok(terms_file_lines(
                 r,
                 tf,
-                views,
                 status::terms_file_status(&r.led, tf),
+                false,
             ));
         }
     } else if let Some(rf) = r.topic_files.iter().find(|rf| rf.rel == rel) {
@@ -129,19 +118,34 @@ pub(super) fn file_status(subject: &str, st: FileStatus) -> Line {
     }
 }
 
+/// The side of a change beyond its latest approval a part is on as a whole:
+/// new since that approval or struck from it.
+fn side_of(change: Option<&Change>) -> Option<Side> {
+    change.and_then(|c| match c.status {
+        FileStatus::New => Some(Side::Added),
+        FileStatus::Removed => Some(Side::Removed),
+        FileStatus::Changed | FileStatus::Approved => None,
+    })
+}
+
 /// The status line of a part of a file whose `change` beyond its latest
 /// approval is shown under it: marked when the part is new or struck as a
 /// whole.
 pub(super) fn change_status(subject: &str, status: Status, change: Option<&Change>) -> Line {
-    let mark = change.and_then(|c| match c.status {
-        FileStatus::New => Some(Side::Added),
-        FileStatus::Removed => Some(Side::Removed),
-        FileStatus::Changed | FileStatus::Approved => None,
-    });
     Line::Status {
         subject: subject.to_string(),
         status,
-        mark,
+        mark: side_of(change),
+    }
+}
+
+/// The entry of a question or a term of a file, marked as `change_status`
+/// marks a part.
+pub(super) fn change_entry(entry: Entry, change: Option<&Change>) -> Line {
+    Line::Entry {
+        depth: 0,
+        entry,
+        mark: side_of(change),
     }
 }
 
@@ -225,57 +229,55 @@ pub(super) fn reference_and_body(lines: &[String]) -> (Vec<String>, Vec<String>)
 /// its status, each question of its approved plan with the question's own
 /// status (per "Does a command name a status of its own?", f53ac3b9 A), and
 /// its move.
-fn removed_topic_file(r: &Records, rel: &str, views: Views) -> Vec<Line> {
+fn removed_topic_file(r: &Records, rel: &str) -> Vec<Line> {
     let mut lines = vec![file_status(rel, FileStatus::Removed)];
     if let Some(old) = rules::latest_approved_version(&r.root, rel, &r.led) {
         for sec in &old.sections {
             let st = status::question_status(&r.led, sec);
-            if st == QuestionStatus::Superseded && !views.superseded {
+            if st == QuestionStatus::Superseded {
                 continue;
             }
-            lines.push(Line::Status {
-                subject: sec.heading_text.clone(),
-                status: crate::entry::question_status_of(&r.led, &old, sec),
-                mark: None,
-            });
-            lines.extend(chosen_line(&r.led, sec, st, 1));
+            lines.push(Line::entry(0, Entry::of_section(&r.led, &old, sec)));
             lines.extend(reference_and_body_lines(
                 &record::question_lines(&old, sec),
                 st,
                 r.names(),
-                views.dependents || !is_answered(st),
+                !is_answered(st),
             ));
-            if views.superseded && st == QuestionStatus::Superseded {
-                lines.extend(replaced_by_lines(r, sec));
-            }
         }
     }
     lines.extend(out::report(&removed_report(r, rel)));
     lines
 }
 
-/// The terms file: its status, every entry with its status and its lines
-/// (and, under `--dependents`, the current decisions that stand on it), each
-/// entry approved and gone from the file, then its findings and moves.
-fn terms_file(r: &Records, tf: &TermsFile, views: Views) -> Vec<Line> {
+/// The terms file: its status, every entry with its lines, each entry
+/// approved and gone from the file, then its findings and moves.
+fn terms_file(r: &Records, tf: &TermsFile) -> Vec<Line> {
     let (st, report) = terms_report(r, tf);
-    let mut lines = terms_file_lines(r, tf, views, st);
+    let mut lines = terms_file_lines(r, tf, st, false);
     lines.extend(out::report(&report));
     lines
 }
 
-fn terms_file_lines(r: &Records, tf: &TermsFile, views: Views, st: FileStatus) -> Vec<Line> {
+/// The terms file without its findings and moves; with `open_only`, the
+/// entries with a change beyond their latest approval alone: what the
+/// approval of the file reads.
+pub(super) fn terms_file_lines(
+    r: &Records,
+    tf: &TermsFile,
+    st: FileStatus,
+    open_only: bool,
+) -> Vec<Line> {
     let mut lines = vec![file_status(repo::TERMS_PATH, st)];
     let changes = approval::terms_file(&r.root, tf, &r.led);
     if let Some(whole) = &changes.whole {
         lines.extend(change_lines(whole, None, r.names()));
     }
     for (t, change) in tf.terms.iter().zip(&changes.entries) {
-        lines.push(change_status(
-            &t.name,
-            Status::Term(status::term_status(&r.led, tf, t)),
-            change.as_ref(),
-        ));
+        if open_only && change.is_none() {
+            continue;
+        }
+        lines.push(change_entry(Entry::of_term(t), change.as_ref()));
         match change {
             Some(change) => lines.extend(change_lines(
                 change,
@@ -288,15 +290,6 @@ fn terms_file_lines(r: &Records, tf: &TermsFile, views: Views, st: FileStatus) -
                     text: named(&l, r.names()),
                 }
             })),
-        }
-        if views.dependents {
-            let dependents = term_dependents(r, t);
-            if !dependents.is_empty() {
-                lines.push(Line::Record {
-                    depth: 1,
-                    text: format!("dependents: {}", dependents.join(", ")),
-                });
-            }
         }
     }
     for (name, change) in &changes.gone {
@@ -317,7 +310,7 @@ fn terms_file_lines(r: &Records, tf: &TermsFile, views: Views, st: FileStatus) -
 /// A blame file: its status, its origin and every row as written, marked
 /// when beyond its latest approval, under `--questions` the count of its
 /// decision rows a question names, then its moves.
-fn blame_file(r: &Records, e: &blame::Entry, views: Views) -> Vec<Line> {
+pub(super) fn blame_file(r: &Records, e: &blame::Entry, views: Views) -> Vec<Line> {
     let bf = &e.file;
     let report = blame_report(r, e);
     let mut lines = vec![blame_file_status_line(e)];

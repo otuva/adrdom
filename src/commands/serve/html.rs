@@ -47,11 +47,20 @@ pub(super) fn lines(lines: &[Line]) -> String {
 /// question left off unless `version`) and the subject, which is `link`ed
 /// when an href is given. Same words as the line `out::text` prints.
 pub(super) fn st(line: &Line, version: bool, href: Option<&str>) -> String {
-    let Line::Status {
-        subject, status, ..
-    } = line
-    else {
-        return out::html(line);
+    let (subject, status) = match line {
+        Line::Status {
+            subject, status, ..
+        } => (subject, status),
+        Line::Entry {
+            entry:
+                crate::entry::Entry {
+                    name,
+                    tail: crate::entry::Tail::Status(status),
+                    ..
+                },
+            ..
+        } => (name, status),
+        _ => return out::html(line),
     };
     let mut name = status.name();
     if !version {
