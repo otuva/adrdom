@@ -6,14 +6,15 @@ use std::path::{Path, PathBuf};
 
 mod body;
 mod depends;
+pub use depends::{depends_entries_text, depends_line_at};
 mod hash;
 mod parse;
 mod tiers;
 
 pub use hash::{
     assumes_hash, body_hash, body_text, canonical_set, context_hash, derive_file_hash, hash_range,
-    heading_hash, hex, plan_hash, question_hash, question_hashes, section_hash, set_suffix,
-    sha256_hex, version_of, VERSION_LEN,
+    heading_hash, hex, lines_but_depends, plan_hash, question_hash, question_hashes,
+    question_lines, section_hash, set_suffix, sha256_hex, version_of, VERSION_LEN,
 };
 use parse::analyze_shape;
 pub(crate) use parse::{detail_line, parse_option_line, Detail};

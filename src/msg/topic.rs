@@ -199,8 +199,8 @@ pub fn no_depends_line_bare(heading: &str) -> Said {
     )
 }
 
-/// A closed question's depends line names `entry` by text: `st` is its
-/// status (answered, refused or superseded), named as the listing names it.
+/// A superseded question's depends line names `entry` by text: `st` is its
+/// status, named as the listing names it.
 pub fn frozen_depends_text(
     rel: &str,
     heading: &str,
@@ -208,7 +208,7 @@ pub fn frozen_depends_text(
     entry: &str,
 ) -> Said {
     said(
-        &rule::ANSWERED_DEPENDS_LINE_FROZEN,
+        &rule::SUPERSEDED_DEPENDS_LINE_FROZEN,
         format!(
             "{}: \"{}\" is [{}] and its depends line names \"{}\" by text",
             rel,

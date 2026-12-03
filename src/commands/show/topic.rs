@@ -1,5 +1,5 @@
 //! The file form of a topic file: each question with its status, body, references and dependents.
-use super::file::{change_lines, change_status, named, reference_and_body, topic_file_status_line};
+use super::file::{change_lines, change_status, reference_and_body, topic_file_status_line};
 use super::findings::topic_file_report;
 use super::{Records, Views};
 use crate::approval::{self};
@@ -11,6 +11,7 @@ use crate::record::{self, RecordFile, Section};
 use crate::state;
 use crate::status::{self, QuestionStatus};
 use crate::terms::{self, Term};
+use crate::view::named;
 use std::collections::HashMap;
 
 /// One topic file: its status, its prose when beyond its latest approval,
@@ -69,7 +70,7 @@ pub(super) fn topic_file_lines(r: &Records, rf: &RecordFile, views: Views) -> Ve
                 &r.names,
             )),
             None => lines.extend(reference_and_body_lines(
-                &approval::question_lines(rf, sec),
+                &record::question_lines(rf, sec),
                 st,
                 &r.names,
                 views.dependents || !is_answered(st),
@@ -338,7 +339,7 @@ fn struck_superseded_lines(r: &Records, rf: &RecordFile, views: Views) -> Vec<Li
                     .map(|s| (o, s))
             }) {
                 lines.extend(reference_and_body_lines(
-                    &approval::question_lines(old, sec),
+                    &record::question_lines(old, sec),
                     QuestionStatus::Superseded,
                     &r.names,
                     true,

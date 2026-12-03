@@ -18,6 +18,7 @@ use crate::rules::Command;
 use crate::rules::{self};
 use crate::status::{self, FileStatus, QuestionStatus};
 use crate::terms::TermsFile;
+use crate::view::named;
 use std::collections::HashMap;
 
 // --- the file form -------------------------------------------------------------
@@ -204,35 +205,6 @@ fn is_reference(line: &str) -> bool {
         .any(|p| line.starts_with(p))
 }
 
-/// A line the records hold with every identifier on it turned back into
-/// the heading or the name it stands for (per "What does a reference in a topic file carry?": show
-/// turns it back into the name). An identifier no question or term holds stays as it is.
-pub(super) fn named(line: &str, names: &HashMap<String, String>) -> String {
-    const LEN: usize = 36;
-    let mut out = String::with_capacity(line.len());
-    let mut i = 0;
-    while i < line.len() {
-        if let Some(cand) = line.get(i..i + LEN) {
-            let bounded = !line[..i].ends_with(|c: char| c.is_ascii_hexdigit())
-                && !line[i + LEN..].starts_with(|c: char| c.is_ascii_hexdigit());
-            if bounded && record::is_uuid(cand) {
-                if let Some(name) = names
-                    .get(cand)
-                    .or_else(|| names.get(&cand.to_ascii_lowercase()))
-                {
-                    out.push_str(name);
-                    i += LEN;
-                    continue;
-                }
-            }
-        }
-        let c = line[i..].chars().next().expect("i is on a char boundary");
-        out.push(c);
-        i += c.len_utf8();
-    }
-    out
-}
-
 /// The reference lines a question carries (`depends:`, `supersedes:`,
 /// `blame:`), and its body, each as the file holds it. An `unrelated:` line
 /// of an earlier record form (`tells::UNRELATED_PREFIX`) is neither and is
@@ -268,7 +240,7 @@ fn removed_topic_file(r: &Records, rel: &str, views: Views) -> Vec<Line> {
             });
             lines.extend(chosen_line(&r.led, sec, st, 1));
             lines.extend(reference_and_body_lines(
-                &approval::question_lines(&old, sec),
+                &record::question_lines(&old, sec),
                 st,
                 &r.names,
                 views.dependents || !is_answered(st),

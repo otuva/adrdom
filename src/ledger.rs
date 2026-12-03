@@ -2,7 +2,7 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 
-pub const EVENTS: [&str; 14] = [
+pub const EVENTS: [&str; 15] = [
     "asked",
     "answered",
     "refused",
@@ -17,6 +17,7 @@ pub const EVENTS: [&str; 14] = [
     "assumes",
     "blame",
     "dropped",
+    "depends",
 ];
 
 #[derive(Debug, Clone)]

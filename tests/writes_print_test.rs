@@ -121,13 +121,14 @@ fn every_writing_command_prints_one_line_per_row_it_writes() {
     let out = prints_one_line_per_row(&dir, || adr_owner(&dir, &["approve", &path], ""));
     assert_eq!(stdout(&out), "");
 
-    // answer B: the answered row and the dropped row of 1.2, whose set lacks B.
+    // answer B: the answered row, the depends row of its line, and the
+    // dropped row of 1.2, whose set lacks B.
     let ids = extract_ids(&std::fs::read_to_string(&record).unwrap());
     let q1 = ids[0].clone();
     let out = prints_one_line_per_row(&dir, || adr_answer(&dir, &q1, "B"));
     assert_eq!(
         stdout(&out),
-        "answered: \"1.1 What color is the widget?\" B: The widget is blue.\ndropped: \"1.2 Does the widget's paint match its color?\"\n"
+        "answered: \"1.1 What color is the widget?\" B: The widget is blue.\ndepends: \"1.1 What color is the widget?\" on widget\ndropped: \"1.2 Does the widget's paint match its color?\"\n"
     );
 
     // ban and unban: one row each.

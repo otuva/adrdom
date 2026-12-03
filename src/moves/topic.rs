@@ -230,8 +230,8 @@ pub fn of_topic_file_with(
 
 /// `of_topic_file_with` and the file's own judgement
 /// (`rules::judge_topic_file_in`) that the report's findings start from,
-/// before the findings on the records as a whole, the terms gate and the
-/// struck questions join them: what `check` files by rule for the file.
+/// before the findings on the records as a whole, the terms gate, the
+/// struck questions and the changed depends lines join them: what `check` files by rule for the file.
 /// `builds`: whether a decision with no test has a build move
 /// (`satellite::builds`).
 #[allow(clippy::too_many_arguments)]
@@ -287,6 +287,10 @@ pub fn of_topic_file_judged(
     let sole = index.stale().len() == 1;
     let stale = index.stale().contains(&rf.rel);
     findings.extend(crate::rules::struck_asked(&rf.rel, stale, sole, all, led));
+    // A closed question whose depends line alone changed is cleared by the
+    // same approve (per "What does change the depends line of an answered
+    // question?"), so it joins the findings after the moves too.
+    findings.extend(crate::rules::depends_line_changes(root, &rf.rel, rf, led));
     (
         Report {
             stops,

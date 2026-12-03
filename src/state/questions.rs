@@ -2,6 +2,7 @@
 //! holds an answer back.
 use crate::ledger::{Ledger, Row};
 use crate::record::{self, RecordFile, Section};
+use std::path::Path;
 
 /// True when `id`'s latest state row in the ledger is `answered`
 /// (current). `superseded`/`withdrawn`/`asked`/never-asked are all false.
@@ -13,7 +14,9 @@ pub fn is_current(led: &Ledger, id: &str) -> bool {
 /// `superseded`: its decision is closed, one way or another, so its text --
 /// heading included -- is never edited again (per "Does a decision change
 /// after it is answered?" and "Does the tool stop loaded phrases in a
-/// question?"). A
+/// question?"), but for the depends line of an answered or refused one,
+/// which an approval changes (per "What does an answer leave free to change
+/// in a question?", `depends_line_changed`). A
 /// section with no id yet, or none of those three states, is unfrozen.
 /// The one shared "is this section frozen" test `approve` and `check` both
 /// use.
@@ -82,9 +85,8 @@ pub fn is_open_again(led: &Ledger, id: &str) -> bool {
 /// answered?"); one that holds an open question is, and the refusal names
 /// that group's parent heading (`None` for terms alone), the headings of the
 /// open members in file order, and the count of the answered ones. Answered
-/// members hold their place but their depends line is never edited again
-/// (`is_frozen`), so the refusal (per "Does a refusal name the command that
-/// clears it?") names only the ones the agent can still move. Read by
+/// members hold their place, and the refusal (per "Does a refusal name the
+/// command that clears it?") names the open ones by heading. Read by
 /// `approve` and `check` through `record_refusals`.
 pub fn over_cap_headings(
     led: &Ledger,
@@ -219,85 +221,156 @@ pub fn answer_waits(rf: &RecordFile, i: usize) -> AnswerWaits {
     w
 }
 
+/// The events whose rows hold the text of a closed question: its answer or
+/// refusal, and each depends line it had since (per "What does the ledger
+/// hold of the depends lines of an answered question?").
+const CLOSED_TEXT_EVENTS: [&str; 3] = ["answered", "refused", "depends"];
+
+/// The in-force hash of the closed question `id` (per "What does an answer
+/// leave free to change in a question?" and "What does change the depends
+/// line of an answered question?"): the hash of its latest `answered`,
+/// `refused` or `depends` row. The rows are in time order, so a question
+/// asked again and answered since is held to its new answer.
+pub fn in_force_hash<'a>(led: &'a Ledger, id: &str) -> Option<&'a str> {
+    led.rows
+        .iter()
+        .rfind(|r| r.id == id && CLOSED_TEXT_EVENTS.contains(&r.event.as_str()))
+        .map(|r| r.hash.as_str())
+}
+
+/// True when the closed section `sec` of `rf` differs from HEAD's copy of
+/// it in its depends line alone, and HEAD's copy is a text the ledger holds
+/// for it (the hash of an `answered`, `refused` or `depends` row of its
+/// id): the change an approval of its topic file takes (per "What does an
+/// answer leave free to change in a question?" and "What does change the
+/// depends line of an answered question?"). Any text the ledger held, not
+/// only the latest, so two approvals with no commit between them both
+/// take their change. `false` when HEAD holds no copy of the file or of
+/// the section.
+pub fn only_depends_line_changed(
+    root: &Path,
+    led: &Ledger,
+    rf: &RecordFile,
+    sec: &Section,
+) -> bool {
+    let Some(id) = sec.id.as_deref() else {
+        return false;
+    };
+    let Some(head) = crate::approval::head_topic(root, &rf.rel) else {
+        return false;
+    };
+    let Some(old) = head.sections.iter().find(|s| s.id.as_deref() == Some(id)) else {
+        return false;
+    };
+    let old_hash = record::section_hash(&head.lines, old);
+    let held = led.rows.iter().any(|r| {
+        r.id == id && CLOSED_TEXT_EVENTS.contains(&r.event.as_str()) && r.hash == old_hash
+    });
+    held && record::lines_but_depends(&head.lines, old) == record::lines_but_depends(&rf.lines, sec)
+}
+
 /// What comparing a closed (answered or refused) section's current text
 /// against the ledger rows that back it finds (per "Does check fail an
-/// answered question whose text changed?" and "Does the owner answer a
-/// question with a refusal?"). `check`'s per-section answered/refused
-/// comparison and `approve`'s "edited after it closed" gate share this instead
-/// of each keeping its own copy, so a genuine re-answer -- a harmless edit
-/// followed by a real re-answer at the same letter, which adds a second
-/// `answered` row rather than rewriting the first -- never desyncs the
-/// two: every row for the id at the relevant event (and, for "answered",
-/// at the letter the file currently names) is checked, not only the
-/// latest.
+/// answered question whose text changed?", "Does the owner answer a
+/// question with a refusal?" and "What does change the depends line of an
+/// answered question?"). `check`'s per-section answered/refused comparison
+/// and `approve`'s "edited after it closed" gate share this instead of each
+/// keeping its own copy.
+#[derive(Debug, PartialEq, Eq)]
 pub enum ClosedMatch {
     /// No `**Answer:**` line at all, or one with nothing behind it in the
     /// ledger, ever, at this event.
     NotClosed,
-    /// A genuine row backs the current text exactly.
+    /// The text is the in-force text (`in_force_hash`).
     Current,
+    /// The question is answered or refused, and its depends line alone
+    /// changed since a text the ledger holds (`only_depends_line_changed`):
+    /// the change waits for an approval of its topic file.
+    DependsLineChanged,
     /// The section was genuinely closed at some point (a real row for this
-    /// id at this event), but none of those rows' hash matches the current
-    /// text: it moved since.
+    /// id at this event), but its text is not the in-force text and moved
+    /// in more than its depends line, or its letter is none the ledger holds.
     Edited,
 }
 
 /// `sec`'s `ClosedMatch`, from `id`'s ledger rows and `cur_hash` (the
-/// caller's already-computed `record::section_hash(lines, sec)`, passed in
-/// rather than recomputed here since both callers already have it).
-pub fn closed_match(led: &Ledger, cur_hash: &str, sec: &Section, id: &str) -> ClosedMatch {
-    if sec.is_refused() {
-        let rows_for_id: Vec<&Row> = led
-            .rows
-            .iter()
-            .filter(|r| r.event == "refused" && r.id == id)
-            .collect();
-        if rows_for_id.iter().any(|r| r.hash == cur_hash) {
-            ClosedMatch::Current
-        } else if !rows_for_id.is_empty() {
-            ClosedMatch::Edited
-        } else {
-            ClosedMatch::NotClosed
-        }
+/// caller's already-computed `record::section_hash(&rf.lines, sec)`). The
+/// letter of an answered section is one an `answered` row of its id holds;
+/// its text is held to the in-force hash (`in_force_hash`). HEAD's copy of
+/// the file under `root` is read only when the text is not the in-force
+/// one.
+pub fn closed_match(
+    root: &Path,
+    led: &Ledger,
+    rf: &RecordFile,
+    cur_hash: &str,
+    sec: &Section,
+    id: &str,
+) -> ClosedMatch {
+    let event = if sec.is_refused() {
+        "refused"
     } else if sec.answer_line.is_some() {
-        let rows_for_id: Vec<&Row> = led
-            .rows
-            .iter()
-            .filter(|r| r.event == "answered" && r.id == id)
-            .collect();
-        let letter_matches = sec.answer_letter().is_some_and(|l| {
-            rows_for_id
-                .iter()
-                .any(|r| r.detail == l.to_string() && r.hash == cur_hash)
-        });
-        if letter_matches {
-            ClosedMatch::Current
-        } else if !rows_for_id.is_empty() {
-            ClosedMatch::Edited
-        } else {
-            ClosedMatch::NotClosed
-        }
+        "answered"
     } else {
-        ClosedMatch::NotClosed
+        return ClosedMatch::NotClosed;
+    };
+    let rows_for_id: Vec<&Row> = led
+        .rows
+        .iter()
+        .filter(|r| r.event == event && r.id == id)
+        .collect();
+    if rows_for_id.is_empty() {
+        return ClosedMatch::NotClosed;
+    }
+    let ruled = sec.is_refused()
+        || sec
+            .answer_letter()
+            .is_some_and(|l| rows_for_id.iter().any(|r| r.detail == l.to_string()));
+    if !ruled {
+        return ClosedMatch::Edited;
+    }
+    if in_force_hash(led, id) == Some(cur_hash) {
+        return ClosedMatch::Current;
+    }
+    let closed = matches!(
+        crate::status::question_status(led, sec),
+        crate::status::QuestionStatus::Answered | crate::status::QuestionStatus::Refused
+    );
+    if closed && only_depends_line_changed(root, led, rf, sec) {
+        ClosedMatch::DependsLineChanged
+    } else {
+        ClosedMatch::Edited
     }
 }
 
-/// True when `sec` is frozen (`is_frozen`) and its text as it stands in
-/// `lines` is not the text the ledger holds for it: the same judgment
-/// `check` passes in `check_answers` (`closed_match` for a section with an
-/// answer or refusal line, else the latest `asked` row's hash), shared so
-/// `approve` refuses before writing what `check` would fail right after.
-pub fn frozen_text_edited(led: &Ledger, lines: &[String], sec: &Section) -> bool {
-    let Some(id) = &sec.id else { return false };
-    if !is_frozen(led, sec) {
+/// True when `sec`'s depends line is judged as a line that can still change
+/// is: the question is open to ask (`status::open_to_ask_text`), or it is
+/// answered or refused and its depends line alone changed
+/// (`depends_line_changed`, per "What does change the depends line of an
+/// answered question?"). The one test every rule on a depends line reads.
+pub fn depends_line_judged(root: &Path, led: &Ledger, rf: &RecordFile, sec: &Section) -> bool {
+    crate::status::open_to_ask_text(led, rf, sec) || depends_line_changed(root, led, rf, sec)
+}
+
+/// True when `sec` of `rf` is answered or refused and its depends line
+/// alone changed since a text the ledger holds (`ClosedMatch::DependsLineChanged`):
+/// its line is judged as an open question's line is, and the change waits
+/// for an approval of its topic file (per "What does change the depends
+/// line of an answered question?").
+pub fn depends_line_changed(root: &Path, led: &Ledger, rf: &RecordFile, sec: &Section) -> bool {
+    let Some(id) = sec.id.as_deref() else {
         return false;
-    }
-    let cur = crate::record::section_hash(lines, sec);
-    if sec.answer_line.is_some() || sec.is_refused() {
-        matches!(closed_match(led, &cur, sec, id), ClosedMatch::Edited)
-    } else {
-        led.latest_asked(id).is_some_and(|r| r.hash != cur)
-    }
+    };
+    sec.answer_line.is_some()
+        && !is_open_again(led, id)
+        && closed_match(
+            root,
+            led,
+            rf,
+            &record::section_hash(&rf.lines, sec),
+            sec,
+            id,
+        ) == ClosedMatch::DependsLineChanged
 }
 
 /// The text a section's `terms:` line is (re)computed from, and what the

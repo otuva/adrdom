@@ -7,7 +7,7 @@
 //! the one the ledger approved (`approved_text`). Each part is named by a
 //! status of `status::FileStatus`, never by words of its own.
 use crate::ledger::Ledger;
-use crate::record::{self, RecordFile, Section};
+use crate::record::{self, RecordFile};
 use crate::repo;
 use crate::state;
 use crate::status::FileStatus;
@@ -204,10 +204,7 @@ fn history() -> std::sync::MutexGuard<'static, History> {
 /// The commits that touched `rel`, newest first. Reads `HEAD` first and
 /// drops what was kept of another repository or another `HEAD`.
 fn commits_of(root: &Path, rel: &str) -> Arc<Vec<String>> {
-    let head = repo::git(root, &["rev-parse", "HEAD"])
-        .unwrap_or_default()
-        .trim()
-        .to_string();
+    let head = head_of(root);
     let key = (root.to_path_buf(), head.clone(), rel.to_string());
     let at = Some((root.to_path_buf(), head));
     {
@@ -304,6 +301,24 @@ pub fn committed_texts(root: &Path, rel: &str) -> impl Iterator<Item = Arc<Strin
     (0..commits.len()).filter_map(move |i| text_at(&root, &commits[i], &rel))
 }
 
+/// The commit `HEAD` names, empty when it names none.
+fn head_of(root: &Path) -> String {
+    repo::git(root, &["rev-parse", "HEAD"])
+        .unwrap_or_default()
+        .trim()
+        .to_string()
+}
+
+/// The topic file `rel` as HEAD holds it, read at the commit HEAD names;
+/// `None` when HEAD holds no such file or names no commit.
+pub fn head_topic(root: &Path, rel: &str) -> Option<Arc<RecordFile>> {
+    let head = head_of(root);
+    if head.is_empty() {
+        return None;
+    }
+    topic_at(root, &head, rel)
+}
+
 /// `committed_texts` of a topic file, each parsed.
 pub fn committed_topics(root: &Path, rel: &str) -> impl Iterator<Item = Arc<RecordFile>> {
     let (root, rel) = (root.to_path_buf(), rel.to_string());
@@ -328,20 +343,6 @@ fn approved_topic(
     matches: &dyn Fn(&RecordFile) -> bool,
 ) -> Option<Arc<RecordFile>> {
     committed_topics(root, rel).find(|rf| matches(rf))
-}
-
-/// A question's lines as approve hashes them (`record::question_hash`): the
-/// heading, the reference lines, the `id:` line and the body, so what show
-/// prints of a change is what approve signs.
-pub fn question_lines(rf: &RecordFile, sec: &Section) -> Vec<String> {
-    let (s, e) = record::hash_range(&rf.lines, sec);
-    rf.lines[s..e]
-        .iter()
-        .map(|l| l.trim_end().to_string())
-        .filter(|l| {
-            !l.trim().is_empty() && !l.starts_with("terms: ") && !l.starts_with("**Answer:**")
-        })
-        .collect()
 }
 
 /// The prose above the first question as `record::context_hash` signs it:
@@ -413,7 +414,7 @@ fn approved_question(
         rf.sections
             .iter()
             .find(|s| s.id.as_deref() == Some(id) && record::question_hash(rf, s) == hash)
-            .map(|s| question_lines(rf, s))
+            .map(|s| record::question_lines(rf, s))
     };
     if let Some(found) = plan.and_then(lines_in) {
         return Some(found);
@@ -478,7 +479,7 @@ pub fn topic_file(root: &Path, rf: &RecordFile, led: &Ledger) -> TopicChanges {
         .sections
         .iter()
         .map(|sec| {
-            let new = question_lines(rf, sec);
+            let new = record::question_lines(rf, sec);
             let hash = record::question_hash(rf, sec);
             // A question the latest approved plan does not hold is new
             // beyond it, whatever an earlier approval said of its text (one
@@ -521,7 +522,10 @@ pub fn topic_file(root: &Path, rf: &RecordFile, led: &Ledger) -> TopicChanges {
                 .map(|s| {
                     (
                         s.heading_text.clone(),
-                        Change::new(FileStatus::Removed, removed(&question_lines(old, s))),
+                        Change::new(
+                            FileStatus::Removed,
+                            removed(&record::question_lines(old, s)),
+                        ),
                     )
                 })
                 .collect(),

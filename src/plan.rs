@@ -174,8 +174,11 @@ fn line_targets(
 ) -> HashMap<Target, LineKind> {
     let sec = &rf.sections[idx];
     let mut out = HashMap::new();
+    let judged = crate::status::open_to_ask_text(led, rf, sec);
     for d in &sec.depends {
-        if let Ok(Some(t)) = depends::resolve_dep(d, sec, rf, terms_list, phrase_lookup, led) {
+        if let Ok(Some(t)) =
+            depends::resolve_dep(d, sec, rf, terms_list, phrase_lookup, led, judged)
+        {
             out.entry(match t {
                 DepTarget::Heading(i) => question_target(rf, i, led),
                 DepTarget::Term(id) => Target::Term(id),

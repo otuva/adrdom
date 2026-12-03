@@ -10,7 +10,6 @@ use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::{Dep, RecordFile, Section};
 use crate::state;
-use crate::status;
 use crate::terms::Term;
 use std::collections::HashMap;
 
@@ -58,18 +57,23 @@ pub enum DepError {
 /// rebuilding it per entry was the expensive path) and `led` (per "What does
 /// a depends entry name?": a term, or a question of the same topic file).
 ///
+/// `judged`: whether `sec`'s line is judged as a line that can still change
+/// is (`status::open_to_ask_text`, or an answered or refused question whose
+/// depends line alone changed, `state::depends_line_changed`, per "What does
+/// change the depends line of an answered question?").
+///
 /// `Id` entries: a heading id in `rf` first, else a non-retired term id in
 /// `terms_list`, else a current decision by the ledger; anything else
 /// refuses as `NotCurrentDecision`. A current decision found only in another
-/// topic file is `OtherFile` on a question being judged
-/// (`status::open_to_ask_text`, the moment the blame line is judged too), and
-/// `Decision` on any other: an answered, asked-and-unchanged, refused,
-/// superseded or withdrawn question keeps the record of what it stood on. An
+/// topic file is `OtherFile` on a line being judged, and `Decision` on any
+/// other: an answered, asked-and-unchanged, refused, superseded or withdrawn
+/// question whose line stands keeps the record of what it stood on. An
 /// `Id` that names a *retired* term is allowed instead of refused when `sec`
 /// itself is no longer open (`state::is_dead`: refused, superseded, or
-/// withdrawn) -- that question is closed one way or another, so a depends
-/// line frozen back when the term was still current is a record of what it
-/// stood on then, not a dangling reference to re-plan. An open (unasked or
+/// withdrawn) and its line is not judged -- that question is closed one way
+/// or another, so a depends line frozen back when the term was still current
+/// is a record of what it stood on then, not a dangling reference to
+/// re-plan. An open (unasked or
 /// asked-unanswered) or answered-current `sec` still refuses on it: an open
 /// question must be re-planned onto a live term, and an answered-current one
 /// naming a retired term should never happen at all (retiring a term a
@@ -93,6 +97,7 @@ pub fn resolve_dep(
     terms_list: &[Term],
     phrase_lookup: &HashMap<String, String>,
     led: &Ledger,
+    judged: bool,
 ) -> Result<Option<DepTarget>, DepError> {
     match d {
         Dep::Id { id, .. } => {
@@ -107,7 +112,7 @@ pub fn resolve_dep(
                 .iter()
                 .find(|t| t.id.as_deref() == Some(id.as_str()))
             {
-                if !term.retired || state::is_dead(led, sec) {
+                if !term.retired || (!judged && state::is_dead(led, sec)) {
                     return Ok(Some(DepTarget::Term(id.clone())));
                 }
                 return Err(DepError::RetiredTermId(id.clone()));
@@ -116,7 +121,7 @@ pub fn resolve_dep(
                 return Ok(Some(DepTarget::Struck(id.clone())));
             }
             if state::is_current(led, id) {
-                if status::open_to_ask_text(led, rf, sec) {
+                if judged {
                     return Err(DepError::OtherFile(id.clone()));
                 }
                 return Ok(Some(DepTarget::Decision(id.clone())));

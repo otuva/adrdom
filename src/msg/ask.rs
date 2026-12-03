@@ -15,6 +15,21 @@ pub fn missing_answer_set(rel: &str, dependent: &str, target: &str) -> Said {
     )
 }
 
+/// An answered or refused question whose changed depends line names a
+/// question of its file with no decision: open, asked or refused (per "What
+/// does change the depends line of an answered question?" and "Does answer
+/// take a question standing on a question that has no decision?").
+pub fn closed_on_undecided_question(rel: &str, dependent: &str, target: &str) -> Said {
+    said(
+        &rule::CLOSED_STANDS_ON_DECISIONS,
+        format!(
+            "{}: \"{}\" is closed and depends on \"{}\", which has no decision",
+            rel, dependent, target
+        ),
+        Next::agent(Act::Removes(Part::Entry)).and_owner_runs(command(&["approve", rel])),
+    )
+}
+
 /// A `depends:` entry that names what an earlier entry of the same line
 /// already names, written another way.
 pub fn depends_names_twice(rel: &str, dependent: &str, entry: &str) -> Said {

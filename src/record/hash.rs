@@ -5,28 +5,37 @@ use super::*;
 
 // --- hashes ---
 
-/// sha256 of one question's own text (per "Does approve hash each question
-/// on its own?"): its heading line, its `depends:` line with the answer sets
-/// as written, its `supersedes:` line, a `blame:` line, an `unrelated:` line
-/// of an earlier form (`tells::UNRELATED_PREFIX`) where one stands, and its
-/// body (Problem, Standard, options, Why, Costs), each line trimmed
-/// at its end, joined with `\n`. The `id:` line is part of it (swapping ids
-/// would re-point every depends entry naming them); the lines the tool writes
-/// after that (`terms:`, the `**Answer:**` line) and blank lines are left
-/// out, so asking or answering a question never moves its hash (approve has
-/// already written the id). Read on the text as it stands, so call it on the
-/// file after approve turned names into ids.
-pub fn question_hash(rf: &RecordFile, sec: &Section) -> String {
+/// One question's own lines (per "Does approve hash each question on its
+/// own?"): its heading line, its `depends:` line with the answer sets as
+/// written, its `supersedes:` line, a `blame:` line, an `unrelated:` line of
+/// an earlier form (`tells::UNRELATED_PREFIX`) where one stands, and its body
+/// (Problem, Standard, options, Why, Costs), each line trimmed at its end.
+/// The `id:` line is part of it (swapping ids would re-point every depends
+/// entry naming them); the lines the tool writes after that (`terms:`, the
+/// `**Answer:**` line) and blank lines are left out, so asking or answering a
+/// question never moves them (approve has already written the id). What
+/// `question_hash` signs, and what show prints of a change, so the two never
+/// differ.
+pub fn question_lines(rf: &RecordFile, sec: &Section) -> Vec<String> {
     let (s, e) = hash_range(&rf.lines, sec);
-    let text = rf.lines[s..e]
+    rf.lines[s..e]
         .iter()
         .map(|l| l.trim_end())
         .filter(|l| {
             !l.trim().is_empty() && !l.starts_with("terms: ") && !l.starts_with("**Answer:**")
         })
-        .collect::<Vec<_>>()
-        .join("\n");
-    sha256_hex(&text)
+        .map(str::to_string)
+        .collect()
+}
+
+/// sha256 of one question's own text, `question_lines` joined with `\n`.
+/// The depends line is part of it: a closed question whose depends line
+/// changed is a change of its file's plan, which an approval takes (per
+/// "What does change the depends line of an answered question?"). Read on
+/// the text as it stands, so call it on the file after approve turned names
+/// into ids.
+pub fn question_hash(rf: &RecordFile, sec: &Section) -> String {
+    sha256_hex(&question_lines(rf, sec).join("\n"))
 }
 
 /// Every question's `question_hash`, in file order.
@@ -172,6 +181,12 @@ pub fn assumes_hash(dependent_key: &str, set: &AnswerSet) -> String {
     sha256_hex(&format!("{}={}", dependent_key, canonical_set(set)))
 }
 
+/// sha256 of a section's hashed range (`hash_range`), each line trimmed at
+/// its end, blank and tool-written lines included: what the `asked`,
+/// `answered`, `refused` and `depends` rows hold. A closed question is held
+/// to the hash of its latest such row, its in-force text
+/// (`state::in_force_hash`, per "What does an answer leave free to change in
+/// a question?").
 pub fn section_hash(lines: &[String], sec: &Section) -> String {
     let (s, e) = hash_range(lines, sec);
     let text = lines[s..e]
@@ -180,6 +195,19 @@ pub fn section_hash(lines: &[String], sec: &Section) -> String {
         .collect::<Vec<_>>()
         .join("\n");
     sha256_hex(&text)
+}
+
+/// A section's hashed range (`hash_range`), each line trimmed at its end,
+/// less its `depends:` line: what stays fixed of a question once it is
+/// answered (per "What does an answer leave free to change in a
+/// question?").
+pub fn lines_but_depends<'a>(lines: &'a [String], sec: &Section) -> Vec<&'a str> {
+    let (s, e) = hash_range(lines, sec);
+    lines[s..e]
+        .iter()
+        .map(|l| l.trim_end())
+        .filter(|l| !l.starts_with(crate::tells::DEPENDS_PREFIX))
+        .collect()
 }
 
 /// How many hex characters of `section_hash` the tool prints and checks as

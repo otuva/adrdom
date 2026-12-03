@@ -1040,14 +1040,11 @@ fn approve_refuses_a_depends_set_on_an_answered_question_of_the_file() {
 
 // adr: dad5273c-afe2-4ab1-a451-e2a5d4d9a26d
 //
-// A frozen (answered) section's `depends:` line, hand-edited to a
-// heading text that resolves to exactly one current decision in another
-// topic file: the frozen check must still catch it. Before this fix,
-// `normalize_cross_file_deps` ran its substitution pass before
-// `record_refusals`'s frozen check ever saw the entry, rewriting the
-// `Text` entry to an `Id` one first -- the frozen check only recognizes a
-// `Text` entry as an edit to refuse, so the rewritten `Id` slipped past it
-// and `approve` wrote the file.
+// An answered section's `depends:` line, hand-edited to a heading text
+// that resolves to exactly one current decision in another topic file:
+// approve refuses it and writes nothing. No commit holds the text it was
+// answered at, so the edit is a changed text, never a depends line alone
+// that an approval takes; and the entry names no heading of its file.
 #[test]
 fn approve_refuses_a_frozen_sections_depends_line_hand_edited_to_a_cross_file_heading() {
     let dir = init_repo();
@@ -1096,8 +1093,12 @@ fn approve_refuses_a_frozen_sections_depends_line_hand_edited_to_a_cross_file_he
         "approve should have refused: {}",
         stdout(&out)
     );
+    // No commit holds the text it was answered at, so the change is no
+    // depends line alone an approval takes: the text changed.
     assert!(
-        stderr(&out).contains("\"1.1 Does X stand on something?\" is [answered] and its depends line names \"1.1 Does Y do a thing?\" by text; agent restores the line"),
+        stderr(&out).contains(
+            "1.1 Does X stand on something?: text changed since being answered; agent restores"
+        ),
         "{}",
         stderr(&out)
     );
@@ -1111,8 +1112,10 @@ fn approve_refuses_a_frozen_sections_depends_line_hand_edited_to_a_cross_file_he
 
     let check = adr(&dir, &["check"], &[], "");
     assert!(
-        stdout(&check).contains("\"1.1 Does X stand on something?\" is [answered] and its depends line names \"1.1 Does Y do a thing?\" by text; agent restores the line"),
-        "check must report the same frozen-edit refusal: {}",
+        stdout(&check).contains(
+            "1.1 Does X stand on something?: text changed since being answered; agent restores"
+        ),
+        "check must report the same changed text: {}",
         stdout(&check)
     );
 }
