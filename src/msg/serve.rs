@@ -17,7 +17,7 @@ pub fn missing_answer_selection(id: &str, version: &str) -> String {
         crate::moves::clause(MoveKind::Answer {
             id: id.to_string(),
             version: version.to_string(),
-            heading: String::new(),
+            entry: None,
         }),
     )
 }

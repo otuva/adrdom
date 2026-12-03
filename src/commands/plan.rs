@@ -36,8 +36,9 @@
 //! 21cdad59-4f0c-42a5-b4f3-6af946637df3; "Does planning stop when the
 //! reader is missing?", 623bb06f-1762-4a25-9f1b-90cb0923dbc8 A: yes);
 //! `adr read` loads them too.
+use crate::entry::{Book, Entry};
 use crate::index;
-use crate::ledger;
+use crate::ledger::{self, Ledger};
 use crate::msg;
 use crate::out::{self, Line};
 use crate::plan::{self, Planning, Step};
@@ -128,8 +129,8 @@ pub fn run(file: PathBuf) -> i32 {
 /// The `parse` findings of the file (`rules::parse_findings`, the list
 /// `show` and `check` print) and a heading used twice, filed under `plan`:
 /// the planning keys its rows by heading text.
-fn shape_refusals(rf: &RecordFile) -> Vec<crate::rules::Finding> {
-    let mut out = crate::rules::parse_findings(&rf.rel, rf);
+fn shape_refusals(rf: &RecordFile, led: &Ledger) -> Vec<crate::rules::Finding> {
+    let mut out = crate::rules::parse_findings(&rf.rel, rf, led);
     out.extend(crate::rules::duplicate_heading_refusals(
         &rf.rel,
         &rf.sections,
@@ -168,7 +169,7 @@ fn did(pl: &Planning, idxs: &[usize], step: Step, out: &mut Vec<Line>) {
         };
         out.push(Line::Record {
             depth: 0,
-            text: msg::plan_question_read(&q.heading, what),
+            text: msg::plan_question_read(&q.entry, what),
         });
         out.extend(
             plan::neighbour_lines_at(q, step)
@@ -184,13 +185,13 @@ fn did(pl: &Planning, idxs: &[usize], step: Step, out: &mut Vec<Line>) {
 /// `show` reads too (per "Does a command
 /// compute a move of its own?", aac5c313 A).
 fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
-    let shape = shape_refusals(rf);
+    let led = ledger::read(&root.join(repo::LEDGER_PATH));
+    let shape = shape_refusals(rf, &led);
     if !shape.is_empty() {
         return Err(shape.into_iter().map(Line::Finding).collect());
     }
     let mut read = Vec::new();
     let e = env(root);
-    let led = ledger::read(&root.join(repo::LEDGER_PATH));
     // Read once for the run: `adr plan` writes no topic file or terms file.
     let live = reader::Live::of(root);
 
@@ -298,8 +299,8 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
                 .map_err(stop)?;
             for f in got.failed {
                 let said = msg::reader_no_word(
-                    &format!("{}: \"{}\"", rf.rel, rf.sections[i].heading_text),
-                    &f.neighbour,
+                    &Entry::of_section(&led, rf, &rf.sections[i]),
+                    &neighbour_entry(&f.neighbour, rf, &e, &led),
                     &f.error,
                     crate::moves::clause(crate::moves::MoveKind::Plan {
                         rel: rf.rel.clone(),
@@ -335,7 +336,7 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
     let waiting: Vec<String> = no_word
         .iter()
         .flat_map(|f| f.sections.iter())
-        .map(|&i| msg::plan_rows_missing(&rf.rel, &rf.sections[i].heading_text).found)
+        .map(|&i| msg::plan_rows_missing(&Entry::of_section(&led, rf, &rf.sections[i])).found)
         .collect();
     report.findings.retain(|f| !waiting.contains(&f.found));
     report.findings.splice(0..0, no_word);
@@ -344,6 +345,23 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
     lines.extend(read);
     lines.extend(out::report(&report));
     Ok(lines)
+}
+
+/// The neighbour a reader row names by `key`: a question of the file by the
+/// key of its body, a decision or a term of the pool by its identifier (a
+/// term with no identifier by its name).
+fn neighbour_entry(key: &str, rf: &RecordFile, e: &Env, led: &ledger::Ledger) -> Entry {
+    if key.starts_with("text:") {
+        if let Some(sec) = rf.sections.iter().find(|s| {
+            !s.is_skeleton && reader::neighbour_key_of_text(&record::body_text(rf, s)) == key
+        }) {
+            return Entry::of_section(led, rf, sec);
+        }
+    }
+    Book::new(&e.all, &e.terms, led)
+        .of_id(key)
+        .or_else(|| e.terms.iter().find(|t| t.name == key).map(Entry::of_term))
+        .unwrap_or_else(|| Entry::bare(key, &rf.rel, crate::status::QuestionStatus::NotAsked))
 }
 
 /// A stop of the model or the reader: the error, which names its move.

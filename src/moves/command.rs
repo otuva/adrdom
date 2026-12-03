@@ -129,6 +129,7 @@ pub fn removal_next(rel: &str, holds: &[RemovalHold]) -> Next {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::entry::Entry;
     use crate::moves::{Move, MoveKind};
 
     // adr: b0e865b4-9204-4c55-9f5b-dcb755b3a03b
@@ -153,7 +154,7 @@ mod tests {
         let m = Move::new(MoveKind::Answer {
             id: "x$(touch P)".into(),
             version: "abcd".into(),
-            heading: "H?".into(),
+            entry: None,
         });
         assert_eq!(
             m.clause_text(),
@@ -193,13 +194,11 @@ mod tests {
     fn a_hold_is_superseded_when_current_and_struck_otherwise() {
         let holds = vec![
             RemovalHold {
-                id: "id-1".into(),
-                heading: "A?".into(),
+                entry: Entry::bare("A?", "x.md", QuestionStatus::Answered),
                 status: QuestionStatus::Answered,
             },
             RemovalHold {
-                id: "id-2".into(),
-                heading: "B?".into(),
+                entry: Entry::bare("B?", "x.md", QuestionStatus::Asked),
                 status: QuestionStatus::Asked,
             },
         ];

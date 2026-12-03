@@ -34,6 +34,7 @@
 //! its body, no other question of the file is planned): its step needs no
 //! rows.
 use crate::depends::{self, DepTarget};
+use crate::entry::{Book, Entry};
 use crate::index;
 use crate::ledger::Ledger;
 use crate::msg;
@@ -91,8 +92,8 @@ impl LineKind {
 #[derive(Debug, Clone)]
 pub struct Neighbour {
     pub kind: NKind,
-    /// The decision's heading, the term's name, or the question's heading.
-    pub name: String,
+    /// The decision, the term, or the question of the file.
+    pub entry: Entry,
     /// The neighbour's key in the rows: the pool identifier, or `text:` and
     /// the body hash of a question of the file.
     pub key: String,
@@ -110,6 +111,8 @@ pub struct Neighbour {
 pub struct Question {
     pub idx: usize,
     pub heading: String,
+    /// The question in the one form.
+    pub entry: Entry,
     /// The question is asked and waits for its answer.
     pub asked: bool,
     pub heading_hash: String,
@@ -197,27 +200,22 @@ fn line_targets(
     out
 }
 
-/// The heading of every question, by id, of every topic file.
-fn decision_headings(all: &[RecordFile]) -> HashMap<String, String> {
-    crate::view::heading_texts(all)
-}
-
-/// What a neighbour key names now: its kind, its name, and the target a
-/// line would hold for it. `None` when it is no longer in the pool, so it
+/// What a neighbour key names now: its kind, the thing in the one form, and
+/// the target a line would hold for it. `None` when it is no longer in the pool, so it
 /// needs no line.
 fn describe(
     key: &str,
     rf: &RecordFile,
     by_body: &dyn Fn(&str) -> Option<usize>,
     terms_list: &[Term],
-    headings: &HashMap<String, String>,
+    book: &Book,
     led: &Ledger,
-) -> Option<(NKind, String, Target)> {
+) -> Option<(NKind, Entry, Target)> {
     if let Some(h) = key.strip_prefix("text:") {
         let i = by_body(h)?;
         return Some((
             NKind::Question,
-            rf.sections[i].heading_text.clone(),
+            Entry::of_section(led, rf, &rf.sections[i]),
             Target::Question(i),
         ));
     }
@@ -228,16 +226,20 @@ fn describe(
         if t.retired {
             return None;
         }
-        return Some((NKind::Term, t.name.clone(), Target::Term(key.to_string())));
+        return Some((
+            NKind::Term,
+            Entry::of_term(t),
+            Target::Term(key.to_string()),
+        ));
     }
     if !state::is_current(led, key) {
         return None;
     }
-    let name = headings
-        .get(key)
-        .cloned()
-        .unwrap_or_else(|| key.to_string());
-    Some((NKind::Decision, name, Target::Decision(key.to_string())))
+    Some((
+        NKind::Decision,
+        book.of_id(key)?,
+        Target::Decision(key.to_string()),
+    ))
 }
 
 /// Reads the planning state of the questions of `rf` that are not yet
@@ -284,14 +286,14 @@ fn is_waiting(led: &Ledger, sec: &Section) -> bool {
 }
 
 /// What the planning of every topic file of a run reads of the whole
-/// repository, read once: the term phrases, the decision headings of every
-/// topic file, the neighbours on record for each heading, the reader's rows
+/// repository, read once: the term phrases, every question and term in the
+/// one form, the neighbours on record for each heading, the reader's rows
 /// by the hash of the text they read, and
 /// whether the pool of neighbours is empty.
 pub struct Shared {
     pub(crate) phrase_lookup: HashMap<String, String>,
     pub(crate) cross: HashMap<String, Vec<(String, String)>>,
-    pub(crate) headings: HashMap<String, String>,
+    pub(crate) book: Book,
     rows: std::sync::Arc<Vec<reader::Row>>,
     /// The neighbour identifiers on record for each heading hash.
     heading_ids: HashMap<String, Vec<String>>,
@@ -348,7 +350,7 @@ impl Shared {
         Shared {
             phrase_lookup: terms::phrase_lookup(terms_list),
             cross: depends::cross_file_heading_index(all, led),
-            headings: decision_headings(all),
+            book: Book::new(all, terms_list, led),
             rows,
             heading_ids: crate::neighbours::read(root),
             by_hash,
@@ -434,13 +436,12 @@ impl Shared {
         let mut out = Vec::new();
         for key in order {
             let r = last[key];
-            let Some((_, name, target)) =
-                describe(key, rf, &lookup, terms_list, &self.headings, led)
+            let Some((_, entry, target)) = describe(key, rf, &lookup, terms_list, &self.book, led)
             else {
                 continue;
             };
             out.push(ReaderWord {
-                name,
+                name: entry.name,
                 word: r.word.clone(),
                 reason: r.reason.clone(),
                 on_supersedes: matches!(targets.get(&target), Some(LineKind::Supersedes)),
@@ -460,7 +461,7 @@ fn load_inner(
     let Shared {
         phrase_lookup,
         cross,
-        headings,
+        book,
         rows,
         heading_ids,
         by_hash,
@@ -505,19 +506,14 @@ fn load_inner(
                 let mut out = Vec::new();
                 for key in order {
                     let r = last[key];
-                    let Some((kind, name, target)) = describe(
-                        key,
-                        rf,
-                        &|h| by_body.get(h).copied(),
-                        terms_list,
-                        headings,
-                        led,
-                    ) else {
+                    let Some((kind, entry, target)) =
+                        describe(key, rf, &|h| by_body.get(h).copied(), terms_list, book, led)
+                    else {
                         continue;
                     };
                     out.push(Neighbour {
                         kind,
-                        name,
+                        entry,
                         key: key.to_string(),
                         word: Some(r.word.clone()),
                         reason: Some(r.reason.clone()),
@@ -532,19 +528,14 @@ fn load_inner(
                 let ids = heading_ids.get(hash)?;
                 let mut out = Vec::new();
                 for key in ids {
-                    let Some((kind, name, target)) = describe(
-                        key,
-                        rf,
-                        &|h| by_body.get(h).copied(),
-                        terms_list,
-                        headings,
-                        led,
-                    ) else {
+                    let Some((kind, entry, target)) =
+                        describe(key, rf, &|h| by_body.get(h).copied(), terms_list, book, led)
+                    else {
                         continue;
                     };
                     out.push(Neighbour {
                         kind,
-                        name,
+                        entry,
                         key: key.clone(),
                         word: None,
                         reason: None,
@@ -594,6 +585,7 @@ fn load_inner(
             questions.push(Question {
                 idx: i,
                 heading: sec.heading_text.clone(),
+                entry: Entry::of_section(led, rf, sec),
                 asked: !crate::status::question_status(led, sec).is_unasked(),
                 heading_hash,
                 has_body,
@@ -656,13 +648,13 @@ impl Planning {
                 .questions
                 .iter()
                 .filter(|q| !q.heading_done)
-                .map(|q| msg::plan_neighbours_missing(&self.rel, &q.heading))
+                .map(|q| msg::plan_neighbours_missing(&q.entry))
                 .collect();
         }
         self.questions
             .iter()
             .filter(|q| q.has_body && !q.body_done)
-            .map(|q| msg::plan_rows_missing(&self.rel, &q.heading))
+            .map(|q| msg::plan_rows_missing(&q.entry))
             .collect()
     }
 }
@@ -693,7 +685,7 @@ pub fn neighbour_lines_at(q: &Question, step: Step) -> Vec<String> {
         .map(|n| {
             msg::neighbour(
                 n.kind.label(),
-                &n.name,
+                &n.entry,
                 label,
                 n.word.as_deref(),
                 n.line.map(LineKind::label),

@@ -10,40 +10,43 @@ use crate::status::FileStatus;
 
 /// A `blame:` entry that names no row range (`entry` as the line writes it):
 /// a name alone.
-pub fn blame_entry_without_range(rel: &str, heading: &str, entry: &str) -> Said {
-    blame_entry_incomplete(rel, heading, entry, "row range")
+pub fn blame_entry_without_range(q: &Entry, entry: &str) -> Said {
+    blame_entry_incomplete(q, entry, "row range")
 }
 
-fn blame_entry_incomplete(rel: &str, heading: &str, entry: &str, lacks: &str) -> Said {
+fn blame_entry_incomplete(q: &Entry, entry: &str, lacks: &str) -> Said {
     said(
         &rule::BLAME_LINE_NAMES_ROW_RANGES,
         format!(
-            "{}: \"{}\": the blame entry \"{}\" names no {}",
-            rel, heading, entry, lacks
+            "{}: the blame entry \"{}\" names no {}",
+            q.inline(),
+            entry,
+            lacks
         ),
         Next::agent(Act::Writes(Part::LineOf(LineKind::Blame))),
     )
 }
 
 /// A question with a `supersedes:` line that holds a `blame:` line.
-pub fn blame_line_on_superseding_question(rel: &str, heading: &str) -> Said {
+pub fn blame_line_on_superseding_question(q: &Entry) -> Said {
     said(
         &rule::BLAME_LINE_NOT_ON_SUPERSEDING,
         format!(
-            "{}: \"{}\": the question supersedes a decision and holds a blame line",
-            rel, heading
+            "{}: the question supersedes a decision and holds a blame line",
+            q.inline()
         ),
         Next::agent(Act::Removes(Part::LineOf(LineKind::Blame))),
     )
 }
 
 /// A `blame:` entry whose name or identifier is no blame file.
-pub fn blame_names_no_file(rel: &str, heading: &str, name: &str) -> Said {
+pub fn blame_names_no_file(q: &Entry, name: &str) -> Said {
     said(
         &rule::BLAME_LINE_NAMES_APPROVED_FILE,
         format!(
-            "{}: \"{}\": the blame entry \"{}\" names no blame file",
-            rel, heading, name
+            "{}: the blame entry \"{}\" names no blame file",
+            q.inline(),
+            name
         ),
         Next::agent(Act::Writes(Part::LineOf(LineKind::Blame))),
     )
@@ -51,18 +54,12 @@ pub fn blame_names_no_file(rel: &str, heading: &str, name: &str) -> Said {
 
 /// A `blame:` entry names the blame file `blame_rel`, which awaits its
 /// approval (`status` is new or changed): the line waits for it.
-pub fn blame_file_awaits_approval(
-    rel: &str,
-    heading: &str,
-    blame_rel: &str,
-    status: FileStatus,
-) -> Said {
+pub fn blame_file_awaits_approval(q: &Entry, blame_rel: &str, status: FileStatus) -> Said {
     said(
         &rule::BLAME_LINE_NAMES_APPROVED_FILE,
         format!(
-            "{}: \"{}\": the blame line names {}, which is {}",
-            rel,
-            heading,
+            "{}: the blame line names {}, which is {}",
+            q.inline(),
             blame_rel,
             status.name()
         ),
@@ -72,65 +69,59 @@ pub fn blame_file_awaits_approval(
 
 /// A `blame:` entry names a range that is the range of no row of the blame
 /// file `blame_rel`.
-pub fn blame_range_of_no_row(
-    rel: &str,
-    heading: &str,
-    blame_rel: &str,
-    from: usize,
-    to: usize,
-) -> Said {
+pub fn blame_range_of_no_row(q: &Entry, blame_rel: &str, from: usize, to: usize) -> Said {
     said(
         &rule::BLAME_LINE_NAMES_ROW_RANGES,
         format!(
-            "{}: \"{}\": the blame line names {}-{}, the range of no row of {}",
-            rel, heading, from, to, blame_rel
+            "{}: the blame line names {}-{}, the range of no row of {}",
+            q.inline(),
+            from,
+            to,
+            blame_rel
         ),
         Next::agent(Act::Writes(Part::Row)),
     )
 }
 
 /// A question not yet asked has no neighbours on record for its heading.
-pub fn plan_neighbours_missing(rel: &str, heading: &str) -> Said {
+pub fn plan_neighbours_missing(q: &Entry) -> Said {
     said(
         &rule::PLAN_STEP_HAS_ITS_RECORD,
-        format!(
-            "{}: \"{}\" has no neighbours on record for its heading",
-            rel, heading
-        ),
+        format!("{} has no neighbours on record for its heading", q.inline()),
         crate::moves::clause(MoveKind::Plan {
-            rel: rel.to_string(),
+            rel: q.file.clone(),
         }),
     )
 }
 
 /// A question not yet asked has no rows of the reader at its body hash.
-pub fn plan_rows_missing(rel: &str, heading: &str) -> Said {
+pub fn plan_rows_missing(q: &Entry) -> Said {
     said(
         &rule::PLAN_STEP_HAS_ITS_RECORD,
         format!(
-            "{}: \"{}\" has no reader rows for its heading with its body",
-            rel, heading
+            "{} has no reader rows for its heading with its body",
+            q.inline()
         ),
         crate::moves::clause(MoveKind::Plan {
-            rel: rel.to_string(),
+            rel: q.file.clone(),
         }),
     )
 }
 
 /// One question `adr plan` read the neighbours of, and the step it read them
 /// at: its heading, or its heading with its body.
-pub fn plan_question_read(heading: &str, what: &str) -> String {
-    format!("\"{}\": {}", heading, what)
+pub fn plan_question_read(q: &Entry, what: &str) -> String {
+    format!("{}: {}", q.inline(), what)
 }
 
 /// One neighbour of a question as every command prints it (`adr plan` for
-/// what it read, `adr show --neighbours`): its kind and name, the step whose
+/// what it read, `adr show --neighbours`): its kind and the thing in the one form, the step whose
 /// text it was brought for and the reader's word (a neighbour of a heading
 /// has none), the line the agent put it on, and the reader's sentence of
 /// reason (the same).
 pub fn neighbour(
     kind: &str,
-    name: &str,
+    thing: &Entry,
     step: &str,
     word: Option<&str>,
     line: Option<&str>,
@@ -144,7 +135,7 @@ pub fn neighbour(
         Some(w) => format!("{} {}", step, w),
         None => step.to_string(),
     };
-    let text = format!("{} \"{}\": {}; {}", kind, name, at, on);
+    let text = format!("{} {}: {}; {}", kind, thing.inline(), at, on);
     if reason.is_empty() {
         text
     } else {
@@ -154,7 +145,7 @@ pub fn neighbour(
 
 /// One pair of current decisions the reader marked same or inconsistent,
 /// as `adr read` prints it; no other word marks a pair.
-pub fn read_pair(word: &str, first: &str, second: &str, reason: &str, next: Next) -> Said {
+pub fn read_pair(word: &str, first: &Entry, second: &Entry, reason: &str, next: Next) -> Said {
     debug_assert!(matches!(word, "same" | "inconsistent"), "{}", word);
     let rule = match word {
         "same" => &crate::rule::READ_PAIR_SAME,
@@ -162,22 +153,29 @@ pub fn read_pair(word: &str, first: &str, second: &str, reason: &str, next: Next
     };
     said(
         rule,
-        format!("{}: \"{}\" and \"{}\": {}", word, first, second, reason),
+        format!(
+            "{}: {} and {}: {}",
+            word,
+            first.inline(),
+            second.inline(),
+            reason
+        ),
         next,
     )
 }
 
-pub fn ask_supersedes_not_current(rel: &str, heading: &str, old: &str, name: Option<&str>) -> Said {
+pub fn ask_supersedes_not_current(q: &Entry, old: &str, named: Option<&Entry>) -> Said {
     let target = if crate::record::is_uuid(old) {
-        named(old, name)
+        entry_or_id(old, named)
     } else {
         format!("\"{}\"", old)
     };
     said(
         &rule::SUPERSEDES_TARGET_IS_CURRENT,
         format!(
-            "{}: \"{}\": supersedes {}, which is not a current decision",
-            rel, heading, target
+            "{}: supersedes {}, which is not a current decision",
+            q.inline(),
+            target
         ),
         Next::agent(Act::Rewrites(Part::Entry)),
     )
@@ -193,49 +191,40 @@ pub enum SupersedesMoment {
     Asked,
 }
 
-/// The supersedes line of `heading` leaves out current decisions standing
-/// on what it replaces. `missing` are `(file, heading, id)`; a heading of
-/// another file is printed with its file.
-pub fn supersedes_leaves_out(
-    rel: &str,
-    heading: &str,
-    missing: &[(String, String, String)],
-    moment: SupersedesMoment,
-) -> Said {
+/// The supersedes line of `q` leaves out the current decisions `missing`
+/// standing on what it replaces.
+pub fn supersedes_leaves_out(q: &Entry, missing: &[Entry], moment: SupersedesMoment) -> Said {
     let names = missing
         .iter()
-        .map(|(file, h, _)| {
-            if file == rel {
-                format!("\"{}\"", h)
-            } else {
-                format!("{}: \"{}\"", file, h)
-            }
-        })
+        .map(Entry::inline)
         .collect::<Vec<_>>()
         .join(", ");
-    let add = Act::Rewrites(Part::LineUnder(LineKind::Supersedes, heading.to_string()));
+    let add = Act::Rewrites(Part::LineUnder(LineKind::Supersedes, q.clone()));
     said(
         &rule::SUPERSEDES_NAMES_DEPENDENTS,
         format!(
-            "{}: \"{}\": supersedes a decision that current decisions stand on, and the line leaves out {}",
-            rel, heading, names
+            "{}: supersedes a decision that current decisions stand on, and the line leaves out {}",
+            q.inline(),
+            names
         ),
         match moment {
             SupersedesMoment::Approve => Next::agent(add),
-            SupersedesMoment::Asked => Next::agent(add)
-                .and_owner_runs(command(&["approve", rel])),
+            SupersedesMoment::Asked => {
+                Next::agent(add).and_owner_runs(command(&["approve", &q.file]))
+            }
         },
     )
 }
 
 /// A question whose depends line names a decision that its own supersedes
 /// line replaces.
-pub fn stands_on_what_it_supersedes(rel: &str, heading: &str, target: &str) -> Said {
+pub fn stands_on_what_it_supersedes(q: &Entry, target: &Entry) -> Said {
     said(
         &rule::QUESTION_NOT_ON_WHAT_IT_SUPERSEDES,
         format!(
-            "{}: \"{}\" stands on \"{}\", which it supersedes",
-            rel, heading, target
+            "{} stands on {}, which it supersedes",
+            q.inline(),
+            target.inline()
         ),
         Next::agent(Act::Removes(Part::Entry)),
     )
@@ -243,17 +232,14 @@ pub fn stands_on_what_it_supersedes(rel: &str, heading: &str, target: &str) -> S
 
 /// A question of the plan stands on a decision that another question of the
 /// same plan supersedes.
-pub fn stands_on_what_the_plan_supersedes(
-    rel: &str,
-    heading: &str,
-    target: &str,
-    replacer: &str,
-) -> Said {
+pub fn stands_on_what_the_plan_supersedes(q: &Entry, target: &Entry, replacer: &Entry) -> Said {
     said(
         &rule::NO_QUESTION_ON_WHAT_PLAN_SUPERSEDES,
         format!(
-            "{}: \"{}\" stands on \"{}\", which \"{}\" supersedes",
-            rel, heading, target, replacer
+            "{} stands on {}, which {} supersedes",
+            q.inline(),
+            target.inline(),
+            replacer.inline()
         ),
         Next::agent(Act::Rewrites(Part::Entry)),
     )
@@ -261,13 +247,12 @@ pub fn stands_on_what_the_plan_supersedes(
 
 /// A `supersedes:` entry written as a heading that more than one current
 /// decision carries.
-pub fn ask_supersedes_ambiguous(rel: &str, heading: &str, entry: &str, files: &[String]) -> Said {
+pub fn ask_supersedes_ambiguous(q: &Entry, entry: &str, files: &[String]) -> Said {
     said(
         &rule::SUPERSEDES_ENTRY_NAMES_ONE_DECISION,
         format!(
-            "{}: \"{}\": supersedes \"{}\", which is a current decision in more than one place: {}",
-            rel,
-            heading,
+            "{}: supersedes \"{}\", which is a current decision in more than one place: {}",
+            q.inline(),
             entry,
             files.join(", ")
         ),
@@ -275,24 +260,24 @@ pub fn ask_supersedes_ambiguous(rel: &str, heading: &str, entry: &str, files: &[
     )
 }
 
-pub fn banned_word_in_candidate(rel: &str, heading: &str, suffix: &str) -> Said {
+pub fn banned_word_in_candidate(q: &Entry, suffix: &str) -> Said {
     said(
         &rule::BANNED_WORD_ABSENT_FROM_RECORDS,
-        format!("{}: \"{}\": banned word{}", rel, heading, suffix),
+        format!("{}: banned word{}", q.inline(), suffix),
         Next::agent(Act::Rewrites(Part::Line)),
     )
 }
 
-pub fn pairs_no_term(rel: &str, heading: &str) -> Said {
+pub fn pairs_no_term(q: &Entry) -> Said {
     said(
         &rule::QUESTION_PAIRS_TO_TERM,
-        format!("{}: \"{}\" uses no term", rel, heading),
+        format!("{} uses no term", q.inline()),
         Next::agent(Act::Writes(Part::Term)),
     )
 }
 
-pub fn pairs_no_term_at_write(rel: &str, heading: &str) -> Said {
-    pairs_no_term(rel, heading)
+pub fn pairs_no_term_at_write(q: &Entry) -> Said {
+    pairs_no_term(q)
 }
 
 // --- adrdom/blame/*.md (blame files) --------------------------------------
@@ -510,28 +495,28 @@ mod tests {
     // the file by its name in status.rs and ends in the tail moves.rs holds.
     #[test]
     fn the_blame_line_findings_read_as_the_decision_words_them() {
-        let (r, h) = ("x.md", "Does X?");
+        let q = Entry::bare("Does X?", "x.md", crate::status::QuestionStatus::NotAsked);
         assert_eq!(
-            blame_entry_without_range(r, h, "notes").text(),
-            "x.md: \"Does X?\": the blame entry \"notes\" names no row range; agent writes the blame line"
+            blame_entry_without_range(&q, "notes").text(),
+            "\"Does X?\" x.md: [not asked]: the blame entry \"notes\" names no row range; agent writes the blame line"
         );
         assert_eq!(
-            blame_names_no_file(r, h, "notes").text(),
-            "x.md: \"Does X?\": the blame entry \"notes\" names no blame file; agent writes the blame line"
+            blame_names_no_file(&q, "notes").text(),
+            "\"Does X?\" x.md: [not asked]: the blame entry \"notes\" names no blame file; agent writes the blame line"
         );
         for status in [FileStatus::New, FileStatus::Changed] {
             assert_eq!(
-                blame_file_awaits_approval(r, h, "adrdom/blame/notes.md", status).text(),
+                blame_file_awaits_approval(&q, "adrdom/blame/notes.md", status).text(),
                 format!(
-                    "x.md: \"Does X?\": the blame line names adrdom/blame/notes.md, which is {}; {}",
+                    "\"Does X?\" x.md: [not asked]: the blame line names adrdom/blame/notes.md, which is {}; {}",
                     status.name(),
                     crate::moves::approval_wait().render()
                 )
             );
         }
         assert_eq!(
-            blame_range_of_no_row(r, h, "adrdom/blame/notes.md", 3, 3).text(),
-            "x.md: \"Does X?\": the blame line names 3-3, the range of no row of adrdom/blame/notes.md; agent writes the row"
+            blame_range_of_no_row(&q, "adrdom/blame/notes.md", 3, 3).text(),
+            "\"Does X?\" x.md: [not asked]: the blame line names 3-3, the range of no row of adrdom/blame/notes.md; agent writes the row"
         );
     }
 }

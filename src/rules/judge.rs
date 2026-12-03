@@ -2,6 +2,7 @@
 use super::topic::{in_sections, letter_found};
 use super::*;
 use crate::depends;
+use crate::entry::Entry;
 use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::RecordFile;
@@ -24,7 +25,6 @@ pub struct TopicFileJudge<'a> {
     pub terms_list: &'a [terms::Term],
     pub phrase_lookup: &'a HashMap<String, String>,
     pub cross_file_headings: &'a HashMap<String, Vec<(String, String)>>,
-    pub names: &'a HashMap<String, String>,
     pub replaced: &'a HashSet<String>,
     /// Every blame file the `blame:` lines are judged against, read through
     /// the same `repo::Source` as the topic files of the run.
@@ -71,7 +71,6 @@ pub fn judge_topic_file(j: &TopicFileJudge) -> Vec<Finding> {
             j.terms_list,
             j.phrase_lookup,
             j.cross_file_headings,
-            j.names,
             j.all,
             j.replaced,
             j.blame,
@@ -90,11 +89,11 @@ pub fn judge_topic_file(j: &TopicFileJudge) -> Vec<Finding> {
     // Per "Does a depends entry carry the answers it holds under?": a letter
     // the target has no option for is found before `approve`.
     out.extend(about_topic_file(
-        in_sections(Class::Plan, letter_found(j.root, rel, rf, led)),
+        in_sections(Class::Plan, letter_found(j.root, rf, led)),
         rel,
     ));
     out.extend(about_topic_file(
-        banned_in_questions(j.root, rel, rf, j.terms_list, led),
+        banned_in_questions(j.root, rf, j.terms_list, led),
         rel,
     ));
     if j.planning {
@@ -121,7 +120,6 @@ pub fn judge_topic_file(j: &TopicFileJudge) -> Vec<Finding> {
 /// its own scan of every tracked file and does not file these again.
 pub fn banned_in_questions(
     root: &Path,
-    rel: &str,
     rf: &RecordFile,
     terms_list: &[terms::Term],
     led: &Ledger,
@@ -141,8 +139,7 @@ pub fn banned_in_questions(
             let text = state::section_text_excluding_terms_line(&rf.lines, sec);
             let hit = crate::banned::first_hit(&text, &entries, terms_list)?;
             let said = msg::banned_word_in_candidate(
-                rel,
-                &sec.heading_text,
+                &Entry::of_section(led, rf, sec),
                 &msg::term_suffix(hit.term.as_deref()),
             );
             Some(Finding::said(Class::Banned, said).in_section(i))
@@ -170,12 +167,15 @@ pub fn struck_asked(
     if !stale {
         return Vec::new();
     }
+    // Every question these ids name has an `asked` row, so the book holds it.
+    let book = crate::entry::Book::new(all, &[], led);
     struck_asked_ids(rel, sole_stale, all, led)
         .into_iter()
-        .map(|(id, heading, event)| {
+        .map(|(id, _, _)| {
+            let question = book.of_id(&id).expect("the ledger asked the question");
             Finding::said(
                 Class::Ids,
-                msg::removed_from_plan(&id, &heading, event, rel),
+                msg::removed_from_plan(&question.in_file(rel), rel),
             )
             .about(Subject::TopicFile(rel.to_string()))
         })
@@ -269,7 +269,7 @@ fn planning_steps(
             Vec::new()
         }
         crate::plan::NextMove::Plan => planning.rows_missing_at_step(),
-        crate::plan::NextMove::WriteBodies(_) => no_body_refusals(rel, rf, led),
+        crate::plan::NextMove::WriteBodies(_) => no_body_refusals(rf, led),
         crate::plan::NextMove::Ready => Vec::new(),
     }
 }
@@ -372,7 +372,6 @@ pub fn judge_topic_file_in(
         terms_list,
         phrase_lookup: &shared.phrase_lookup,
         cross_file_headings: &shared.cross,
-        names: &shared.headings,
         replaced: &replaced,
         blame: &index.blame,
         led,
@@ -385,7 +384,7 @@ pub fn judge_topic_file_in(
 /// Per "Does the agent write the bodies before approve?": the plan is
 /// approved with its bodies, so a question never asked that has no body is
 /// a finding.
-pub fn no_body_refusals(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<msg::Said> {
+pub fn no_body_refusals(rf: &RecordFile, led: &Ledger) -> Vec<msg::Said> {
     rf.sections
         .iter()
         .filter(|sec| sec.is_skeleton)
@@ -394,7 +393,7 @@ pub fn no_body_refusals(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<msg::Sa
                 .as_ref()
                 .is_some_and(|id| led.latest_asked(id).is_some())
         })
-        .map(|sec| msg::question_without_body(rel, &sec.heading_text))
+        .map(|sec| msg::question_without_body(&Entry::of_section(led, rf, sec)))
         .collect()
 }
 
@@ -470,7 +469,7 @@ pub fn judge_records_except(
     skip: &HashSet<String>,
 ) -> Vec<Finding> {
     let mut out = Vec::new();
-    let mut seen: HashMap<&str, String> = HashMap::new();
+    let mut seen: HashMap<&str, crate::entry::Entry> = HashMap::new();
     for rf in records {
         for sec in rf.sections.iter().filter(|s| !s.is_skeleton) {
             let Some(id) = sec.id.as_deref() else {
@@ -480,12 +479,12 @@ pub fn judge_records_except(
                 Some(prev) => out.push(
                     Finding::said(
                         Class::Ids,
-                        msg::duplicate_id(id, prev, &rf.rel, &sec.heading_text),
+                        msg::duplicate_id(prev, &crate::entry::Entry::of_section(led, rf, sec)),
                     )
                     .about(Subject::TopicFile(rf.rel.clone())),
                 ),
                 None => {
-                    seen.insert(id, format!("{}:{}", rf.rel, sec.heading_text));
+                    seen.insert(id, crate::entry::Entry::of_section(led, rf, sec));
                 }
             }
         }
@@ -500,7 +499,7 @@ pub fn judge_records_except(
                 out.push(
                     Finding::said(
                         Class::Ids,
-                        msg::withdrawn_id_present(id, &sec.heading_text, &rf.rel),
+                        msg::withdrawn_id_present(&crate::entry::Entry::of_section(led, rf, sec)),
                     )
                     .about(Subject::TopicFile(rf.rel.clone())),
                 );

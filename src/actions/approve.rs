@@ -315,7 +315,14 @@ pub(super) fn insert_missing_ids(
             let depends_idx = (sec.start + 1..sec.end)
                 .find(|&j| work_lines[j].starts_with("depends: "))
                 .ok_or_else(|| {
-                    finding(Class::Plan, msg::no_depends_line_bare(&sec.heading_text))
+                    finding(
+                        Class::Plan,
+                        msg::no_depends_line(&crate::entry::Entry::bare(
+                            &sec.heading_text,
+                            &rf.rel,
+                            crate::status::QuestionStatus::NotAsked,
+                        )),
+                    )
                 })?;
             // The plan lines come first, then the id: after the
             // `supersedes:` and `blame:` lines when the heading has them

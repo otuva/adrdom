@@ -30,11 +30,11 @@ pub fn id_not_found_some_unread(id: &str, unread: &[String]) -> String {
 
 /// The question `answer` was given is closed: its latest ledger state is
 /// `st`, an answer, a refusal, a supersede, a withdrawal or a drop.
-pub fn already_closed(heading: &str, st: crate::status::QuestionStatus) -> String {
+pub fn already_closed(q: &Entry, st: crate::status::QuestionStatus) -> String {
     refuse(
         format!(
-            "\"{}\" is already {}; show prints every question that waits for an answer",
-            heading,
+            "{} is already {}; show prints every question that waits for an answer",
+            q.inline(),
             st.name()
         ),
         Next::owner_runs(Cmd::adr("show")),
@@ -45,7 +45,7 @@ pub fn already_closed(heading: &str, st: crate::status::QuestionStatus) -> Strin
 /// are the ones the owner gave, both good when this is printed.
 pub fn letter_not_an_option(
     letter: char,
-    heading: &str,
+    q: &Entry,
     letters: &[char],
     id: &str,
     version: &str,
@@ -53,25 +53,25 @@ pub fn letter_not_an_option(
     let has: Vec<String> = letters.iter().map(|c| c.to_string()).collect();
     refuse(
         format!(
-            "letter {} does not name an option in \"{}\"; its options are {}",
+            "letter {} does not name an option in {}; its options are {}",
             letter,
-            heading,
+            q.inline(),
             has.join(", ")
         ),
         crate::moves::clause(MoveKind::Answer {
             id: id.to_string(),
             version: version.to_string(),
-            heading: heading.to_string(),
+            entry: Some(q.clone()),
         }),
     )
 }
 
 /// `report`: what the rules find in the question's file and its moves
 /// (`moves::of_unasked_question_in`).
-pub fn not_in_asked_state(heading: &str, report: &crate::moves::Report) -> String {
+pub fn not_in_asked_state(q: &Entry, report: &crate::moves::Report) -> String {
     format!(
-        "\"{}\" is changed since it was asked; {}",
-        heading,
+        "{} is changed since it was asked; {}",
+        q.inline(),
         report
             .moves_tail(Next::agent(Act::Restores(Part::Question)))
             .render()
@@ -81,65 +81,58 @@ pub fn not_in_asked_state(heading: &str, report: &crate::moves::Report) -> Strin
 /// A question with a body that the approve of its file has not put to the owner.
 /// `report`: what the rules find in the question's file and its moves
 /// (`moves::of_unasked_question_in`).
-pub fn not_asked_yet(heading: &str, rel: &str, report: &crate::moves::Report) -> String {
+pub fn not_asked_yet(q: &Entry, report: &crate::moves::Report) -> String {
     format!(
-        "\"{}\" is {}; {}",
-        heading,
-        crate::status::QuestionStatus::NotAsked.name(),
+        "{}; {}",
+        q.inline(),
         report
-            .moves_tail(Next::owner_runs(command(&["approve", rel])))
+            .moves_tail(Next::owner_runs(command(&["approve", &q.file])))
             .render()
     )
 }
 
 /// An answer that would remove a question with no identifier.
-pub fn drop_without_id(heading: &str, rel: &str) -> Said {
+pub fn drop_without_id(q: &Entry) -> Said {
     said(
         &crate::rule::DROP_NAMES_AN_IDENTIFIER,
         format!(
-            "answering would remove \"{}\", which has no identifier",
-            heading
+            "answering would remove {}, which has no identifier",
+            q.inline()
         ),
-        Next::owner_runs(command(&["approve", rel])),
+        Next::owner_runs(command(&["approve", &q.file])),
     )
 }
 
 /// An answer that would remove a question that holds a decision or a
 /// refusal (per "Does a decision change after it is answered?").
-pub fn drop_of_closed(heading: &str, refused: bool, rel: &str) -> Said {
+pub fn drop_of_closed(q: &Entry) -> Said {
     said(
         &crate::rule::ANSWER_NEVER_REMOVES_CLOSED_QUESTION,
-        format!(
-            "answering would remove \"{}\", which is {}",
-            heading,
-            if refused { "refused" } else { "answered" }
-        ),
-        Next::agent(Act::Writes(Part::Question)).and_owner_runs(command(&["approve", rel])),
+        format!("answering would remove {}", q.inline()),
+        Next::agent(Act::Writes(Part::Question)).and_owner_runs(command(&["approve", &q.file])),
     )
 }
 
 /// An answer that would remove a question whose text matches no approval row.
-pub fn drop_not_approved(heading: &str, rel: &str) -> Said {
+pub fn drop_not_approved(q: &Entry) -> Said {
     said(
         &crate::rule::DROP_HAS_APPROVED_TEXT,
         format!(
-            "answering would remove \"{}\", whose text matches no approved row of {}",
-            heading, rel
+            "answering would remove {}, whose text matches no approved row of {}",
+            q.inline(),
+            q.file
         ),
-        Next::owner_runs(command(&["approve", rel])),
+        Next::owner_runs(command(&["approve", &q.file])),
     )
 }
 
 /// A question with no body yet: nothing to ask or answer.
-pub fn not_written(heading: &str, report: &crate::moves::Report) -> String {
+pub fn not_written(q: &Entry, report: &crate::moves::Report) -> String {
     format!(
-        "\"{}\" is [{}]; {}",
-        heading,
-        crate::status::QuestionStatus::NoBody.name(),
+        "{}; {}",
+        q.inline(),
         report
-            .moves_tail(Next::agent(Act::Writes(Part::Body(vec![
-                heading.to_string()
-            ]))))
+            .moves_tail(Next::agent(Act::Writes(Part::Body(vec![q.clone()]))))
             .render()
     )
 }
@@ -148,16 +141,16 @@ pub fn not_written(heading: &str, report: &crate::moves::Report) -> String {
 /// carry the version of the question the owner read?"): a bare id is
 /// refused before it is ever looked up, since there is nothing yet to
 /// check it against.
-/// `asked` is the heading and the version of the question `id` names, when
+/// `asked` is the question and the version of the question `id` names, when
 /// it names one that is asked: the command is then printed whole.
-pub fn answer_missing_version(id: &str, asked: Option<(&str, &str)>) -> String {
+pub fn answer_missing_version(id: &str, asked: Option<(&Entry, &str)>) -> String {
     match asked {
-        Some((heading, version)) => refuse(
-            format!("{}: no version given", named(id, Some(heading))),
+        Some((q, version)) => refuse(
+            format!("{}: no version given", q.inline()),
             crate::moves::clause(MoveKind::Answer {
                 id: id.to_string(),
                 version: version.to_string(),
-                heading: heading.to_string(),
+                entry: Some(q.clone()),
             }),
         ),
         None => refuse(
@@ -176,13 +169,13 @@ pub fn answer_missing_version(id: &str, asked: Option<(&str, &str)>) -> String {
 /// The refusal never prints the current version: the version on an answer
 /// is the owner's receipt of having read the text, so the owner is sent to
 /// read the file as it is now.
-pub fn stale_version(heading: &str, rel: &str) -> String {
+pub fn stale_version(q: &Entry) -> String {
     refuse(
         format!(
-            "\"{}\" has moved since that version was read; show prints it as it is now",
-            heading
+            "{} has moved since that version was read; show prints it as it is now",
+            q.inline()
         ),
-        Next::owner_runs(command(&["show", rel])),
+        Next::owner_runs(command(&["show", &q.file])),
     )
 }
 
@@ -207,59 +200,56 @@ pub(super) fn ask_again(rel: &str) -> Next {
     Next::owner_runs(command(&["approve", rel]))
 }
 
-pub fn no_terms_line(rel: &str, id: &str, heading: &str) -> Said {
+pub fn no_terms_line(q: &Entry) -> Said {
     said(
         &crate::rule::ASKED_QUESTION_HAS_TERMS_LINE,
-        format!("{}: no terms line", named(id, Some(heading))),
-        ask_again(rel),
+        format!("{}: no terms line", q.inline()),
+        ask_again(&q.file),
     )
 }
 
-pub fn malformed_terms_line(rel: &str, id: &str, heading: &str) -> Said {
+pub fn malformed_terms_line(q: &Entry) -> Said {
     said(
         &crate::rule::ASKED_TERMS_LINE_PARSES,
-        format!("{}: malformed terms line", named(id, Some(heading))),
-        ask_again(rel),
+        format!("{}: malformed terms line", q.inline()),
+        ask_again(&q.file),
     )
 }
 
-/// `word` is the word of the question the gone term was named by.
-pub fn terms_line_names_gone_term(
-    rel: &str,
-    id: &str,
-    heading: &str,
-    uuid: &str,
-    word: &str,
-) -> Said {
+/// `uuid` is the identifier the line names and `word` the word of the
+/// question it was named by: the records hold no term for it.
+pub fn terms_line_names_gone_term(q: &Entry, uuid: &str, word: &str) -> Said {
     said(
         &crate::rule::ANSWERED_TERMS_LINE_TERM_EXISTS,
         format!(
-            "{}: terms line names term {} that no longer exists",
-            named(id, Some(heading)),
-            named(uuid, Some(word))
+            "{}: terms line names term {} \"{}\" that no longer exists",
+            q.inline(),
+            uuid,
+            word
         ),
-        ask_again(rel),
+        ask_again(&q.file),
     )
 }
 
-pub fn terms_line_names_retired_term(rel: &str, id: &str, heading: &str, name: &str) -> Said {
+/// `term` is the retired term the line names.
+pub fn terms_line_names_retired_term(q: &Entry, term: &Entry) -> Said {
     said(
         &crate::rule::ANSWERED_TERMS_LINE_TERM_IS_LIVE,
         format!(
-            "{}: terms line names retired term \"{}\"",
-            named(id, Some(heading)),
-            name
+            "{}: terms line names retired term {}",
+            q.inline(),
+            term.inline()
         ),
-        ask_again(rel),
+        ask_again(&q.file),
     )
 }
 
-/// An identifier with the name the tool can put to it (a heading, a term)
-/// right beside it, `<id> ("<name>")`, or the identifier alone when the
-/// tool holds no name for it.
-pub fn named(id: &str, name: Option<&str>) -> String {
-    match name {
-        Some(n) => format!("{} (\"{}\")", id, n),
+/// A thing of the records in the one form when the records hold it, the
+/// identifier alone when nothing holds it: there is nothing else of it to
+/// print.
+pub fn entry_or_id(id: &str, entry: Option<&Entry>) -> String {
+    match entry {
+        Some(e) => e.inline(),
         None => id.to_string(),
     }
 }

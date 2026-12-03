@@ -118,6 +118,7 @@ pub fn removal_holds(
     held.retain(|(id, _)| !present_ids.contains(id));
 
     let mut holds = Vec::new();
+    let book = crate::entry::Book::new(&[], &[], led);
     for (id, heading) in &held {
         // The status the closed list names (`status::question_status_of_id`):
         // a question never asked, asked, or a current decision holds the
@@ -127,11 +128,13 @@ pub fn removal_holds(
             Some(st @ (status::QuestionStatus::Asked | status::QuestionStatus::Answered)) => st,
             Some(_) => continue,
         };
-        holds.push(moves::RemovalHold {
-            id: id.clone(),
-            heading: heading.clone(),
-            status,
+        // A question never asked has no ledger row to read: its heading is
+        // the one the approved plan holds.
+        let entry = book.of_id(id).unwrap_or_else(|| crate::entry::Entry {
+            id: Some(id.clone()),
+            ..crate::entry::Entry::bare(heading, rel, status)
         });
+        holds.push(moves::RemovalHold { entry, status });
     }
     RemovalHolds { held, holds }
 }
