@@ -301,6 +301,36 @@ pub fn of_topic_file_judged(
     )
 }
 
+/// The report of `rf` with the planner notes each move is for (per "What
+/// does show print of a planner note?", 123402f4 A): a build move with the
+/// handoffs that name its decision; the agent's planning step on a topic
+/// file (`msg::Next::is_planning_step`), whether a move of its own or the
+/// move of a finding about that file, with the planner notes of its topic.
+/// A move made is computed no more, so its planner notes leave with it.
+pub fn with_notes(report: &mut Report, rf: &RecordFile, notes: &crate::notes::Notes) {
+    let of_topic = |rel: &str| {
+        let topic = std::path::Path::new(rel)
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        notes.of_topic(&topic).to_vec()
+    };
+    for m in &mut report.moves {
+        if let MoveKind::Build { id, .. } = &m.kind {
+            m.notes = notes.of_decision(id).to_vec();
+        } else if m.next().is_some_and(|n| n.is_planning_step(&rf.rel)) {
+            m.notes = of_topic(&rf.rel);
+        }
+    }
+    for f in &mut report.findings {
+        if let crate::rules::Subject::TopicFile(rel) = &f.subject {
+            if f.next.is_planning_step(rel) {
+                f.notes = of_topic(rel);
+            }
+        }
+    }
+}
+
 /// The move of the answered decision `id`, section `i` of `rf`, that no
 /// test names yet: the agent builds it, or nobody yet while a question
 /// beside it waits for an answer or is refused (per "Does the agent build

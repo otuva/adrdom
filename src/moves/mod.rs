@@ -11,7 +11,7 @@ pub use command::{command, hold_words, removal_next, shell_word, Cmd};
 pub use topic::{
     of_blame_file, of_marked_pairs, of_planning, of_removed_topic_file, of_terms_file,
     of_topic_file, of_topic_file_in, of_topic_file_judged, of_topic_file_with, of_unasked_question,
-    of_unasked_question_in, of_untested, Judging,
+    of_unasked_question_in, of_untested, with_notes, Judging,
 };
 pub use waits::{answer_waits, Waits};
 
@@ -104,6 +104,10 @@ pub struct Move {
     /// The role of the session the move is computed in: a build move prints
     /// with builder in place of agent in a planner's session.
     pub session: crate::session::Role,
+    /// The path of each planner note for the move, as `show` prints it
+    /// ("What does show print of a planner note?", 123402f4 A): set by
+    /// `with_notes`, empty under every other command.
+    pub notes: Vec<String>,
 }
 
 /// The identifiers of the decisions a tie moves to.
@@ -116,6 +120,7 @@ impl Move {
         Move {
             kind,
             session: crate::session::Role::Plain,
+            notes: Vec::new(),
         }
     }
 
@@ -227,14 +232,17 @@ impl Move {
 
     /// The move as one line of its own: who does what, or `not yet: ...`.
     /// A command line is followed by a `#` comment naming the questions it
-    /// is about, so it is printed only where the move stands alone.
+    /// is about, so it is printed only where the move stands alone; so is
+    /// the path of each planner note for it, `, with <path>` ("What does
+    /// show print of a planner note?", 123402f4 A).
     pub fn text(&self) -> String {
-        match &self.kind {
+        let line = match &self.kind {
             MoveKind::Answer { heading, .. } => {
                 format!("{}  # \"{}\"", self.clause_text(), heading)
             }
             _ => self.clause_text(),
-        }
+        };
+        crate::msg::noted(line, &self.notes)
     }
 
     /// The move as one clause among others in a refusal's tail: no `#`

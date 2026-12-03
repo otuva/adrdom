@@ -167,7 +167,14 @@ fn topic_card(r: &Records, f: &File, token: &str, shown: &mut Vec<String>) -> St
         .cloned()
         .map(Line::Finding)
         .collect();
-    shown.extend(findings.iter().map(out::text));
+    // The check card leaves out a finding shown here: check prints it with
+    // no planner note (`moves::with_notes` runs for show alone).
+    shown.extend(f.report.findings.iter().map(|g| {
+        out::text(&Line::Finding(Finding {
+            notes: Vec::new(),
+            ..g.clone()
+        }))
+    }));
     s.push_str(&lines(&builds));
     if !findings.is_empty() {
         s.push_str(&format!(

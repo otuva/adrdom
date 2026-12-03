@@ -12,6 +12,7 @@ pub mod ledger;
 pub mod moves;
 pub mod msg;
 pub mod neighbours;
+pub mod notes;
 pub mod out;
 pub mod plan;
 #[cfg(feature = "model")]

@@ -14,8 +14,11 @@ pub(crate) fn topic_file_report(r: &Records, rf: &RecordFile) -> Report {
     topic_file_report_judged(r, rf).0
 }
 
+/// The findings and moves of a topic file (`moves::of_topic_file_judged`),
+/// each move and finding with the planner notes its move is for
+/// (`moves::with_notes`), and the file's own judgement.
 pub(crate) fn topic_file_report_judged(r: &Records, rf: &RecordFile) -> (Report, Vec<Finding>) {
-    moves::of_topic_file_judged(
+    let (mut report, judged) = moves::of_topic_file_judged(
         &r.root,
         rf,
         &r.topic_files,
@@ -24,7 +27,9 @@ pub(crate) fn topic_file_report_judged(r: &Records, rf: &RecordFile) -> (Report,
         &r.tests,
         r.index(),
         r.builds(),
-    )
+    );
+    moves::with_notes(&mut report, rf, r.notes());
+    (report, judged)
 }
 
 pub(super) fn removed_report(r: &Records, rel: &str) -> Report {

@@ -192,6 +192,28 @@ impl Next {
         )
     }
 
+    /// Whether the move is the agent's planning step on the topic file
+    /// `rel`: its first clause is the agent's run of `adr plan <rel>`, or
+    /// the agent's writing of the body of questions (`moves::MoveKind::Plan`
+    /// and `WriteBodies`, and every finding that carries one of them). What
+    /// a research note of the topic is for ("What does show print of a
+    /// planner note?", 123402f4 A).
+    pub fn is_planning_step(&self, rel: &str) -> bool {
+        match self.0.first() {
+            Some(Clause::Do {
+                actor: Actor::Agent,
+                act: Act::Runs(cmd),
+                ..
+            }) => *cmd == command(&["plan", rel]),
+            Some(Clause::Do {
+                actor: Actor::Agent,
+                act: Act::Writes(Part::Body(_)),
+                ..
+            }) => true,
+            _ => false,
+        }
+    }
+
     /// `not yet: <wait>`: a clause nobody takes yet.
     pub fn not_yet(wait: impl Into<String>) -> Next {
         Next(vec![Clause::NotYet(wait.into())])
@@ -309,6 +331,16 @@ impl Said {
 /// does a finding line hold?", 50b31713 A).
 pub fn finding_line(found: &str, next: &Next) -> String {
     format!("{}; {}", found, next.render())
+}
+
+/// `line`, a move's or a finding's, with the path of each planner note for
+/// its move after it, `, with <path>` ("What does show print of a planner
+/// note?", 123402f4 A): the one rendering of the notes, the terminal's and
+/// the page's.
+pub fn noted(line: String, notes: &[String]) -> String {
+    notes
+        .iter()
+        .fold(line, |line, path| format!("{}, with {}", line, path))
 }
 
 /// A finding of `rule`: `found` and the `next` move that clears it.
