@@ -11,7 +11,7 @@
 use super::bare::{cut_line, CAP};
 use super::concern::{of_printed, Printed};
 use super::whole::section_lines;
-use super::Records;
+use super::{Records, Views};
 use crate::entry::{self, Entry};
 use crate::msg::{self};
 use crate::out::{self, Line};
@@ -24,7 +24,7 @@ const SNIPPET: usize = 160;
 
 /// The lines `words` give: the matches of the questions not dead, or the
 /// nearest decisions when none matches.
-pub(super) fn words(r: &Records, args: &[String], all: bool) -> Vec<Line> {
+pub(super) fn words(r: &Records, args: &[String], all: bool, views: Views) -> Vec<Line> {
     let query = search::distinct_tokens(&args.join(" "));
     let pool: Vec<Printed> = r
         .topic_files
@@ -46,6 +46,12 @@ pub(super) fn words(r: &Records, args: &[String], all: bool) -> Vec<Line> {
     let mut lines = Vec::new();
     for (rf, i) in &printed {
         let sec = &rf.sections[*i];
+        // Under `--tree` each match is the root of what stands on it, in
+        // the place of the line that holds the word.
+        if views.tree {
+            lines.extend(super::tree::under(r, rf, *i));
+            continue;
+        }
         lines.push(Line::entry(0, Entry::of_section(&r.led, rf, sec)));
         lines.extend(snippet(r, rf, *i, &query));
     }

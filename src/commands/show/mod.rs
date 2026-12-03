@@ -26,7 +26,8 @@
 //! `inconsistent`, `same` or `closes` with its letter on a neighbour comes
 //! under a question not yet answered in the plain listing, every word under
 //! `--reader` (per "What does show print of the word a reader gave on a
-//! question?", 4e2c1edd A). The reference lines of an answered question
+//! question?", 4e2c1edd A), and under `--tree` what each thing named stands
+//! on and what stands on it, to the end (`tree`). The reference lines of an answered question
 //! print when it is asked for whole (per "Does show print an answered
 //! question's reference lines?", 852f2fcc A). Every line goes through `out`
 //! (per "What does a command print of what it reads in the records?",
@@ -38,6 +39,7 @@ mod findings;
 mod listing;
 mod name;
 mod topic;
+mod tree;
 mod whole;
 mod words;
 
@@ -47,6 +49,7 @@ pub(crate) use file::{
 pub(crate) use findings::{terms_report, topic_file_report_judged};
 pub(crate) use listing::{listed_report_judged, rest, unreadable_topic_lines};
 pub(crate) use topic::{term_dependents, topic_file_parts};
+pub(crate) use tree::file_lines as tree_file_lines;
 
 use crate::blame;
 use crate::ledger::{self, Ledger};
@@ -76,6 +79,9 @@ pub struct Views {
     /// Every word the reader gave on every neighbour of each question, with
     /// its reason.
     pub reader: bool,
+    /// What each thing named stands on and what stands on it, level after
+    /// level to the end, as a tree (`tree`).
+    pub tree: bool,
 }
 
 /// Everything `show` reads, loaded once; the page reads its lines from the
@@ -328,6 +334,9 @@ fn show_args(args: &[String], all: bool, views: &Views) -> Vec<String> {
     if views.reader {
         out.push("--reader".to_string());
     }
+    if views.tree {
+        out.push("--tree".to_string());
+    }
     out
 }
 
@@ -368,7 +377,7 @@ pub fn run(args: Vec<String>, all: bool, views: Views) -> i32 {
     } else {
         match name::resolve(&r, &args) {
             Some(targets) => whole::targets(&r, &targets, views),
-            None => Ok(words::words(&r, &args, all)),
+            None => Ok(words::words(&r, &args, all, views)),
         }
     };
     match shown {

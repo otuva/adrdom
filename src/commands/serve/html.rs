@@ -26,10 +26,7 @@ pub(super) fn plural(n: usize, one: &str, many: &str) -> String {
 pub(super) fn lines(lines: &[Line]) -> String {
     let mut s = String::new();
     for (group, run) in out::groups(&out::present(lines)) {
-        let body: String = run
-            .into_iter()
-            .map(|l| format!("{}\n", out::html(l)))
-            .collect();
+        let body = nested(&run);
         match group.header() {
             Some(h) => s.push_str(&format!(
                 "<section class=\"group {}\"><h3>{}</h3>\n{}</section>\n",
@@ -40,6 +37,45 @@ pub(super) fn lines(lines: &[Line]) -> String {
             None => s.push_str(&body),
         }
     }
+    s
+}
+
+/// The lines of one group, each through `out::html`. A run of nodes of a
+/// tree (an entry with `tree` set) is nested lists, a node's deeper nodes in a list
+/// inside its item: the page draws the branches a terminal draws, from the
+/// same lines and their depths.
+fn nested(run: &[&Line]) -> String {
+    let mut s = String::new();
+    // The depth of each list open, outermost first.
+    let mut open: Vec<usize> = Vec::new();
+    let close = |s: &mut String, open: &mut Vec<usize>, to: Option<usize>| {
+        while open.last().is_some_and(|&top| to.is_none_or(|d| top > d)) {
+            s.push_str("</li>\n</ul>\n");
+            open.pop();
+        }
+    };
+    for l in run {
+        match l {
+            Line::Entry {
+                depth, tree: true, ..
+            } => {
+                close(&mut s, &mut open, Some(*depth));
+                if open.last() == Some(depth) {
+                    s.push_str("</li>\n<li>");
+                } else {
+                    s.push_str("<ul class=\"tree\">\n<li>");
+                    open.push(*depth);
+                }
+                s.push_str(&out::html(l));
+                s.push('\n');
+            }
+            _ => {
+                close(&mut s, &mut open, None);
+                s.push_str(&format!("{}\n", out::html(l)));
+            }
+        }
+    }
+    close(&mut s, &mut open, None);
     s
 }
 
@@ -144,13 +180,14 @@ pub(super) fn page(title: &str, current: &str, body: &str, wide: bool) -> String
     };
     let wide_class = if wide { " class=\"wide\"" } else { "" };
     format!(
-        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title}</title><style>{style}</style></head><body{wide_class}>\n<nav class=\"bar\"><span class=\"mark\">adr</span>{home}{next}{decisions}{terms}</nav>\n<main{wide_class}>\n{body}</main>\n</body></html>\n",
+        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title}</title><style>{style}</style></head><body{wide_class}>\n<nav class=\"bar\"><span class=\"mark\">adr</span>{home}{next}{decisions}{tree}{terms}</nav>\n<main{wide_class}>\n{body}</main>\n</body></html>\n",
         title = esc(title),
         style = STYLE,
         wide_class = wide_class,
         home = nav("/", "Overview"),
         next = nav("/next", "Answer"),
         decisions = nav("/decisions", "Decisions"),
+        tree = nav("/tree", "Tree"),
         terms = nav("/terms", "Terms"),
         body = body
     )

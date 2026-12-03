@@ -204,6 +204,7 @@ fn painted(line: &Line) -> String {
             entry,
             mark,
             set,
+            ..
         } => entry_lines(
             *depth,
             entry,
@@ -213,6 +214,7 @@ fn painted(line: &Line) -> String {
                 colour: true,
                 shape: false,
             },
+            None,
         )
         .concat(),
         Line::Finding(_) => sgr(YELLOW, &t),
@@ -238,9 +240,17 @@ fn entry_lines(
     mark: Option<Side>,
     set: Option<&str>,
     style: Style,
+    branch: Option<&Branch>,
 ) -> Vec<String> {
     let dim = |s: String| if style.colour { sgr(DIM, &s) } else { s };
-    let indent = INDENT.repeat(depth);
+    let indent = match branch {
+        Some(b) => dim(b.head.clone()),
+        None => INDENT.repeat(depth),
+    };
+    let under = match branch {
+        Some(b) => dim(b.under.clone()),
+        None => format!("{}{}", indent, INDENT),
+    };
     let id = entry
         .id
         .as_ref()
@@ -271,10 +281,71 @@ fn entry_lines(
     };
     if style.shape {
         head.push_str(&set);
-        vec![head, format!("{}{}{}", indent, INDENT, tail)]
+        vec![head, format!("{}{}", under, tail)]
     } else {
         vec![format!("{}: {}{}", head, tail, set)]
     }
+}
+
+/// What a terminal draws before a node of a tree: `head` before the entry,
+/// `under` before the line its tail takes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Branch {
+    head: String,
+    under: String,
+}
+
+/// The branch of each line of `run` that is a node of a tree, `None` for any
+/// other line. A tree is a maximal run of nodes; its least depth is the
+/// depth of its roots, which are drawn at their indent with no branch. A
+/// node deeper than that hangs by `├─ `, or by `└─ ` when no later node of
+/// the tree is at its depth before one above it, and a `│` stands at each
+/// depth above it that a later node still hangs at.
+fn branches(run: &[&Line]) -> Vec<Option<Branch>> {
+    let depth_of = |l: &Line| match l {
+        Line::Entry {
+            depth, tree: true, ..
+        } => Some(*depth),
+        _ => None,
+    };
+    let depths: Vec<Option<usize>> = run.iter().map(|l| depth_of(l)).collect();
+    let mut out: Vec<Option<Branch>> = vec![None; run.len()];
+    let mut start = 0;
+    while start < run.len() {
+        if depths[start].is_none() {
+            start += 1;
+            continue;
+        }
+        let end = (start..run.len())
+            .find(|&i| depths[i].is_none())
+            .unwrap_or(run.len());
+        let tree: Vec<usize> = depths[start..end].iter().flatten().copied().collect();
+        let base = tree.iter().copied().min().unwrap_or(0);
+        // Whether a node after `i` hangs at `level` before one above it.
+        let later_at = |i: usize, level: usize| {
+            tree[i + 1..]
+                .iter()
+                .find(|&&d| d <= level)
+                .is_some_and(|&d| d == level)
+        };
+        for (i, &d) in tree.iter().enumerate() {
+            let mut stem = INDENT.repeat(base);
+            for level in base + 1..d {
+                stem.push_str(if later_at(i, level) { "│  " } else { "   " });
+            }
+            let (mut head, mut under) = (stem.clone(), stem);
+            if d > base {
+                let more = later_at(i, d);
+                head.push_str(if more { "├─ " } else { "└─ " });
+                under.push_str(if more { "│  " } else { "   " });
+            }
+            let has_children = tree.get(i + 1).is_some_and(|&n| n > d);
+            under.push_str(if has_children { "│ " } else { INDENT });
+            out[start + i] = Some(Branch { head, under });
+        }
+        start = end;
+    }
+    out
 }
 
 /// The lines as `style` writes them, one string per line of output (a blank
@@ -306,14 +377,23 @@ fn render_after(lines: &[Line], style: Style, last: &mut Option<Group>) -> Vec<S
                 out.push(if style.colour { sgr(BOLD, &h) } else { h });
             }
         }
-        for l in run {
+        let branches = branches(&run);
+        for (l, branch) in run.iter().zip(&branches) {
             match l {
                 Line::Entry {
                     depth,
                     entry,
                     mark,
                     set,
-                } => out.extend(entry_lines(*depth, entry, *mark, set.as_deref(), style)),
+                    ..
+                } => out.extend(entry_lines(
+                    *depth,
+                    entry,
+                    *mark,
+                    set.as_deref(),
+                    style,
+                    branch.as_ref(),
+                )),
                 _ => out.push(paint(l)),
             }
         }
@@ -706,5 +786,80 @@ mod tests {
             vec!["\"Does x hold?\"", "  [not asked]"]
         );
         assert!(!html(&l[0]).contains("class=\"file\""), "{}", html(&l[0]));
+    }
+}
+
+#[cfg(test)]
+mod tree_tests {
+    use super::*;
+    use crate::entry::{Entry, Tail};
+
+    fn node(depth: usize, name: &str) -> Line {
+        Line::node(
+            depth,
+            Entry {
+                id: None,
+                name: name.to_string(),
+                file: "f.md".to_string(),
+                tail: Tail::Option("Yes.".to_string()),
+            },
+        )
+    }
+
+    // adr: 297c6a8f-227d-4e31-9132-7cd6ff7ac3ad
+    //
+    // On a terminal the nodes of a tree hang by branches, the tail of each
+    // under it; piped, each node is one line at the indent of its depth.
+    #[test]
+    fn a_terminal_draws_the_branches_of_a_tree_and_a_pipe_keeps_the_indent() {
+        let lines = vec![
+            Line::Record {
+                depth: 0,
+                text: "stands on it:".to_string(),
+            },
+            node(1, "a"),
+            node(2, "b"),
+            node(3, "c"),
+            node(2, "d"),
+            node(1, "e"),
+            Line::entry(1, node(0, "plain").entry_of()),
+        ];
+        let shaped = render_lines(
+            &lines,
+            Style {
+                colour: false,
+                shape: true,
+            },
+        );
+        assert_eq!(
+            shaped,
+            vec![
+                "stands on it:",
+                "  \"a\" f.md",
+                "  │ Yes.",
+                "  ├─ \"b\" f.md",
+                "  │  │ Yes.",
+                "  │  └─ \"c\" f.md",
+                "  │       Yes.",
+                "  └─ \"d\" f.md",
+                "       Yes.",
+                "  \"e\" f.md",
+                "    Yes.",
+                "  \"plain\" f.md",
+                "    Yes.",
+            ]
+        );
+        assert_eq!(
+            render_lines(&lines, Style::PLAIN),
+            vec![
+                "stands on it:",
+                "  \"a\" f.md (Yes.)",
+                "    \"b\" f.md (Yes.)",
+                "      \"c\" f.md (Yes.)",
+                "    \"d\" f.md (Yes.)",
+                "  \"e\" f.md (Yes.)",
+                "  \"plain\" f.md (Yes.)",
+            ]
+        );
     }
 }

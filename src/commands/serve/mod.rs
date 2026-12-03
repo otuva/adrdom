@@ -8,6 +8,7 @@ mod decisions;
 mod html;
 mod overview;
 mod terms;
+mod tree;
 mod words;
 
 use crate::actions;
@@ -205,6 +206,13 @@ fn handle(mut request: Request, root: &Path, token: &str, acts: &mut Acts) {
             Reply::Html(
                 200,
                 decisions::render_decisions(&Records::load(root.to_path_buf()), &last),
+            )
+        }
+        (Method::Get, "/tree") => {
+            let last = acts.take(query.get("r"));
+            Reply::Html(
+                200,
+                tree::render_tree(&Records::load(root.to_path_buf()), &last),
             )
         }
         (Method::Get, "/terms") => {

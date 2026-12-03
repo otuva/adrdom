@@ -295,12 +295,117 @@ pub fn bad_letters(
         .collect()
 }
 
+/// Which questions count among those standing on a thing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Standing {
+    /// The current decisions: what leaves force with the thing (per "Does a
+    /// supersedes line name every current decision standing on its
+    /// target?").
+    Current,
+    /// Every question not refused, superseded or withdrawn: what a view of
+    /// the thing prints.
+    Live,
+}
+
+impl Standing {
+    fn counts(self, led: &Ledger, sec: &Section) -> bool {
+        match self {
+            Standing::Current => sec
+                .id
+                .as_deref()
+                .is_some_and(|id| state::is_current(led, id)),
+            Standing::Live => !state::is_dead(led, sec),
+        }
+    }
+}
+
+/// The questions whose `depends:` line names the question `target_id`,
+/// which is `target_at` (its file's `rel` and trimmed heading) when a topic
+/// file holds it: each as its file and its place there, in the order of the
+/// files. One level, in every topic file; an entry written as a heading
+/// names the target in its own file only (`entry_names_target`). The one
+/// reading of "what stands on this" that the supersedes rule, the whole form
+/// of `show` and its tree all take. A question with no identifier yet is
+/// named by its heading alone (`target_id` `None`).
+pub fn directly_on<'a>(
+    records: &'a [RecordFile],
+    led: &Ledger,
+    target_id: Option<&str>,
+    target_at: Option<(&str, &str)>,
+    which: Standing,
+) -> Vec<(&'a RecordFile, usize)> {
+    let mut found = Vec::new();
+    for rf in records {
+        for (i, sec) in rf.sections.iter().enumerate() {
+            // The target itself: by its identifier, or by its heading in
+            // its file while it has none.
+            let itself = match target_id {
+                Some(id) => sec.id.as_deref() == Some(id),
+                None => {
+                    target_at.is_some_and(|(rel, h)| rel == rf.rel && sec.heading_text.trim() == h)
+                }
+            };
+            if itself || !which.counts(led, sec) {
+                continue;
+            }
+            if sec
+                .depends
+                .iter()
+                .any(|d| entry_names_target(d, &rf.rel, target_id.unwrap_or(""), target_at))
+            {
+                found.push((rf, i));
+            }
+        }
+    }
+    found
+}
+
+/// True when the `depends:` entry `d` names the term `t`: by its
+/// identifier, or by its name or an alias, any case.
+pub fn entry_names_term(d: &Dep, t: &Term) -> bool {
+    match d {
+        Dep::Id { id, .. } => t.id.as_deref() == Some(id.as_str()),
+        Dep::Text { text, .. } => {
+            let text = text.trim().to_lowercase();
+            std::iter::once(&t.name)
+                .chain(&t.aliases)
+                .any(|n| n.trim().to_lowercase() == text)
+        }
+    }
+}
+
+/// The questions whose `depends:` line names the term `t`, as `directly_on`
+/// gives those of a question.
+pub fn directly_on_term<'a>(
+    records: &'a [RecordFile],
+    led: &Ledger,
+    t: &Term,
+    which: Standing,
+) -> Vec<(&'a RecordFile, usize)> {
+    let mut found = Vec::new();
+    for rf in records {
+        for (i, sec) in rf.sections.iter().enumerate() {
+            if which.counts(led, sec) && sec.depends.iter().any(|d| entry_names_term(d, t)) {
+                found.push((rf, i));
+            }
+        }
+    }
+    found
+}
+
+/// Where the question `id` stands: its file's `rel` and its trimmed heading.
+pub fn place_of<'a>(records: &'a [RecordFile], id: &str) -> Option<(&'a str, &'a str)> {
+    records
+        .iter()
+        .flat_map(|rf| rf.sections.iter().map(move |s| (rf.rel.as_str(), s)))
+        .find(|(_, s)| s.id.as_deref() == Some(id))
+        .map(|(rel, s)| (rel, s.heading_text.trim()))
+}
+
 /// The current decisions standing on `target` (an id), through the current
-/// decisions standing on those: `(rel, heading, id)`, sorted. A current
-/// decision stands on another when a `depends:` entry of it is that
-/// decision's id, or -- as a same-file heading written as text -- its
-/// heading. Questions not answered, refused, superseded or withdrawn, and
-/// headings with no body, are not part of it.
+/// decisions standing on those: `(rel, heading, id)`, sorted. Each level is
+/// `directly_on`. Questions not answered, refused, superseded or withdrawn,
+/// and headings with no body, are not part of it.
 pub fn standing_on(
     records: &[RecordFile],
     led: &Ledger,
@@ -311,33 +416,17 @@ pub fn standing_on(
     seen.insert(target.to_string());
     let mut queue: Vec<String> = vec![target.to_string()];
     while let Some(cur) = queue.pop() {
-        let cur_heading = records
-            .iter()
-            .flat_map(|rf| rf.sections.iter().map(move |s| (rf.rel.as_str(), s)))
-            .find(|(_, s)| s.id.as_deref() == Some(cur.as_str()))
-            .map(|(rel, s)| (rel.to_string(), s.heading_text.trim().to_string()));
-        for rf in records {
-            for sec in &rf.sections {
-                let Some(id) = &sec.id else { continue };
-                if seen.contains(id) || !state::is_current(led, id) {
-                    continue;
-                }
-                let at = cur_heading
-                    .as_ref()
-                    .map(|(rel, h)| (rel.as_str(), h.as_str()));
-                let stands = sec
-                    .depends
-                    .iter()
-                    .any(|d| entry_names_target(d, &rf.rel, &cur, at));
-                if stands {
-                    seen.insert(id.clone());
-                    queue.push(id.clone());
-                    found.push((
-                        rf.rel.clone(),
-                        sec.heading_text.trim().to_string(),
-                        id.clone(),
-                    ));
-                }
+        let at = place_of(records, &cur);
+        for (rf, i) in directly_on(records, led, Some(&cur), at, Standing::Current) {
+            let sec = &rf.sections[i];
+            let Some(id) = &sec.id else { continue };
+            if seen.insert(id.clone()) {
+                queue.push(id.clone());
+                found.push((
+                    rf.rel.clone(),
+                    sec.heading_text.trim().to_string(),
+                    id.clone(),
+                ));
             }
         }
     }

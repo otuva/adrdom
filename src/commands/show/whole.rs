@@ -7,6 +7,7 @@ use super::concern::of_printed;
 use super::file::{file_form, neighbours_of};
 use super::name::Target;
 use super::topic::{is_answered, reader_lines};
+use super::tree;
 use super::{Records, Views};
 use crate::approval;
 use crate::entry::{self, Entry};
@@ -14,7 +15,6 @@ use crate::msg;
 use crate::out::Line;
 use crate::plan;
 use crate::record::{self, Dep, RecordFile, Section};
-use crate::state;
 use crate::status::{self, QuestionStatus};
 use crate::terms::Term;
 use crate::view::named;
@@ -33,8 +33,11 @@ pub(super) fn targets(r: &Records, targets: &[Target], views: Views) -> Result<V
                 lines.extend(question(r, rf, *idx, views));
             }
             Target::Past { id } => lines.extend(past(r, id)),
-            Target::Term { idx } => lines.extend(term(r, &r.terms_list[*idx])),
-            Target::File { rel } => lines.extend(file_form(r, rel, views)?),
+            Target::Term { idx } => lines.extend(term(r, &r.terms_list[*idx], views)),
+            Target::File { rel } => match r.topic_files.iter().find(|rf| &rf.rel == rel) {
+                Some(rf) if views.tree => lines.extend(tree::file(r, rf)),
+                _ => lines.extend(file_form(r, rel, views)?),
+            },
         }
     }
     Ok(lines)
@@ -46,8 +49,14 @@ fn question(r: &Records, rf: &RecordFile, idx: usize, views: Views) -> Vec<Line>
     let st = status::question_status_in(&r.led, rf, sec);
     let mut lines = vec![Line::entry(0, Entry::of_section(&r.led, rf, sec))];
     lines.extend(text_lines(r, rf, sec));
-    lines.extend(references(r, rf, sec));
-    lines.extend(stands_on_it(r, rf, sec));
+    // Under `--tree` each block is the same block walked to the end.
+    if views.tree {
+        lines.extend(tree::references(r, rf, idx));
+        lines.extend(tree::stands_on_it(r, rf, idx));
+    } else {
+        lines.extend(references(r, rf, sec));
+        lines.extend(stands_on_it(r, rf, sec));
+    }
     lines.extend(replaced_by(r, sec));
     if views.reader || !is_answered(st) {
         lines.extend(reader_lines(
@@ -96,7 +105,7 @@ fn past(r: &Records, id: &str) -> Vec<Line> {
 
 /// The term `t` whole: its entry, its aliases, the current decisions that
 /// stand on it, and its move.
-fn term(r: &Records, t: &Term) -> Vec<Line> {
+fn term(r: &Records, t: &Term, views: Views) -> Vec<Line> {
     let mut lines = vec![Line::entry(0, Entry::of_term(t))];
     if !t.aliases.is_empty() {
         lines.push(Line::Record {
@@ -104,13 +113,17 @@ fn term(r: &Records, t: &Term) -> Vec<Line> {
             text: msg::show_aliases(&t.aliases),
         });
     }
-    let on_it = super::term_dependents(r, t);
-    if !on_it.is_empty() {
-        lines.push(Line::Record {
-            depth: 0,
-            text: msg::show_stands_on_it(),
-        });
-        lines.extend(on_it.into_iter().map(|e| Line::entry(1, e)));
+    // Under `--tree` the questions whose depends line names the term, each
+    // with what stands on it; a decision that only pairs a word to the term
+    // stands on it by no depends line and is in no tree.
+    if views.tree {
+        lines.extend(tree::on_term(r, t));
+    } else {
+        let on_it = super::term_dependents(r, t);
+        lines.extend(labelled(
+            msg::show_stands_on_it(),
+            on_it.into_iter().map(|e| Line::entry(1, e)).collect(),
+        ));
     }
     lines.extend(of_printed(r, &[], &[t]));
     lines
@@ -214,7 +227,7 @@ fn references(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
 
 /// `line` with the answer set its depends entry carries after it on the same
 /// line (`=A`, `=A|B`, `=*`), spelled as the depends line spells it.
-fn with_set(line: Line, set: Option<&record::AnswerSet>) -> Line {
+pub(super) fn with_set(line: Line, set: Option<&record::AnswerSet>) -> Line {
     let suffix = record::set_suffix(&set.cloned());
     if suffix.is_empty() {
         return line;
@@ -231,7 +244,7 @@ fn with_set(line: Line, set: Option<&record::AnswerSet>) -> Line {
 
 /// A depends entry written as a name: the term of that name or alias, or the
 /// question of that heading in the same file.
-fn stood_on_by_name(r: &Records, rf: &RecordFile, text: &str) -> Line {
+pub(super) fn stood_on_by_name(r: &Records, rf: &RecordFile, text: &str) -> Line {
     let text = text.trim();
     let term = r.terms_list.iter().find(|t| {
         std::iter::once(&t.name)
@@ -257,25 +270,16 @@ fn stood_on_by_name(r: &Records, rf: &RecordFile, text: &str) -> Line {
 /// text names `sec` in its own file only; an identifier names it wherever the
 /// line stands (per "What does a depends entry name?").
 fn stands_on_it(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
-    let heading = sec.heading_text.trim();
-    let mut found = Vec::new();
-    for other in &r.topic_files {
-        let same_file = other.rel == rf.rel;
-        for dependent in &other.sections {
-            if (same_file && dependent.heading_text.trim() == heading)
-                || state::is_dead(&r.led, dependent)
-            {
-                continue;
-            }
-            let names_it = dependent.depends.iter().any(|d| match d {
-                record::Dep::Id { id, .. } => sec.id.as_deref() == Some(id.as_str()),
-                record::Dep::Text { text, .. } => same_file && text.trim() == heading,
-            });
-            if names_it {
-                found.push(Line::entry(1, Entry::of_section(&r.led, other, dependent)));
-            }
-        }
-    }
+    let found = crate::depends::directly_on(
+        &r.topic_files,
+        &r.led,
+        sec.id.as_deref(),
+        Some((&rf.rel, sec.heading_text.trim())),
+        crate::depends::Standing::Live,
+    )
+    .into_iter()
+    .map(|(other, i)| Line::entry(1, Entry::of_section(&r.led, other, &other.sections[i])))
+    .collect();
     labelled(msg::show_stands_on_it(), found)
 }
 
@@ -318,7 +322,7 @@ fn replaced_by_of(r: &Records, id: &str) -> Vec<Line> {
 }
 
 /// `found` under `label`; nothing when there is none.
-fn labelled(label: String, found: Vec<Line>) -> Vec<Line> {
+pub(super) fn labelled(label: String, found: Vec<Line>) -> Vec<Line> {
     if found.is_empty() {
         return found;
     }

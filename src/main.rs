@@ -74,6 +74,9 @@ enum Command {
         /// Every word the reader gave on each neighbour, with its reason
         #[arg(long)]
         reader: bool,
+        /// What each thing named stands on and what stands on it, to the end, as a tree
+        #[arg(long)]
+        tree: bool,
     },
     /// Ban words read from stdin
     Ban {
@@ -136,6 +139,7 @@ fn main() {
             neighbours,
             questions,
             reader,
+            tree,
         } => commands::show::run(
             args,
             all,
@@ -143,6 +147,7 @@ fn main() {
                 neighbours,
                 questions,
                 reader,
+                tree,
             },
         ),
         Command::Ban { term, rebuild } => commands::ban::run(term, rebuild),

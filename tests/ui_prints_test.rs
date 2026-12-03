@@ -623,3 +623,65 @@ fn an_act_from_the_page_shows_the_lines_the_command_prints() {
         .collect();
     assert_eq!(shown, stopped);
 }
+
+/// Each entry of a tree on the page at `path`: how many lists it is nested
+/// in, less one, and its identifier.
+fn page_tree(page: &Page, path: &str) -> Vec<(usize, String)> {
+    let (status, _, body) = page.request(&format!("GET {} HTTP/1.1", path), "");
+    assert_eq!(status, 200, "{}", body);
+    let mut out = Vec::new();
+    let mut depth = 0usize;
+    let mut rest = body.as_str();
+    while let Some(i) = rest.find('<') {
+        rest = &rest[i..];
+        if rest.starts_with("<ul class=\"tree\">") {
+            depth += 1;
+        } else if rest.starts_with("</ul>") && depth > 0 {
+            depth -= 1;
+        } else if depth > 0 && rest.starts_with("<span class=\"id\">") {
+            let id = &rest["<span class=\"id\">".len()..];
+            out.push((depth - 1, id[..id.find('<').unwrap()].to_string()));
+        }
+        rest = &rest[1..];
+    }
+    out
+}
+
+// adr: a9e9e370-7768-4a79-b67b-7fe0926b5670
+// adr: 297c6a8f-227d-4e31-9132-7cd6ff7ac3ad
+//
+// The tree page nests, for each topic file, the entries `adr show <file>
+// --tree` prints, each as deep as the command indents it: the page draws the
+// tree from the command's lines.
+#[test]
+fn the_tree_page_nests_the_nodes_show_prints_under_the_flag() {
+    let dir = init_repo();
+    assert!(adr(&dir, &["install"], &[], "").status.success());
+    approve_terms_with(&dir, &["decision", "example"]);
+    write_record(&dir, REL, TWO_QUESTIONS);
+    plan_record(&dir, REL);
+    approve_record(&dir, REL);
+    let shown = stdout(&adr(&dir, &["show", REL, "--tree"], &[], ""));
+    let printed: Vec<(usize, String)> = shown
+        .lines()
+        .filter(|l| {
+            l.split_whitespace()
+                .next()
+                .is_some_and(|w| w.len() == 36 && w.matches('-').count() == 4)
+        })
+        .map(|l| {
+            (
+                (l.len() - l.trim_start().len()) / 2,
+                l.split_whitespace().next().unwrap().to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        printed.iter().map(|(d, _)| *d).collect::<Vec<_>>(),
+        vec![0, 1],
+        "{}",
+        shown
+    );
+    let page = Page::start(&dir);
+    assert_eq!(page_tree(&page, "/tree"), printed, "{}", shown);
+}
