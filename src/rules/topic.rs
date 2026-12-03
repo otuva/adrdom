@@ -287,12 +287,10 @@ pub fn record_refusals(
     all: &[RecordFile],
     replaced: &std::collections::HashSet<String>,
     blame: &crate::blame::Index,
+    book: &crate::entry::Book,
     led: &Ledger,
 ) -> Vec<Finding> {
     let mut out: Vec<Finding> = parse_findings(rel, rf, led);
-    // Every question and term of the records in the one form, for what a
-    // refusal names by its identifier.
-    let book = crate::entry::Book::new(all, &[], terms_list, led);
 
     // Per "Does the tool stop loaded phrases in a question?": a loaded
     // phrase refuses before any write -- a heading with any
@@ -334,7 +332,7 @@ pub fn record_refusals(
         no_term_found(rf, terms_list, led),
     ));
     // The three shapes of a depends entry approve stops, found the same way.
-    for said in depends_shape_refusals(root, rf, terms_list, phrase_lookup, led) {
+    for said in depends_shape_refusals(root, rf, terms_list, phrase_lookup, book, led) {
         out.push(Finding::said(Class::Plan, said));
     }
     {
@@ -421,7 +419,7 @@ pub fn record_refusals(
     out.extend(closed_findings(root, rf, led));
     out.extend(derive_finding(root, rel, rf, cross_file_headings, led));
     out.extend(cap_finding(rel, rf, replaced, led));
-    out.extend(depends_line_cap_findings(root, rel, rf, led));
+    out.extend(depends_line_cap_findings(root, rel, rf, book, led));
     out.extend(depends_line_kind_findings(
         root,
         rf,
@@ -430,7 +428,14 @@ pub fn record_refusals(
         led,
     ));
 
-    out.extend(supersedes_refusals(rf, cross_file_headings, all, led, None));
+    out.extend(supersedes_refusals(
+        rf,
+        cross_file_headings,
+        all,
+        book,
+        led,
+        None,
+    ));
 
     out.extend(blame_line_refusals(rf, blame, led));
 
@@ -713,8 +718,7 @@ pub fn missing_answered_refusals_except(
         }
         if let Some(r) = led.latest_state(id) {
             if r.event == "answered" {
-                // An answered question has an `asked` row, so the book holds it.
-                let question = book.of_id(id).expect("the ledger asked the question");
+                let question = book.entry(id);
                 out.push(Finding::said(
                     Class::Ids,
                     msg::answered_id_missing(&question),

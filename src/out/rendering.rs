@@ -86,20 +86,38 @@ pub fn html(line: &Line) -> String {
                 esc(&entry.inline())
             )
         }
-        Line::Entry { depth, entry, mark } => format!(
-            "<p class=\"entry depth-{}\">{}{}<span class=\"name\">{}</span> <span class=\"file\">{}</span> <span class=\"tail s-{}\">{}</span></p>",
-            depth,
-            esc(mark_of(*mark)),
-            entry
+        Line::Entry { depth, entry, mark } => {
+            let id = entry
                 .id
                 .as_ref()
-                .map(|id| format!("<span class=\"id\">{}</span> ", esc(id)))
-                .unwrap_or_default(),
-            esc(&format!("\"{}\"", entry.name)),
-            esc(&entry.file),
-            tail_class(&entry.tail),
-            esc(&entry.tail_text())
-        ),
+                .map(|id| format!("<span class=\"id\">{}</span>", esc(id)))
+                .unwrap_or_default();
+            // A thing the records hold nothing of is its identifier alone.
+            let rest = if entry.is_unheld() {
+                String::new()
+            } else {
+                let file = if entry.file.is_empty() {
+                    String::new()
+                } else {
+                    format!(" <span class=\"file\">{}</span>", esc(&entry.file))
+                };
+                format!(
+                    "{}<span class=\"name\">{}</span>{} <span class=\"tail s-{}\">{}</span>",
+                    if id.is_empty() { "" } else { " " },
+                    esc(&format!("\"{}\"", entry.name)),
+                    file,
+                    tail_class(&entry.tail),
+                    esc(&entry.tail_text())
+                )
+            };
+            format!(
+                "<p class=\"entry depth-{}\">{}{}{}</p>",
+                depth,
+                esc(mark_of(*mark)),
+                id,
+                rest
+            )
+        }
         Line::Finding(f) => format!("<p class=\"finding\">{}</p>", esc(&f.text())),
         Line::Stop { command, text } => {
             format!(
@@ -151,6 +169,7 @@ fn tail_class(tail: &crate::entry::Tail) -> String {
         crate::entry::Tail::Option(_) => "option".to_string(),
         crate::entry::Tail::Definition(_) => "definition".to_string(),
         crate::entry::Tail::Status(st) => status_class(st),
+        crate::entry::Tail::Unheld => "unheld".to_string(),
     }
 }
 

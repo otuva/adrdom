@@ -97,7 +97,7 @@ pub(super) fn render_terms(r: &Records, last: &[Line], token: &str) -> String {
             }
             let t = tf.terms.iter().find(|t| &t.name == name);
             let data_k = match t {
-                Some(t) => format!("{} {} {}", t.name, t.aliases.join(", "), t.definition),
+                Some(t) => format!("{} {}", t.name, t.definition),
                 None => name.clone(),
             }
             .to_lowercase();

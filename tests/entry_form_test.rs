@@ -156,3 +156,29 @@ fn an_answer_move_comment_names_the_question_by_heading_and_file() {
         line
     );
 }
+
+// adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
+//
+// A ledger row names an identifier no topic file holds and no `asked` row
+// names: check names it by the bare identifier, with its finding and its
+// move, and does not stop on it.
+#[test]
+fn check_names_an_answered_id_nothing_holds_by_the_bare_identifier() {
+    let (dir, _) = repo(true);
+    let ghost = "0badc0de-0bad-4c0d-8bad-0badc0de0bad";
+    let path = dir.join("adrdom/state/ledger.tsv");
+    let mut text = std::fs::read_to_string(&path).unwrap();
+    text.push_str(&format!("2030-01-01T00:00:00Z\tanswered\t{ghost}\th\tA\n"));
+    std::fs::write(&path, text).unwrap();
+    let out = adr(&dir, &["check"], &[], "");
+    let shown = format!("{}{}", stdout(&out), stderr(&out));
+    assert_eq!(out.status.code(), Some(1), "{}", shown);
+    assert!(!shown.contains("panicked"), "{}", shown);
+    for needle in [
+        format!("answered row for {ghost} matches no asked row"),
+        format!("{ghost} is missing from every topic file"),
+    ] {
+        assert!(shown.contains(&needle), "{:?} not in {}", needle, shown);
+    }
+    assert!(!shown.contains(&format!("{ghost} \"")), "{}", shown);
+}

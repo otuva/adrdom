@@ -28,6 +28,7 @@ pub fn depends_shape_refusals(
     rf: &RecordFile,
     terms_list: &[terms::Term],
     phrase_lookup: &HashMap<String, String>,
+    book: &Book,
     led: &Ledger,
 ) -> Vec<msg::Said> {
     let mut out = Vec::new();
@@ -87,12 +88,9 @@ pub fn depends_shape_refusals(
                     .as_deref()
                     .is_some_and(|sid| set_frozen_ids(led, sid, tid, set))
                 {
-                    let target = Book::new(&[], &[], &[], led)
-                        .of_id(tid)
-                        .expect("a question struck from the file was asked");
                     out.push(msg::set_on_answered_question(
                         &Entry::of_section(led, rf, sec),
-                        &target,
+                        &book.entry(tid),
                     ));
                 }
                 continue;
@@ -147,11 +145,10 @@ pub fn supersedes_refusals(
     rf: &RecordFile,
     cross_file_headings: &HashMap<String, Vec<(String, String)>>,
     all: &[RecordFile],
+    book: &Book,
     led: &Ledger,
     only: Option<usize>,
 ) -> Vec<Finding> {
-    // Every question the file's lines name, in the one form, held or struck.
-    let book = Book::new(all, &[], &[], led);
     let question = |i: usize| Entry::of_section(led, rf, &rf.sections[i]);
     let refuse = |index: usize, said: msg::Said| Finding::said(Class::Plan, said).in_section(index);
     let mut out: Vec<Finding> = Vec::new();
@@ -224,7 +221,7 @@ pub fn supersedes_refusals(
         let sec = &rf.sections[*i];
         let missing: Vec<Entry> = depends::left_out_of_supersedes(all, led, ids)
             .into_iter()
-            .filter_map(|(_, _, id)| book.of_id(&id))
+            .map(|(_, _, id)| book.entry(&id))
             .collect();
         if !missing.is_empty() {
             let moment = if *asked {
@@ -238,9 +235,7 @@ pub fn supersedes_refusals(
             ));
         }
         for target in ids {
-            let Some(target_entry) = book.of_id(target) else {
-                continue;
-            };
+            let target_entry = book.entry(target);
             if sec.depends.iter().any(|d| stands_on(d, target)) {
                 out.push(refuse(
                     *i,
@@ -365,6 +360,7 @@ pub fn depends_line_cap_findings(
     root: &Path,
     rel: &str,
     rf: &RecordFile,
+    book: &Book,
     led: &Ledger,
 ) -> Vec<Finding> {
     let mut out = Vec::new();
@@ -381,9 +377,7 @@ pub fn depends_line_cap_findings(
                     Entry::of_section(led, rf, &rf.sections[idx]),
                 )),
                 (None, record::Dep::Id { id, .. }) if state::is_struck_from(led, id, rel) => {
-                    Book::new(&[], &[], &[], led)
-                        .of_id(id)
-                        .map(|q| (id.clone(), q))
+                    Some((id.clone(), book.entry(id)))
                 }
                 _ => None,
             };

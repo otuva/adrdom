@@ -206,6 +206,10 @@ fn build(
             (&read_blame.0, read_blame.1)
         }
     };
+    // Every question and term of the records in the one form, built once for
+    // the whole run: the rules judging each file and the categories below name
+    // things by it.
+    let book = crate::entry::Book::new(&records, &[], &terms_list, led);
     let per_record_findings: Vec<Vec<rules::Finding>> = match held {
         Some((_, judged)) if judged.len() == records.len() => judged
             .iter()
@@ -230,6 +234,7 @@ fn build(
                     cross_file_headings: &cross_file_headings,
                     replaced,
                     blame: blame_index,
+                    book: &book,
                     led,
                     planning: awaiting.contains(&rf.rel),
                     shared,

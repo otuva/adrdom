@@ -729,6 +729,37 @@ fn terms_page_shows_what_show_prints_of_the_terms_file() {
     let _ = child.wait();
 }
 
+// adr: a9e9e370-7768-4a79-b67b-7fe0926b5670
+//
+// The terms page filters on what it shows: a term's name and definition,
+// never an alias the page does not show.
+#[test]
+fn terms_page_filter_keys_hold_what_the_page_shows_not_the_aliases() {
+    let dir = init_repo();
+    assert!(adr(&dir, &["install"], &[], "").status.success());
+    let terms = write_record(
+        &dir,
+        "adrdom/terms.md",
+        "# Terms\n\n## decision\nid: 11111111-1111-1111-1111-111111111111\n\
+definition: A choice answered by the owner.\naliases: verdictum\n",
+    );
+    assert!(adr_owner(&dir, &["approve", terms.to_str().unwrap()], "")
+        .status
+        .success());
+    let mut child = spawn_owner(&dir, &["serve", "--port", "0"]);
+    let (port, token) = read_open_line(&mut child);
+    let resp = get(port, "/terms", Some(&format!("adr_t={}", token)));
+    let _ = child.kill();
+    let _ = child.wait();
+    assert!(
+        resp.body
+            .contains("data-k=\"decision a choice answered by the owner.\""),
+        "{}",
+        resp.body
+    );
+    assert!(!resp.body.contains("verdictum"), "{}", resp.body);
+}
+
 const WORDS_TERMS_MD_V2: &str = "# Terms\n\n\
 ## decision\n\
 id: 11111111-1111-1111-1111-111111111111\n\

@@ -21,6 +21,8 @@ pub enum Tail {
     Option(String),
     Status(Status),
     Definition(String),
+    /// A thing the records hold nothing of but its identifier (`Entry::unheld`).
+    Unheld,
 }
 
 /// A thing in the records as a command prints it.
@@ -83,7 +85,25 @@ impl Entry {
         match &self.tail {
             Tail::Option(s) | Tail::Definition(s) => s.clone(),
             Tail::Status(st) => format!("[{}]", st.name()),
+            Tail::Unheld => String::new(),
         }
+    }
+
+    /// A thing the records name by its identifier alone, none of the topic
+    /// files, the terms or the ledger's `asked` rows holding it: printed as
+    /// the bare identifier, no name, no file, no tail.
+    pub fn unheld(id: &str) -> Entry {
+        Entry {
+            id: Some(id.to_string()),
+            name: String::new(),
+            file: String::new(),
+            tail: Tail::Unheld,
+        }
+    }
+
+    /// Whether the records hold nothing of the thing but its identifier.
+    pub fn is_unheld(&self) -> bool {
+        self.tail == Tail::Unheld
     }
 
     /// The thing on one line, as a finding, a move or a piped listing names
@@ -95,6 +115,7 @@ impl Entry {
         let tail = match &self.tail {
             Tail::Option(s) | Tail::Definition(s) => s.clone(),
             Tail::Status(st) => st.name(),
+            Tail::Unheld => return self.head(),
         };
         format!("{} ({})", self.head(), tail)
     }
@@ -102,6 +123,7 @@ impl Entry {
     /// The thing without its tail: `<id> "<name>" <file>`.
     pub fn head(&self) -> String {
         match &self.id {
+            Some(id) if self.is_unheld() => id.clone(),
             Some(id) => format!("{} {}", id, self.quoted()),
             None => self.quoted(),
         }
@@ -237,6 +259,13 @@ impl Book {
             .filter_map(|(i, (e, _))| Some((e.id.clone()?, i)))
             .collect();
         Book { things, by_id }
+    }
+
+    /// The thing `id` names, whole identifier, or the bare identifier
+    /// (`Entry::unheld`) when the book holds nothing of it: a ledger row
+    /// whose question no topic file and no `asked` row holds.
+    pub fn entry(&self, id: &str) -> Entry {
+        self.of_id(id).unwrap_or_else(|| Entry::unheld(id))
     }
 
     /// The thing `id` names, whole identifier.
@@ -415,5 +444,17 @@ mod tests {
             })
         );
         assert!(book.of_id("66666666-6666-4666-8666-666666666666").is_none());
+    }
+
+    // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
+    #[test]
+    fn a_thing_the_book_holds_nothing_of_is_its_bare_identifier() {
+        let (book, _) = book();
+        let nothing = "66666666-6666-4666-8666-666666666666";
+        let e = book.entry(nothing);
+        assert_eq!(e.head(), nothing);
+        assert_eq!(e.inline(), nothing);
+        assert!(e.is_unheld());
+        assert_eq!(book.entry(Q1), book.of_id(Q1).unwrap());
     }
 }

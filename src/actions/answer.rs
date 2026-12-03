@@ -63,9 +63,7 @@ fn locate_asked(
         // b5ca161f-c88c-4f02-a9d9-1d406cf3a252): the ledger still says it is
         // closed, by the heading its `asked` row carries.
         if unread.is_empty() && state::is_superseded(&led, id) {
-            let q = crate::entry::Book::new(&[], &[], &[], &led)
-                .of_id(id)
-                .expect("a superseded question has an asked row");
+            let q = crate::entry::Book::new(&[], &[], &[], &led).entry(id);
             return Err(stop(
                 Command::Answer,
                 msg::already_closed(&q, crate::status::QuestionStatus::Superseded),
@@ -641,7 +639,14 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
     let all = record::load_all(root);
     {
         let cross_file_headings = depends::cross_file_heading_index(&all, &led);
-        let refusals = rules::supersedes_refusals(&rf, &cross_file_headings, &all, &led, Some(idx));
+        let refusals = rules::supersedes_refusals(
+            &rf,
+            &cross_file_headings,
+            &all,
+            &crate::entry::Book::new(&all, &[], &[], &led),
+            &led,
+            Some(idx),
+        );
         if !refusals.is_empty() {
             return Err(findings_of(refusals));
         }

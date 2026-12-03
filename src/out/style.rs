@@ -237,14 +237,20 @@ fn entry_lines(
     let id = entry
         .id
         .as_ref()
-        .map(|id| format!("{} ", dim(super::visible(id))))
+        .map(|id| dim(super::visible(id)))
         .unwrap_or_default();
+    // A thing the records hold nothing of is its identifier alone.
+    if entry.is_unheld() {
+        return vec![format!("{}{}{}", indent, mark_of(mark), id)];
+    }
+    let space = if id.is_empty() { "" } else { " " };
     let head = format!(
-        "{}{}{}{}",
+        "{}{}{}{}{}",
         indent,
         mark_of(mark),
         id,
-        super::visible(&format!("\"{}\" {}", entry.name, entry.file))
+        space,
+        super::visible(&entry.quoted())
     );
     let tail = super::visible(&entry.tail_text());
     let tail = match &entry.tail {
@@ -603,5 +609,38 @@ mod tests {
             "{}",
             page
         );
+    }
+
+    // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
+    //
+    // An entry with no file leaves the file out, and a bare identifier is
+    // the identifier alone, on a terminal and on the page.
+    #[test]
+    fn an_entry_with_no_file_or_only_an_identifier_leaves_out_what_it_lacks() {
+        use crate::entry::Entry;
+        let id = "11111111-1111-4111-8111-111111111111";
+        let bare = Entry::unheld(id);
+        let l = [Line::entry(0, bare)];
+        assert_eq!(render_lines(&l, Style::PLAIN), vec![id]);
+        let shaped = Style {
+            colour: false,
+            shape: true,
+        };
+        assert_eq!(render_lines(&l, shaped), vec![id]);
+        assert_eq!(
+            html(&l[0]),
+            format!("<p class=\"entry depth-0\"><span class=\"id\">{id}</span></p>")
+        );
+        let no_file = Entry::bare("Does x hold?", "", QuestionStatus::NotAsked);
+        let l = [Line::entry(0, no_file)];
+        assert_eq!(
+            render_lines(&l, Style::PLAIN),
+            vec!["\"Does x hold?\" (not asked)".to_string()]
+        );
+        assert_eq!(
+            render_lines(&l, shaped),
+            vec!["\"Does x hold?\"", "  [not asked]"]
+        );
+        assert!(!html(&l[0]).contains("class=\"file\""), "{}", html(&l[0]));
     }
 }

@@ -286,7 +286,14 @@ pub fn of_topic_file_judged(
     // the list check reads): a draft never approved strikes nothing.
     let sole = index.stale().len() == 1;
     let stale = index.stale().contains(&rf.rel);
-    findings.extend(crate::rules::struck_asked(&rf.rel, stale, sole, all, led));
+    findings.extend(crate::rules::struck_asked(
+        &rf.rel,
+        stale,
+        sole,
+        all,
+        &index.planning.book,
+        led,
+    ));
     // A closed question whose depends line alone changed is cleared by the
     // same approve (per "What does change the depends line of an answered
     // question?"), so it joins the findings after the moves too.

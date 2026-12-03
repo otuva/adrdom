@@ -30,6 +30,10 @@ pub struct TopicFileJudge<'a> {
     /// the same `repo::Source` as the topic files of the run.
     pub blame: &'a crate::blame::Index,
     pub led: &'a Ledger,
+    /// Every question and term of the records in the one form, built once
+    /// per run (`Book::new` over `all` and `terms_list`), for what a refusal
+    /// names by its identifier.
+    pub book: &'a crate::entry::Book,
     /// Whether the planning rules judge the file (`planning_rules_apply`,
     /// read off the file as written).
     pub planning: bool,
@@ -74,6 +78,7 @@ pub fn judge_topic_file(j: &TopicFileJudge) -> Vec<Finding> {
             j.all,
             j.replaced,
             j.blame,
+            j.book,
             led,
         ),
         rel,
@@ -158,17 +163,16 @@ pub fn struck_asked(
     stale: bool,
     sole_stale: bool,
     all: &[RecordFile],
+    book: &crate::entry::Book,
     led: &Ledger,
 ) -> Vec<Finding> {
     if !stale {
         return Vec::new();
     }
-    // Every question these ids name has an `asked` row, so the book holds it.
-    let book = crate::entry::Book::new(all, &[], &[], led);
     struck_asked_ids(rel, sole_stale, all, led)
         .into_iter()
         .map(|(id, _, _)| {
-            let question = book.of_id(&id).expect("the ledger asked the question");
+            let question = book.entry(&id);
             Finding::said(
                 Class::Ids,
                 msg::removed_from_plan(&question.in_file(rel), rel),
@@ -370,6 +374,7 @@ pub fn judge_topic_file_in(
         cross_file_headings: &shared.cross,
         replaced: &replaced,
         blame: &index.blame,
+        book: &shared.book,
         led,
         planning: planning_rules_apply(led, rf, &rf.rel),
         shared: Some(shared),

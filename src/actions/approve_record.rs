@@ -107,6 +107,7 @@ pub(super) fn do_approve_record(
     // whole (`rules::judge_records`): collected, not returned at the first,
     // so one `approve` call tells the agent everything it owes the owner
     // before asking again. Nothing is written while one stands.
+    let book = crate::entry::Book::new(&all_records, &[], terms_list, led);
     let judge = rules::TopicFileJudge {
         root,
         rel,
@@ -117,6 +118,7 @@ pub(super) fn do_approve_record(
         cross_file_headings: &cross_file_headings,
         replaced: &replaced,
         blame: &blame_index,
+        book: &book,
         led,
         planning,
         shared: None,

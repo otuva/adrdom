@@ -24,22 +24,28 @@ pub(super) enum Target {
     File { rel: String },
 }
 
-/// What each of `args` names, in order, or `None` when some argument names
-/// nothing and the arguments are words.
+/// What each of `args` names, in order, each thing once, or `None` when some
+/// argument names nothing and the arguments are words.
 pub(super) fn resolve(r: &Records, args: &[String]) -> Option<Vec<Target>> {
-    let mut out = Vec::new();
+    let mut out: Vec<Target> = Vec::new();
     for arg in args {
         let named = one(r, arg.trim());
         if named.is_empty() {
             return None;
         }
-        out.extend(named);
+        for t in named {
+            if !out.contains(&t) {
+                out.push(t);
+            }
+        }
     }
     Some(out)
 }
 
-/// What `arg` names: by identifier, by the opening of one, by heading, by
-/// the name of a term, by topic or file, the first that names anything.
+/// What `arg` names: by identifier, else by the opening of one, else by
+/// everything else it names at once, in this order: the questions bearing it
+/// as heading, the terms bearing it as name or alias, the topic file or the
+/// file approve takes it names, so nothing it names is hidden.
 fn one(r: &Records, arg: &str) -> Vec<Target> {
     if crate::record::is_uuid(arg) {
         if let Some(t) = of_id(r, &arg.to_ascii_lowercase()) {
@@ -55,12 +61,15 @@ fn one(r: &Records, arg: &str) -> Vec<Target> {
     if !opened.is_empty() {
         return opened;
     }
-    let by_heading = by_heading(r, arg);
-    if !by_heading.is_empty() {
-        return by_heading;
-    }
-    let by_term: Vec<Target> = r
-        .terms_list
+    let mut named = by_heading(r, arg);
+    named.extend(by_term(r, arg));
+    named.extend(by_topic_or_file(r, arg));
+    named
+}
+
+/// The terms, not retired, whose name or alias is `arg`, any case.
+fn by_term(r: &Records, arg: &str) -> Vec<Target> {
+    r.terms_list
         .iter()
         .enumerate()
         .filter(|(_, t)| {
@@ -70,11 +79,7 @@ fn one(r: &Records, arg: &str) -> Vec<Target> {
                     .any(|n| n.trim().eq_ignore_ascii_case(arg))
         })
         .map(|(idx, _)| Target::Term { idx })
-        .collect();
-    if !by_term.is_empty() {
-        return by_term;
-    }
-    by_topic_or_file(r, arg)
+        .collect()
 }
 
 /// The thing whose whole identifier is `id`, whatever its status.

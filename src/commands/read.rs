@@ -65,8 +65,7 @@ pub fn run() -> i32 {
 
 /// The current decision `id` of the pool, in the one form.
 fn decision_of(book: &Book, id: &str) -> Entry {
-    book.of_id(id)
-        .expect("a decision of the pool is in the book")
+    book.entry(id)
 }
 
 /// Every marked pair as a finding, sorted same, then inconsistent, and

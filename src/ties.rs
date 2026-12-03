@@ -10,7 +10,9 @@ use std::collections::HashMap;
 use std::path::Path;
 
 /// Every id that appears after `adr: ` in a tracked, non-`adrdom/` file, as
-/// a full uuid token, mapped to every `path:line` location it was found at
+/// a full uuid token (`git grep` looks for the fixed text `adr: `, which it
+/// scans far faster than a pattern for the identifier; the line is read for
+/// the identifier here), mapped to every `path:line` location it was found at
 /// (what `check`'s untested findings and the build moves read). In the
 /// index (`Source::Index`) a staged edit to a tie is judged, not whatever is
 /// left on disk (per "Does check at a commit read the staged files?"). Per
@@ -18,7 +20,7 @@ use std::path::Path;
 /// reads each satellite of its list that has a checkout, from its working
 /// tree; one that is missing is not read, never cloned.
 pub fn all(root: &Path, source: &Source) -> HashMap<String, Vec<String>> {
-    read(root, source, &["-E", "-e", "adr: [0-9a-fA-F-]{36}"], None)
+    read(root, source, &["-F", "-e", "adr: "], None)
 }
 
 /// The ties of `ids` alone, as `all` reads them: empty ids read nothing.

@@ -293,6 +293,43 @@ fn every_name_a_thing_has_finds_it_and_several_print_each() {
     assert!(both.contains("  * - A) Yes the widget holds."), "{}", both);
 }
 
+// adr: d6281523-7525-41ec-8cb5-ab10eb345d44
+//
+// An identifier given with its own opening prints the thing once.
+#[test]
+fn a_thing_named_twice_prints_once() {
+    let (dir, _, one) = gate();
+    let once = show(&dir, &[&one]);
+    assert_eq!(show(&dir, &[&one, &one[..8]]), once);
+}
+
+// adr: d6281523-7525-41ec-8cb5-ab10eb345d44
+//
+// An argument that names a term and a topic file prints both, the term whole
+// first and the file form after, so neither hides the other.
+#[test]
+fn an_argument_naming_a_term_and_a_topic_prints_both() {
+    let dir = repo(&[("adrdom/decisions/widget.md", vec![ONE.to_string()])]);
+    let shown = show(&dir, &["widget"]);
+    let term = shown
+        .find("99999999-9999-9999-9999-999999999999 \"widget\" adrdom/terms.md (")
+        .expect(&shown);
+    let file = shown
+        .find("[approved] widget (adrdom/decisions/widget.md)")
+        .expect(&shown);
+    assert!(term < file, "{}", shown);
+}
+
+// adr: ca2ec4d5-78d5-4013-93b4-1b7d19b0d521
+//
+// Words with no alphanumeric token match nothing and have nothing to be near:
+// the one line alone.
+#[test]
+fn words_with_no_token_print_the_one_line_and_no_near_decisions() {
+    let (dir, _, _) = gate();
+    assert_eq!(show(&dir, &["???"]), "no question holds ???\n");
+}
+
 // adr: 414b7128-b4ca-4875-89ee-876ccc5753bb
 //
 // A superseded question is named by its identifier alone: no opening of it,

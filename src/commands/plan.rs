@@ -302,7 +302,7 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
             for f in got.failed {
                 let said = msg::reader_no_word(
                     &Entry::of_section(&led, rf, &rf.sections[i]),
-                    &neighbour_entry(&f.neighbour, rf, &e, &led),
+                    &neighbour_entry(&f.neighbour, rf, &e, &index.planning.book, &led),
                     &f.error,
                     crate::moves::clause(crate::moves::MoveKind::Plan {
                         rel: rf.rel.clone(),
@@ -352,7 +352,13 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
 /// The neighbour a reader row names by `key`: a question of the file by the
 /// key of its body, a decision or a term of the pool by its identifier (a
 /// term with no identifier by its name).
-fn neighbour_entry(key: &str, rf: &RecordFile, e: &Env, led: &ledger::Ledger) -> Entry {
+fn neighbour_entry(
+    key: &str,
+    rf: &RecordFile,
+    e: &Env,
+    book: &Book,
+    led: &ledger::Ledger,
+) -> Entry {
     if key.starts_with("text:") {
         if let Some(sec) = rf.sections.iter().find(|s| {
             !s.is_skeleton && reader::neighbour_key_of_text(&record::body_text(rf, s)) == key
@@ -360,8 +366,7 @@ fn neighbour_entry(key: &str, rf: &RecordFile, e: &Env, led: &ledger::Ledger) ->
             return Entry::of_section(led, rf, sec);
         }
     }
-    Book::new(&e.all, &[], &e.terms, led)
-        .of_id(key)
+    book.of_id(key)
         .or_else(|| e.terms.iter().find(|t| t.name == key).map(Entry::of_term))
         .unwrap_or_else(|| Entry::bare(key, &rf.rel, crate::status::QuestionStatus::NotAsked))
 }

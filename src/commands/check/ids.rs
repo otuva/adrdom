@@ -62,9 +62,8 @@ pub(super) fn check_ids(
     // plan: the one judgement show and plan print too (`rules::struck_asked`).
     let mut struck: HashSet<String> = HashSet::new();
     let sole = stale.len() == 1;
-    // Every question these ids name has an `asked` row, so the book holds it.
     let book = Book::new(records, removed_versions, &[], led);
-    let question = |id: &str| book.of_id(id).expect("the ledger asked the question");
+    let question = |id: &str| book.entry(id);
     for rel in &stale {
         for (id, _, _) in crate::rules::struck_asked_ids(rel, sole, records, led) {
             out.push(Failure::said(

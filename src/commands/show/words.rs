@@ -117,13 +117,17 @@ fn snippet(
 
 /// One line saying no question holds the words, then the three decisions
 /// nearest by embedding under a line that marks them as near; when the model
-/// cannot be loaded, the refusal that says so.
+/// cannot be loaded, the refusal that says so. Words with no alphanumeric
+/// token (`query` empty) have nothing to be near: the one line alone.
 fn nothing_found(r: &Records, args: &[String], query: &[String]) -> Vec<Line> {
     let said = if query.is_empty() { args } else { query };
     let mut lines = vec![Line::Record {
         depth: 0,
         text: msg::show_no_match(said),
     }];
+    if query.is_empty() {
+        return lines;
+    }
     match crate::index::nearest_decisions(&r.root, &r.led, &args.join(" "), 3) {
         Ok(near) => {
             let entries: Vec<Entry> = near.iter().filter_map(|n| r.book().of_id(&n.id)).collect();
