@@ -89,3 +89,20 @@ Standard: working files that hold dated facts stay out of version control, in a 
   Costs: the owner carries the path to every session.
 
 **Answer:** A
+
+### What does name the directory that keeps planner notes?
+depends: 640f10f8-6c4e-43a1-b4fe-8eacaad3ab50
+id: c95e9dbe-ffc9-4bd5-ab0a-09dd9196a5a9
+terms: brief=1d9df88a-40f6-4235-a083-e063fde634fe, builder=c49997ee-10e7-48e0-b66b-43f8b09758a6, handoff=d0ff8120-df20-439e-8aa0-e6fa708909ea, handoffs=d0ff8120-df20-439e-8aa0-e6fa708909ea, planner note=fdcfbfa2-6184-4283-8bff-185462713098, planner notes=fdcfbfa2-6184-4283-8bff-185462713098, topic=292a10b8-c287-4d71-b2bd-840da0a6de61
+
+Problem: a directory each builder names for itself differs from one repository to the next, and the brief has no path to give.
+Standard: a tool's working directories carry fixed names (`.git/hooks`, `target/doc`).
+
+- A) `adrdom/notes`, with `handoff/` for the handoffs and `research/<topic>/` for every other planner note.
+  Why: each name says what its directory holds, and no topic's name meets the handoffs' directory.
+  Costs: a planner note of a topic lies one directory deeper than a handoff.
+- B) `adrdom/notes`, with `handoff/` for the handoffs and `<topic>/` beside it for every other planner note.
+  Why: every planner note lies one directory under the place.
+  Costs: a topic named handoff has no directory of its own.
+
+**Answer:** A
