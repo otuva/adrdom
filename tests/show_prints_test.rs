@@ -388,7 +388,7 @@ fn a_view_computed_from_the_records_comes_under_its_flag() {
         &dir,
         REL,
         &format!(
-            "# Gate\n\n{}{}### {}\ndepends: widget, {}=A\n{}\n",
+            "# Gate\n\n{}{}### {}\ndepends: {}=A\n{}\n",
             q(ONE),
             q(TWO),
             three,

@@ -43,6 +43,18 @@ pub fn depends_names_twice(rel: &str, dependent: &str, entry: &str) -> Said {
     )
 }
 
+/// A depends line naming terms beside questions.
+pub fn depends_line_two_kinds(rel: &str, dependent: &str) -> Said {
+    said(
+        &rule::DEPENDS_LINE_ONE_KIND,
+        format!(
+            "{}: \"{}\": the depends line names terms beside questions",
+            rel, dependent
+        ),
+        Next::agent(Act::Removes(Part::Entry)),
+    )
+}
+
 /// A supersedes line naming one decision twice.
 pub fn supersedes_names_twice(rel: &str, heading: &str, entry: &str) -> Said {
     said(

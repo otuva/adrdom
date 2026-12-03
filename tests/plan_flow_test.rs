@@ -45,7 +45,7 @@ Standard: plain words.
   Costs: other costs.
 
 ### 1.2 Does the paint match the widget's color?
-depends: paint, 1.1 What color is the widget?=A
+depends: 1.1 What color is the widget?=A
 
 Problem: the paint might not match.
 
@@ -59,7 +59,7 @@ Standard: plain words.
   Costs: other costs.
 
 ### 1.3 Does the paint need a second coat?
-depends: paint, 1.1 What color is the widget?=*
+depends: 1.1 What color is the widget?=*
 
 Problem: second coat need is undecided.
 
@@ -73,13 +73,8 @@ Standard: plain words.
   Costs: other costs.
 "#;
 
-// `approve_terms_with(&dir, &["widget", "paint"])` (tests/common/mod.rs)
-// assigns each word a fixed id in array order: "widget" is index 0,
-// "paint" is index 1.
-const PAINT_ID: &str = "99999991-9999-9999-9999-999999999999";
-
 const Q4_BLOCK: &str = "\n### 1.4 Does the paint have a glossy finish?\n\
-depends: paint, 1.1 What color is the widget?\n\n\
+depends: 1.1 What color is the widget?\n\n\
 Problem: the paint's finish is undecided.\n\n\
 Standard: plain words.\n\n\
 - A) Yes.\n  Why: reasons.\n  Costs: costs.\n\
@@ -224,8 +219,8 @@ fn plan_lifecycle_end_to_end() {
 
     // --- 5. changing the frozen set after ask is a check failure ----------
     let set_changed = state_3.replacen(
-        &format!("depends: {}, {}=A", PAINT_ID, q1_id),
-        &format!("depends: {}, {}=B", PAINT_ID, q1_id),
+        &format!("depends: {}=A", q1_id),
+        &format!("depends: {}=B", q1_id),
         1,
     );
     assert_ne!(set_changed, state_3, "Q2's =A line must be found");

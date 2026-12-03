@@ -184,7 +184,7 @@ fn show_prints_every_status_by_its_name() {
         .map(|q| {
             q.replacen(
                 "depends: widget\n",
-                &format!("depends: widget, {}=*\n", heads[0]),
+                &format!("depends: {}=*\n", heads[0]),
                 usize::from(q.starts_with(&format!("### {}", heads[4]))),
             )
         })

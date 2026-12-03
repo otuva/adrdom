@@ -407,6 +407,14 @@ pub fn record_refusals(
     out.extend(derive_finding(root, rel, rf, cross_file_headings, led));
     out.extend(cap_finding(rel, rf, replaced, led));
     out.extend(depends_line_cap_findings(root, rel, rf, led));
+    out.extend(depends_line_kind_findings(
+        root,
+        rel,
+        rf,
+        terms_list,
+        phrase_lookup,
+        led,
+    ));
 
     out.extend(supersedes_refusals(
         rel,
@@ -433,7 +441,9 @@ pub fn record_refusals(
 /// approved; each range is the range of a row of it, a `decision` row or a
 /// `detail` row alike. A fault of the first two stops the judgement of its
 /// entry, and the ranges of a file not yet approved wait for it. A repeated
-/// entry or range earns its finding once, and is no fault of its own.
+/// entry or range earns its finding once, and is no fault of its own. A
+/// question with a `supersedes:` line earns one finding for its blame line
+/// and none of these.
 pub fn blame_line_refusals(
     rel: &str,
     rf: &RecordFile,
@@ -446,6 +456,19 @@ pub fn blame_line_refusals(
             continue;
         }
         let heading = sec.heading_text.as_str();
+        // A question that supersedes a decision holds no blame line (per
+        // "What does a question that supersedes a decision carry of a blame
+        // file?"): one finding, and its entries are not judged.
+        if !sec.supersedes.is_empty() {
+            out.push(
+                Finding::said(
+                    Class::Plan,
+                    msg::blame_line_on_superseding_question(rel, heading),
+                )
+                .in_section(i),
+            );
+            continue;
+        }
         let mut found: Vec<msg::Said> = Vec::new();
         for entry in &sec.blame {
             let written = entry.written();

@@ -14,8 +14,8 @@ mod terms_file;
 mod topic;
 
 pub use depends::{
-    cap_finding, depends_line_cap_findings, depends_shape_refusals, derive_finding,
-    supersedes_refusals,
+    cap_finding, depends_line_cap_findings, depends_line_kind_findings, depends_shape_refusals,
+    derive_finding, supersedes_refusals,
 };
 pub use judge::{
     banned_in_questions, judge_blame_coverage, judge_blame_file, judge_records,

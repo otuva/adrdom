@@ -45,7 +45,7 @@ fn setup() -> (PathBuf, PathBuf) {
         "# Gate\n\n{}{}{}",
         q(ONE, "widget"),
         q(TWO, "widget"),
-        q(THREE, &format!("widget, {}=A", TWO))
+        q(THREE, &format!("{}=A", TWO))
     );
     let path = write_record(&dir, REL, &plan);
     (dir, path)
@@ -523,7 +523,7 @@ fn show_is_short_until_it_is_asked_for_the_whole() {
     let plan = format!(
         "# Gate\n\n{}{}",
         q(ONE, "widget"),
-        q(THREE, &format!("widget, {}=A", ONE))
+        q(THREE, &format!("{}=A", ONE))
     );
     let path = write_record(&dir, REL, &plan);
     approve_record(&dir, REL);
@@ -550,7 +550,7 @@ fn show_is_short_until_it_is_asked_for_the_whole() {
 
     let whole = format!(
         "[approved] Gate ({rel})\n[answered A] {one}\n  Yes the widget holds.\n\
-[asked @{version}] {three}\n  depends: widget, {one}=A\n  Problem: the widget breaks.\n  Standard: plain words.\n  \
+[asked @{version}] {three}\n  depends: {one}=A\n  Problem: the widget breaks.\n  Standard: plain words.\n  \
 - A) Yes the widget holds.\n    Why: reasons.\n    Costs: costs.\n  \
 - B) No the widget does not hold.\n    Why: other reasons.\n    Costs: other costs.\n\
 owner runs: adr answer {id}@{version} <letter>  # \"{three}\"\n",

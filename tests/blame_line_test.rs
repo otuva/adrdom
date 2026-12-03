@@ -550,3 +550,67 @@ fn approve_refuses_what_check_fails_on_a_blame_line() {
     );
     assert_eq!(asked_row_count(&dir), 0, "no question asked");
 }
+
+// --- a superseding question holds no blame line ------------------------------
+
+const SUPERSEDING_FOUND: &str = "the question supersedes a decision and holds a blame line";
+
+// adr: 27ce61b1-dc7a-4cc7-b767-26a1a3628510
+//
+// "Nothing: a question with a supersedes line holds no blame line.": the
+// question earns that one finding, found by check and refused by approve,
+// and none of the faults its blame entry would earn on its own.
+#[test]
+fn a_superseding_question_with_a_blame_line_is_found_and_refused() {
+    let (dir, _x) = gate_repo();
+    let rec = write_record(
+        &dir,
+        REL,
+        &topic("supersedes: Does the old gate open?\nblame: nosuch 9-9\n"),
+    );
+    plan_record(&dir, REL);
+    let line = found(SUPERSEDING_FOUND);
+    let out = approve_unplanned(&dir, &rec);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    let refused = refusal_lines(&out, "approve: ");
+    assert!(
+        refused.iter().any(|l| l.starts_with(&line)),
+        "{:?}",
+        refused
+    );
+    assert!(
+        !stderr(&out).contains("the blame entry") && !stderr(&out).contains("the blame line names"),
+        "{}",
+        stderr(&out)
+    );
+    let checked = adr(&dir, &["check"], &[], "");
+    assert!(
+        stdout(&checked).lines().any(|l| l.starts_with(&line)),
+        "{}",
+        stdout(&checked)
+    );
+    assert!(
+        !stdout(&checked).contains("the blame entry"),
+        "{}",
+        stdout(&checked)
+    );
+}
+
+// adr: 27ce61b1-dc7a-4cc7-b767-26a1a3628510
+//
+// A superseding question with no blame line earns no such finding.
+#[test]
+fn a_superseding_question_without_a_blame_line_is_not_found() {
+    let (dir, _x) = gate_repo();
+    write_record(&dir, REL, &topic("supersedes: Does the old gate open?\n"));
+    let checked = adr(&dir, &["check"], &[], "");
+    assert!(
+        !both_out(&checked).contains(SUPERSEDING_FOUND),
+        "{}",
+        both_out(&checked)
+    );
+}
+
+fn both_out(out: &std::process::Output) -> String {
+    format!("{}{}", stdout(out), stderr(out))
+}

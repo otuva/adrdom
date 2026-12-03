@@ -69,9 +69,9 @@ fn gate() -> Gate {
     let plan = format!(
         "# Gate\n\n{}{}{}{}",
         q(ONE, "widget"),
-        q(TWO, &format!("widget, {}=A", ONE)),
-        q(THREE, &format!("widget, {}=*", TWO)),
-        q(FOUR, &format!("widget, {}=*", ONE))
+        q(TWO, &format!("{}=A", ONE)),
+        q(THREE, &format!("{}=*", TWO)),
+        q(FOUR, &format!("{}=*", ONE))
     );
     let path = write_record(&dir, REL, &plan);
     approve_record(&dir, REL);
@@ -317,7 +317,7 @@ fn a_drop_before_the_latest_approval_is_not_put_back() {
         "# Gate\n\n{}{}{}",
         q(ONE, "widget"),
         q(TWO, "widget"),
-        q(q3, &format!("widget, {}=A", ONE))
+        q(q3, &format!("{}=A", ONE))
     );
     let path = write_record(&dir, REL, &plan);
     approve_record(&dir, REL);
@@ -331,11 +331,7 @@ fn a_drop_before_the_latest_approval_is_not_put_back() {
     let text = std::fs::read_to_string(&path).unwrap();
     std::fs::write(
         &path,
-        format!(
-            "{}\n{}",
-            text.trim_end(),
-            q(q4, &format!("widget, {}=A", TWO))
-        ),
+        format!("{}\n{}", text.trim_end(), q(q4, &format!("{}=A", TWO))),
     )
     .unwrap();
     approve_record(&dir, REL);
@@ -359,7 +355,7 @@ fn pair() -> (PathBuf, PathBuf, String, String) {
     let plan = format!(
         "# Gate\n\n{}{}",
         q(ONE, "widget"),
-        q(TWO, &format!("widget, {}=A", ONE))
+        q(TWO, &format!("{}=A", ONE))
     );
     let path = write_record(&dir, REL, &plan);
     approve_record(&dir, REL);
@@ -451,8 +447,8 @@ fn chain(refuse_first: bool) -> (PathBuf, String, String, String) {
     let plan = format!(
         "# Gate\n\n{}{}{}",
         q(ONE, "widget"),
-        q(TWO, &format!("widget, {}=*", ONE)),
-        q(THREE, &format!("widget, {}=*", TWO))
+        q(TWO, &format!("{}=*", ONE)),
+        q(THREE, &format!("{}=*", TWO))
     );
     let path = write_record(&dir, REL, &plan);
     approve_record(&dir, REL);

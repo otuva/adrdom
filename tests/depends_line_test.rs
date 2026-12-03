@@ -832,3 +832,145 @@ fn a_supersede_leaves_out_a_decision_whose_line_moved_off_its_target() {
         "D's section stays"
     );
 }
+
+// --- a depends line holds terms alone, or questions alone -------------------
+
+const MIXED_FOUND: &str = "the depends line names terms beside questions";
+
+/// `REL` holding T on a term and D on `d_line`, not approved.
+fn draft_t_and_d(dir: &Path, d_line: &str) {
+    let content = format!(
+        "# Topic A\n{}{}",
+        section(T, "decision", "1"),
+        section(D, d_line, "3"),
+    );
+    write_record(dir, REL, &content);
+}
+
+fn mixed_line() -> String {
+    format!("decision, {}=A", T)
+}
+
+fn assert_found_by_check(dir: &Path, heading: &str) {
+    let out = check(dir);
+    let line = format!("{}: \"{}\": {}", REL, heading, MIXED_FOUND);
+    assert!(
+        stdout(&out).lines().any(|l| l.starts_with(&line)),
+        "check lacks the finding for {:?}:\n{}",
+        heading,
+        both(&out)
+    );
+}
+
+// adr: b5be5e03-1a5b-4147-9909-b9296f7d3a05
+//
+// "Terms alone, or questions alone.": a line naming a term beside a question
+// on an open question is found by check and refused by approve, which writes
+// nothing.
+#[test]
+fn a_mixed_depends_line_on_an_open_question_is_found_and_refused() {
+    let dir = setup();
+    draft_t_and_d(&dir, &mixed_line());
+    assert_found_by_check(&dir, D);
+
+    let out = approve(&dir);
+    assert!(
+        !out.status.success(),
+        "approve should refuse: {}",
+        both(&out)
+    );
+    assert!(
+        stderr(&out).contains(MIXED_FOUND),
+        "approve lacks the finding: {}",
+        stderr(&out)
+    );
+    assert_eq!(count_event(&dir, "asked"), 0, "nothing asked");
+}
+
+// adr: b5be5e03-1a5b-4147-9909-b9296f7d3a05
+//
+// A line of terms alone and a line of questions alone are each one kind.
+#[test]
+fn a_depends_line_of_one_kind_passes() {
+    let dir = setup();
+    draft_t_and_d(&dir, &format!("{}=A", T));
+    let out = check(&dir);
+    assert!(!both(&out).contains(MIXED_FOUND), "{}", both(&out));
+    draft_t_and_d(&dir, "decision, other");
+    let out = check(&dir);
+    assert!(!both(&out).contains(MIXED_FOUND), "{}", both(&out));
+    approve_record(&dir, REL);
+    assert_eq!(extract_ids(&read(&dir)).len(), 2);
+}
+
+// adr: b5be5e03-1a5b-4147-9909-b9296f7d3a05
+//
+// A section that is only a heading and a depends line is judged too.
+#[test]
+fn a_mixed_depends_line_on_a_section_with_no_body_is_found() {
+    let dir = setup();
+    let content = format!(
+        "# Topic A\n{}\n### {}\ndepends: {}\n",
+        section(T, "decision", "1"),
+        D,
+        mixed_line()
+    );
+    write_record(&dir, REL, &content);
+    assert_found_by_check(&dir, D);
+}
+
+// adr: b5be5e03-1a5b-4147-9909-b9296f7d3a05
+//
+// An answered question whose depends line is unchanged is not judged again,
+// whatever the line holds.
+#[test]
+fn an_unchanged_mixed_line_of_an_answered_question_is_not_found() {
+    let dir = setup();
+    let (t, _m, d) = answered_tmd(&dir);
+    // The ledger takes the mixed line as approved, the row approve wrote for
+    // a line it took before the rule: the text in force, not changed since.
+    let line = format!("{}=A, decision", t);
+    move_line(&dir, D, &line);
+    let rf = adr::record::load(&dir.join(REL)).unwrap();
+    let sec = rf
+        .sections
+        .iter()
+        .find(|s| s.id.as_deref() == Some(d.as_str()))
+        .unwrap();
+    let hash = adr::record::section_hash(&rf.lines, sec);
+    // Timed after every row of the run, so it is the latest of `d`.
+    append_ledger_row_at(
+        &dir,
+        "depends",
+        &d,
+        &hash,
+        &format!("depends: {}", line),
+        "2099-01-01T00:00:00Z",
+    );
+    // The state that approval and its commit left; the hook of this build
+    // would stop the commit, so it goes in past the hook.
+    run_git(&dir, &["add", "-A"]);
+    let out = run_git(
+        &dir,
+        &["commit", "-q", "--no-verify", "-m", "before the rule"],
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    let out = check(&dir);
+    assert!(out.status.success(), "{}", both(&out));
+    assert!(!both(&out).contains(MIXED_FOUND), "{}", both(&out));
+}
+
+// adr: b5be5e03-1a5b-4147-9909-b9296f7d3a05
+//
+// An answered question whose depends line is changed to one of both kinds is
+// judged as an open question's line is: found, and refused by approve.
+#[test]
+fn a_depends_line_changed_to_mixed_on_an_answered_question_is_found() {
+    let dir = setup();
+    let (t, _m, _d) = answered_tmd(&dir);
+    move_line(&dir, D, &format!("{}=A, decision", t));
+    assert_found_by_check(&dir, D);
+    let out = approve(&dir);
+    assert!(!out.status.success(), "{}", both(&out));
+    assert!(stderr(&out).contains(MIXED_FOUND), "{}", stderr(&out));
+}

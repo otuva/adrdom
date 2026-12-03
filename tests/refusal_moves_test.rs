@@ -179,7 +179,7 @@ agent writes the question",
     assert!(!out.status.success());
     assert!(stderr(&out).contains(&refusal), "{}", stderr(&out));
 
-    write_record(&dir, rel, &plan("widget, Is the widget one hold?=A"));
+    write_record(&dir, rel, &plan("Is the widget one hold?=A"));
     let out = adr_owner(&dir, &["approve", path.to_str().unwrap()], "");
     assert!(out.status.success(), "{}", stderr(&out));
 }
@@ -268,10 +268,7 @@ fn a_refusal_names_the_question_beside_its_identifier() {
     // Beta stands on alpha; then gamma takes alpha's place.
     write_test_comment(&dir, &alpha);
     let mut with_beta = std::fs::read_to_string(dir.join(A)).unwrap();
-    with_beta.push_str(&format!(
-        "\n{}",
-        question(BETA, &format!("widget, {}", ALPHA), "")
-    ));
+    with_beta.push_str(&format!("\n{}", question(BETA, ALPHA, "")));
     let beta = answered(&dir, A, &with_beta, 1);
     write_test_comment(&dir, &beta);
 

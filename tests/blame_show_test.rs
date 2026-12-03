@@ -300,7 +300,7 @@ fn a_blame_id_never_replaces_the_name_of_a_question() {
         gate_question("Is alpha ready?", "the widget breaks."),
         gate_question("Is beta ready?", "the widget breaks.").replacen(
             "depends: widget\n",
-            "depends: widget, Is alpha ready?=*\n",
+            "depends: Is alpha ready?=*\n",
             1
         )
     );
@@ -316,7 +316,7 @@ fn a_blame_id_never_replaces_the_name_of_a_question() {
 
     let shown = stdout(&adr(&dir, &["show", rel], &[], ""));
     assert!(
-        shown.contains("  depends: widget, Is alpha ready?=*\n"),
+        shown.contains("  depends: Is alpha ready?=*\n"),
         "{}",
         shown
     );

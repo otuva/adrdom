@@ -210,8 +210,19 @@ fn install_all(
 ) -> Result<(), String> {
     let cmd = &install_command(claude, codex, planning);
     let (hooks_state, moves) = plan_hooks(root, "", cmd)?;
-    for dir in [repo::DECISIONS_DIR, repo::STATE_DIR] {
-        let path = root.join(dir);
+    // Every directory of the record an agent or the tool writes into, so no
+    // session makes one by hand: the record's own, and the planner notes' in
+    // the main working tree, one for every worktree ("What does keep the
+    // planner notes of a repository?", "What does name the directory that
+    // keeps planner notes?").
+    let notes = repo::notes_dir(root);
+    for path in [
+        root.join(repo::DECISIONS_DIR),
+        root.join(repo::STATE_DIR),
+        root.join(repo::BLAME_DIR),
+        notes.join(crate::notes::HANDOFF_DIR),
+        notes.join(crate::notes::RESEARCH_DIR),
+    ] {
         fs::create_dir_all(&path).map_err(|e| {
             msg::create_failed(
                 &path.display().to_string(),
