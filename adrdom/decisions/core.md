@@ -200,7 +200,7 @@ Standard: a required field: an item with the field empty is refused, not read as
 **Answer:** A
 
 ### What stops a depends entry that resolves to nothing?
-depends: aef1b384-2b33-47a2-92a8-ec7f8fb258ef, e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, 3c8d4c9c-abca-4faa-b7c1-aae39951376c, 9afe335c-2a7a-4625-b115-f74d3f091cac=A|B, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40=*
+depends: 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40
 supersedes: ad9761e2-6d64-4b45-b0ba-5c5d8d2b38bf, 1fb71321-bb84-492f-b9d5-1444c9c444af, 7cad9922-9bd1-4c1a-aedc-df1f77c83e1f, 3b8da790-ea0c-4ca5-860a-980c7bc5f361, 672201dd-8f22-4dc3-8b21-a73eb7606e83, a82db5b7-969c-44e9-9eec-876ead7099d3, ee27fd4c-89b7-411f-a3e4-2535c49b6d1b, 7d47885f-3a45-45f9-a092-4314301f0d7b, eb2cde37-ebcb-4407-a5b0-9fcda4bd9a4e, 14180eab-60a4-48d3-8efc-c1b23a96ce3a, 3ce82f34-a4fc-4918-bb9b-65a0d81a6853, 7327cd58-ac58-40a4-8ef2-00072fb552b2, fe14991d-9715-4ae0-9a23-d314a950d3b9, 069a6b4a-de35-45f3-8c6c-8e254bf40565, 184b5bcb-fa72-436b-92cb-4d4605366c59, de1c5329-e448-45eb-b14c-88b8654447a4, 7857d633-2055-47eb-857f-cb70da9fa7ba, b80e29dc-3f25-4aa8-8fc8-fa5ea57cd051, f3c9e736-157c-4197-b49e-19e3674e4e0c
 unrelated: 946263aa-519a-47aa-b743-5cdcf52f5d35, d3be71e4-ce7b-43b0-86a8-e86868521f99, 506b3c6d-3d0a-4a02-98de-3b8a573d2fe9, da59b448-1afb-4469-b40e-69eda8f253c2, db07a54d-4d80-4035-a9ef-eabcc0c872b3, 3dba486c-a399-4ce3-a794-e38c4f733403, c3127af2-4c96-48d5-a164-bac49a9a09ec, c96518bf-470d-45c0-8b86-eaf8f54cb490, 0487a1cf-eb61-4bf8-bd16-eed899d22d2c, 0c3d498a-c540-47f3-8384-050fc044c109, 796a2544-43e5-43db-b5d3-8a4e737ec9c6, 711a7636-9f4d-402d-ae62-265208adf0ac, 4f04bae4-98e3-48eb-9403-3257268e2d87, 3fc35d4f-90f3-4425-9dac-951a89631fdf, 48f4647d-8c81-4e8a-a936-6b32f5fb0699, aa475aa3-05b2-429a-b33a-46b1dcb52049, da80931c-68cf-4c51-acce-060307bbd973, 9bf76db8-4821-4257-ac49-4c22c2a0e538, 86d5e944-ecfa-44bc-9819-83ee4b96890d, f1b4c4cc-97bd-446f-87b4-df5f1b6f4da2, 010901e0-c02d-49eb-98bc-d584756d7f51, 0e38f001-0226-4927-9a78-2e9fc1ec18d4, 1d7c758d-1fd5-4e0c-8559-517315b15aaa, 8081c82d-e5c6-485b-a302-07d586f1a01b, bf6697e3-8832-4b90-b036-8fecedb55406, 912f4f3b-1213-435a-af0d-7617017fcff4, 05141f49-d9d2-407c-b60c-ebb195a05864, 7cf81ded-be48-4777-b83e-f8a2998c1ab5
 id: 49a1c3a8-07ea-448a-8926-2362c0617758
@@ -262,7 +262,7 @@ Standard: reference by a stable identifier; the name is only shown to people.
 **Answer:** A
 
 ### What are the tiers derived from?
-depends: f4819229-0bf1-4ca0-a2a7-bd2f318fbe8c, 9afe335c-2a7a-4625-b115-f74d3f091cac=A|B, 9bf76db8-4821-4257-ac49-4c22c2a0e538=A
+depends: 9bf76db8-4821-4257-ac49-4c22c2a0e538
 supersedes: 1fb71321-bb84-492f-b9d5-1444c9c444af, 7d47885f-3a45-45f9-a092-4314301f0d7b, eb2cde37-ebcb-4407-a5b0-9fcda4bd9a4e, 14180eab-60a4-48d3-8efc-c1b23a96ce3a, 3ce82f34-a4fc-4918-bb9b-65a0d81a6853, 7327cd58-ac58-40a4-8ef2-00072fb552b2, fe14991d-9715-4ae0-9a23-d314a950d3b9, 069a6b4a-de35-45f3-8c6c-8e254bf40565, 184b5bcb-fa72-436b-92cb-4d4605366c59, de1c5329-e448-45eb-b14c-88b8654447a4, 7857d633-2055-47eb-857f-cb70da9fa7ba, b80e29dc-3f25-4aa8-8fc8-fa5ea57cd051, f3c9e736-157c-4197-b49e-19e3674e4e0c
 unrelated: 506b3c6d-3d0a-4a02-98de-3b8a573d2fe9, 99619e27-19b6-47ef-83b9-c79ac30ee2f0, f8d92841-aef7-4cd7-bd94-0e07c03e4cb6, 672201dd-8f22-4dc3-8b21-a73eb7606e83, 108053a8-c2c3-4561-874c-2f573a5409f2, 1d7e59ea-99e3-4d4b-9928-5dabca62723d, 2bae531b-c4df-48a0-89a0-3d52726741ea, 946263aa-519a-47aa-b743-5cdcf52f5d35, c3127af2-4c96-48d5-a164-bac49a9a09ec, 385a57d5-5f76-454a-ae5d-9b0d6f5c1492, ad9761e2-6d64-4b45-b0ba-5c5d8d2b38bf, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 49a1c3a8-07ea-448a-8926-2362c0617758, da80931c-68cf-4c51-acce-060307bbd973, 86d5e944-ecfa-44bc-9819-83ee4b96890d, 010901e0-c02d-49eb-98bc-d584756d7f51, 0e38f001-0226-4927-9a78-2e9fc1ec18d4, 1d7c758d-1fd5-4e0c-8559-517315b15aaa
 id: f1b4c4cc-97bd-446f-87b4-df5f1b6f4da2
@@ -319,7 +319,7 @@ Standard: a dependency is resolved before what rests on it; a build never links 
 **Answer:** A
 
 ### What bounds the questions standing on one question?
-depends: 277a8338-c57a-43cc-8b28-6b42e9347f6a, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 9afe335c-2a7a-4625-b115-f74d3f091cac, 010901e0-c02d-49eb-98bc-d584756d7f51
+depends: 010901e0-c02d-49eb-98bc-d584756d7f51
 supersedes: 0e38f001-0226-4927-9a78-2e9fc1ec18d4, 86d5e944-ecfa-44bc-9819-83ee4b96890d
 unrelated: da80931c-68cf-4c51-acce-060307bbd973, 23f21671-e34c-44aa-8804-6163d975807f, f1b4c4cc-97bd-446f-87b4-df5f1b6f4da2, 1d7c758d-1fd5-4e0c-8559-517315b15aaa, da59b448-1afb-4469-b40e-69eda8f253c2, 506b3c6d-3d0a-4a02-98de-3b8a573d2fe9, 9bf76db8-4821-4257-ac49-4c22c2a0e538, 178a232e-b51c-4122-a1a9-9e9ed6970748, 9c1b476c-9296-444b-a51c-e2957ad40ff5, 4555583f-3499-4963-993b-34556fe519f7, 9d634996-475e-4ddc-8113-05c404ad9d5c, f4819229-0bf1-4ca0-a2a7-bd2f318fbe8c, 292a10b8-c287-4d71-b2bd-840da0a6de61
 id: b30c29aa-f2b4-4792-9c9f-acc645a29d4e
@@ -460,5 +460,22 @@ Standard: a changed requirement marks each link to it suspect for a person to cl
 - B) Nothing: approve refuses a plan that supersedes a question and changes a depends line naming it.
   Why: no decision stays current by a change the owner could miss.
   Costs: two approvals for one reordering, and the first alone hides what the second does.
+
+**Answer:** A
+
+### What does a depends line hold?
+depends: 9afe335c-2a7a-4625-b115-f74d3f091cac
+id: b5be5e03-1a5b-4147-9909-b9296f7d3a05
+terms: depends=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, questions=277a8338-c57a-43cc-8b28-6b42e9347f6a, stands on=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, term=f590059d-b681-40ec-8a1c-c8916d71f6bb, terms=f590059d-b681-40ec-8a1c-c8916d71f6bb
+
+Problem: a line that names a term beside a question does not say which of the two the question stands on.
+Standard: a node of a tree names its parent, and a root names none (a Git commit's parents, a path's directory).
+
+- A) Terms alone, or questions alone.
+  Why: a line of questions says where the question stands in its file, and a line of terms opens the tree.
+  Costs: the terms of a question are read from its terms line, never from its depends line.
+- B) Terms and questions in any mix.
+  Why: one line names everything a question rests on.
+  Costs: a term on the line hides whether the question opens the tree or stands on another.
 
 **Answer:** A

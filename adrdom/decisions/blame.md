@@ -151,3 +151,20 @@ Standard: traceability is reported as coverage, a count the reviewer reads, not 
   Costs: whether an origin's decisions reached the records is read by hand.
 
 **Answer:** A
+
+### What does a question that supersedes a decision carry of a blame file?
+depends: 69708a07-469c-406b-9e25-63da1605b432
+id: 27ce61b1-dc7a-4cc7-b767-26a1a3628510
+terms: blame file=108053a8-c2c3-4561-874c-2f573a5409f2, blame line=108053a8-c2c3-4561-874c-2f573a5409f2, current=e2533580-1486-4dc9-8697-e6c53605fe72, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, origin=ecb18413-cb3e-437e-9444-3cdd406ed67d, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, superseded=2bae531b-c4df-48a0-89a0-3d52726741ea, supersedes=2bae531b-c4df-48a0-89a0-3d52726741ea
+
+Problem: a question written in place of a decision did not come from the origin, and a blame line on it names the origin as the source of what the owner picked later.
+Standard: a citation names the source a statement was taken from, not the source of the statement it replaced.
+
+- A) Nothing: a question with a supersedes line holds no blame line.
+  Why: a blame line always says the question was written from the origin, and nothing else.
+  Costs: a question written from an origin in place of a current decision names no row of it.
+- B) The rows it came from, as every question does.
+  Why: a question written from an origin names its rows whatever it replaces.
+  Costs: a blame line copied from the superseded question reads the same as one written from the origin.
+
+**Answer:** A
