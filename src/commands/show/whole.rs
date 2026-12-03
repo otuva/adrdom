@@ -7,6 +7,7 @@ use super::concern::of_printed;
 use super::file::{file_form, neighbours_of};
 use super::name::Target;
 use super::topic::{is_answered, reader_lines};
+use super::tree;
 use super::{Records, Views};
 use crate::approval;
 use crate::entry::{self, Entry};
@@ -32,21 +33,30 @@ pub(super) fn targets(r: &Records, targets: &[Target], views: Views) -> Result<V
                 lines.extend(question(r, rf, *idx, views));
             }
             Target::Past { id } => lines.extend(past(r, id)),
-            Target::Term { idx } => lines.extend(term(r, &r.terms_list[*idx])),
-            Target::File { rel } => lines.extend(file_form(r, rel, views)?),
+            Target::Term { idx } => lines.extend(term(r, &r.terms_list[*idx], views)),
+            Target::File { rel } => match r.topic_files.iter().find(|rf| &rf.rel == rel) {
+                Some(rf) if views.tree => lines.extend(tree::file(r, rf)),
+                _ => lines.extend(file_form(r, rel, views)?),
+            },
         }
     }
     Ok(lines)
 }
 
 /// The question `idx` of `rf` whole.
-pub(super) fn question(r: &Records, rf: &RecordFile, idx: usize, views: Views) -> Vec<Line> {
+fn question(r: &Records, rf: &RecordFile, idx: usize, views: Views) -> Vec<Line> {
     let sec = &rf.sections[idx];
     let st = status::question_status_in(&r.led, rf, sec);
     let mut lines = vec![Line::entry(0, Entry::of_section(&r.led, rf, sec))];
     lines.extend(text_lines(r, rf, sec));
-    lines.extend(references(r, rf, sec));
-    lines.extend(stands_on_it(r, rf, sec));
+    // Under `--tree` each block is the same block walked to the end.
+    if views.tree {
+        lines.extend(tree::references(r, rf, idx));
+        lines.extend(tree::stands_on_it(r, rf, idx));
+    } else {
+        lines.extend(references(r, rf, sec));
+        lines.extend(stands_on_it(r, rf, sec));
+    }
     lines.extend(replaced_by(r, sec));
     if views.reader || !is_answered(st) {
         lines.extend(reader_lines(
@@ -76,7 +86,7 @@ pub(super) fn question(r: &Records, rf: &RecordFile, idx: usize, views: Views) -
 /// A question no topic file holds any more whole: its entry, its text from
 /// the newest committed version of the file that held it, and what replaced
 /// it.
-pub(super) fn past(r: &Records, id: &str) -> Vec<Line> {
+fn past(r: &Records, id: &str) -> Vec<Line> {
     let mut lines = Vec::new();
     if let Some(entry) = r.book().of_id(id) {
         lines.push(Line::entry(0, entry.clone()));
@@ -95,7 +105,7 @@ pub(super) fn past(r: &Records, id: &str) -> Vec<Line> {
 
 /// The term `t` whole: its entry, its aliases, the current decisions that
 /// stand on it, and its move.
-pub(super) fn term(r: &Records, t: &Term) -> Vec<Line> {
+fn term(r: &Records, t: &Term, views: Views) -> Vec<Line> {
     let mut lines = vec![Line::entry(0, Entry::of_term(t))];
     if !t.aliases.is_empty() {
         lines.push(Line::Record {
@@ -103,13 +113,17 @@ pub(super) fn term(r: &Records, t: &Term) -> Vec<Line> {
             text: msg::show_aliases(&t.aliases),
         });
     }
-    let on_it = super::term_dependents(r, t);
-    if !on_it.is_empty() {
-        lines.push(Line::Record {
-            depth: 0,
-            text: msg::show_stands_on_it(),
-        });
-        lines.extend(on_it.into_iter().map(|e| Line::entry(1, e)));
+    // Under `--tree` the questions whose depends line names the term, each
+    // with what stands on it; a decision that only pairs a word to the term
+    // stands on it by no depends line and is in no tree.
+    if views.tree {
+        lines.extend(tree::on_term(r, t));
+    } else {
+        let on_it = super::term_dependents(r, t);
+        lines.extend(labelled(
+            msg::show_stands_on_it(),
+            on_it.into_iter().map(|e| Line::entry(1, e)).collect(),
+        ));
     }
     lines.extend(of_printed(r, &[], &[t]));
     lines
@@ -270,7 +284,7 @@ fn stands_on_it(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
 }
 
 /// What replaced a superseded question, as entries.
-pub(super) fn replaced_by(r: &Records, sec: &Section) -> Vec<Line> {
+fn replaced_by(r: &Records, sec: &Section) -> Vec<Line> {
     sec.id
         .as_deref()
         .map(|id| replaced_by_of(r, id))

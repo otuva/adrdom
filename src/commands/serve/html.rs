@@ -41,7 +41,7 @@ pub(super) fn lines(lines: &[Line]) -> String {
 }
 
 /// The lines of one group, each through `out::html`. A run of nodes of a
-/// tree (`Line::is_node`) is nested lists, a node's deeper nodes in a list
+/// tree (an entry with `tree` set) is nested lists, a node's deeper nodes in a list
 /// inside its item: the page draws the branches a terminal draws, from the
 /// same lines and their depths.
 fn nested(run: &[&Line]) -> String {

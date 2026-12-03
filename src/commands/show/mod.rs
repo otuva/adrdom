@@ -376,7 +376,6 @@ pub fn run(args: Vec<String>, all: bool, views: Views) -> i32 {
         Ok(bare::bare(&r, all, views))
     } else {
         match name::resolve(&r, &args) {
-            Some(targets) if views.tree => tree::targets(&r, &targets, views),
             Some(targets) => whole::targets(&r, &targets, views),
             None => Ok(words::words(&r, &args, all, views)),
         }

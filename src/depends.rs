@@ -337,8 +337,14 @@ pub fn directly_on<'a>(
     let mut found = Vec::new();
     for rf in records {
         for (i, sec) in rf.sections.iter().enumerate() {
-            let itself = (target_id.is_some() && sec.id.as_deref() == target_id)
-                || target_at.is_some_and(|(rel, h)| rel == rf.rel && sec.heading_text.trim() == h);
+            // The target itself: by its identifier, or by its heading in
+            // its file while it has none.
+            let itself = match target_id {
+                Some(id) => sec.id.as_deref() == Some(id),
+                None => {
+                    target_at.is_some_and(|(rel, h)| rel == rf.rel && sec.heading_text.trim() == h)
+                }
+            };
             if itself || !which.counts(led, sec) {
                 continue;
             }
@@ -360,10 +366,10 @@ pub fn entry_names_term(d: &Dep, t: &Term) -> bool {
     match d {
         Dep::Id { id, .. } => t.id.as_deref() == Some(id.as_str()),
         Dep::Text { text, .. } => {
-            let text = text.trim();
+            let text = text.trim().to_lowercase();
             std::iter::once(&t.name)
                 .chain(&t.aliases)
-                .any(|n| n.trim().eq_ignore_ascii_case(text))
+                .any(|n| n.trim().to_lowercase() == text)
         }
     }
 }

@@ -13,12 +13,11 @@
 //!
 //! A question that stands on two questions is a node under each. A walk
 //! never enters a question already on its own path, so a draft whose lines
-//! turn back on themselves ends.
-use super::concern::of_printed;
-use super::file::{file_form, topic_file_status_line};
-use super::name::Target;
+//! turn back on themselves ends. The flag deepens the blocks of the whole
+//! form and changes nothing else it prints.
+use super::file::topic_file_status_line;
 use super::whole;
-use super::{Records, Views};
+use super::Records;
 use crate::depends::{self, Standing};
 use crate::entry::Entry;
 use crate::msg;
@@ -31,41 +30,15 @@ use crate::terms::Term;
 /// A question on the path of a walk: its file and its place there.
 type Path<'a> = Vec<(&'a str, usize)>;
 
-/// The lines of the things `targets` name, each as its tree, in order. A
-/// question no topic file holds any more, the terms file and a blame file
-/// have no depends line to walk: each is printed as without the flag.
-pub(super) fn targets(r: &Records, targets: &[Target], views: Views) -> Result<Vec<Line>, String> {
-    let mut lines = Vec::new();
-    for t in targets {
-        match t {
-            Target::Question { rel, idx } => {
-                let rf = topic_file(r, rel).expect("a target names a file the records hold");
-                lines.extend(question(r, rf, *idx));
-            }
-            Target::Past { id } => lines.extend(whole::past(r, id)),
-            Target::Term { idx } => lines.extend(term(r, &r.terms_list[*idx])),
-            Target::File { rel } => match topic_file(r, rel) {
-                Some(rf) => {
-                    lines.extend(file_lines(r, rf));
-                    lines.extend(out::report(&super::findings::topic_file_report(r, rf)));
-                }
-                None => lines.extend(file_form(r, rel, views)?),
-            },
-        }
-    }
-    Ok(lines)
-}
+/// The questions a walk printed, each as its file and its place there.
+type Walked = Vec<(String, usize)>;
 
-fn topic_file<'a>(r: &'a Records, rel: &str) -> Option<&'a RecordFile> {
-    r.topic_files.iter().find(|rf| rf.rel == rel)
-}
-
-/// The question `idx` of `rf`: its entry, the tree of what it stands on,
-/// the tree of what its supersedes line takes out of force, the tree of what
-/// stands on it, then the findings and moves that concern it.
-fn question(r: &Records, rf: &RecordFile, idx: usize) -> Vec<Line> {
+/// What the question `idx` of `rf` stands on, to the end, and the tree of
+/// what its supersedes line takes out of force: the blocks `whole` prints
+/// one level of.
+pub(super) fn references(r: &Records, rf: &RecordFile, idx: usize) -> Vec<Line> {
     let sec = &rf.sections[idx];
-    let mut lines = vec![Line::entry(0, Entry::of_section(&r.led, rf, sec))];
+    let mut lines = Vec::new();
     let path: Path = vec![(&rf.rel, idx)];
     if !sec.depends.is_empty() {
         lines.push(label(msg::show_stands_on()));
@@ -74,40 +47,54 @@ fn question(r: &Records, rf: &RecordFile, idx: usize) -> Vec<Line> {
         }
     }
     lines.extend(superseded(r, sec));
-    lines.extend(whole::labelled(
-        msg::show_stands_on_it(),
-        below(r, rf, idx, 1, Standing::Live, &path),
-    ));
-    lines.extend(whole::replaced_by(r, sec));
-    lines.extend(of_printed(r, &[(rf, idx)], &[]));
     lines
+}
+
+/// What stands on the question `idx` of `rf`, to the end.
+pub(super) fn stands_on_it(r: &Records, rf: &RecordFile, idx: usize) -> Vec<Line> {
+    let path: Path = vec![(&rf.rel, idx)];
+    whole::labelled(
+        msg::show_stands_on_it(),
+        below(r, rf, idx, 1, Standing::Live, &path, &mut Vec::new()),
+    )
 }
 
 /// The question `idx` of `rf` as the root of what stands on it: a match of
-/// words under `--tree`.
-pub(super) fn under(r: &Records, rf: &RecordFile, idx: usize) -> Vec<Line> {
+/// words under `--tree`, a root of a file's tree. `walked` takes every
+/// question printed.
+fn root(r: &Records, rf: &RecordFile, idx: usize, walked: &mut Walked) -> Vec<Line> {
     let sec = &rf.sections[idx];
     let mut lines = vec![Line::node(0, Entry::of_section(&r.led, rf, sec))];
-    lines.extend(below(r, rf, idx, 1, Standing::Live, &vec![(&rf.rel, idx)]));
+    walked.push((rf.rel.clone(), idx));
+    let path: Path = vec![(&rf.rel, idx)];
+    lines.extend(below(r, rf, idx, 1, Standing::Live, &path, walked));
     lines
 }
 
-/// The term `t`: its entry, the tree of the questions whose depends line
-/// names it, and its move. The whole form of a term lists every current
-/// decision that pairs a word to it as well; the tree walks depends lines
-/// alone.
-fn term(r: &Records, t: &Term) -> Vec<Line> {
-    let mut lines = vec![Line::entry(0, Entry::of_term(t))];
+/// `root` for a caller that keeps no count of what was printed.
+pub(super) fn under(r: &Records, rf: &RecordFile, idx: usize) -> Vec<Line> {
+    root(r, rf, idx, &mut Vec::new())
+}
+
+/// The questions whose depends line names the term `t`, each with what
+/// stands on it.
+pub(super) fn on_term(r: &Records, t: &Term) -> Vec<Line> {
     let mut on_it = Vec::new();
     for (rf, i) in depends::directly_on_term(&r.topic_files, &r.led, t, Standing::Live) {
         on_it.push(Line::node(
             1,
             Entry::of_section(&r.led, rf, &rf.sections[i]),
         ));
-        on_it.extend(below(r, rf, i, 2, Standing::Live, &vec![(&rf.rel, i)]));
+        let path: Path = vec![(&rf.rel, i)];
+        on_it.extend(below(r, rf, i, 2, Standing::Live, &path, &mut Vec::new()));
     }
-    lines.extend(whole::labelled(msg::show_stands_on_it(), on_it));
-    lines.extend(of_printed(r, &[], &[t]));
+    whole::labelled(msg::show_stands_on_it(), on_it)
+}
+
+/// A topic file under `--tree`: its tree, then its findings and moves.
+pub(super) fn file(r: &Records, rf: &RecordFile) -> Vec<Line> {
+    let mut lines = file_lines(r, rf);
+    lines.extend(out::report(&super::findings::topic_file_report(r, rf)));
     lines
 }
 
@@ -126,39 +113,16 @@ pub(crate) fn file_lines(r: &Records, rf: &RecordFile) -> Vec<Line> {
             .any(|d| rf.dep_target(d).is_some_and(|j| j != i && live(j)))
     };
     let mut lines = vec![topic_file_status_line(&r.led, rf)];
-    let mut printed: Vec<bool> = vec![false; rf.sections.len()];
-    let root = |i: usize, lines: &mut Vec<Line>, printed: &mut Vec<bool>| {
-        let nodes = under(r, rf, i);
-        for n in &nodes {
-            if let Line::Entry { entry, .. } = n {
-                if entry.file == rf.rel {
-                    if let Some(j) = place_in(rf, entry) {
-                        printed[j] = true;
-                    }
-                }
-            }
-        }
-        lines.extend(nodes);
-    };
+    let mut walked: Walked = Vec::new();
     for i in (0..rf.sections.len()).filter(|&i| live(i) && is_root(i)) {
-        root(i, &mut lines, &mut printed);
+        lines.extend(root(r, rf, i, &mut walked));
     }
     for i in 0..rf.sections.len() {
-        if live(i) && !printed[i] {
-            root(i, &mut lines, &mut printed);
+        if live(i) && !walked.iter().any(|(rel, j)| rel == &rf.rel && *j == i) {
+            lines.extend(root(r, rf, i, &mut walked));
         }
     }
     lines
-}
-
-/// The place in `rf` of the question `entry` names: by its identifier, or
-/// by its heading when it has none yet.
-fn place_in(rf: &RecordFile, entry: &Entry) -> Option<usize> {
-    rf.sections.iter().position(|s| match (&entry.id, &s.id) {
-        (Some(a), Some(b)) => a == b,
-        (None, None) => s.heading_text.trim() == entry.name.trim(),
-        _ => false,
-    })
 }
 
 fn label(text: String) -> Line {
@@ -214,7 +178,7 @@ fn above<'a>(
 
 /// The questions standing on the question `idx` of `rf`
 /// (`depends::directly_on`), each a node at `depth` with those standing on
-/// it under it.
+/// it under it; `walked` takes each question printed.
 fn below<'a>(
     r: &'a Records,
     rf: &'a RecordFile,
@@ -222,6 +186,7 @@ fn below<'a>(
     depth: usize,
     which: Standing,
     path: &Path<'a>,
+    walked: &mut Walked,
 ) -> Vec<Line> {
     let sec = &rf.sections[idx];
     let mut lines = Vec::new();
@@ -236,12 +201,13 @@ fn below<'a>(
             depth,
             Entry::of_section(&r.led, other, &other.sections[i]),
         ));
+        walked.push((other.rel.clone(), i));
         if path.contains(&(other.rel.as_str(), i)) {
             continue;
         }
         let mut path = path.clone();
         path.push((&other.rel, i));
-        lines.extend(below(r, other, i, depth + 1, which, &path));
+        lines.extend(below(r, other, i, depth + 1, which, &path, walked));
     }
     lines
 }
@@ -316,7 +282,16 @@ fn superseded(r: &Records, sec: &Section) -> Vec<Line> {
             1,
             Entry::of_section(&r.led, rf, &rf.sections[i]),
         ));
-        lines.extend(below(r, rf, i, 2, Standing::Current, &vec![(&rf.rel, i)]));
+        let path: Path = vec![(&rf.rel, i)];
+        lines.extend(below(
+            r,
+            rf,
+            i,
+            2,
+            Standing::Current,
+            &path,
+            &mut Vec::new(),
+        ));
     }
     lines.extend(
         unnamed

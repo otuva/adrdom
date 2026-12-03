@@ -111,11 +111,6 @@ impl Line {
         }
     }
 
-    /// Whether this line is a node of a tree.
-    pub fn is_node(&self) -> bool {
-        matches!(self, Line::Entry { tree: true, .. })
-    }
-
     /// This line with `set` as the answer set its entry carries; any other
     /// line is returned as it is.
     pub fn with_set(self, set: String) -> Line {

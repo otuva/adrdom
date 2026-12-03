@@ -102,7 +102,18 @@ fn a_question_under_the_flag_prints_both_trees_to_the_end() {
         "{}",
         tree
     );
+    // The flag deepens the blocks and keeps every other line of the whole
+    // form: the text of the question, the option picked marked.
+    assert!(tree.lines().any(|l| l == "  * - A) x."), "{}", tree);
     let whole = show(&dir, &[&q1]);
+    let outside_blocks = |shown: &str| -> Vec<String> {
+        shown
+            .lines()
+            .take_while(|l| *l != "stands on:")
+            .map(str::to_string)
+            .collect()
+    };
+    assert_eq!(outside_blocks(&tree), outside_blocks(&whole), "{}", tree);
     assert_eq!(
         block(&whole, "stands on it:"),
         vec![(1, q2.clone()), (1, q4.clone())],
