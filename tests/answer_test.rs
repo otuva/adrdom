@@ -532,7 +532,7 @@ fn answer_takes_a_two_id_supersedes_when_a_sibling_replaced_one_target_after_the
         ),
         plan_lines(THIRD_QUESTION, &[&old_id_1, &old_id_2]).replacen(
             "depends: authority\n",
-            "depends: authority, 1.4 What is the fourth unit of authority called?=A\n",
+            "depends: 1.4 What is the fourth unit of authority called?=A\n",
             1
         ),
         body_lines(THIRD_QUESTION),

@@ -26,7 +26,7 @@ Standard: s1.
 
 const GROUP_TWO_ADDITION: &str = r#"
 ### 2.1 Second question?
-depends: 1.1 First question?=A, decision
+depends: 1.1 First question?=A
 
 Problem: p2, another decision.
 

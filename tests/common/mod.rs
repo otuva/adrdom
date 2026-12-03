@@ -1109,7 +1109,7 @@ pub fn numbered_body(n: &str) -> String {
 
 /// A repository whose topic file `STAYS_REL` holds two decisions, both
 /// answered A and committed: "Is A do a thing?" on the term `decision`, and
-/// "Is B do a thing?" on `decision` and on the first. Returns the
+/// "Is B do a thing?" on the first. Returns the
 /// repository, the file's text and the two identifiers in file order.
 pub fn two_answered_decisions() -> (PathBuf, String, Vec<String>) {
     let dir = init_repo();
@@ -1119,7 +1119,7 @@ pub fn two_answered_decisions() -> (PathBuf, String, Vec<String>) {
         &dir,
         STAYS_REL,
         &format!(
-            "# Topic A\n\n### Is A do a thing?\ndepends: decision\n\n{}\n### Is B do a thing?\ndepends: decision, Is A do a thing?=A\n\n{}",
+            "# Topic A\n\n### Is A do a thing?\ndepends: decision\n\n{}\n### Is B do a thing?\ndepends: Is A do a thing?=A\n\n{}",
             numbered_body("1"),
             numbered_body("2")
         ),
@@ -1170,8 +1170,8 @@ pub fn change_second_line(
     plan_record(dir, STAYS_REL);
 }
 
-/// The line of "Is B do a thing?" of `two_answered_decisions` without its
-/// entry on "Is A do a thing?" (`ids[0]`).
+/// The line of "Is B do a thing?" of `two_answered_decisions` standing on
+/// the term `decision` in place of "Is A do a thing?" (`ids[0]`).
 pub fn off_first(old: &str, ids: &[String]) -> String {
-    old.replacen(&format!(", {}=A", ids[0]), "", 1)
+    old.replacen(&format!("{}=A", ids[0]), "decision", 1)
 }

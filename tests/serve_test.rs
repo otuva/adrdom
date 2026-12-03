@@ -1924,7 +1924,7 @@ Standard: plain words.
   Costs: names a region.
 
 ### 1.2 What is the second unit called?
-depends: example, 1.1 What is the unit of authority called?=A
+depends: 1.1 What is the unit of authority called?=A
 
 Problem: naming the second unit of a decision.
 

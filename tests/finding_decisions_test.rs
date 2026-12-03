@@ -269,7 +269,7 @@ fn first_unanswered_waits(dir: &Path) -> std::process::Output {
         question("Is the widget one hold?", "widget", "Yes the widget holds."),
         question(
             "Is the widget two hold?",
-            "widget, Is the widget one hold?=A",
+            "Is the widget one hold?=A",
             "Yes the widget holds."
         )
     );

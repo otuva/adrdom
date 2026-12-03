@@ -260,7 +260,7 @@ fn one_approve_run_asks_every_question_of_a_multi_tier_file() {
     approve_minimal_terms(&dir, "widget");
     let body = "\nProblem: the widget's state is undecided.\n\nStandard: plain words.\n\n- A) Yes.\n  Why: reasons.\n  Costs: costs.\n- B) No.\n  Why: other reasons.\n  Costs: other costs.\n";
     let content = format!(
-        "# Example\n\n### Is alpha ready?\ndepends: widget\n{body}\n### Is beta ready?\ndepends: widget, Is alpha ready?=*\n{body}\n### Is gamma ready?\ndepends: widget, Is beta ready?=*\n{body}"
+        "# Example\n\n### Is alpha ready?\ndepends: widget\n{body}\n### Is beta ready?\ndepends: Is alpha ready?=*\n{body}\n### Is gamma ready?\ndepends: Is beta ready?=*\n{body}"
     );
     let rel = "adrdom/decisions/example.md";
     let record = write_record(&dir, rel, &content);
@@ -909,7 +909,7 @@ fn approve_asks_every_tier_show_named_and_the_owners_answers_come_in_order() {
     approve_minimal_terms(&dir, "widget");
     let body = "\nProblem: the widget's state is undecided.\n\nStandard: plain words.\n\n- A) Yes.\n  Why: reasons.\n  Costs: costs.\n- B) No.\n  Why: other reasons.\n  Costs: other costs.\n";
     let content = format!(
-        "# Example\n\n### Is alpha ready?\ndepends: widget\n{body}\n### Is delta ready?\ndepends: widget, Is alpha ready?=*\n{body}"
+        "# Example\n\n### Is alpha ready?\ndepends: widget\n{body}\n### Is delta ready?\ndepends: Is alpha ready?=*\n{body}"
     );
     let rel = "adrdom/decisions/example.md";
     let record = write_record(&dir, rel, &content);
@@ -1066,7 +1066,7 @@ fn answer_names_one_approve_clause_for_every_edited_heading() {
     approve_minimal_terms(&dir, "widget");
     let body = "\nProblem: the widget's state is undecided.\n\nStandard: plain words.\n\n- A) Yes.\n  Why: reasons.\n  Costs: costs.\n- B) No.\n  Why: other reasons.\n  Costs: other costs.\n";
     let content = format!(
-        "# Example\n\n### Is alpha ready?\ndepends: widget\n{body}\n### Is beta ready?\ndepends: widget\n{body}\n### Is delta ready?\ndepends: widget, Is alpha ready?=*, Is beta ready?=*\n{body}"
+        "# Example\n\n### Is alpha ready?\ndepends: widget\n{body}\n### Is beta ready?\ndepends: widget\n{body}\n### Is delta ready?\ndepends: Is alpha ready?=*, Is beta ready?=*\n{body}"
     );
     let rel = "adrdom/decisions/example.md";
     let record = write_record(&dir, rel, &content);

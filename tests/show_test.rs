@@ -495,9 +495,7 @@ fn show_leaves_a_moved_line_with_no_supersede_out_of_the_group() {
         lines
     );
     assert!(
-        lines
-            .iter()
-            .any(|l| l == "  - depends: decision, Is A do a thing?=A")
+        lines.iter().any(|l| l == "  - depends: Is A do a thing?=A")
             && lines.iter().any(|l| l == "  + depends: decision"),
         "the line shows as a change: {:#?}",
         lines
@@ -511,10 +509,7 @@ fn show_leaves_a_moved_line_with_no_supersede_out_of_the_group() {
 // name it): no part of the group.
 #[test]
 fn show_leaves_a_changed_line_still_naming_the_superseded_question_out_of_the_group() {
-    let lines = show_after_line_change(
-        |old, _| old.replacen("depends: ", "depends: other, ", 1),
-        true,
-    );
+    let lines = show_after_line_change(|old, _| old.replacen("=A", "=A|B", 1), true);
     assert!(
         !lines.iter().any(|l| l.starts_with("stays current")),
         "{:#?}",
@@ -523,7 +518,7 @@ fn show_leaves_a_changed_line_still_naming_the_superseded_question_out_of_the_gr
     assert!(
         lines
             .iter()
-            .any(|l| l == "  + depends: other, decision, Is A do a thing?=A"),
+            .any(|l| l == "  + depends: Is A do a thing?=A|B"),
         "the line shows as a change: {:#?}",
         lines
     );

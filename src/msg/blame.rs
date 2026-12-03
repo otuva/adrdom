@@ -25,6 +25,18 @@ fn blame_entry_incomplete(rel: &str, heading: &str, entry: &str, lacks: &str) ->
     )
 }
 
+/// A question with a `supersedes:` line that holds a `blame:` line.
+pub fn blame_line_on_superseding_question(rel: &str, heading: &str) -> Said {
+    said(
+        &rule::BLAME_LINE_NOT_ON_SUPERSEDING,
+        format!(
+            "{}: \"{}\": the question supersedes a decision and holds a blame line",
+            rel, heading
+        ),
+        Next::agent(Act::Removes(Part::LineOf(LineKind::Blame))),
+    )
+}
+
 /// A `blame:` entry whose name or identifier is no blame file.
 pub fn blame_names_no_file(rel: &str, heading: &str, name: &str) -> Said {
     said(

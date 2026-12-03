@@ -300,7 +300,7 @@ fn put_many(dir: &Path, name: &str, count: usize) {
         let dep = if i % 4 == 0 {
             "widget".to_string()
         } else {
-            format!("widget, {}=*", many_heading(i - 1))
+            format!("{}=*", many_heading(i - 1))
         };
         text.push_str(&format!(
             "\n### {}\ndepends: {}\n{}",
@@ -412,7 +412,7 @@ fn a_question_standing_on_a_struck_sibling_behaves_as_before_the_strike() {
         &dir,
         &rel("a"),
         &format!(
-            "# A\n\n### {}\ndepends: widget\n{}\n### {}\ndepends: widget, {}=A\n{}",
+            "# A\n\n### {}\ndepends: widget\n{}\n### {}\ndepends: {}=A\n{}",
             Q1, BODY, tall, Q1, BODY
         ),
     );
@@ -451,7 +451,7 @@ fn a_question_standing_on_a_struck_sibling_behaves_as_before_the_strike() {
     write_record(
         &dir,
         &rel("a"),
-        &format!("{}\n### {}\ndepends: widget, {}=A\n{}", c, wide, tall, BODY),
+        &format!("{}\n### {}\ndepends: {}=A\n{}", c, wide, tall, BODY),
     );
     approve_ok(&dir, "a");
     let early = adr_answer(&dir, &id_of(&a, wide), "A");
@@ -484,7 +484,7 @@ fn struck_q1(before: Option<&str>) -> (PathBuf, String, PathBuf) {
         write_record(
             &dir,
             &rel("a"),
-            &format!("{}\n### {}\ndepends: widget, {}=A\n{}", c, h, q1, BODY),
+            &format!("{}\n### {}\ndepends: {}=A\n{}", c, h, q1, BODY),
         );
         approve_ok(&dir, "a");
     }
@@ -516,7 +516,7 @@ fn new_question_on_a_struck_one_under_a_set_is_refused() {
     write_record(
         &dir,
         &rel("a"),
-        &format!("{}\n### {}\ndepends: widget, {}=A\n{}", c, Q3, q1, BODY),
+        &format!("{}\n### {}\ndepends: {}=A\n{}", c, Q3, q1, BODY),
     );
     let o = adr_owner(&dir, &["approve", a.to_str().unwrap()], "");
     assert!(!o.status.success(), "{}{}", stdout(&o), stderr(&o));
@@ -536,7 +536,7 @@ fn new_question_on_a_struck_one_without_a_set_is_approved_asked_answered() {
     write_record(
         &dir,
         &rel("a"),
-        &format!("{}\n### {}\ndepends: widget, {}\n{}", c, Q3, q1, BODY),
+        &format!("{}\n### {}\ndepends: {}\n{}", c, Q3, q1, BODY),
     );
     approve_ok(&dir, "a");
     answer_ok(&dir, "a", Q3, "A");
@@ -565,7 +565,7 @@ fn a_struck_question_counts_toward_the_two_question_cap() {
         &dir,
         &rel("a"),
         &format!(
-            "{}\n### {}\ndepends: widget, {}, {}=A, {}=A\n{}",
+            "{}\n### {}\ndepends: {}, {}=A, {}=A\n{}",
             c, Q5, q1, q2, q3, BODY
         ),
     );

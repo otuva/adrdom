@@ -934,7 +934,7 @@ fn planning_stops_without_the_reader() {
 #[test]
 fn plan_shows_a_set_letter_the_target_lacks_and_does_not_say_ready() {
     let dir = repo();
-    let second = format!("\n### {}\ndepends: widget, {}=D\n{}", H2, H1, body("two"));
+    let second = format!("\n### {}\ndepends: {}=D\n{}", H2, H1, body("two"));
     write(
         &dir,
         &format!("# Topic\n{}{}", section(H1, &body("one")), second),

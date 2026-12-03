@@ -902,6 +902,18 @@ pub const ANSWER_SET_NOT_ON_TERM: Rule = Rule {
     decisions: &["946263aa-519a-47aa-b743-5cdcf52f5d35"],
 };
 
+/// Decision: What does a depends line hold?
+pub const DEPENDS_LINE_ONE_KIND: Rule = Rule {
+    name: "depends_line_one_kind",
+    decisions: &["b5be5e03-1a5b-4147-9909-b9296f7d3a05"],
+};
+
+/// Decision: What does a question that supersedes a decision carry of a blame file?
+pub const BLAME_LINE_NOT_ON_SUPERSEDING: Rule = Rule {
+    name: "blame_line_not_on_superseding",
+    decisions: &["27ce61b1-dc7a-4cc7-b767-26a1a3628510"],
+};
+
 /// Decision: What does a reference in a topic file carry?
 pub const DEPENDS_ENTRY_ONCE: Rule = Rule {
     name: "depends_entry_once",
@@ -1137,6 +1149,8 @@ pub const ALL: &[&Rule] = &[
     &ANSWER_SET_NAMES_TARGET_OPTIONS,
     &ANSWER_SET_NOT_ON_TERM,
     &DEPENDS_ENTRY_ONCE,
+    &DEPENDS_LINE_ONE_KIND,
+    &BLAME_LINE_NOT_ON_SUPERSEDING,
     &SUPERSEDES_ENTRY_ONCE,
     &QUESTION_NOT_ON_WHAT_IT_SUPERSEDES,
     &NO_QUESTION_ON_WHAT_PLAN_SUPERSEDES,

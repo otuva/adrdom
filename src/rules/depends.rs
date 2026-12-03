@@ -405,6 +405,46 @@ pub fn depends_line_cap_findings(
     out
 }
 
+/// A depends line of one kind (per "What does a depends line hold?"): a
+/// line judged by `state::depends_line_judged` names terms alone or questions
+/// alone. One finding for a section that names both; an entry that resolves
+/// to nothing has its own finding and counts for neither kind. Skeleton
+/// sections are judged too.
+pub fn depends_line_kind_findings(
+    root: &Path,
+    rel: &str,
+    rf: &RecordFile,
+    terms_list: &[terms::Term],
+    phrase_lookup: &HashMap<String, String>,
+    led: &Ledger,
+) -> Vec<Finding> {
+    let mut out = Vec::new();
+    for (si, sec) in rf.sections.iter().enumerate() {
+        let judged = state::depends_line_judged(root, led, rf, sec);
+        if !judged {
+            continue;
+        }
+        let (mut terms_named, mut questions_named) = (false, false);
+        for d in &sec.depends {
+            match depends::resolve_dep(d, sec, rf, terms_list, phrase_lookup, led, judged) {
+                Ok(Some(DepTarget::Term(_))) => terms_named = true,
+                Ok(Some(_)) => questions_named = true,
+                _ => {}
+            }
+        }
+        if terms_named && questions_named {
+            out.push(
+                Finding::said(
+                    Class::Plan,
+                    msg::depends_line_two_kinds(rel, &sec.heading_text),
+                )
+                .in_section(si),
+            );
+        }
+    }
+    out
+}
+
 /// The cap (per "What bounds the questions standing on one question?"): no
 /// more than `STAND_CAP` live questions stand on one question, and no more
 /// than `STAND_CAP` stand on terms alone. Only judged when tiers were derived

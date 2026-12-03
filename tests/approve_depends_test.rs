@@ -307,9 +307,9 @@ fn show_dependents_does_not_list_a_draft_naming_a_decision_of_another_file_by_he
 // adr: 010901e0-c02d-49eb-98bc-d584756d7f51
 //
 // A cap of two: a depends line naming two questions passes, three are
-// refused at approve with the question named; terms do not count.
+// refused at approve with the question named.
 #[test]
-fn approve_refuses_a_depends_line_naming_three_questions_and_counts_no_term() {
+fn approve_refuses_a_depends_line_naming_three_questions() {
     let dir = init_repo();
     setup(&dir);
     let q = |h: &str, d: &str| {
@@ -328,13 +328,13 @@ fn approve_refuses_a_depends_line_naming_three_questions_and_counts_no_term() {
     let two = format!(
         "# Example\n\n{}{}",
         roots,
-        q("Over two?", "Root a?=A, Root b?=A, decision")
+        q("Over two?", "Root a?=A, Root b?=A")
     );
     let record = write_record(&dir, "adrdom/decisions/example.md", &two);
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(
         out.status.success(),
-        "two questions and a term pass: {}{}",
+        "two questions pass: {}{}",
         stdout(&out),
         stderr(&out)
     );
@@ -342,7 +342,7 @@ fn approve_refuses_a_depends_line_naming_three_questions_and_counts_no_term() {
     let three = format!(
         "# Example\n\n{}{}",
         roots,
-        q("Over three?", "Root a?=A, Root b?=A, Root c?=A, decision")
+        q("Over three?", "Root a?=A, Root b?=A, Root c?=A")
     );
     let record = write_record(&dir, "adrdom/decisions/three.md", &three);
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
