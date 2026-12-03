@@ -30,11 +30,20 @@ Behaviour no current decision covers is a question for the owner before it is bu
 ### Build
 
 Build a decision when a move names it, and not before; never one whose question this session wrote.
+A builder that finds a gap names the decisions it read and why none settles it; the planner weighs the gap and writes a question only when the record does not settle it, saying in chat what it found settled and by which decision.
 A decision's id is on the `id:` line under its heading; `adr show --ids` prints it.
 A decision is built once a test outside `adrdom/` carries the comment `adr: <id>` and shows the code follows it; write the test if none exists. One test may carry several `adr:` comments.
 `adr check` reports each untested current decision until a test names it. A test whose `adr: <id>` names a decision that is not current is reported and fails nothing: change its `adr:` comment to the decision that took its place, or remove the comment.
 Code that follows a decision may carry the comment `adr-code: <id>`, found by search; it counts as no test and no rule judges it.
 In a satellite, `adrdom/primary` holds the path to the record; a test there with `adr: <id>` counts for the primary, and a command that writes the record runs in the primary.
+
+### Planner notes
+
+What a planner learns of the code and the field ends with its session; a planner note carries it to the session that makes the next move. A planner that learned what that session needs writes one.
+
+A planner note is a report, not the record. It holds what its planner saw, with the path, and what it measured, with how and with what it did not run, each against a decision or a question, and the decisions beside those. A decision is named by its identifier and quoted, never retold. It says nothing of what must be done, and nothing of what no decision covers: a planner that sees such a thing writes the question, or writes nothing; written down is not settled. A sentence on what the system does with no decision behind it is not a fact; a builder does not build it or test for it, and says it in chat.
+
+Planner notes lie untracked in `adrdom/notes`: a handoff in `handoff/`, with a line `decisions: <id>, <id>` naming the decisions of its build; every other one in `research/<topic>/`. A move that ends in `with <path>` has a planner note: read it before the move.
 
 ### Review
 
@@ -56,7 +65,7 @@ definition: What the thing is, never what it does.
 aliases: the other forms of the name, comma separated
 ```
 
-A term's identifier carries its meaning: the name may change, and a former name goes to `aliases:`. A retired term, `retired: yes` in its entry, holds no words. A term is retired only once no question names it: the decisions naming it are superseded first. Terms are approved before any topic file that names them, one entry at a time: `owner runs: adr approve adrdom/terms.md <name>`.
+When a name means more than its definition says, narrow the name with a qualifier or widen the definition. A term's identifier carries its meaning: the name may change, and a former name goes to `aliases:`. A retired term, `retired: yes` in its entry, holds no words. A term is retired only once no question names it: the decisions naming it are superseded first. Terms are approved before any topic file that names them, one entry at a time: `owner runs: adr approve adrdom/terms.md <name>`.
 
 ### Topic files
 
@@ -80,6 +89,7 @@ Standard: the named practice for this, stated flat.
 Two or three options. Under a heading that opens with Does, an option is one word with its full stop, `- A) Yes.`; the Why and Costs lines carry the rest. Two options that answer the heading the same way are one option.
 A decision binds by its option sentence; Why and Costs explain it, and on a clash the option holds.
 A question holds nothing of the day it was written: no word on what the code does now ("already", "currently", "as built", "unchanged"), who said what ("agreed", "decided", "in chat", an agent's name), or a date.
+An origin or another system is read for the problem it solved, not for its mechanism; the question asks whether this repository has that problem.
 
 ### Plan
 
@@ -94,6 +104,11 @@ A question stands on what it loses its meaning without or gains its meaning from
 A question that replaces a current decision names it on `supersedes:`, with every current decision standing on it and those standing on them; each leaves force once the question is answered.
 `closes <letter>` says the record leaves only that option of the question standing: the question is decided, strike the heading. Write the neighbour on `supersedes:` instead only when the question is there to change that decision, and name every decision standing on it too. Under `inconsistent`, write it on `supersedes:` or reword the question so the two agree. A line kept against the reader's word is said in chat, with why.
 At most four questions, answered or not, stand on one question, and at most four of a file stand on terms alone; a question that stands on a question of its file sits a tier above it. The question these stand on is the one each of them loses its meaning without or gains its meaning from.
+An answer fixes what the owner picked, not where the question stands. Putting the record in order is a planner's work, and it is cheap: only what is designed anew is asked.
+- Questions of a topic file that stand in the wrong place: write the question they stand on and move their depends lines to it.
+- A subject scattered over several topic files: write it as a topic of its own, whose questions supersede the scattered decisions. A question that stood on one of them and keeps its meaning without it moves its depends line first and stays current.
+
+Never bend a question to fit a place, and never leave one in the wrong place because it is answered. The owner approves each change.
 The owner reads the whole plan at each approval; a plan changes as a whole, not line by line: when one heading is wrong, check every heading of the file for the same flaw and propose the changes together, once. To change an approved plan, edit the file, run plan to the owner's move, and say in chat what changed and why.
 
 ### Ask and answer
