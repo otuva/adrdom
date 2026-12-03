@@ -140,6 +140,22 @@ pub fn refused_text_changed(rel: &str, heading: &str) -> Said {
     )
 }
 
+/// An answered or refused section whose depends line alone changed since a
+/// text the ledger holds for it (per "What does an answer leave free to
+/// change in a question?" and "What does change the depends line of an
+/// answered question?"): the decision stands, and the change of where it
+/// stands is the owner's to approve, which writes its `depends` row.
+pub fn depends_line_changed(rel: &str, heading: &str) -> Said {
+    said(
+        &crate::rule::CLOSED_DEPENDS_LINE_APPROVED,
+        format!(
+            "{}: {}: depends line changed since its approval",
+            rel, heading
+        ),
+        Next::owner_runs(command(&["approve", rel])),
+    )
+}
+
 pub fn answered_row_without_line(rel: &str, heading: &str) -> Said {
     said(
         &crate::rule::ANSWER_LINE_KEPT,

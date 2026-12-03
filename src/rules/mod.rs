@@ -29,7 +29,7 @@ pub use removal::{removal_awaiting, removal_holds, RemovalHolds};
 pub use terms_file::{terms_banned_hits, terms_refusals};
 pub use topic::{
     blame_line_refusals, closed_findings, copying_sections, cross_file_heading_refusals,
-    duplicate_heading_refusals, has_force, letter_refusals, missing_answered_refusals,
+    depends_line_changes, duplicate_heading_refusals, has_force, missing_answered_refusals,
     missing_answered_refusals_except, own_name_and_heading_refusals, own_name_refusals,
     parse_findings, record_refusals,
 };
@@ -65,7 +65,6 @@ pub enum Subject {
 pub enum Class {
     Parse,
     Plan,
-    PlanFrozen,
     Tells,
     Answers,
     Ids,

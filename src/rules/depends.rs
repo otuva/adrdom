@@ -5,18 +5,25 @@ use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::{self, RecordFile};
 use crate::state;
-use crate::status;
 use crate::terms;
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
-/// The three shapes of a `depends:` entry `approve` has stopped, for every
-/// question of `rf` not yet asked and with a body (per "Does a depends entry
-/// on a question in its file carry an answer set?"): a set on an entry that
-/// names a term, an entry on a question of `rf` with no answer that carries
-/// no set, and a set on an answered question that `approve` did not freeze. The
-/// one function `check`, `approve` and `plan` read, found before approval in
-/// text that can still change.
+/// The shapes of a `depends:` entry `approve` has stopped, for every
+/// question of `rf` not yet asked and with a body, and every answered or
+/// refused question whose depends line alone changed
+/// (`state::depends_line_changed`, per "What does change the depends line of
+/// an answered question?"; `root` is the repository whose HEAD holds the line
+/// it changed from): a set on an entry that names a term, an entry on a
+/// question of `rf` with no answer that carries no set, and a set on an
+/// answered question that `approve` did not freeze (per "Does a depends entry
+/// on a question in its file carry an answer set?"); and a changed line that
+/// puts its closed question on a question of `rf` with no decision (per
+/// "Does answer take a question standing on a question that has no
+/// decision?"). The one function `check`, `approve` and `plan` read, found
+/// before approval in text that can still change.
 pub fn depends_shape_refusals(
+    root: &Path,
     rel: &str,
     rf: &RecordFile,
     terms_list: &[terms::Term],
@@ -25,15 +32,18 @@ pub fn depends_shape_refusals(
 ) -> Vec<msg::Said> {
     let mut out = Vec::new();
     for sec in &rf.sections {
-        if !status::open_to_ask(led, rf, sec) {
+        let judged = state::depends_line_judged(root, led, rf, sec);
+        if !judged || sec.is_skeleton {
             continue;
         }
+        let changed = state::depends_line_changed(root, led, rf, sec);
         // Two entries that name one thing (a term and its alias, a name and
         // its id) would be written as one id twice by approve, a line parse
         // refuses: the second is a finding here, before approval.
         let mut seen: Vec<String> = Vec::new();
         for d in &sec.depends {
-            let Ok(Some(target)) = depends::resolve_dep(d, sec, rf, terms_list, phrase_lookup, led)
+            let Ok(Some(target)) =
+                depends::resolve_dep(d, sec, rf, terms_list, phrase_lookup, led, judged)
             else {
                 continue;
             };
@@ -83,6 +93,16 @@ pub fn depends_shape_refusals(
                 continue;
             }
             let Some(ts) = target_section else { continue };
+            // A closed question stands only on decisions: an answered one,
+            // never a question open, asked or refused.
+            if changed && ts.answer_letter().is_none() {
+                out.push(msg::closed_on_undecided_question(
+                    rel,
+                    &sec.heading_text,
+                    &ts.heading_text,
+                ));
+                continue;
+            }
             match d.set() {
                 None if ts.answer_letter().is_none() => out.push(msg::missing_answer_set(
                     rel,
@@ -270,10 +290,11 @@ fn set_frozen_ids(led: &Ledger, id: &str, tid: &str, set: &record::AnswerSet) ->
 /// The rule on the tiers of `rf` (per "What are the tiers derived from?"):
 /// the one finding its derive error earns. A heading-shaped entry that names
 /// no heading of the file but a current decision of another topic file, on a
-/// question being judged, earns the finding on what a depends entry names
-/// instead (per "What does a depends entry name?"). About the questions the
-/// error names.
+/// question whose depends line is judged (`state::depends_line_judged`),
+/// earns the finding on what a depends entry names instead (per "What does a
+/// depends entry name?"). About the questions the error names.
 pub fn derive_finding(
+    root: &Path,
     rel: &str,
     rf: &RecordFile,
     cross_file_headings: &HashMap<String, Vec<(String, String)>>,
@@ -285,7 +306,7 @@ pub fn derive_finding(
             .sections
             .iter()
             .find(|s| s.heading_text.trim() == section.trim())
-            .filter(|s| status::open_to_ask_text(led, rf, s))
+            .filter(|s| state::depends_line_judged(root, led, rf, s))
             .filter(|_| names_decision_of_other_file(rel, entry, cross_file_headings))
             .map(|_| {
                 Finding::said(
@@ -327,13 +348,19 @@ fn names_decision_of_other_file(
 }
 
 /// The cap on a depends line (per "What bounds the questions a depends line
-/// names?"): a question being judged (`status::open_to_ask_text`) whose
-/// depends line names more than `DEPENDS_LINE_CAP` questions of its file, once
-/// each, by heading or by identifier. A term does not count.
-pub fn depends_line_cap_findings(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<Finding> {
+/// names?"): a question whose depends line is judged
+/// (`state::depends_line_judged`) and names more than `DEPENDS_LINE_CAP`
+/// questions of its file, once each, by heading or by identifier. A term does
+/// not count.
+pub fn depends_line_cap_findings(
+    root: &Path,
+    rel: &str,
+    rf: &RecordFile,
+    led: &Ledger,
+) -> Vec<Finding> {
     let mut out = Vec::new();
     for (si, sec) in rf.sections.iter().enumerate() {
-        if !status::open_to_ask_text(led, rf, sec) {
+        if !state::depends_line_judged(root, led, rf, sec) {
             continue;
         }
         // A question struck from the file still counts as one it names.

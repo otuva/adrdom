@@ -2546,3 +2546,50 @@ fn post_approve_of_a_topic_file_asks_its_questions_from_the_page() {
         lines
     );
 }
+
+// adr: 5a9d5075-6e44-48ac-8c86-f5e4d7280f74
+//
+// The page's approve block shows the decision that stays current through a
+// changed depends line as `adr show <file>` prints it: the same line, in a
+// block of its own apart from every other change, above the approve form.
+#[test]
+fn overview_shows_a_decision_that_stays_current_apart_in_the_approve_block() {
+    let (dir, text, ids) = two_answered_decisions();
+    change_second_line(&dir, &text, &ids, off_first, true);
+    let line = STAYS_LINE;
+    let moves = file_moves(&dir, STAYS_REL);
+    assert!(
+        moves.contains(&format!("owner runs: adr approve {}", STAYS_REL)),
+        "the file waits for the owner's approval: {:#?}",
+        moves
+    );
+    assert!(
+        cli_lines(&dir, &["show", STAYS_REL]).contains(&line.to_string()),
+        "show prints the line"
+    );
+    let mut child = spawn_owner(&dir, &["serve", "--port", "0"]);
+    let (port, token) = read_open_line(&mut child);
+    let resp = get(port, "/", Some(&format!("adr_t={}", token)));
+    let _ = child.kill();
+    let _ = child.wait();
+    assert_eq!(resp.status, 200, "body: {}", resp.body);
+    let page = page_lines(&resp.body);
+    assert_eq!(
+        page.iter().filter(|l| *l == line).count(),
+        1,
+        "the page shows the line once: {:#?}",
+        page
+    );
+    let block = resp
+        .body
+        .find("<div class=\"chg stays\">")
+        .unwrap_or_else(|| panic!("a block of its own: {}", resp.body));
+    let block_end = block + resp.body[block..].find("</div>").unwrap();
+    assert!(
+        unhtml(&resp.body[block..block_end]).trim() == line,
+        "the block holds the line alone: {}",
+        &resp.body[block..block_end]
+    );
+    let form = resp.body.find("action=\"/approve\"").unwrap();
+    assert!(block < form, "above the approve form: {}", resp.body);
+}

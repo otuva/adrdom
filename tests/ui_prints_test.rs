@@ -397,9 +397,10 @@ fn an_act_from_the_page_shows_the_lines_the_command_prints() {
         true,
         false,
     );
-    assert_eq!(printed.len(), 1, "{:?}", printed);
-    assert_eq!(&shown[..1], &printed[..]);
-    assert_eq!(ledger_rows(&on_page) - before, 1);
+    // The answered row and the depends row of its line.
+    assert_eq!(printed.len(), 2, "{:?}", printed);
+    assert_eq!(&shown[..2], &printed[..]);
+    assert_eq!(ledger_rows(&on_page) - before, 2);
 
     // A stop: the same answer again, the same findings both ways.
     let shown = page.act(

@@ -23,10 +23,11 @@ pub(super) fn check_answers(
     let index = std::cell::OnceCell::new();
     for rf in records {
         // The rules on each question's answer or refusal, the judgement
-        // approve, ask, show and plan read (`rules::closed_findings`).
-        for f in crate::rules::closed_findings(&rf.rel, rf, led) {
-            out.push(f);
-        }
+        // approve, ask, show and plan read (`rules::closed_findings`), and
+        // each depends line changed since its approval, which approve takes
+        // and check fails until then (`rules::depends_line_changes`).
+        out.extend(crate::rules::closed_findings(root, &rf.rel, rf, led));
+        out.extend(crate::rules::depends_line_changes(root, &rf.rel, rf, led));
         // The file's report, judged once for every question of it edited
         // after asking: the moves a refusal's line names are the file's, the
         // same for each of them.
@@ -83,7 +84,10 @@ pub(super) fn check_answers(
 /// answer set after the question was asked is a plan change, caught here rather than silently
 /// taking effect. The row's `detail` is the dependent's own heading id, not its heading text; a
 /// dependent id that disappeared since (the heading removed, or the plan otherwise changed) is
-/// fine: there is nothing left to compare against.
+/// fine: there is nothing left to compare against. Only a dependent not closed is judged: an
+/// answered or refused one is held to its in-force text (`rules::closed_findings`), and an
+/// approval may change its line since (per "What does change the depends line of an answered
+/// question?").
 fn check_frozen_sets(
     rf: &RecordFile,
     ti: usize,
@@ -112,6 +116,9 @@ fn check_frozen_sets(
             // Disappeared dependent id: fine, the plan changed.
             continue;
         };
+        if state::is_frozen(led, &rf.sections[*di]) {
+            continue;
+        }
         let dep_heading = rf.sections[*di].heading_text.clone();
         // No set at all (the depends line lost its `=...` suffix since
         // asking) hashes `"<dep_id>="`, an empty-set text that never

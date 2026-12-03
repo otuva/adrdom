@@ -68,7 +68,7 @@ fn answer_refuse_writes_the_line_and_the_refused_row() {
     assert!(out.status.success(), "refuse failed: {}", stderr(&out));
     assert_eq!(
         stdout(&out).trim_end(),
-        "refused: \"1.1 What color is the widget?\""
+        "refused: \"1.1 What color is the widget?\"\ndepends: \"1.1 What color is the widget?\" on widget"
     );
 
     let after = std::fs::read_to_string(&record).unwrap();
@@ -183,12 +183,12 @@ fn answer_refuse_prints_only_the_refused_line_and_writes_no_superseded_row() {
 
     let out = adr_answer(&dir, &new_id, "refuse");
     assert!(out.status.success(), "refuse failed: {}", stderr(&out));
-    // One line, the refused row: nothing is superseded, so nothing else is
-    // written or printed.
+    // The refused row and the depends row of its line: nothing is
+    // superseded, so nothing else is written or printed.
     let printed = stdout(&out);
     assert_eq!(
         printed.trim_end(),
-        "refused: \"1.2 What color is the second widget?\"",
+        "refused: \"1.2 What color is the second widget?\"\ndepends: \"1.2 What color is the second widget?\" on widget",
         "{}",
         printed
     );

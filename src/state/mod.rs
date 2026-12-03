@@ -18,9 +18,10 @@ pub use files::{
     terms_approved,
 };
 pub use questions::{
-    answer_waits, asked_text_stands, closed_match, frozen_text_edited, is_current, is_dead,
-    is_frozen, is_open_again, over_cap_headings, section_text_excluding_terms_line,
-    tier_unresolved, unresolved_sibling, AnswerWaits, ClosedMatch,
+    answer_waits, asked_text_stands, closed_match, depends_line_changed, depends_line_judged,
+    in_force_hash, is_current, is_dead, is_frozen, is_open_again, over_cap_headings,
+    section_text_excluding_terms_line, tier_unresolved, unresolved_sibling, AnswerWaits,
+    ClosedMatch,
 };
 pub use rulings::{conflicting_rulings, current_successors, standing_rulings, Ruling};
 pub use term_entries::{

@@ -1067,3 +1067,111 @@ pub fn satellite_pair() -> (PathBuf, PathBuf, String) {
     assert!(c.status.success(), "{}", stderr(&c));
     (primary, satellite, id)
 }
+
+/// Stages every change of `dir` and commits it, the hooks run; panics when
+/// the commit fails.
+pub fn commit(dir: &Path, message: &str) {
+    run_git(dir, &["add", "-A"]);
+    let out = run_git(dir, &["commit", "-q", "-m", message]);
+    assert!(
+        out.status.success(),
+        "commit failed: {}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+/// The section of `heading` in `content`, its `depends:` line set to `line`.
+pub fn with_depends_line(content: &str, heading: &str, line: &str) -> String {
+    let mut lines: Vec<String> = content.lines().map(str::to_string).collect();
+    let at = lines
+        .iter()
+        .position(|l| *l == format!("### {}", heading))
+        .unwrap();
+    let dep = (at + 1..lines.len())
+        .find(|&j| lines[j].starts_with("depends: "))
+        .unwrap();
+    lines[dep] = line.to_string();
+    lines.join("\n") + "\n"
+}
+
+/// The topic file of `two_answered_decisions`.
+pub const STAYS_REL: &str = "adrdom/decisions/topic-a.md";
+
+/// A question body with options A and B, its Problem and Standard lines
+/// numbered `n`.
+pub fn numbered_body(n: &str) -> String {
+    format!(
+        "Problem: p{n}.\n\nStandard: s{n}.\n\n- A) x, a decision.\n  Why: w.\n  Costs: c.\n- B) y, a decision.\n  Why: w.\n  Costs: c.\n",
+        n = n
+    )
+}
+
+/// A repository whose topic file `STAYS_REL` holds two decisions, both
+/// answered A and committed: "Is A do a thing?" on the term `decision`, and
+/// "Is B do a thing?" on `decision` and on the first. Returns the
+/// repository, the file's text and the two identifiers in file order.
+pub fn two_answered_decisions() -> (PathBuf, String, Vec<String>) {
+    let dir = init_repo();
+    assert!(adr(&dir, &["install"], &[], "").status.success());
+    approve_terms_with(&dir, &["decision", "other"]);
+    let path = write_record(
+        &dir,
+        STAYS_REL,
+        &format!(
+            "# Topic A\n\n### Is A do a thing?\ndepends: decision\n\n{}\n### Is B do a thing?\ndepends: decision, Is A do a thing?=A\n\n{}",
+            numbered_body("1"),
+            numbered_body("2")
+        ),
+    );
+    approve_record(&dir, STAYS_REL);
+    let ids = extract_ids(&std::fs::read_to_string(&path).unwrap());
+    for id in &ids {
+        let o = adr_answer(&dir, id, "A");
+        assert!(o.status.success(), "answer failed: {}", stderr(&o));
+    }
+    commit(&dir, "answer");
+    let text = std::fs::read_to_string(&path).unwrap();
+    (dir, text, ids)
+}
+
+/// The line `adr show` prints for "Is B do a thing?" of
+/// `two_answered_decisions` once its depends line left "Is A do a thing?"
+/// and the plan supersedes that question.
+pub const STAYS_LINE: &str = "stays current, off \"Is A do a thing?\": \"Is B do a thing?\"";
+
+/// `STAYS_REL` of `two_answered_decisions` (its committed `text` and `ids`)
+/// with the depends line of "Is B do a thing?" turned by `line`, given that
+/// line as committed and the identifiers, and, when `supersede`, a question
+/// added that supersedes "Is A do a thing?"; then the agent's plan run on it.
+pub fn change_second_line(
+    dir: &Path,
+    text: &str,
+    ids: &[String],
+    line: impl Fn(&str, &[String]) -> String,
+    supersede: bool,
+) {
+    let old = text
+        .lines()
+        .filter(|l| l.starts_with("depends: "))
+        .nth(1)
+        .unwrap()
+        .to_string();
+    let new = line(&old, ids);
+    assert_ne!(new, old, "the line changes");
+    let mut changed = with_depends_line(text, "Is B do a thing?", &new);
+    if supersede {
+        changed.push_str(&format!(
+            "\n### Is A do another thing?\ndepends: decision\nsupersedes: Is A do a thing?\n\n{}",
+            numbered_body("3")
+        ));
+    }
+    std::fs::write(dir.join(STAYS_REL), changed).unwrap();
+    plan_record(dir, STAYS_REL);
+}
+
+/// The line of "Is B do a thing?" of `two_answered_decisions` without its
+/// entry on "Is A do a thing?" (`ids[0]`).
+pub fn off_first(old: &str, ids: &[String]) -> String {
+    old.replacen(&format!(", {}=A", ids[0]), "", 1)
+}

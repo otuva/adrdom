@@ -4,6 +4,25 @@ use super::*;
 
 // --- answer sets and depends entries ---
 
+/// The index in `lines` of `sec`'s `depends:` line, `None` when it has none.
+pub fn depends_line_at(lines: &[String], sec: &Section) -> Option<usize> {
+    (sec.start + 1..sec.end).find(|&j| lines[j].starts_with(crate::tells::DEPENDS_PREFIX))
+}
+
+/// The entries of `sec`'s `depends:` line as written after `depends: `, the
+/// answer sets with them: what a `depends` row holds as its detail (per
+/// "What does the ledger hold of the depends lines of an answered
+/// question?"). Empty when it has no such line.
+pub fn depends_entries_text(lines: &[String], sec: &Section) -> String {
+    depends_line_at(lines, sec)
+        .map(|j| {
+            lines[j][crate::tells::DEPENDS_PREFIX.len()..]
+                .trim_end()
+                .to_string()
+        })
+        .unwrap_or_default()
+}
+
 fn parse_answer_set(s: &str) -> Option<AnswerSet> {
     if s == "*" {
         return Some(AnswerSet::Any);

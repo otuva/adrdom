@@ -10,6 +10,7 @@ use crate::status;
 use crate::tells;
 use crate::terms;
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 fn length_found(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<(usize, msg::Said)> {
     let mut out = Vec::new();
@@ -66,23 +67,19 @@ fn no_term_found(
     out
 }
 
-/// One `bad_letters` message per answer-set letter of a depends entry on a
-/// question of `rf` that has no such option, for every question of `rf` not
-/// yet asked (per "Does a depends entry carry the answers it holds under?"):
-/// the one function `check`, `approve` and `plan` read, found before approval
-/// what `approve` refuses. Cross-file targets carry no set before they are
-/// answered, so only a same-file target is read.
-pub fn letter_refusals(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<Finding> {
-    in_sections(Class::Plan, letter_found(rel, rf, led))
-}
-
-/// A pair is judged when the dependent is open to ask, or when its target
-/// has no letter answer yet: a target edited and asked again can lose the
-/// option an asked dependent's set names, which `approve` refuses.
-pub(super) fn letter_found(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<(usize, msg::Said)> {
+/// A pair is judged when the dependent's depends line is judged
+/// (`state::depends_line_judged`), or when its target has no letter answer
+/// yet: a target edited and asked again can lose the option an asked
+/// dependent's set names, which `approve` refuses.
+pub(super) fn letter_found(
+    root: &Path,
+    rel: &str,
+    rf: &RecordFile,
+    led: &Ledger,
+) -> Vec<(usize, msg::Said)> {
     let mut out = Vec::new();
     for (i, sec) in rf.sections.iter().enumerate() {
-        let open = status::open_to_ask_text(led, rf, sec);
+        let open = state::depends_line_judged(root, led, rf, sec);
         for d in &sec.depends {
             let Some(record::AnswerSet::Letters(letters)) = d.set() else {
                 continue;
@@ -120,8 +117,12 @@ pub(super) fn letter_found(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<(usi
 /// options?"), one judgement `check` fails, `approve` refuses on,
 /// and `show` and `plan` print: two standing answers; an answer or refusal
 /// line with no row behind it; a closed question whose text moved since it
-/// was answered or refused; a row whose line the file no longer holds.
-pub fn closed_findings(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<Finding> {
+/// was answered or refused, past its depends line; a row whose line the file
+/// no longer holds. A closed question whose depends line alone changed is
+/// `depends_line_changes`' finding, which approve takes (per "What does
+/// change the depends line of an answered question?"); `root` is the
+/// repository whose HEAD holds the text it changed from.
+pub fn closed_findings(root: &Path, rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<Finding> {
     let mut out = Vec::new();
     for (si, sec) in rf.sections.iter().enumerate() {
         let Some(id) = &sec.id else { continue };
@@ -143,8 +144,8 @@ pub fn closed_findings(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<Finding>
             // line in the file is hand-written.
             push(msg::answer_without_row(rel, &sec.heading_text));
         } else if sec.answer_line.is_some() {
-            match state::closed_match(led, &cur, sec, id) {
-                state::ClosedMatch::Current => {}
+            match state::closed_match(root, led, rf, &cur, sec, id) {
+                state::ClosedMatch::Current | state::ClosedMatch::DependsLineChanged => {}
                 // A genuine row exists: the ruling is real and the
                 // question's text moved since.
                 state::ClosedMatch::Edited if sec.is_refused() => {
@@ -173,6 +174,29 @@ pub fn closed_findings(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<Finding>
         }
     }
     out
+}
+
+/// Each answered or refused question of `rf` whose depends line alone
+/// changed since a text the ledger holds (`state::depends_line_changed`),
+/// one finding each, whose move is the owner's approve of `rel` (per "What
+/// does change the depends line of an answered question?"). Not part of
+/// `judge_topic_file`: approve takes the change rather than refusing on it,
+/// and writes its `depends` row; `check` fails it until then, and `show` and
+/// `plan` print it beside the moves, as `struck_asked` is.
+pub fn depends_line_changes(root: &Path, rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<Finding> {
+    rf.sections
+        .iter()
+        .enumerate()
+        .filter(|(_, sec)| state::depends_line_changed(root, led, rf, sec))
+        .map(|(i, sec)| {
+            Finding::said(
+                Class::Answers,
+                msg::depends_line_changed(rel, &sec.heading_text),
+            )
+            .about(Subject::TopicFile(rel.to_string()))
+            .in_section(i)
+        })
+        .collect()
 }
 
 /// Every refusal one topic file (`rf`, at `rel`) earns on its own: shape
@@ -250,6 +274,7 @@ pub fn parse_findings(rel: &str, rf: &RecordFile) -> Vec<Finding> {
 
 #[allow(clippy::too_many_arguments)]
 pub fn record_refusals(
+    root: &Path,
     rel: &str,
     rf: &RecordFile,
     terms_list: &[terms::Term],
@@ -297,7 +322,7 @@ pub fn record_refusals(
         no_term_found(rel, rf, terms_list, led),
     ));
     // The three shapes of a depends entry approve stops, found the same way.
-    for said in depends_shape_refusals(rel, rf, terms_list, phrase_lookup, led) {
+    for said in depends_shape_refusals(root, rel, rf, terms_list, phrase_lookup, led) {
         out.push(Finding::said(Class::Plan, said));
     }
     {
@@ -324,28 +349,17 @@ pub fn record_refusals(
 
     // Resolve every entry (per "What stops a depends entry that resolves to nothing?" and "What
     // does a reference in a topic file carry?"). An `Id` entry is kept as written and must already
-    // be a heading id in this file, a non-retired term id, or, on a closed question, a current
-    // decision. A `Text` entry ending in `?` is a heading reference, whose dangling/cycle/ self-dep
-    // is `derive_tiers`'s single error (computed at parse time into `rf.derive_error`); any other
-    // `Text` entry must resolve to exactly one non-retired term. A `Text` entry (of either shape)
-    // found inside a section whose latest ledger state is `answered`/`refused`/`superseded` refuses
-    // instead of being silently rewritten (per "Does a decision change after it is answered?"):
-    // that section is frozen -- its decision is already closed, one way or another -- and an edit
-    // there is the agent's to remove, not approve's to carry forward.
+    // be a heading id in this file, a non-retired term id, or, on a closed question whose line
+    // stands, a current decision. A `Text` entry ending in `?` is a heading reference, whose
+    // dangling/cycle/ self-dep is `derive_tiers`'s single error (computed at parse time into
+    // `rf.derive_error`); any other `Text` entry must resolve to exactly one non-retired term. An
+    // answered or refused question whose depends line alone changed is judged as an open one is
+    // (per "What does change the depends line of an answered question?"), and approve turns its
+    // `Text` entries into ids. Any other closed question's line is held by its text
+    // (`closed_findings`).
     for (si, sec) in rf.sections.iter().enumerate() {
-        let frozen = state::is_frozen(led, sec);
+        let judged = state::depends_line_judged(root, led, rf, sec);
         for d in &sec.depends {
-            if let (true, record::Dep::Text { text, .. }) = (frozen, d) {
-                let st = status::question_status(led, sec);
-                out.push(
-                    Finding::said(
-                        Class::PlanFrozen,
-                        msg::frozen_depends_text(rel, &sec.heading_text, st, text),
-                    )
-                    .in_section(si),
-                );
-                continue;
-            }
             if let record::Dep::Text { text, .. } = d {
                 if text.trim().ends_with('?') {
                     // Dangling/cycle/self-dep is reported once, below, via
@@ -356,11 +370,13 @@ pub fn record_refusals(
             // A dead section (refused, superseded, withdrawn) is history:
             // what its line stood on when it was live is not resolved
             // against the current decisions again, the same exemption
-            // `resolve_dep` gives a retired term.
-            if state::is_dead(led, sec) {
+            // `resolve_dep` gives a retired term; a refused one whose line
+            // changed is judged.
+            if state::is_dead(led, sec) && !judged {
                 continue;
             }
-            if let Err(e) = depends::resolve_dep(d, sec, rf, terms_list, phrase_lookup, led) {
+            if let Err(e) = depends::resolve_dep(d, sec, rf, terms_list, phrase_lookup, led, judged)
+            {
                 // What the identifier names, for the refusal only: a term
                 // (a retired one too), else the heading of a question in
                 // any state.
@@ -387,10 +403,10 @@ pub fn record_refusals(
     // The rules on a question's answer or refusal (`closed_findings`):
     // category "answers", which `check` prints from `check_answers` and
     // forwards no line of from here, so it prints once.
-    out.extend(closed_findings(rel, rf, led));
-    out.extend(derive_finding(rel, rf, cross_file_headings, led));
+    out.extend(closed_findings(root, rel, rf, led));
+    out.extend(derive_finding(root, rel, rf, cross_file_headings, led));
     out.extend(cap_finding(rel, rf, replaced, led));
-    out.extend(depends_line_cap_findings(rel, rf, led));
+    out.extend(depends_line_cap_findings(root, rel, rf, led));
 
     out.extend(supersedes_refusals(
         rel,

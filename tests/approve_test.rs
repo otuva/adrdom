@@ -805,16 +805,13 @@ fn check_stays_clean_once_an_emptied_topic_file_is_deleted() {
     );
 }
 
-// --- the frozen-depends check also covers a superseded section ----------
+// --- a superseded section's depends line is held by its text ------------
 //
-// The same check already refuses a `Text`-shaped `depends:` entry rewritten
-// inside a section whose latest ledger state is `answered` or `refused`
-// (`approve_terms_refuses_before_writing_leaving_the_file_unchanged` and
-// friends exercise the terms half of this; there was no coverage at all,
-// for either code path, of the third closed state a section can be in:
-// `superseded`). A superseded decision is exactly as closed as a refused
-// one, so an edit there must refuse the same way.
+// A superseded decision has left force: no approval takes a change of its
+// depends line, so a section put back with its line edited is a changed
+// text, as any other edit of it is.
 
+// adr: cd83e277-ebf0-4458-a77a-c526ab4cfeca
 #[test]
 fn approve_refuses_a_text_depends_edit_in_a_superseded_section() {
     let dir = init_repo();
@@ -887,7 +884,7 @@ fn approve_refuses_a_text_depends_edit_in_a_superseded_section() {
     );
     let err = stderr(&out);
     assert!(
-        err.contains("\"1.1 Only question?\" is [superseded] and its depends line names \"decision\" by text; agent restores the line"),
+        err.contains("1.1 Only question?: text changed since being answered; agent restores"),
         "{}",
         err
     );

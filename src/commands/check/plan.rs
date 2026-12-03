@@ -65,7 +65,7 @@ pub(super) fn check_plan(
         // of the file's judgement, computed once in `mod.rs`.
         let draft = awaiting.contains(&rel);
         for r in refs {
-            if r.class != Class::Plan && r.class != Class::PlanFrozen {
+            if r.class != Class::Plan {
                 continue;
             }
             push_finding(&mut out, &mut notes, is_note(rf, r, draft, led), r.clone());

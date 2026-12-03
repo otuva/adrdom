@@ -51,6 +51,35 @@ pub fn heading_names(records: &[RecordFile], led: &Ledger) -> HashMap<String, St
     out
 }
 
+/// A line the records hold with every identifier on it turned back into
+/// the heading or the name it stands for (per "What does a reference in a topic file carry?": show
+/// turns it back into the name). An identifier no question or term holds stays as it is.
+pub fn named(line: &str, names: &HashMap<String, String>) -> String {
+    const LEN: usize = 36;
+    let mut out = String::with_capacity(line.len());
+    let mut i = 0;
+    while i < line.len() {
+        if let Some(cand) = line.get(i..i + LEN) {
+            let bounded = !line[..i].ends_with(|c: char| c.is_ascii_hexdigit())
+                && !line[i + LEN..].starts_with(|c: char| c.is_ascii_hexdigit());
+            if bounded && record::is_uuid(cand) {
+                if let Some(name) = names
+                    .get(cand)
+                    .or_else(|| names.get(&cand.to_ascii_lowercase()))
+                {
+                    out.push_str(name);
+                    i += LEN;
+                    continue;
+                }
+            }
+        }
+        let c = line[i..].chars().next().expect("i is on a char boundary");
+        out.push(c);
+        i += c.len_utf8();
+    }
+    out
+}
+
 /// `state::asked_text_stands` for a section of a loaded topic file: the
 /// question `answer` takes, and the one `show` prints a version for.
 pub(crate) fn asked_text_stands(led: &Ledger, rf: &RecordFile, sec: &Section) -> bool {

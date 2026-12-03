@@ -21,7 +21,8 @@ use std::path::Path;
 /// neither is a refusal; only then mint an id for every heading that lacks one, compute plan hash
 /// and context hash over the rewritten file, write an `approved` row if it differs from the latest
 /// for the path, a `context` row likewise, then ask every question open to ask (its `terms:` line,
-/// its `asked` and `assumes` rows), and finally write the withdrawn rows, all in one append. A
+/// its `asked` and `assumes` rows), a `depends` row for each answered or refused question whose
+/// depends line it takes, and finally write the withdrawn rows, all in one append. A
 /// question in conflict is asked again first and alone. Nothing is written to disk (file or
 /// ledger) when any check refuses.
 pub(super) fn do_approve_record(
@@ -215,15 +216,25 @@ pub(super) fn do_approve_record(
     // (skeletons included), reparse so every heading's id is available, then
     // rewrite each section's single `depends:` line to one line of ids
     // (per "Does a reference line hold its whole list on one line?"), entry
-    // by entry, keeping any `=set` suffix.
+    // by entry, keeping any `=set` suffix. Only a line judged as an open
+    // line is (`state::depends_line_judged`) is rewritten: an answered or
+    // refused question's line is taken only when it alone changed (per "What
+    // does change the depends line of an answered question?").
     let work_lines = insert_missing_ids(&rf, rf.lines.clone())?;
     let mut work_rf = record::build(rf.path.clone(), rel.to_string(), work_lines);
 
     let sections_snapshot = work_rf.sections.clone();
-    for sec in &sections_snapshot {
-        let Some(line_idx) =
-            (sec.start + 1..sec.end).find(|&j| work_rf.lines[j].starts_with("depends: "))
-        else {
+    let judged: Vec<bool> = sections_snapshot
+        .iter()
+        .map(|sec| state::depends_line_judged(root, led, &work_rf, sec))
+        .collect();
+    let taken: std::collections::HashSet<String> = sections_snapshot
+        .iter()
+        .filter(|sec| state::depends_line_changed(root, led, &work_rf, sec))
+        .filter_map(|sec| sec.id.clone())
+        .collect();
+    for (sec, _) in sections_snapshot.iter().zip(&judged).filter(|(_, j)| **j) {
+        let Some(line_idx) = record::depends_line_at(&work_rf.lines, sec) else {
             continue;
         };
         let parts: Vec<String> = sec
@@ -327,6 +338,28 @@ pub(super) fn do_approve_record(
             });
         }
     }
+    // An answered or refused question whose depends line alone changed
+    // (`taken`): this approval takes the line, and the ledger holds it as it
+    // stands now, after the rewrite (per "What does change the depends line
+    // of an answered question?" and "What does the ledger hold of the
+    // depends lines of an answered question?").
+    for sec in &work_rf.sections {
+        let Some(id) = sec.id.as_ref().filter(|id| taken.contains(*id)) else {
+            continue;
+        };
+        let hash = record::section_hash(&work_rf.lines, sec);
+        if state::in_force_hash(led, id) == Some(hash.as_str()) {
+            continue;
+        }
+        rows.push(ledger::Row {
+            time: write_time.clone(),
+            event: "depends".to_string(),
+            id: id.clone(),
+            hash,
+            detail: record::depends_entries_text(&work_rf.lines, sec),
+            version: crate::version::VERSION.to_string(),
+        });
+    }
     // A set approved while its in-file target is asked and not yet answered
     // stays after the answer (per "Does a depends entry on a question in its
     // file carry an answer set?"): the `assumes` row `approve` writes for an
@@ -422,10 +455,11 @@ pub(super) fn do_approve_record(
         ));
     }
 
-    let mut outcome = Outcome::of_rows(
-        &rows,
-        &crate::view::heading_texts(std::slice::from_ref(&work_rf)),
-    );
+    // Every heading and term by identifier, this file's as written: a
+    // depends line names terms as well as questions.
+    let mut names = super::event_names_in(&all_records, terms_list, led);
+    names.extend(crate::view::heading_texts(std::slice::from_ref(&work_rf)));
+    let mut outcome = Outcome::of_rows(&rows, &names);
     // A file written that no row of this run covers is named by one line of
     // its own (per "What does a command that writes print?", 069a6b4a A).
     let covered = rows.iter().any(|r| {

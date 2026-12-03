@@ -7,7 +7,6 @@ use crate::record::{self, RecordFile};
 use crate::rules::{self, Class, Command};
 use crate::state;
 use crate::terms;
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// What `do_answer` and `do_refuse` both need once a question has been
@@ -563,6 +562,22 @@ fn collect_drops(
     Ok(out)
 }
 
+/// The `depends` row an answer or a refusal writes beside its own (per
+/// "What does the ledger hold of the depends lines of an answered
+/// question?"): the depends line question `idx` of `rf` has at the answer,
+/// its entries as written, under the same hash and time as the answer's
+/// row.
+fn depends_row(rf: &RecordFile, idx: usize, id: &str, hash: &str, time: &str) -> ledger::Row {
+    ledger::Row {
+        time: time.to_string(),
+        event: "depends".to_string(),
+        id: id.to_string(),
+        hash: hash.to_string(),
+        detail: record::depends_entries_text(&rf.lines, &rf.sections[idx]),
+        version: crate::version::VERSION.to_string(),
+    }
+}
+
 pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<Outcome, Stops> {
     let Located {
         led,
@@ -650,14 +665,17 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
     // A): the "answered" row and any "superseded" rows it carries all share
     // it, taken once here from `led` rather than the clock directly.
     let write_time = ledger::write_time(&led);
-    let mut rows = vec![ledger::Row {
-        time: write_time.clone(),
-        event: "answered".to_string(),
-        id: id.to_string(),
-        hash: cur_hash,
-        detail: letter.to_string(),
-        version: crate::version::VERSION.to_string(),
-    }];
+    let mut rows = vec![
+        ledger::Row {
+            time: write_time.clone(),
+            event: "answered".to_string(),
+            id: id.to_string(),
+            hash: cur_hash.clone(),
+            detail: letter.to_string(),
+            version: crate::version::VERSION.to_string(),
+        },
+        depends_row(&rf, idx, id, &cur_hash, &write_time),
+    ];
     // One row per decision replaced, however many times the line names it.
     let mut once: Vec<&String> = Vec::new();
     for old in &superseded_ids {
@@ -736,7 +754,8 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
 /// checks do not, since a refusal commits no decision sentence bound to a
 /// term. On success: `**Answer:** refused` is appended at the end of the
 /// hash range, and a `refused` row is written (hash = the section hash
-/// before the insert, detail = heading). A `supersedes:` line on a refused
+/// before the insert, detail = heading), with the `depends` row of its line
+/// (`depends_row`). A `supersedes:` line on a refused
 /// question is never acted on (no target is checked, no `superseded` row
 /// is written).
 pub fn do_refuse(root: &Path, id: &str, version: &str) -> Result<Outcome, Stops> {
@@ -749,21 +768,27 @@ pub fn do_refuse(root: &Path, id: &str, version: &str) -> Result<Outcome, Stops>
         rf,
         idx,
         cur_hash,
+        tf,
         ..
     } = locate_asked(root, id, version, None)?;
 
     let heading_for_print = rf.sections[idx].heading_text.clone();
 
-    let row = ledger::Row {
-        time: ledger::write_time(&led),
-        event: "refused".to_string(),
-        id: id.to_string(),
-        hash: cur_hash,
-        detail: heading_for_print.clone(),
-        version: crate::version::VERSION.to_string(),
-    };
+    let write_time = ledger::write_time(&led);
+    let rows = vec![
+        ledger::Row {
+            time: write_time.clone(),
+            event: "refused".to_string(),
+            id: id.to_string(),
+            hash: cur_hash.clone(),
+            detail: heading_for_print.clone(),
+            version: crate::version::VERSION.to_string(),
+        },
+        depends_row(&rf, idx, id, &cur_hash, &write_time),
+    ];
 
-    let mut outcome = Outcome::of_rows(std::slice::from_ref(&row), &HashMap::new());
+    let names = event_names_in(&record::load_all(root), &tf.terms, &led);
+    let mut outcome = Outcome::of_rows(&rows, &names);
     let strike_ids = state::superseded_ids(&led);
     let written = finish_answer(
         root,
@@ -773,7 +798,7 @@ pub fn do_refuse(root: &Path, id: &str, version: &str) -> Result<Outcome, Stops>
         rf,
         idx,
         "refused",
-        vec![row],
+        rows,
         &[],
         &strike_ids,
     )?;

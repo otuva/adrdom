@@ -10,7 +10,6 @@ use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::{Dep, RecordFile, Section};
 use crate::state;
-use crate::status;
 use crate::terms::Term;
 use std::collections::HashMap;
 
@@ -58,18 +57,23 @@ pub enum DepError {
 /// rebuilding it per entry was the expensive path) and `led` (per "What does
 /// a depends entry name?": a term, or a question of the same topic file).
 ///
+/// `judged`: whether `sec`'s line is judged as a line that can still change
+/// is (`status::open_to_ask_text`, or an answered or refused question whose
+/// depends line alone changed, `state::depends_line_changed`, per "What does
+/// change the depends line of an answered question?").
+///
 /// `Id` entries: a heading id in `rf` first, else a non-retired term id in
 /// `terms_list`, else a current decision by the ledger; anything else
 /// refuses as `NotCurrentDecision`. A current decision found only in another
-/// topic file is `OtherFile` on a question being judged
-/// (`status::open_to_ask_text`, the moment the blame line is judged too), and
-/// `Decision` on any other: an answered, asked-and-unchanged, refused,
-/// superseded or withdrawn question keeps the record of what it stood on. An
+/// topic file is `OtherFile` on a line being judged, and `Decision` on any
+/// other: an answered, asked-and-unchanged, refused, superseded or withdrawn
+/// question whose line stands keeps the record of what it stood on. An
 /// `Id` that names a *retired* term is allowed instead of refused when `sec`
 /// itself is no longer open (`state::is_dead`: refused, superseded, or
-/// withdrawn) -- that question is closed one way or another, so a depends
-/// line frozen back when the term was still current is a record of what it
-/// stood on then, not a dangling reference to re-plan. An open (unasked or
+/// withdrawn) and its line is not judged -- that question is closed one way
+/// or another, so a depends line frozen back when the term was still current
+/// is a record of what it stood on then, not a dangling reference to
+/// re-plan. An open (unasked or
 /// asked-unanswered) or answered-current `sec` still refuses on it: an open
 /// question must be re-planned onto a live term, and an answered-current one
 /// naming a retired term should never happen at all (retiring a term a
@@ -93,6 +97,7 @@ pub fn resolve_dep(
     terms_list: &[Term],
     phrase_lookup: &HashMap<String, String>,
     led: &Ledger,
+    judged: bool,
 ) -> Result<Option<DepTarget>, DepError> {
     match d {
         Dep::Id { id, .. } => {
@@ -107,7 +112,7 @@ pub fn resolve_dep(
                 .iter()
                 .find(|t| t.id.as_deref() == Some(id.as_str()))
             {
-                if !term.retired || state::is_dead(led, sec) {
+                if !term.retired || (!judged && state::is_dead(led, sec)) {
                     return Ok(Some(DepTarget::Term(id.clone())));
                 }
                 return Err(DepError::RetiredTermId(id.clone()));
@@ -116,7 +121,7 @@ pub fn resolve_dep(
                 return Ok(Some(DepTarget::Struck(id.clone())));
             }
             if state::is_current(led, id) {
-                if status::open_to_ask_text(led, rf, sec) {
+                if judged {
                     return Err(DepError::OtherFile(id.clone()));
                 }
                 return Ok(Some(DepTarget::Decision(id.clone())));
@@ -374,6 +379,89 @@ pub fn left_out_of_supersedes(
         }
     }
     out.sort();
+    out
+}
+
+/// A decision of a topic file that stays current through a changed depends
+/// line: its heading, and the identifier of each question the plan
+/// supersedes that its line named at HEAD and names no more.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StaysCurrent {
+    pub heading: String,
+    pub off: Vec<String>,
+}
+
+/// What the plan of `rf` leaves current by a changed depends line (per
+/// "What does the owner see of a decision that stays current through a
+/// changed depends line?"): each current decision of `rf` whose depends
+/// line alone changed (`state::depends_line_changed`) off a question that a
+/// live, unanswered question of `rf` supersedes (`replaced_ids`), in file
+/// order. The line it left is HEAD's copy of the section, the copy
+/// `state::depends_line_changed` compares against. A decision the plan
+/// supersedes itself does not stay current and is left out. `all` is every
+/// loaded topic file, what a `supersedes:` entry written as a heading
+/// resolves against. A view: it judges nothing.
+pub fn stays_current_off_supersedes(
+    root: &std::path::Path,
+    rf: &RecordFile,
+    all: &[RecordFile],
+    led: &Ledger,
+) -> Vec<StaysCurrent> {
+    let changed: Vec<&Section> = rf
+        .sections
+        .iter()
+        .filter(|s| {
+            s.id.as_deref().is_some_and(|id| state::is_current(led, id))
+                && state::depends_line_changed(root, led, rf, s)
+        })
+        .collect();
+    if changed.is_empty() {
+        return Vec::new();
+    }
+    let Some(head) = crate::approval::head_topic(root, &rf.rel) else {
+        return Vec::new();
+    };
+    let replaced = replaced_ids(
+        &std::collections::HashSet::new(),
+        rf,
+        &cross_file_heading_index(all, led),
+        led,
+    );
+    let names = |f: &RecordFile, sec: &Section, target: &str| {
+        let at = f
+            .sections
+            .iter()
+            .find(|s| s.id.as_deref() == Some(target))
+            .map(|s| (f.rel.as_str(), s.heading_text.trim()));
+        sec.depends
+            .iter()
+            .any(|d| entry_names_target(d, &f.rel, target, at))
+    };
+    let mut out = Vec::new();
+    for sec in changed {
+        let Some(id) = sec.id.as_deref() else {
+            continue;
+        };
+        if replaced.contains(id) {
+            continue;
+        }
+        let Some(old) = head.sections.iter().find(|s| s.id.as_deref() == Some(id)) else {
+            continue;
+        };
+        let off: Vec<String> = rf
+            .sections
+            .iter()
+            .filter_map(|t| t.id.as_deref())
+            .filter(|t| replaced.contains(*t) && names(&head, old, t) && !names(rf, sec, t))
+            .map(str::to_string)
+            .collect();
+        if !off.is_empty() {
+            out.push(StaysCurrent {
+                heading: sec.heading_text.clone(),
+                off,
+            });
+        }
+    }
     out
 }
 

@@ -355,15 +355,18 @@ pub(super) fn rewrite_dep_entry(
     match d {
         record::Dep::Id { id, set } => format!("{}{}", id, record::set_suffix(set)),
         record::Dep::Text { text, set } => {
-            let resolved = depends::resolve_dep(d, sec, work_rf, terms_list, phrase_lookup, led)
-                .ok()
-                .flatten()
-                .and_then(|target| match target {
-                    DepTarget::Heading(idx) => work_rf.sections[idx].id.clone(),
-                    DepTarget::Term(id) | DepTarget::Decision(id) | DepTarget::Struck(id) => {
-                        Some(id)
-                    }
-                });
+            // A `Text` entry resolves alike whether its line is judged or
+            // not: only an `Id` entry reads `judged`.
+            let resolved =
+                depends::resolve_dep(d, sec, work_rf, terms_list, phrase_lookup, led, true)
+                    .ok()
+                    .flatten()
+                    .and_then(|target| match target {
+                        DepTarget::Heading(idx) => work_rf.sections[idx].id.clone(),
+                        DepTarget::Term(id) | DepTarget::Decision(id) | DepTarget::Struck(id) => {
+                            Some(id)
+                        }
+                    });
             match resolved {
                 Some(id) => format!("{}{}", id, record::set_suffix(set)),
                 None => format!("{}{}", text, record::set_suffix(set)),

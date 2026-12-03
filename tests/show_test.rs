@@ -244,7 +244,6 @@ fn show_prints_each_status_and_the_lines_each_question_carries() {
 adrdom/decisions/tiered-topic.md: \"1.1 Root?\" has no depends line; agent writes the depends line of \"1.1 Root?\"
 adrdom/decisions/tiered-topic.md: \"1.2 Unasked root?\" has no depends line; agent writes the depends line of \"1.2 Unasked root?\"
 adrdom/decisions/tiered-topic.md: \"1.3 Skeleton?\" has no depends line; agent writes the depends line of \"1.3 Skeleton?\"
-adrdom/decisions/tiered-topic.md: \"2.2 Also depends?\" is [refused] and its depends line names \"1.1 Root?\" by text; agent restores the line
 agent runs: adr plan adrdom/decisions/tiered-topic.md
 owner runs: adr answer aaaaaaaa-0000-4000-8000-000000000002@{V} <letter>  # \"2.1 Depends on root?\"
 agent rewrites the plan
@@ -443,5 +442,89 @@ fn show_prints_no_guess_for_a_heading_naming_decisions_of_two_other_files() {
         b_block.contains("adrdom/decisions/topic-b.md: \"1.1 Does B stand on the shared heading?\" depends on \"1.1 Shared heading?\", a decision of another topic file; agent rewrites the depends line of"),
         "an ambiguous cross-file dependency names the agent's move and no guess: {}",
         shown
+    );
+}
+
+/// The lines `adr show` prints for `STAYS_REL` after `change_second_line`.
+fn show_after_line_change(
+    line: impl Fn(&str, &[String]) -> String,
+    supersede: bool,
+) -> Vec<String> {
+    let (dir, text, ids) = two_answered_decisions();
+    change_second_line(&dir, &text, &ids, line, supersede);
+    let out = adr(&dir, &["show", STAYS_REL], &[], "");
+    stdout(&out).lines().map(str::to_string).collect()
+}
+
+// adr: 5a9d5075-6e44-48ac-8c86-f5e4d7280f74
+//
+// A decision whose depends line moved off a question the plan supersedes
+// stays current: show prints it apart from every other change of the plan,
+// one line at the left edge after the questions, naming the superseded
+// question it left and the decision.
+#[test]
+fn show_prints_a_decision_that_stays_current_off_a_superseded_question_apart() {
+    let lines = show_after_line_change(off_first, true);
+    let at = lines
+        .iter()
+        .position(|l| l == STAYS_LINE)
+        .unwrap_or_else(|| panic!("the line is printed: {:#?}", lines));
+    assert_eq!(lines.iter().filter(|l| *l == STAYS_LINE).count(), 1);
+    let last_question = lines
+        .iter()
+        .rposition(|l| l.contains("[not asked] Is A do another thing?"))
+        .unwrap();
+    let last_change = lines.iter().rposition(|l| l.starts_with("  ")).unwrap();
+    assert!(
+        at > last_question && at > last_change,
+        "apart, after every other change: {:#?}",
+        lines
+    );
+}
+
+// adr: 5a9d5075-6e44-48ac-8c86-f5e4d7280f74
+//
+// A depends line moved off a question no question of the plan supersedes:
+// the decision is no part of the group; its line shows as any other change.
+#[test]
+fn show_leaves_a_moved_line_with_no_supersede_out_of_the_group() {
+    let lines = show_after_line_change(off_first, false);
+    assert!(
+        !lines.iter().any(|l| l.starts_with("stays current")),
+        "{:#?}",
+        lines
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|l| l == "  - depends: decision, Is A do a thing?=A")
+            && lines.iter().any(|l| l == "  + depends: decision"),
+        "the line shows as a change: {:#?}",
+        lines
+    );
+}
+
+// adr: 5a9d5075-6e44-48ac-8c86-f5e4d7280f74
+//
+// A decision whose changed depends line still names the question the plan
+// supersedes does not stay current by its line (the supersedes line has to
+// name it): no part of the group.
+#[test]
+fn show_leaves_a_changed_line_still_naming_the_superseded_question_out_of_the_group() {
+    let lines = show_after_line_change(
+        |old, _| old.replacen("depends: ", "depends: other, ", 1),
+        true,
+    );
+    assert!(
+        !lines.iter().any(|l| l.starts_with("stays current")),
+        "{:#?}",
+        lines
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|l| l == "  + depends: other, decision, Is A do a thing?=A"),
+        "the line shows as a change: {:#?}",
+        lines
     );
 }

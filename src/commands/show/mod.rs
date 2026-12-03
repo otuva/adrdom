@@ -34,7 +34,7 @@ pub(crate) use findings::{terms_report, topic_file_report_judged};
 pub(crate) use listing::{
     decision_lines, listed_report_judged, rest, summary, unreadable_topic_lines,
 };
-pub(crate) use topic::{question_status_of, term_dependents};
+pub(crate) use topic::{question_status_of, term_dependents, topic_file_parts};
 
 use file::whole;
 

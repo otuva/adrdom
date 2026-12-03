@@ -62,6 +62,15 @@ pub fn show_struck_unsure() -> String {
     "the approved plan is in no commit: every question approved for this file and gone from it is named, some may have left by an earlier approval".to_string()
 }
 
+/// A decision that stays current through a changed depends line, apart from
+/// every other change of the plan (per "What does the owner see of a
+/// decision that stays current through a changed depends line?"): the
+/// headings of the superseded questions its line left, then its own.
+pub fn show_stays_current(off: &[String], decision: &str) -> String {
+    let off: Vec<String> = off.iter().map(|h| format!("\"{}\"", h)).collect();
+    format!("stays current, off {}: \"{}\"", off.join(", "), decision)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

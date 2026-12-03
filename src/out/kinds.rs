@@ -88,6 +88,14 @@ pub enum Event {
     Dropped {
         heading: String,
     },
+    /// The depends line of an answered or refused question, with every
+    /// identifier on it turned back into the heading or the name it stands
+    /// for (per "What does the ledger hold of the depends lines of an
+    /// answered question?").
+    Depends {
+        heading: String,
+        line: String,
+    },
     Banned {
         term: Option<String>,
     },
@@ -160,6 +168,10 @@ impl Event {
             "dropped" => Event::Dropped {
                 heading: name(&row.id),
             },
+            "depends" => Event::Depends {
+                heading: name(&row.id),
+                line: crate::view::named(&row.detail, names),
+            },
             "banned" => Event::Banned {
                 term: (!row.detail.is_empty()).then(|| name(&row.detail)),
             },
@@ -202,6 +214,7 @@ impl Event {
             Event::Superseded { heading } => format!("superseded: \"{}\"", heading),
             Event::Withdrawn { heading } => format!("withdrawn: \"{}\"", heading),
             Event::Dropped { heading } => format!("dropped: \"{}\"", heading),
+            Event::Depends { heading, line } => format!("depends: \"{}\" on {}", heading, line),
             Event::Banned { term: Some(t) } => format!("banned: a word of term \"{}\"", t),
             Event::Banned { term: None } => "banned: a word".to_string(),
             Event::Unbanned => "unbanned: a word".to_string(),

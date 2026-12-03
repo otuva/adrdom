@@ -65,6 +65,7 @@ pub fn judge_topic_file(j: &TopicFileJudge) -> Vec<Finding> {
     let (rel, rf, led) = (j.rel, j.rf, j.led);
     let mut out = about_topic_file(
         record_refusals(
+            j.root,
             rel,
             rf,
             j.terms_list,
@@ -89,7 +90,7 @@ pub fn judge_topic_file(j: &TopicFileJudge) -> Vec<Finding> {
     // Per "Does a depends entry carry the answers it holds under?": a letter
     // the target has no option for is found before `approve`.
     out.extend(about_topic_file(
-        in_sections(Class::Plan, letter_found(rel, rf, led)),
+        in_sections(Class::Plan, letter_found(j.root, rel, rf, led)),
         rel,
     ));
     out.extend(about_topic_file(

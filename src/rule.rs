@@ -107,12 +107,6 @@ pub const DEPENDS_TERM_EXISTS: Rule = Rule {
     decisions: &["49a1c3a8-07ea-448a-8926-2362c0617758"],
 };
 
-/// Decision: Does a decision change after it is answered?
-pub const ANSWERED_DEPENDS_LINE_FROZEN: Rule = Rule {
-    name: "answered_depends_line_frozen",
-    decisions: &["dad5273c-afe2-4ab1-a451-e2a5d4d9a26d"],
-};
-
 /// Decision: Does a depends entry on a question in its file carry an answer set?
 pub const DEPENDS_ENTRY_HAS_ANSWER_SET: Rule = Rule {
     name: "depends_entry_has_answer_set",
@@ -257,6 +251,22 @@ pub const ONE_STANDING_ANSWER: Rule = Rule {
 pub const ANSWERED_TEXT_FROZEN: Rule = Rule {
     name: "answered_text_frozen",
     decisions: &["cd83e277-ebf0-4458-a77a-c526ab4cfeca"],
+};
+
+/// Decision: What does change the depends line of an answered question?
+pub const CLOSED_DEPENDS_LINE_APPROVED: Rule = Rule {
+    name: "closed_depends_line_approved",
+    decisions: &["1ae15839-2d24-49bd-9d32-ff7204b068f6"],
+};
+
+/// Decision: What does change the depends line of an answered question?
+/// Decision: Does answer take a question standing on a question that has no decision?
+pub const CLOSED_STANDS_ON_DECISIONS: Rule = Rule {
+    name: "closed_stands_on_decisions",
+    decisions: &[
+        "1ae15839-2d24-49bd-9d32-ff7204b068f6",
+        "da80931c-68cf-4c51-acce-060307bbd973",
+    ],
 };
 
 /// Decision: Does a decision change after it is answered?
@@ -1006,7 +1016,6 @@ pub const ALL: &[&Rule] = &[
     &DEPENDS_ENTRY_NAMES_TERM_OR_FILE_QUESTION,
     &DEPENDS_TERM_IS_LIVE,
     &DEPENDS_TERM_EXISTS,
-    &ANSWERED_DEPENDS_LINE_FROZEN,
     &DEPENDS_ENTRY_HAS_ANSWER_SET,
     &ANSWER_SET_ON_OPEN_QUESTION_ONLY,
     &STAND_QUESTION_LIMIT,
@@ -1029,6 +1038,8 @@ pub const ALL: &[&Rule] = &[
     &ANSWER_NEEDS_NO_REFUSED_BELOW,
     &ONE_STANDING_ANSWER,
     &ANSWERED_TEXT_FROZEN,
+    &CLOSED_DEPENDS_LINE_APPROVED,
+    &CLOSED_STANDS_ON_DECISIONS,
     &ANSWER_LINE_KEPT,
     &REFUSAL_LINE_KEPT,
     &FILE_NAME_IS_LOWERCASE_HYPHENATED,
