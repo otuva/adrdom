@@ -920,7 +920,7 @@ fn approve_turns_a_depends_name_into_an_id_and_show_turns_it_back_into_words() {
     assert!(show1.status.success(), "{}", stderr(&show1));
     assert!(
         stdout(&show1).contains(&format!(
-            "stands on:\n  {} \"1.1 Is the widget red?\" adrdom/decisions/example.md (asked @{})\n",
+            "stands on:\n  {} \"1.1 Is the widget red?\" adrdom/decisions/example.md (asked @{}) =A\n",
             a_id,
             current_version(&dir, &a_id)
         )),
@@ -958,7 +958,7 @@ fn approve_turns_a_depends_name_into_an_id_and_show_turns_it_back_into_words() {
     let shown2 = stdout(&show2);
     assert!(
         shown2.contains(&format!(
-            "stands on:\n  {} \"1.1 Is the gadget red?\" adrdom/decisions/example.md (asked @{})\n",
+            "stands on:\n  {} \"1.1 Is the gadget red?\" adrdom/decisions/example.md (asked @{}) =A\n",
             a_id,
             current_version(&dir, &a_id)
         )),
