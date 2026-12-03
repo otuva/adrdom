@@ -272,10 +272,6 @@ pub(super) fn reader_lines(
 /// whose terms line pairs a word to it, or whose depends line names it, by
 /// its identifier or by its name or an alias.
 pub(crate) fn term_dependents(r: &Records, t: &Term) -> Vec<Entry> {
-    let names: Vec<String> = std::iter::once(&t.name)
-        .chain(&t.aliases)
-        .map(|n| n.trim().to_lowercase())
-        .collect();
     let mut out = Vec::new();
     for rf in &r.topic_files {
         for sec in rf
@@ -289,10 +285,10 @@ pub(crate) fn term_dependents(r: &Records, t: &Term) -> Vec<Entry> {
                     .and_then(|l| terms::parse_terms_line(l))
                     .is_some_and(|pairs| pairs.iter().any(|(_, tid)| tid == id))
             });
-            let on_depends_line = sec.depends.iter().any(|d| match d {
-                record::Dep::Id { id, .. } => t.id.as_deref() == Some(id.as_str()),
-                record::Dep::Text { text, .. } => names.contains(&text.trim().to_lowercase()),
-            });
+            let on_depends_line = sec
+                .depends
+                .iter()
+                .any(|d| crate::depends::entry_names_term(d, t));
             if on_terms_line || on_depends_line {
                 out.push(Entry::of_section(&r.led, rf, sec));
             }

@@ -270,3 +270,16 @@ dl.decisions dt .status { margin: 0; }
 .group > h3 { margin: 0.8rem 0 0.2rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .failures .group > h3, .notes .group > h3 { margin-top: 0.2rem; }
 .move.not-yet { opacity: 0.7; }
+ul.tree { list-style: none; margin: 0.3rem 0; padding: 0; }
+ul.tree li { position: relative; }
+ul.tree .entry { margin: 0; padding: 0.2rem 0; }
+ul.tree .entry .id { font-size: 0.75rem; color: var(--muted); }
+ul.tree .entry .file { font-size: 0.85rem; color: var(--muted); }
+ul.tree .entry .tail { display: block; color: var(--muted); font-size: 0.95rem; }
+ul.tree ul.tree { margin: 0 0 0 0.4rem; }
+ul.tree ul.tree > li { padding-left: 1.2rem; border-left: 1px solid var(--rule); }
+ul.tree ul.tree > li:last-child { border-left-color: transparent; }
+ul.tree ul.tree > li::before {
+  content: ""; position: absolute; left: -1px; top: 0; width: 0.9rem; height: 1rem;
+  border-left: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+}

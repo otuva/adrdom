@@ -19,6 +19,7 @@ pub fn text(line: &Line) -> String {
             entry,
             mark,
             set,
+            ..
         } => format!(
             "{}{}{}{}",
             INDENT.repeat(*depth),
@@ -97,6 +98,7 @@ pub fn html(line: &Line) -> String {
             entry,
             mark,
             set,
+            ..
         } => {
             let id = entry
                 .id

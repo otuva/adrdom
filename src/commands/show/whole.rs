@@ -14,7 +14,6 @@ use crate::msg;
 use crate::out::Line;
 use crate::plan;
 use crate::record::{self, Dep, RecordFile, Section};
-use crate::state;
 use crate::status::{self, QuestionStatus};
 use crate::terms::Term;
 use crate::view::named;
@@ -41,7 +40,7 @@ pub(super) fn targets(r: &Records, targets: &[Target], views: Views) -> Result<V
 }
 
 /// The question `idx` of `rf` whole.
-fn question(r: &Records, rf: &RecordFile, idx: usize, views: Views) -> Vec<Line> {
+pub(super) fn question(r: &Records, rf: &RecordFile, idx: usize, views: Views) -> Vec<Line> {
     let sec = &rf.sections[idx];
     let st = status::question_status_in(&r.led, rf, sec);
     let mut lines = vec![Line::entry(0, Entry::of_section(&r.led, rf, sec))];
@@ -77,7 +76,7 @@ fn question(r: &Records, rf: &RecordFile, idx: usize, views: Views) -> Vec<Line>
 /// A question no topic file holds any more whole: its entry, its text from
 /// the newest committed version of the file that held it, and what replaced
 /// it.
-fn past(r: &Records, id: &str) -> Vec<Line> {
+pub(super) fn past(r: &Records, id: &str) -> Vec<Line> {
     let mut lines = Vec::new();
     if let Some(entry) = r.book().of_id(id) {
         lines.push(Line::entry(0, entry.clone()));
@@ -96,7 +95,7 @@ fn past(r: &Records, id: &str) -> Vec<Line> {
 
 /// The term `t` whole: its entry, its aliases, the current decisions that
 /// stand on it, and its move.
-fn term(r: &Records, t: &Term) -> Vec<Line> {
+pub(super) fn term(r: &Records, t: &Term) -> Vec<Line> {
     let mut lines = vec![Line::entry(0, Entry::of_term(t))];
     if !t.aliases.is_empty() {
         lines.push(Line::Record {
@@ -214,7 +213,7 @@ fn references(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
 
 /// `line` with the answer set its depends entry carries after it on the same
 /// line (`=A`, `=A|B`, `=*`), spelled as the depends line spells it.
-fn with_set(line: Line, set: Option<&record::AnswerSet>) -> Line {
+pub(super) fn with_set(line: Line, set: Option<&record::AnswerSet>) -> Line {
     let suffix = record::set_suffix(&set.cloned());
     if suffix.is_empty() {
         return line;
@@ -231,7 +230,7 @@ fn with_set(line: Line, set: Option<&record::AnswerSet>) -> Line {
 
 /// A depends entry written as a name: the term of that name or alias, or the
 /// question of that heading in the same file.
-fn stood_on_by_name(r: &Records, rf: &RecordFile, text: &str) -> Line {
+pub(super) fn stood_on_by_name(r: &Records, rf: &RecordFile, text: &str) -> Line {
     let text = text.trim();
     let term = r.terms_list.iter().find(|t| {
         std::iter::once(&t.name)
@@ -257,30 +256,21 @@ fn stood_on_by_name(r: &Records, rf: &RecordFile, text: &str) -> Line {
 /// text names `sec` in its own file only; an identifier names it wherever the
 /// line stands (per "What does a depends entry name?").
 fn stands_on_it(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
-    let heading = sec.heading_text.trim();
-    let mut found = Vec::new();
-    for other in &r.topic_files {
-        let same_file = other.rel == rf.rel;
-        for dependent in &other.sections {
-            if (same_file && dependent.heading_text.trim() == heading)
-                || state::is_dead(&r.led, dependent)
-            {
-                continue;
-            }
-            let names_it = dependent.depends.iter().any(|d| match d {
-                record::Dep::Id { id, .. } => sec.id.as_deref() == Some(id.as_str()),
-                record::Dep::Text { text, .. } => same_file && text.trim() == heading,
-            });
-            if names_it {
-                found.push(Line::entry(1, Entry::of_section(&r.led, other, dependent)));
-            }
-        }
-    }
+    let found = crate::depends::directly_on(
+        &r.topic_files,
+        &r.led,
+        sec.id.as_deref(),
+        Some((&rf.rel, sec.heading_text.trim())),
+        crate::depends::Standing::Live,
+    )
+    .into_iter()
+    .map(|(other, i)| Line::entry(1, Entry::of_section(&r.led, other, &other.sections[i])))
+    .collect();
     labelled(msg::show_stands_on_it(), found)
 }
 
 /// What replaced a superseded question, as entries.
-fn replaced_by(r: &Records, sec: &Section) -> Vec<Line> {
+pub(super) fn replaced_by(r: &Records, sec: &Section) -> Vec<Line> {
     sec.id
         .as_deref()
         .map(|id| replaced_by_of(r, id))
@@ -318,7 +308,7 @@ fn replaced_by_of(r: &Records, id: &str) -> Vec<Line> {
 }
 
 /// `found` under `label`; nothing when there is none.
-fn labelled(label: String, found: Vec<Line>) -> Vec<Line> {
+pub(super) fn labelled(label: String, found: Vec<Line>) -> Vec<Line> {
     if found.is_empty() {
         return found;
     }

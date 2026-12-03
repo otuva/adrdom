@@ -147,6 +147,7 @@ pub(super) fn change_entry(entry: Entry, change: Option<&Change>) -> Line {
         entry,
         mark: side_of(change),
         set: None,
+        tree: false,
     }
 }
 

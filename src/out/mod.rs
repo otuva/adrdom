@@ -60,6 +60,10 @@ pub enum Line {
         /// The answer set a reference to the thing carries (`=A`, `=A|B`,
         /// `=*`), written after the entry's head on its line.
         set: Option<String>,
+        /// A node of a tree (`show --tree`): the entries at a greater depth
+        /// that follow it hang under it. A terminal draws the branches, a
+        /// pipe keeps the indent of `depth`, the page nests the entries.
+        tree: bool,
     },
     /// A rule one thing in the records breaks: found and the move.
     Finding(Finding),
@@ -83,7 +87,33 @@ impl Line {
             entry,
             mark: None,
             set: None,
+            tree: false,
         }
+    }
+
+    /// `entry` as a node of a tree at `depth`.
+    pub fn node(depth: usize, entry: crate::entry::Entry) -> Line {
+        Line::Entry {
+            depth,
+            entry,
+            mark: None,
+            set: None,
+            tree: true,
+        }
+    }
+
+    /// The entry of an entry line.
+    #[cfg(test)]
+    pub(crate) fn entry_of(self) -> crate::entry::Entry {
+        match self {
+            Line::Entry { entry, .. } => entry,
+            other => panic!("no entry: {:?}", other),
+        }
+    }
+
+    /// Whether this line is a node of a tree.
+    pub fn is_node(&self) -> bool {
+        matches!(self, Line::Entry { tree: true, .. })
     }
 
     /// This line with `set` as the answer set its entry carries; any other
@@ -91,12 +121,17 @@ impl Line {
     pub fn with_set(self, set: String) -> Line {
         match self {
             Line::Entry {
-                depth, entry, mark, ..
+                depth,
+                entry,
+                mark,
+                tree,
+                ..
             } => Line::Entry {
                 depth,
                 entry,
                 mark,
                 set: Some(set),
+                tree,
             },
             other => other,
         }
