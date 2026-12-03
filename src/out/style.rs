@@ -248,7 +248,8 @@ fn entry_lines(
         .unwrap_or_default();
     // A thing the records hold nothing of is its identifier alone.
     if entry.is_unheld() {
-        return vec![format!("{}{}{}", indent, mark_of(mark), id)];
+        let set = set.map(|s| format!(" {}", s)).unwrap_or_default();
+        return vec![format!("{}{}{}{}", indent, mark_of(mark), id, set)];
     }
     let space = if id.is_empty() { "" } else { " " };
     let mut head = format!(
@@ -600,6 +601,22 @@ mod tests {
             render_lines(&l, Style::PLAIN),
             vec!["  11111111-1111-4111-8111-111111111111 \"Does it?\" x.md (answered A) =A|B"]
         );
+    }
+
+    // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
+    // A thing the records hold nothing of keeps the answer set its reference carries.
+    #[test]
+    fn an_identifier_alone_keeps_its_answer_set() {
+        let id = "11111111-1111-4111-8111-111111111111";
+        let l = [Line::entry(1, crate::entry::Entry::unheld(id)).with_set("=A".to_string())];
+        let shaped = Style {
+            colour: false,
+            shape: true,
+        };
+        let want = vec![format!("  {} =A", id)];
+        assert_eq!(render_lines(&l, shaped), want);
+        assert_eq!(render_lines(&l, Style::PLAIN), want);
+        assert!(super::super::html(&l[0]).contains("<span class=\"set\">=A</span>"));
     }
 
     // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee

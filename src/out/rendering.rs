@@ -103,9 +103,13 @@ pub fn html(line: &Line) -> String {
                 .as_ref()
                 .map(|id| format!("<span class=\"id\">{}</span>", esc(id)))
                 .unwrap_or_default();
+            let set = set
+                .as_ref()
+                .map(|s| format!(" <span class=\"set\">{}</span>", esc(s)))
+                .unwrap_or_default();
             // A thing the records hold nothing of is its identifier alone.
             let rest = if entry.is_unheld() {
-                String::new()
+                set
             } else {
                 let file = if entry.file.is_empty() {
                     String::new()
@@ -119,9 +123,7 @@ pub fn html(line: &Line) -> String {
                     file,
                     tail_class(&entry.tail),
                     esc(&entry.tail_text()),
-                    set.as_ref()
-                        .map(|s| format!(" <span class=\"set\">{}</span>", esc(s)))
-                        .unwrap_or_default()
+                    set
                 )
             };
             format!(
