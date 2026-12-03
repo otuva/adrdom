@@ -1,6 +1,6 @@
 // The `## ` tier-heading shape error, the "no depends line" rule, entry
 // resolution (term/decision/dangling/cycle), and the stand cap; the tiers
-// are no line of check's (bd83aa22). Fixtures are hand-written and approved via
+// are no line of check's (f699dd2d). Fixtures are hand-written and approved via
 // hand-written ledger rows (`approve_via_ledger`, `approve_minimal_terms`),
 // never through a real `adr approve`.
 
@@ -66,7 +66,7 @@ fn check_fails_a_section_with_no_depends_line() {
     assert!(!out.status.success());
     let text = stdout(&out);
     assert!(
-        text.contains("adrdom/decisions/nodep.md: \"1.1 Does it have a line?\" has no depends line; agent writes the depends line of \"1.1 Does it have a line?\""),
+        text.contains("\"1.1 Does it have a line?\" adrdom/decisions/nodep.md (not asked) has no depends line; agent writes the depends line of \"1.1 Does it have a line?\" adrdom/decisions/nodep.md (not asked)"),
         "{}",
         text
     );
@@ -90,7 +90,7 @@ fn check_fails_a_skeleton_with_no_depends_line_too() {
     assert!(!out.status.success());
     let text = stdout(&out);
     assert!(
-        text.contains("adrdom/decisions/skeleton.md: \"1.1 Not written yet?\" has no depends line; agent writes the depends line of \"1.1 Not written yet?\""),
+        text.contains("\"1.1 Not written yet?\" adrdom/decisions/skeleton.md (no body) has no depends line; agent writes the depends line of \"1.1 Not written yet?\" adrdom/decisions/skeleton.md (no body)"),
         "{}",
         text
     );
@@ -110,7 +110,7 @@ fn check_fails_a_depends_entry_that_resolves_no_term() {
     let text = stdout(&out);
     assert!(
         text.contains(
-            "adrdom/decisions/example.md: \"1.1 Q?\" depends on \"widget\" which is no term; agent writes the term"
+            "\"1.1 Q?\" adrdom/decisions/example.md (not asked) depends on \"widget\" which is no term; agent writes the term"
         ),
         "{}",
         text
@@ -178,7 +178,7 @@ fn check_fails_a_depends_entry_on_a_retired_term() {
     let text = stdout(&out);
     assert!(
         text.contains(
-            "adrdom/decisions/example.md: \"1.1 Q?\" names the retired term \"widget\"; agent rewrites the entry"
+            "\"1.1 Q?\" adrdom/decisions/example.md (not asked) names the retired term \"widget\"; agent rewrites the entry"
         ),
         "{}",
         text
@@ -218,7 +218,7 @@ fn check_fails_a_depends_entry_on_a_retired_term_by_id_while_open() {
     assert!(!out.status.success());
     let text = stdout(&out);
     assert!(
-        text.contains(&"adrdom/decisions/example.md: \"1.1 Q?\" depends on the term \"widget\", which is retired; agent rewrites the entry".to_string()),
+        text.contains(&format!("{} \"1.1 Q?\" adrdom/decisions/example.md (changed since asked) depends on the term {} \"widget\" adrdom/terms.md (A small thing.), which is retired; agent rewrites the entry", question_id, term_id)),
         "{}",
         text
     );
@@ -317,7 +317,7 @@ fn check_names_a_retired_term_under_an_answered_question_as_a_term() {
     let out = adr(&dir, &["check"], &[], "");
     let text = stdout(&out);
     assert!(
-        text.contains("adrdom/decisions/notes.md: \"Is the tool keep tags?\" depends on the term \"tag\", which is retired; agent rewrites the entry"),
+        text.contains(&format!("{} \"Is the tool keep tags?\" adrdom/decisions/notes.md (x.) depends on the term {} \"tag\" adrdom/terms.md (A small thing.), which is retired; agent rewrites the entry", question_id, term_id)),
         "{}",
         text
     );
@@ -347,7 +347,7 @@ fn check_fails_a_depends_entry_on_a_decision_that_is_not_current() {
     let text = stdout(&out);
     assert!(
         text.contains(&format!(
-            "adrdom/decisions/example.md: \"1.1 Q?\" depends on {} which names no term and no question of this file; agent rewrites the entry",
+            "\"1.1 Q?\" adrdom/decisions/example.md (not asked) depends on {} which names no term and no question of this file; agent rewrites the entry",
             other_id
         )),
         "{}",
@@ -408,7 +408,7 @@ fn check_fails_a_dangling_depends_entry() {
     let text = stdout(&out);
     assert!(
         text.contains(
-            "adrdom/decisions/example.md: \"1.1 Q?\" depends on \"2.2 Missing?\" which is no heading in this file; agent rewrites the entry"
+            "\"1.1 Q?\" adrdom/decisions/example.md (no body) depends on \"2.2 Missing?\" which is no heading in this file; agent rewrites the entry"
         ),
         "{}",
         text
@@ -429,7 +429,7 @@ fn check_fails_a_cycle() {
     assert!(!out.status.success());
     let text = stdout(&out);
     assert!(
-        text.contains("adrdom/decisions/example.md: depends lines lead back to their own question: \"A?\", \"B?\""),
+        text.contains("adrdom/decisions/example.md: depends lines lead back to their own question: \"A?\" adrdom/decisions/example.md (no body), \"B?\" adrdom/decisions/example.md (no body)"),
         "{}",
         text
     );
@@ -451,7 +451,7 @@ fn check_fails_a_self_dep() {
     let text = stdout(&out);
     assert!(
         text.contains(
-            "adrdom/decisions/example.md: \"A?\" depends on itself; agent removes the entry"
+            "\"A?\" adrdom/decisions/example.md (no body) depends on itself; agent removes the entry"
         ),
         "{}",
         text
@@ -478,7 +478,7 @@ fn check_fails_a_depends_set_naming_an_option_the_target_does_not_have() {
     let text = stdout(&out);
     assert!(
         text.contains(
-            "adrdom/decisions/badset.md: \"B?\" depends on \"A?\" under an answer set naming option C, which it does not have; agent rewrites the answer set"
+            "\"B?\" adrdom/decisions/badset.md (not asked) depends on \"A?\" adrdom/decisions/badset.md (not asked) under an answer set naming option C, which it does not have; agent rewrites the answer set"
         ),
         "{}",
         text
@@ -586,7 +586,7 @@ fn check_tier_cap_ignores_a_refused_question() {
 
 #[test]
 fn check_prints_no_tiers_line_for_a_chain() {
-    // adr: bd83aa22-94fc-49ac-b215-a82990ff8c65
+    // adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");

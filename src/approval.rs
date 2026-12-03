@@ -1,5 +1,5 @@
 //! What a file the owner approves holds beyond its latest approval (per
-//! "Does show print what a file holds past its latest approval?", 91f9652a
+//! "Does show print what changed in a file since its latest approval?", a99d89df
 //! A): for a topic file its prose and each question new, changed or struck
 //! since the plan was approved; for the terms file each entry new, changed or
 //! removed; for a blame file its rows. The ledger holds hashes only, so the
@@ -424,6 +424,15 @@ fn approved_question(
     lines_in(&rf)
 }
 
+/// A question of the latest approved plan gone from the file.
+#[derive(Debug, Clone)]
+pub struct Struck {
+    pub id: String,
+    /// Known only when a commit holds the approved plan.
+    pub heading: Option<String>,
+    pub change: Change,
+}
+
 /// What a topic file holds beyond its latest approval.
 #[derive(Debug, Clone, Default)]
 pub struct TopicChanges {
@@ -434,8 +443,9 @@ pub struct TopicChanges {
     /// it stands.
     pub questions: Vec<Option<Change>>,
     /// Each question of the latest approved plan gone from the file and not
-    /// dropped: its heading and its approved lines, all removed.
-    pub struck: Vec<(String, Change)>,
+    /// dropped: its identifier, its heading when a commit holds it and its
+    /// approved lines, all removed.
+    pub struck: Vec<Struck>,
     /// True when no commit holds the approved plan and the ledger alone
     /// cannot tell which of the questions approved for this file and gone
     /// from it the latest plan held: `struck` then names every one of them,
@@ -530,14 +540,13 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
                             && !state::is_superseded(led, id)
                     })
                 })
-                .map(|s| {
-                    (
-                        s.heading_text.clone(),
-                        Change::new(
-                            FileStatus::Removed,
-                            removed(&record::question_lines(old, s)),
-                        ),
-                    )
+                .map(|s| Struck {
+                    id: s.id.clone().expect("a struck question has an id"),
+                    heading: Some(s.heading_text.clone()),
+                    change: Change::new(
+                        FileStatus::Removed,
+                        removed(&record::question_lines(old, s)),
+                    ),
                 })
                 .collect(),
             false,
@@ -550,7 +559,11 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
             (
                 lp.struck
                     .into_iter()
-                    .map(|id| (id, Change::new(FileStatus::Removed, Vec::new())))
+                    .map(|id| Struck {
+                        id,
+                        heading: None,
+                        change: Change::new(FileStatus::Removed, Vec::new()),
+                    })
                     .collect(),
                 !lp.sure,
             )

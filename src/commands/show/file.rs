@@ -262,7 +262,7 @@ fn terms_file(r: &Records, tf: &TermsFile) -> Vec<Line> {
 /// The terms file without its findings and moves; with `open_only`, the
 /// entries with a change beyond their latest approval alone: what the
 /// approval of the file reads.
-pub(super) fn terms_file_lines(
+pub(crate) fn terms_file_lines(
     r: &Records,
     tf: &TermsFile,
     st: FileStatus,
@@ -284,12 +284,13 @@ pub(super) fn terms_file_lines(
                 Some(&format!("## {}", t.name)),
                 r.names(),
             )),
-            None => lines.extend(approval::entry_lines(tf, t).into_iter().skip(1).map(|l| {
-                Line::Record {
-                    depth: 1,
-                    text: named(&l, r.names()),
-                }
-            })),
+            // An approved term prints its entry alone; a retired one says so,
+            // the one thing its entry does not.
+            None if t.retired => lines.push(Line::Record {
+                depth: 1,
+                text: "retired: yes".to_string(),
+            }),
+            None => {}
         }
     }
     for (name, change) in &changes.gone {

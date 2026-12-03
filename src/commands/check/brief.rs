@@ -37,7 +37,8 @@ pub(super) fn check_brief(
     }
 
     // What the records hold of each question and term, for what a finding names.
-    let book = Book::new(records, terms, led);
+    let removed = crate::rules::removed_versions(root, led, &|rel| source.exists(root, rel));
+    let book = Book::new(records, &removed, terms, led);
     let term_of: HashMap<&str, &Term> = terms
         .iter()
         .filter_map(|t| t.id.as_deref().map(|id| (id, t)))

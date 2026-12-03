@@ -165,10 +165,10 @@ pub fn read_pair(word: &str, first: &Entry, second: &Entry, reason: &str, next: 
 }
 
 pub fn ask_supersedes_not_current(q: &Entry, old: &str, named: Option<&Entry>) -> Said {
-    let target = if crate::record::is_uuid(old) {
-        entry_or_id(old, named)
-    } else {
-        format!("\"{}\"", old)
+    let target = match named {
+        Some(e) => e.inline(),
+        None if crate::record::is_uuid(old) => old.to_string(),
+        None => format!("\"{}\"", old),
     };
     said(
         &rule::SUPERSEDES_TARGET_IS_CURRENT,
@@ -498,17 +498,17 @@ mod tests {
         let q = Entry::bare("Does X?", "x.md", crate::status::QuestionStatus::NotAsked);
         assert_eq!(
             blame_entry_without_range(&q, "notes").text(),
-            "\"Does X?\" x.md: [not asked]: the blame entry \"notes\" names no row range; agent writes the blame line"
+            "\"Does X?\" x.md (not asked): the blame entry \"notes\" names no row range; agent writes the blame line"
         );
         assert_eq!(
             blame_names_no_file(&q, "notes").text(),
-            "\"Does X?\" x.md: [not asked]: the blame entry \"notes\" names no blame file; agent writes the blame line"
+            "\"Does X?\" x.md (not asked): the blame entry \"notes\" names no blame file; agent writes the blame line"
         );
         for status in [FileStatus::New, FileStatus::Changed] {
             assert_eq!(
                 blame_file_awaits_approval(&q, "adrdom/blame/notes.md", status).text(),
                 format!(
-                    "\"Does X?\" x.md: [not asked]: the blame line names adrdom/blame/notes.md, which is {}; {}",
+                    "\"Does X?\" x.md (not asked): the blame line names adrdom/blame/notes.md, which is {}; {}",
                     status.name(),
                     crate::moves::approval_wait().render()
                 )
@@ -516,7 +516,7 @@ mod tests {
         }
         assert_eq!(
             blame_range_of_no_row(&q, "adrdom/blame/notes.md", 3, 3).text(),
-            "\"Does X?\" x.md: [not asked]: the blame line names 3-3, the range of no row of adrdom/blame/notes.md; agent writes the row"
+            "\"Does X?\" x.md (not asked): the blame line names 3-3, the range of no row of adrdom/blame/notes.md; agent writes the row"
         );
     }
 }

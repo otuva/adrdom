@@ -1,4 +1,5 @@
 use super::{is_note, Failure};
+use crate::entry::Entry;
 use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::RecordFile;
@@ -102,7 +103,7 @@ pub(super) fn check_plan(
                 continue;
             }
             let copied = !rules::copying_sections(rf, h, led).is_empty();
-            for m in rules::duplicate_heading_refusals(&rel, &bearing) {
+            for m in rules::duplicate_heading_refusals(rf, &bearing, led) {
                 push_plan(&mut out, &mut notes, draft && copied, m);
             }
         }
@@ -125,7 +126,17 @@ pub(super) fn check_plan(
                     awaiting.contains(rel) && !rules::copying_sections(rf, heading, led).is_empty()
                 })
             });
-            let message = msg::duplicate_heading_across_files(heading, &paths[0], &paths[1]);
+            let entry_in = |rel: &str| {
+                let of = records_by_rel[rel];
+                let sec = of
+                    .sections
+                    .iter()
+                    .find(|s| &s.heading_text == heading)
+                    .expect("the file bears the heading");
+                Entry::of_section(led, of, sec)
+            };
+            let message =
+                msg::duplicate_heading_across_files(&entry_in(&paths[0]), &entry_in(&paths[1]));
             push_plan(
                 &mut out,
                 &mut notes,

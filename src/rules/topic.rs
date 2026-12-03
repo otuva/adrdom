@@ -1,6 +1,7 @@
 //! The rules on one topic file, section by section.
 use super::*;
 use crate::depends;
+use crate::entry::Entry;
 use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::{self, RecordFile};
@@ -20,7 +21,10 @@ fn length_found(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<(usize, msg::Sa
         }
         let (s, e) = record::hash_range(&rf.lines, sec);
         for (line, words, kind) in tells::length_tells(&rf.lines, s, e, &sec.heading_text) {
-            out.push((i, msg::too_long(rel, line, &sec.heading_text, kind, words)));
+            out.push((
+                i,
+                msg::too_long(rel, line, &Entry::of_section(led, rf, sec), kind, words),
+            ));
         }
     }
     out
@@ -42,7 +46,16 @@ fn body_tell_found(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<(usize, msg:
         }
         let (s, e) = record::hash_range(&rf.lines, sec);
         for (line, phrase, what) in tells::prose_tells_in(&rf.lines, s + 1, e) {
-            out.push((i, msg::tell(rel, line, &sec.heading_text, &phrase, what)));
+            out.push((
+                i,
+                msg::tell(
+                    rel,
+                    line,
+                    Some(&Entry::of_section(led, rf, sec)),
+                    &phrase,
+                    what,
+                ),
+            ));
         }
     }
     out
@@ -279,7 +292,7 @@ pub fn record_refusals(
     let mut out: Vec<Finding> = parse_findings(rel, rf, led);
     // Every question and term of the records in the one form, for what a
     // refusal names by its identifier.
-    let book = crate::entry::Book::new(all, terms_list, led);
+    let book = crate::entry::Book::new(all, &[], terms_list, led);
 
     // Per "Does the tool stop loaded phrases in a question?": a loaded
     // phrase refuses before any write -- a heading with any
@@ -297,7 +310,13 @@ pub fn record_refusals(
             out.push(
                 Finding::said(
                     Class::Tells,
-                    msg::tell(rel, line, &sec.heading_text, &phrase, what),
+                    msg::tell(
+                        rel,
+                        line,
+                        Some(&Entry::of_section(led, rf, sec)),
+                        &phrase,
+                        what,
+                    ),
                 )
                 .in_section(si),
             );
@@ -323,7 +342,7 @@ pub fn record_refusals(
         for (line, phrase, what) in tells::prose_tells_in(&rf.lines, cs, ce) {
             out.push(Finding::said(
                 Class::Tells,
-                msg::tell(rel, line, "context", &phrase, what),
+                msg::tell(rel, line, None, &phrase, what),
             ));
         }
     }
@@ -504,13 +523,9 @@ pub fn blame_line_refusals(
 /// topic no name can carry, a name that is not the topic, and a heading
 /// text used twice in the file. `topic` is the file's `# ` title when it
 /// has one.
-pub fn own_name_and_heading_refusals(
-    rel: &str,
-    topic: Option<&str>,
-    sections: &[record::Section],
-) -> Vec<Finding> {
-    let mut out = own_name_refusals(rel, topic);
-    out.extend(duplicate_heading_refusals(rel, sections));
+pub fn own_name_and_heading_refusals(rf: &RecordFile, led: &Ledger) -> Vec<Finding> {
+    let mut out = own_name_refusals(&rf.rel, rf.topic.as_deref());
+    out.extend(duplicate_heading_refusals(rf, &rf.sections, led));
     out
 }
 
@@ -545,7 +560,11 @@ pub fn own_name_refusals(rel: &str, topic: Option<&str>) -> Vec<Finding> {
 }
 
 /// The in-file duplicate heading half of `own_name_and_heading_refusals`.
-pub fn duplicate_heading_refusals(rel: &str, sections: &[record::Section]) -> Vec<Finding> {
+pub fn duplicate_heading_refusals(
+    rf: &RecordFile,
+    sections: &[record::Section],
+    led: &Ledger,
+) -> Vec<Finding> {
     let mut out = Vec::new();
     let mut counts: HashMap<&str, usize> = HashMap::new();
     for sec in sections {
@@ -558,9 +577,14 @@ pub fn duplicate_heading_refusals(rel: &str, sections: &[record::Section]) -> Ve
         .collect();
     dups.sort();
     for h in dups {
+        let same: Vec<Entry> = sections
+            .iter()
+            .filter(|s| s.heading_text == h)
+            .map(|s| Entry::of_section(led, rf, s))
+            .collect();
         out.push(
-            Finding::said(Class::Plan, msg::duplicate_heading_in_file(h, rel))
-                .about(Subject::Directory(rel.to_string())),
+            Finding::said(Class::Plan, msg::duplicate_heading_in_file(&same))
+                .about(Subject::Directory(rf.rel.clone())),
         );
     }
     out
@@ -629,10 +653,19 @@ pub fn cross_file_heading_refusals(
         paths.push(rel);
         paths.sort();
         paths.dedup();
+        let entry_in = |path: &str| {
+            let of = all.iter().find(|o| o.rel == path).unwrap_or(rf);
+            let sec = of
+                .sections
+                .iter()
+                .find(|s| s.heading_text == h)
+                .expect("the file bears the heading");
+            Entry::of_section(led, of, sec)
+        };
         out.push(
             Finding::said(
                 Class::Plan,
-                msg::duplicate_heading_across_files(h, paths[0], paths[1]),
+                msg::duplicate_heading_across_files(&entry_in(paths[0]), &entry_in(paths[1])),
             )
             .about(Subject::Directory(rel.to_string())),
         );
@@ -671,7 +704,7 @@ pub fn missing_answered_refusals_except(
     }
 
     let state_ids = led.state_ids();
-    let book = crate::entry::Book::new(records, &[], led);
+    let book = crate::entry::Book::new(records, &[], &[], led);
 
     let mut out = Vec::new();
     for id in &state_ids {

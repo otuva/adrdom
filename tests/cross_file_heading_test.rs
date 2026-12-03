@@ -34,7 +34,15 @@ fn ledger(dir: &Path) -> String {
     std::fs::read_to_string(dir.join("adrdom/state/ledger.tsv")).unwrap_or_default()
 }
 
-const LINE: &str = "duplicate heading \"Does the widget hold?\" in adrdom/decisions/a.md and adrdom/decisions/b.md";
+/// Whether `text` holds the line that names the heading in both files, each
+/// by its entry.
+fn has_line(text: &str) -> bool {
+    text.lines().any(|l| {
+        l.starts_with("duplicate heading: ")
+            && l.contains("\"Does the widget hold?\" adrdom/decisions/a.md (")
+            && l.contains("\"Does the widget hold?\" adrdom/decisions/b.md (")
+    })
+}
 
 #[test]
 fn approve_refuses_a_heading_that_stands_in_another_topic_file_and_writes_nothing() {
@@ -49,7 +57,7 @@ fn approve_refuses_a_heading_that_stands_in_another_topic_file_and_writes_nothin
     assert!(!out.status.success(), "{}", stdout(&out));
     let err = stderr(&out);
     assert!(
-        err.contains(LINE) && err.contains("agent rewrites one of the sections"),
+        has_line(&err) && err.contains("agent rewrites one of the sections"),
         "{}",
         err
     );
@@ -66,7 +74,7 @@ fn approve_refuses_a_heading_that_stands_in_another_topic_file_and_writes_nothin
     let record = write_record(&dir, A, &file("A"));
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(
-        !out.status.success() && stderr(&out).contains(LINE),
+        !out.status.success() && has_line(&stderr(&out)),
         "{}",
         stderr(&out)
     );
@@ -88,7 +96,7 @@ fn a_copied_heading_is_never_asked_because_approve_refuses_it() {
     let record = write_record(&dir, B, &file("B"));
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(
-        !out.status.success() && stderr(&out).contains(LINE),
+        !out.status.success() && has_line(&stderr(&out)),
         "{}",
         stderr(&out)
     );
@@ -109,7 +117,7 @@ fn approve_of_an_unchanged_question_passes_while_a_draft_copies_its_heading() {
     assert!(out.status.success(), "{}", stderr(&out));
     let out = adr_owner(&dir, &["approve", b.to_str().unwrap()], "");
     assert!(
-        !out.status.success() && stderr(&out).contains(LINE),
+        !out.status.success() && has_line(&stderr(&out)),
         "{}",
         stderr(&out)
     );
@@ -123,7 +131,7 @@ fn check_notes_a_heading_in_two_files_while_one_awaits_approval() {
     write_record(&dir, B, &file("B"));
     let out = adr(&dir, &["check"], &[], "");
     assert!(out.status.success(), "{}{}", stdout(&out), stderr(&out));
-    assert!(stdout(&out).contains(LINE), "{}", stdout(&out));
+    assert!(has_line(&stdout(&out)), "{}", stdout(&out));
     assert!(failures(&dir).is_empty());
 
     let dir = repo();
@@ -132,7 +140,7 @@ fn check_notes_a_heading_in_two_files_while_one_awaits_approval() {
     write_record(&dir, B, &file("B"));
     let out = adr(&dir, &["check"], &[], "");
     assert!(out.status.success(), "{}{}", stdout(&out), stderr(&out));
-    assert!(stdout(&out).contains(LINE), "{}", stdout(&out));
+    assert!(has_line(&stdout(&out)), "{}", stdout(&out));
 }
 
 #[test]
@@ -142,7 +150,7 @@ fn check_fails_a_heading_in_two_files_once_both_are_approved() {
     approve_via_ledger(&dir, A, &file("A"));
     approve_via_ledger(&dir, B, &file("B"));
     let failed = failures(&dir);
-    assert!(failed.contains(LINE), "{}", failed);
+    assert!(has_line(&failed), "{}", failed);
 }
 
 const ID1: &str = "11111111-1111-1111-1111-111111111111";
@@ -187,14 +195,14 @@ fn a_draft_question_copying_an_answered_heading_is_a_note_and_two_answered_ones_
     let failed = failures(&dir);
     assert!(!failed.contains("duplicate heading"), "{}", failed);
     let all = stdout(&adr(&dir, &["check"], &[], ""));
-    assert!(all.contains(LINE), "{}", all);
+    assert!(has_line(&all), "{}", all);
 
     // Both questions answered: nobody can still rename, so it fails, though
     // the second file awaits approval.
     let b = format!("# B\n\n{}", answered(&dir, ID2));
     write_record(&dir, B, &b);
     let failed = failures(&dir);
-    assert!(failed.contains(LINE), "{}", failed);
+    assert!(has_line(&failed), "{}", failed);
 }
 
 /// `file(title)` with an id on its question, approved by ledger rows the way
@@ -234,7 +242,7 @@ fn check_fails_a_heading_in_two_files_when_the_draft_holds_it_unchanged() {
         &a.replacen("# A\n\n", "# A\n\nA line of prose.\n\n", 1),
     );
     let failed = failures(&dir);
-    assert!(failed.contains(LINE), "{}", failed);
+    assert!(has_line(&failed), "{}", failed);
 }
 
 #[test]
@@ -252,7 +260,7 @@ fn check_notes_a_new_heading_in_a_draft_that_copies_an_approved_one() {
         &format!("{}\n{}", b, file("B").split_once("\n\n").unwrap().1),
     );
     let failed = failures(&dir);
-    assert!(!failed.contains(LINE), "{}", failed);
+    assert!(!has_line(&failed), "{}", failed);
     let all = stdout(&adr(&dir, &["check"], &[], ""));
-    assert!(all.contains(LINE), "{}", all);
+    assert!(has_line(&all), "{}", all);
 }

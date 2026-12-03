@@ -497,7 +497,7 @@ pub fn of_marked_pairs() -> Move {
 mod tests {
     use super::*;
 
-    // adr: 1af76f91-5644-42ef-97ea-8f70f934c26c
+    // adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
     //
     // A blame file's report is read once for `show`: a draft with
     // nothing to clear is the owner's approve, a draft with a finding has

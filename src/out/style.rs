@@ -95,11 +95,9 @@ pub enum Group {
 impl Group {
     fn of(line: &Line) -> Group {
         match line {
-            Line::Record { .. }
-            | Line::Topic { .. }
-            | Line::Status { .. }
-            | Line::Word { .. }
-            | Line::Entry { .. } => Group::Questions,
+            Line::Record { .. } | Line::Status { .. } | Line::Word { .. } | Line::Entry { .. } => {
+                Group::Questions
+            }
             Line::Finding(_) | Line::Stop { .. } => Group::Findings,
             Line::Move(_) => Group::Moves,
             Line::Event(_) => Group::Events,
@@ -182,7 +180,6 @@ fn status_colour(status: &Status) -> Option<&'static str> {
 fn painted(line: &Line) -> String {
     let t = text(line);
     match line {
-        Line::Topic { .. } => sgr(BOLD, &t),
         Line::Record { .. } => t,
         Line::Status { status, mark, .. } => {
             let Some(code) = status_colour(status) else {
@@ -294,16 +291,6 @@ fn render_after(lines: &[Line], style: Style, last: &mut Option<Group>) -> Vec<S
             }
         }
         for l in run {
-            // A topic heading is set off by a blank line, also when it opens
-            // a call that continues the stream's group.
-            let apart = if out.is_empty() {
-                continued
-            } else {
-                !out.last().is_some_and(|s| s.is_empty())
-            };
-            if matches!(l, Line::Topic { .. }) && apart {
-                out.push(String::new());
-            }
             match l {
                 Line::Entry { depth, entry, mark } => {
                     out.extend(entry_lines(*depth, entry, *mark, style))
@@ -349,9 +336,9 @@ mod tests {
     fn a_closes_word_prints_with_its_letter_in_red_and_one_page_class() {
         let l = Line::Word {
             word: "closes B".to_string(),
-            name: "Does it?".to_string(),
+            entry: crate::entry::Entry::bare("Does it?", "x.md", QuestionStatus::NotAsked),
         };
-        assert_eq!(text(&l), "  [closes B] Does it?");
+        assert_eq!(text(&l), "  [closes B] \"Does it?\" x.md (not asked)");
         assert_eq!(painted(&l), format!("\x1b[1;31m{}\x1b[0m", text(&l)));
         assert!(
             html(&l).starts_with("<p class=\"word word-closes\">"),
@@ -365,7 +352,8 @@ mod tests {
 
     fn sample() -> Vec<Line> {
         vec![
-            Line::Topic {
+            Line::Record {
+                depth: 0,
                 text: "# Example (x.md)".to_string(),
             },
             Line::Status {
@@ -379,7 +367,7 @@ mod tests {
             },
             Line::Word {
                 word: "inconsistent".to_string(),
-                name: "Does it not?".to_string(),
+                entry: crate::entry::Entry::bare("Does it not?", "x.md", QuestionStatus::NotAsked),
             },
             Line::Finding(Finding::new(
                 &crate::rule::TOPIC_FILE_SHAPE,
@@ -389,7 +377,8 @@ mod tests {
             Line::Move(Move::new(MoveKind::Approve {
                 path: "x.md".to_string(),
             })),
-            Line::Topic {
+            Line::Record {
+                depth: 0,
                 text: "# Other (y.md)".to_string(),
             },
             Line::Event(Event::Asked {
@@ -410,7 +399,7 @@ mod tests {
             shape: false,
         };
         let lines = render_lines(&sample(), on);
-        assert_eq!(lines[0], "\u{1b}[1m# Example (x.md)\u{1b}[0m");
+        assert_eq!(lines[0], "# Example (x.md)");
         assert!(
             lines[1].starts_with("\u{1b}[32m[answered A]\u{1b}[0m Does it?"),
             "{:?}",
@@ -551,19 +540,6 @@ mod tests {
             render_after(&stop("c"), shaped, &mut last),
             vec!["", "Findings", "show: c"]
         );
-        // A topic heading that opens a continuing call is set off by a blank
-        // line; one that opens a stream is not.
-        let rec = [Line::Record {
-            depth: 1,
-            text: "x".to_string(),
-        }];
-        let top = [Line::Topic {
-            text: "# T (t.md)".to_string(),
-        }];
-        let mut q = None;
-        assert_eq!(render_after(&top, shaped, &mut q), vec!["# T (t.md)"]);
-        assert_eq!(render_after(&rec, shaped, &mut q), vec!["  x"]);
-        assert_eq!(render_after(&top, shaped, &mut q), vec!["", "# T (t.md)"]);
         // Piped output ignores the state.
         let mut none = None;
         assert_eq!(
@@ -597,7 +573,7 @@ mod tests {
         assert_eq!(
             render_lines(&l, Style::PLAIN),
             vec![
-                "  11111111-1111-4111-8111-111111111111 \"Does it?\" adrdom/decisions/x.md: [answered A]"
+                "  11111111-1111-4111-8111-111111111111 \"Does it?\" adrdom/decisions/x.md (answered A)"
             ]
         );
         let shaped = Style {

@@ -153,7 +153,11 @@ fn parity_missing_depends_line() {
     let content = "# Example\n\n### 1.1 No depends?\n\nProblem: p.\n\nStandard: s.\n\n- A) x.\n  Why: w.\n  Costs: c.\n- B) y.\n  Why: w.\n  Costs: c.\n";
     let record = write_record(&dir, "adrdom/decisions/example.md", content);
 
-    assert_parity_note(&dir, &record, "\"1.1 No depends?\" has no depends line");
+    assert_parity_note(
+        &dir,
+        &record,
+        "\"1.1 No depends?\" adrdom/decisions/example.md (not asked) has no depends line",
+    );
 }
 
 const TERMS_BASIC: &str = "# Terms\n\n\

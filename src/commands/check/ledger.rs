@@ -53,7 +53,7 @@ pub(super) fn check_ledger(
     out.extend(check_dropped(led, records, root));
     out.extend(check_superseded_struck(led, records));
 
-    let book = crate::entry::Book::new(records, &[], led);
+    let book = crate::entry::Book::new(records, &[], &[], led);
     for row in &led.rows {
         if row.event == "answered" {
             let has_match = led

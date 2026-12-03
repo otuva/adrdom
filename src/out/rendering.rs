@@ -8,13 +8,12 @@ use crate::moves::Move;
 pub fn text(line: &Line) -> String {
     visible(&match line {
         Line::Record { depth, text } => format!("{}{}", INDENT.repeat(*depth), text),
-        Line::Topic { text } => text.clone(),
         Line::Status {
             subject,
             status,
             mark,
         } => format!("{}[{}] {}", mark_of(*mark), status.name(), subject),
-        Line::Word { word, name } => format!("{}[{}] {}", INDENT, word, name),
+        Line::Word { word, entry } => format!("{}[{}] {}", INDENT, word, entry.inline()),
         Line::Entry { depth, entry, mark } => format!(
             "{}{}{}",
             INDENT.repeat(*depth),
@@ -64,7 +63,6 @@ pub fn html(line: &Line) -> String {
         Line::Record { depth, text } => {
             format!("<p class=\"record depth-{}\">{}</p>", depth, esc(text))
         }
-        Line::Topic { text } => format!("<p class=\"record depth-0\">{}</p>", esc(text)),
         Line::Status {
             subject,
             status,
@@ -76,7 +74,7 @@ pub fn html(line: &Line) -> String {
             esc(&status.name()),
             esc(subject)
         ),
-        Line::Word { word, name } => {
+        Line::Word { word, entry } => {
             let class: String = word_class(word)
                 .chars()
                 .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
@@ -85,7 +83,7 @@ pub fn html(line: &Line) -> String {
                 "<p class=\"word word-{}\"><span class=\"word-name\">[{}]</span> {}</p>",
                 class,
                 esc(word),
-                esc(name)
+                esc(&entry.inline())
             )
         }
         Line::Entry { depth, entry, mark } => format!(
@@ -221,7 +219,7 @@ mod tests {
             },
             Line::Word {
                 word: "inconsistent".to_string(),
-                name: "Does <it>?".to_string(),
+                entry: crate::entry::Entry::bare("Does <it>?", "x.md", QuestionStatus::NotAsked),
             },
             Line::Finding(Finding::new(
                 &crate::rule::TOPIC_FILE_SHAPE,

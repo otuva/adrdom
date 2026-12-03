@@ -40,7 +40,7 @@ fn check_fails_a_refusal_line_without_a_ledger_row() {
     assert!(!out.status.success());
     let text = stdout(&out);
     assert!(
-        text.contains("adrdom/decisions/example.md: 1.1 Q?: refusal line without ledger row; agent removes the answer line"),
+        text.contains(&format!("{} \"1.1 Q?\" adrdom/decisions/example.md (not asked): refusal line without ledger row; agent removes the answer line", REFUSABLE_ID)),
         "{}",
         text
     );
@@ -58,7 +58,7 @@ fn check_fails_a_refused_row_without_the_line() {
     assert!(!out.status.success());
     let text = stdout(&out);
     assert!(
-        text.contains("adrdom/decisions/example.md: 1.1 Q?: refused row without answer line; agent restores adrdom/decisions/example.md"),
+        text.contains(&format!("{} \"1.1 Q?\" adrdom/decisions/example.md (refused): refused row without answer line; agent restores adrdom/decisions/example.md", REFUSABLE_ID)),
         "{}",
         text
     );
@@ -122,19 +122,18 @@ fn check_a_refused_id_is_never_untested_but_a_tie_to_it_is_reported() {
     let out = adr(&dir, &["check"], &[], "");
     let text = stdout(&out);
     assert!(
-        !text
-            .lines()
-            .any(|l| l.contains("no tracked file holds its tie")
-                && (l.contains(REFUSABLE_ID) || l.contains("Q?"))),
+        !text.lines().any(
+            |l| l.contains("no tracked file holds the tie of an answered decision")
+                && (l.contains(REFUSABLE_ID) || l.contains("Q?"))
+        ),
         "a refused id must never be reported untested: {}",
         text
     );
     assert!(
-        line_with(
-            &text,
-            REFUSABLE_ID,
-            " tied to a test and not a current decision"
-        ) && text.contains("agent removes the tie comment"),
+        text.lines().any(|l| l.starts_with(&format!(
+            "{} \"1.1 Q?\" adrdom/decisions/example.md (refused) tied to a test and not a current decision, at tested.txt:1; agent removes the tie comment",
+            REFUSABLE_ID
+        ))),
         "a tie to a refused id must be reported: {}",
         text
     );
@@ -153,10 +152,10 @@ fn check_fails_a_refused_id_missing_from_every_file_until_withdrawn() {
     assert!(!out.status.success());
     let text = stdout(&out);
     assert!(
-        text.contains(&format!(
-            "ledger id {} (\"1.1 Q?\") not found in any topic file",
-            REFUSABLE_ID
-        )),
+        text.lines().any(
+            |l| l.starts_with(&format!("ledger id {} \"1.1 Q?\" ", REFUSABLE_ID))
+                && l.ends_with("(refused) not found in any topic file; agent restores the section")
+        ),
         "{}",
         text
     );
@@ -201,7 +200,7 @@ fn check_names_the_file_when_an_asked_heading_is_dropped_by_an_unapproved_edit()
     let text = stdout(&out);
     assert!(
         text.contains(&format!(
-            "{} (\"1.1 Q?\", asked) was removed from the plan; owner runs: adr approve {}",
+            "{} \"1.1 Q?\" adrdom/decisions/example.md (asked) was removed from the plan; owner runs: adr approve {}",
             REFUSABLE_ID, rel
         )),
         "{}",

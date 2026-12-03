@@ -162,6 +162,64 @@ fn unhtml(s: &str) -> String {
         .replace("&amp;", "&")
 }
 
+/// What the page shows of a line a command prints: an entry whose tail is a
+/// status (`<id> "<name>" <file> (asked @<version>)`) as its badge and name
+/// (`[asked] <name>`), any other line as `common::page_words` has it.
+fn page_words(line: &str) -> String {
+    let bare = line
+        .strip_prefix("+ ")
+        .or_else(|| line.strip_prefix("- "))
+        .unwrap_or(line);
+    let bare = match bare.split_once(' ') {
+        Some((id, rest)) if id.len() == 36 && id.matches('-').count() == 4 => rest,
+        _ => bare,
+    };
+    if let Some(rest) = bare.strip_prefix('"') {
+        if let Some((name, rest)) = rest.split_once("\" ") {
+            if let Some((_, tail)) = rest.split_once(" (") {
+                if let Some(tail) = tail.strip_suffix(')') {
+                    let status = tail.split(" @").next().unwrap_or(tail);
+                    if [
+                        "asked",
+                        "not asked",
+                        "no body",
+                        "superseded",
+                        "withdrawn",
+                        "refused",
+                        "changed since asked",
+                    ]
+                    .contains(&status)
+                    {
+                        return format!("[{}] {}", status, name);
+                    }
+                }
+            }
+        }
+    }
+    common::page_words(line)
+}
+
+/// Whether every place `id` stands on `body` is in an entry, the form a
+/// command names a thing by (`<kind> <id> "<heading>" <file> (<tail>)`, as
+/// the neighbours of a question print them), and never alone as the name of
+/// what a line stands on.
+fn id_only_in_entries(body: &str, id: &str) -> bool {
+    let mut rest = body;
+    let mut from = 0;
+    while let Some(at) = rest.find(id) {
+        let before = &body[..from + at];
+        let after = &rest[at + id.len()..];
+        let entry = (before.ends_with("decision ") || before.ends_with("question "))
+            && after.starts_with(" &quot;");
+        if !entry {
+            return false;
+        }
+        from += at + id.len();
+        rest = after;
+    }
+    true
+}
+
 /// The lines `adr <args>` prints on standard output, each without its
 /// indent.
 fn cli_lines(dir: &Path, args: &[&str]) -> Vec<String> {
@@ -204,14 +262,40 @@ fn assert_page_shows(body: &str, shown: &[String]) {
     }
 }
 
+/// Whether `line` is a line of an asked question's body, which `adr show`
+/// prints as what the owner's answer reads: the answer page shows it as the
+/// question's text, not the overview.
+fn is_body_line(line: &str) -> bool {
+    let mut rest = line.strip_prefix("+ ").unwrap_or(line);
+    for label in ["depends: ", "Problem: ", "Standard: ", "Why: ", "Costs: "] {
+        if rest.starts_with(label) {
+            return true;
+        }
+    }
+    for _ in 0..2 {
+        let mut chars = rest.chars();
+        if let (Some(c), Some(')'), Some(' ')) = (chars.next(), chars.next(), chars.next()) {
+            if c.is_ascii_uppercase() {
+                return true;
+            }
+        }
+        match rest.strip_prefix("- ") {
+            Some(r) => rest = r,
+            None => break,
+        }
+    }
+    false
+}
+
 /// Every line `lines` holds is on the page: as text, except a topic's
-/// heading line (the card's title) and the owner's moves (forms and links).
+/// heading line (the card's title), the lines of a question's body and the
+/// owner's moves (forms and links).
 fn assert_on_page(lines: &[String], body: &str) {
     let page = page_lines(body);
     for l in lines {
         if is_owner_move(l) {
             assert_owner_move_shown(l, body);
-        } else if !l.starts_with("# ") {
+        } else if !l.starts_with("# ") && !is_body_line(l) {
             assert!(
                 page.contains(&page_words(l)),
                 "the page lacks the line {:?}: {:#?}",
@@ -541,7 +625,7 @@ fn get_next_with_cookie_shows_question_heading() {
     let _ = child.wait();
 }
 
-// adr: 91f9652a-f053-4b32-9534-c9c39e7639a4
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 //
 // Wherever the page offers the owner's approve, what the approve signs
 // stands above the form: on `/`, a file with an asked question and a
@@ -652,7 +736,7 @@ definition: A choice the owner answers in, once, in writing.\n\
 aliases: \n";
 
 // Per "Does show print what a file holds past its latest approval?"
-// (91f9652a A) and "Does the ui show what the terminal prints?" (7857d633
+// (a99d89df A) and "Does the ui show what the terminal prints?" (7857d633
 // A): a terms edit not yet approved shows on the page as `adr show
 // adrdom/terms.md` prints it -- the file changed, the entry's change marked
 // -- with the owner's approve move and the form that makes it.
@@ -1354,8 +1438,8 @@ fn page_shows_question_options_and_the_decisions_list() {
         next.body
     );
     assert!(
-        !next.body.contains(&question_id),
-        "bare id printed on /next: {}",
+        id_only_in_entries(&next.body, &question_id),
+        "bare id printed on /next outside an entry: {}",
         next.body
     );
 
@@ -1445,7 +1529,10 @@ fn page_follows_the_topic_as_it_advances() {
     assert_eq!(overview2.status, 200, "body: {}", overview2.body);
     let shown = cli_lines(&dir, &["show"]);
     assert!(
-        shown.contains(&"1.1 What color is the widget?".to_string()),
+        shown.iter().any(|l| l.starts_with(&format!(
+            "agent builds {} \"1.1 What color is the widget?\" adrdom/decisions/example.md (",
+            q1_id
+        ))),
         "{:?}",
         shown
     );
@@ -1496,13 +1583,14 @@ fn page_offers_only_the_questions_answer_takes() {
         first.body
     );
     let lines = page_lines(&first.body);
-    assert!(
-        lines.iter().any(|l| l.starts_with(
-            "not yet: \"1.2 Does the widget's paint match its color?\" is asked and waits for"
-        )),
-        "{:#?}",
-        lines
+    let waits = format!(
+        "not yet: {} \"1.2 Does the widget's paint match its color?\" adrdom/decisions/example.md (asked @{}) waits for {} \"1.1 What color is the widget?\" adrdom/decisions/example.md (asked @{})",
+        q2_id,
+        current_version(&dir, &q2_id),
+        q1_id,
+        current_version(&dir, &q1_id)
     );
+    assert!(lines.contains(&waits), "{:#?}", lines);
 
     let form = format!(
         "id={}&v={}&answer=A&t={}",
@@ -1717,8 +1805,8 @@ fn page_shows_a_heading_depends_entry_by_name_not_id() {
         next.body
     );
     assert!(
-        !next.body.contains(&q1_id),
-        "the page must never print the raw id: {}",
+        id_only_in_entries(&next.body, &q1_id),
+        "the page must never print the raw id outside an entry: {}",
         next.body
     );
 
@@ -1982,13 +2070,16 @@ fn overview_is_one_card_per_topic_with_the_asked_questions() {
     // The first question is a link to its answer page; the second waits.
     assert!(b.contains("<a href=\"/next?show="), "{}", b);
     let lines = page_lines(b);
-    assert!(
-        lines.iter().any(|l| l.starts_with(
-            "not yet: \"1.2 What is the second unit called?\" is asked and waits for"
-        )),
-        "{:#?}",
-        lines
+    let record = dir.join("adrdom/decisions/example.md");
+    let ids = extract_ids(&std::fs::read_to_string(&record).unwrap());
+    let waits = format!(
+        "not yet: {} \"1.2 What is the second unit called?\" adrdom/decisions/example.md (asked @{}) waits for {} \"1.1 What is the unit of authority called?\" adrdom/decisions/example.md (asked @{})",
+        ids[1],
+        current_version(&dir, &ids[1]),
+        ids[0],
+        current_version(&dir, &ids[0])
     );
+    assert!(lines.contains(&waits), "{:#?}", lines);
     assert!(
         b.contains("<span class=\"label waiting\">waiting</span>"),
         "{}",
@@ -2328,9 +2419,17 @@ fn decisions_page_lists_the_decisions_of_a_removed_topic_file() {
     assert!(c.status.success(), "{}", String::from_utf8_lossy(&c.stderr));
     std::fs::remove_file(&record).unwrap();
 
+    // The removed file is still known: show names it and the decision its
+    // approved version holds, the finding that says it cannot be removed.
     let shown = stdout(&adr(&dir, &["show"], &[], ""));
+    let held = format!(
+        "adrdom/decisions/example.md cannot be removed: {} \"1.1 What is the unit of authority called?\" adrdom/decisions/example.md (",
+        id
+    );
     assert!(
-        shown.contains("[removed]") && shown.contains("1.1 What is the unit of authority called?"),
+        shown
+            .lines()
+            .any(|l| l.starts_with(&held) && l.contains(") is a current decision; ")),
         "{}",
         shown
     );
@@ -2556,7 +2655,8 @@ fn post_approve_of_a_topic_file_asks_its_questions_from_the_page() {
 fn overview_shows_a_decision_that_stays_current_apart_in_the_approve_block() {
     let (dir, text, ids) = two_answered_decisions();
     change_second_line(&dir, &text, &ids, off_first, true);
-    let line = STAYS_LINE;
+    let line = stays_line(&ids);
+    let line = line.as_str();
     let moves = file_moves(&dir, STAYS_REL);
     assert!(
         moves.contains(&format!("owner runs: adr approve {}", STAYS_REL)),
@@ -2601,7 +2701,10 @@ fn overview_shows_a_planner_notes_path_on_its_move_as_show_prints_it() {
     let note = dir.join("adrdom/notes/handoff/build-a.md");
     std::fs::create_dir_all(note.parent().unwrap()).unwrap();
     std::fs::write(&note, format!("decisions: {}\n", ids[0])).unwrap();
-    let line = "agent builds \"Is A do a thing?\", with adrdom/notes/handoff/build-a.md";
+    let line = &format!(
+        "agent builds {} \"Is A do a thing?\" {} (x, a decision.), with adrdom/notes/handoff/build-a.md",
+        ids[0], STAYS_REL
+    );
     let shown = cli_lines(&dir, &["show"]);
     assert!(shown.iter().any(|l| l == line), "{:#?}", shown);
 

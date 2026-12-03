@@ -136,18 +136,33 @@ pub(super) fn parts_of(
             text: msg::show_struck_unsure(),
         });
     }
-    for (heading, change) in &changes.struck {
-        // An identifier stands for a struck question whose approved text no
-        // commit holds: turned back into the heading its asked row carries.
-        let subject = names_of(heading, r.names());
-        lines.push(change_status(
-            &subject,
-            Status::File(change.status),
-            Some(change),
-        ));
+    for struck in &changes.struck {
+        let change = &struck.change;
+        // A struck question whose approved text no commit holds is named by
+        // the heading its asked row carries, when it was asked.
+        let name = struck
+            .heading
+            .clone()
+            .or_else(|| r.book().of_id(&struck.id).map(|e| e.name));
+        match &name {
+            Some(name) => lines.push(change_entry(
+                Entry {
+                    id: Some(struck.id.clone()),
+                    name: name.clone(),
+                    file: rf.rel.clone(),
+                    tail: crate::entry::Tail::Status(Status::File(change.status)),
+                },
+                Some(change),
+            )),
+            None => lines.push(change_status(
+                &struck.id,
+                Status::File(change.status),
+                Some(change),
+            )),
+        }
         lines.extend(change_lines(
             change,
-            Some(&format!("### {}", heading)),
+            Some(&format!("### {}", name.as_deref().unwrap_or(&struck.id))),
             r.names(),
         ));
     }
@@ -155,10 +170,10 @@ pub(super) fn parts_of(
         .stays_current
         .iter()
         .map(|d| {
-            let off: Vec<String> = d.off.iter().map(|id| names_of(id, r.names())).collect();
+            let off: Vec<Entry> = d.off.iter().filter_map(|id| r.book().of_id(id)).collect();
             Line::Record {
                 depth: 0,
-                text: msg::show_stays_current(&off, &d.heading),
+                text: msg::show_stays_current(&off, &Entry::of_heading(led, rf, &d.heading)),
             }
         })
         .collect();
@@ -237,7 +252,7 @@ pub(super) fn reader_lines(
         if all {
             lines.push(Line::Word {
                 word: w.word,
-                name: w.name,
+                entry: w.entry,
             });
             lines.push(Line::Record {
                 depth: 2,
@@ -246,16 +261,11 @@ pub(super) fn reader_lines(
         } else if crate::out::word_is_marked(&w.word) && !w.on_supersedes {
             lines.push(Line::Word {
                 word: w.word,
-                name: w.name,
+                entry: w.entry,
             });
         }
     }
     lines
-}
-
-/// `text` with an identifier turned back into the words it stands for.
-fn names_of(text: &str, names: &HashMap<String, String>) -> String {
-    named(text, names)
 }
 
 /// The current decisions that stand on the term `t`, as entries: those

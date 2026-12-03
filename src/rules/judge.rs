@@ -79,11 +79,7 @@ pub fn judge_topic_file(j: &TopicFileJudge) -> Vec<Finding> {
         rel,
     );
     if j.directory {
-        out.extend(own_name_and_heading_refusals(
-            rel,
-            rf.topic.as_deref(),
-            &rf.sections,
-        ));
+        out.extend(own_name_and_heading_refusals(rf, led));
         out.extend(cross_file_heading_refusals(rel, rf, j.all, led));
     }
     // Per "Does a depends entry carry the answers it holds under?": a letter
@@ -168,7 +164,7 @@ pub fn struck_asked(
         return Vec::new();
     }
     // Every question these ids name has an `asked` row, so the book holds it.
-    let book = crate::entry::Book::new(all, &[], led);
+    let book = crate::entry::Book::new(all, &[], &[], led);
     struck_asked_ids(rel, sole_stale, all, led)
         .into_iter()
         .map(|(id, _, _)| {

@@ -50,7 +50,8 @@ use crate::state;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-/// Per "What does a command print when it writes nothing?" (1af76f91 A): the
+/// Per "What does a command print of what it reads in the records?"
+/// (f699dd2d A): the
 /// file's status, the neighbours it brought (with the reader's word for a
 /// body) and whether a line carries each, the findings on the file, and its
 /// moves, and nothing else.
@@ -132,8 +133,9 @@ pub fn run(file: PathBuf) -> i32 {
 fn shape_refusals(rf: &RecordFile, led: &Ledger) -> Vec<crate::rules::Finding> {
     let mut out = crate::rules::parse_findings(&rf.rel, rf, led);
     out.extend(crate::rules::duplicate_heading_refusals(
-        &rf.rel,
+        rf,
         &rf.sections,
+        led,
     ));
     out
 }
@@ -358,7 +360,7 @@ fn neighbour_entry(key: &str, rf: &RecordFile, e: &Env, led: &ledger::Ledger) ->
             return Entry::of_section(led, rf, sec);
         }
     }
-    Book::new(&e.all, &e.terms, led)
+    Book::new(&e.all, &[], &e.terms, led)
         .of_id(key)
         .or_else(|| e.terms.iter().find(|t| t.name == key).map(Entry::of_term))
         .unwrap_or_else(|| Entry::bare(key, &rf.rel, crate::status::QuestionStatus::NotAsked))

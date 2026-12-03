@@ -284,18 +284,18 @@ fn answer_refuses_a_replacement_whose_target_gained_a_dependent_after_ask() {
 fn check_prints_the_tree_refusal_once_for_an_approved_unasked_replacement_whose_target_gained_a_dependent(
 ) {
     let dir = setup();
-    let _a = q1_gains_a_dependent_after_approve(&dir, false);
+    let a = q1_gains_a_dependent_after_approve(&dir, false);
+    let id4 = id_of(&a, Q4);
     let out = adr(&dir, &["check"], &[], "");
     let all = format!("{}{}", stdout(&out), stderr(&out));
     assert!(!out.status.success(), "check should fail: {}", all);
-    for n in [
-        Q7,
-        "c.md",
-        "agent rewrites the supersedes line of",
-        "leaves out adrdom/decisions/c.md",
-    ] {
-        assert!(all.contains(n), "check output should name {:?}: {}", n, all);
-    }
+    let q4 = format!("{} \"{}\" adrdom/decisions/a.md (not asked)", id4, Q4);
+    let line = format!(
+        "{q4}: supersedes a decision that current decisions stand on, and the line leaves out 77777777-7777-7777-7777-777777777777 \"{q7}\" adrdom/decisions/c.md (x.); agent rewrites the supersedes line of {q4}",
+        q4 = q4,
+        q7 = Q7
+    );
+    assert!(all.lines().any(|l| l == line), "{}", all);
     assert_eq!(
         all.matches("supersedes a decision that current decisions stand on")
             .count(),
@@ -305,7 +305,8 @@ fn check_prints_the_tree_refusal_once_for_an_approved_unasked_replacement_whose_
     );
 }
 
-// adr: cdc905a2-5b58-4c38-beff-4a8bd3b6f42e
+// adr: 8de020ad-a554-4b3a-82f5-9b0ddd254c39
+// adr: 414b7128-b4ca-4875-89ee-876ccc5753bb
 //
 // A decision several newer decisions supersede (per "Does one decision
 // supersede several?": several newer decisions may name the same older
@@ -313,7 +314,7 @@ fn check_prints_the_tree_refusal_once_for_an_approved_unasked_replacement_whose_
 #[test]
 fn a_decision_superseded_by_two_names_both_under_superseded() {
     let dir = setup();
-    with_q1(&dir);
+    let id1 = id_of(&with_q1(&dir), Q1);
     let b = write_record(
         &dir,
         &rel("b"),
@@ -333,10 +334,13 @@ fn a_decision_superseded_by_two_names_both_under_superseded() {
             stderr(&out)
         );
     }
-    let shown = stdout(&adr(&dir, &["show", "--superseded", &rel("a")], &[], ""));
-    assert!(
-        shown.contains(&format!("replaced by: {}, {}", Q4, Q5)),
-        "{}",
-        shown
+    let shown = stdout(&adr(&dir, &["show", &id1], &[], ""));
+    let replaced = format!(
+        "replaced by:\n  {} \"{}\" adrdom/decisions/b.md (x.)\n  {} \"{}\" adrdom/decisions/b.md (x.)\n",
+        id_of(&b, Q4),
+        Q4,
+        id_of(&b, Q5),
+        Q5
     );
+    assert!(shown.ends_with(&replaced), "{}", shown);
 }

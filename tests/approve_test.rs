@@ -161,7 +161,8 @@ fn approve_refuses_a_question_with_one_option() {
     );
     let err = stderr(&out);
     assert!(
-        err.contains("\"1.1 One option?\": 1 options, at least two; agent rewrites the question"),
+        err.lines().any(|l| l
+            == "\"1.1 One option?\" adrdom/decisions/example.md (not asked): 1 options, at least two; agent rewrites the question"),
         "{}",
         err
     );
@@ -203,9 +204,8 @@ fn approve_refuses_a_question_with_four_options() {
     );
     let err = stderr(&out);
     assert!(
-        err.contains(
-            "\"1.1 Four options?\": 4 options, at most three; agent rewrites the question"
-        ),
+        err.lines().any(|l| l
+            == "\"1.1 Four options?\" adrdom/decisions/example.md (not asked): 4 options, at most three; agent rewrites the question"),
         "{}",
         err
     );
@@ -338,7 +338,10 @@ fn editing_a_heading_requires_reapproval_with_one_new_approved_row() {
 
     let shown = stdout(&adr(&dir, &["show", "--all"], &[], ""));
     assert!(
-        shown.contains("[changed since asked] 1.1 First question, renamed?"),
+        shown.contains(&format!(
+            "{} \"1.1 First question, renamed?\" adrdom/decisions/example.md (changed since asked)\n",
+            extract_ids(&approved_content)[0]
+        )),
         "{}",
         shown
     );
@@ -437,11 +440,17 @@ fn approve_asks_group_two_beside_group_one_and_answer_waits_for_group_one() {
     let second_id = extract_ids(&std::fs::read_to_string(&record).unwrap())[1].clone();
     let early = adr_answer(&dir, &second_id, "A");
     assert!(!early.status.success());
-    assert!(
-        stderr(&early).contains("\"First question?\" has no decision yet")
-            || stderr(&early).contains("1.1 First question?\" has no decision yet"),
-        "{}",
-        stderr(&early)
+    assert_eq!(
+        stderr(&early).trim_end(),
+        format!(
+            "{} \"2.1 Second question?\" adrdom/decisions/example.md (asked @{}) waits: {} \"1.1 First question?\" adrdom/decisions/example.md (asked @{}) has no decision yet; owner runs: adr answer {}@{} <letter>",
+            second_id,
+            current_version(&dir, &second_id),
+            first_id,
+            current_version(&dir, &first_id),
+            first_id,
+            current_version(&dir, &first_id)
+        )
     );
     let answer_out = adr_answer(&dir, &first_id, "A");
     assert!(
@@ -884,7 +893,9 @@ fn approve_refuses_a_text_depends_edit_in_a_superseded_section() {
     );
     let err = stderr(&out);
     assert!(
-        err.contains("1.1 Only question?: text changed since being answered; agent restores"),
+        err.lines().any(|l| l.ends_with(
+            " \"1.1 Only question?\" adrdom/decisions/example.md (superseded): text changed since being answered; agent restores adrdom/decisions/example.md"
+        )),
         "{}",
         err
     );
@@ -1099,9 +1110,10 @@ fn approve_refuses_a_terms_edit_that_moves_a_word_off_a_term_carried_by_a_curren
     );
     let err = stderr(&out);
     assert!(
-        err.contains(
-            "word \"choice\" no longer names term \"decision\", used by adrdom/decisions/example.md: \"1.1 What is the choice?\"; agent rewrites the entry of \"decision\""
-        ),
+        err.contains(&format!(
+            "word \"choice\" no longer names term 11111111-1111-1111-1111-111111111111 \"decision\" adrdom/terms.md (A pick answered by the owner.), used by {} \"1.1 What is the choice?\" adrdom/decisions/example.md (The choice is final.); agent rewrites the entry of \"decision\"",
+            id
+        )),
         "{}",
         err
     );
@@ -1199,7 +1211,7 @@ fn approve_refuses_a_heading_used_twice_in_one_file_with_the_check_line() {
         q = WIDGET_Q
     );
     let record = write_record(&dir, "adrdom/decisions/topic.md", &twice);
-    let line = "adrdom/decisions/topic.md: the heading \"Is it repeat?\" appears twice; agent rewrites one of the headings";
+    let line = "\"Is it repeat?\" adrdom/decisions/topic.md (not asked) appears twice, also as \"Is it repeat?\" adrdom/decisions/topic.md (not asked); agent rewrites one of the headings";
 
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(!out.status.success(), "{}", stdout(&out));
@@ -1271,7 +1283,7 @@ fn an_empty_depends_line_is_refused_as_a_missing_depends_line_and_nothing_else()
             empty, WIDGET_Q
         );
         let record = write_record(&dir, "adrdom/decisions/topic.md", &content);
-        let line = "adrdom/decisions/topic.md: \"Is it stand on nothing?\" has no depends line; agent writes the depends line of \"Is it stand on nothing?\"";
+        let line = "\"Is it stand on nothing?\" adrdom/decisions/topic.md (not asked) has no depends line; agent writes the depends line of \"Is it stand on nothing?\" adrdom/decisions/topic.md (not asked)";
 
         let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
         assert!(!out.status.success(), "{}", stdout(&out));
@@ -1524,9 +1536,7 @@ fn approve_refuses_removing_a_term_carried_by_a_current_decision() {
     );
     let err = stderr(&out);
     assert!(
-        err.contains(
-            "term 33333333-3333-3333-3333-333333333333 (\"decision\") removed but used by"
-        ),
+        err.contains("term 33333333-3333-3333-3333-333333333333 \"decision\" removed but used by"),
         "{}",
         err
     );
@@ -1568,7 +1578,9 @@ fn approve_refuses_retiring_a_term_carried_by_a_current_decision() {
     );
     let err = stderr(&out);
     assert!(
-        err.contains("term \"decision\" retired but used by"),
+        err.contains(
+            "\"decision\" adrdom/terms.md (A choice answered by the owner.) retired but used by"
+        ),
         "{}",
         err
     );
@@ -1681,7 +1693,11 @@ fn approve_refuses_retiring_a_term_named_only_by_a_current_decisions_depends_lin
         stdout(&out)
     );
     let err = stderr(&out);
-    assert!(err.contains("term \"flag\" retired but used by"), "{}", err);
+    assert!(
+        err.contains("\"flag\" adrdom/terms.md (A marker set on something.) retired but used by"),
+        "{}",
+        err
+    );
     assert!(err.contains("What comes next?"), "{}", err);
     assert!(
         err.contains(&"agent rewrites the entry of".to_string())
@@ -2037,7 +2053,7 @@ fn approve_refuses_an_agent_written_bogus_terms_line_in_a_term() {
     let err = stderr(&out);
     assert!(
         err.contains(
-            "term 99999999-9999-9999-9999-999999999999 (\"bogus\") removed but used by term \"question\""
+            "term 99999999-9999-9999-9999-999999999999 \"bogus\" removed but used by 22222222-2222-2222-2222-222222222222 \"question\" adrdom/terms.md (A thing bound to a decision.)"
         ),
         "{}",
         err
@@ -2096,7 +2112,7 @@ fn approve_refuses_retiring_a_term_carried_by_another_terms_definition() {
     let err = stderr(&out);
     assert!(
         err.contains(
-            "term \"decision\" retired but used by term \"question\"; agent rewrites the definition, owner runs: adr approve adrdom/terms.md"
+            "term 33333333-3333-3333-3333-333333333333 \"decision\" adrdom/terms.md (A choice answered by the owner.) retired but used by 44444444-4444-4444-4444-444444444444 \"question\" adrdom/terms.md (A thing bound to a decision.); agent rewrites the definition, owner runs: adr approve adrdom/terms.md"
         ),
         "{}",
         err
@@ -2156,7 +2172,7 @@ fn approve_refuses_retiring_a_term_while_a_new_term_takes_its_word_and_another_s
     let err = stderr(&out);
     assert!(
         err.contains(
-            "term \"decision\" retired but used by term \"question\"; agent rewrites the definition, owner runs: adr approve adrdom/terms.md"
+            "term 33333333-3333-3333-3333-333333333333 \"decision\" adrdom/terms.md (A choice answered by the owner.) retired but used by 44444444-4444-4444-4444-444444444444 \"question\" adrdom/terms.md (A thing bound to a decision.); agent rewrites the definition, owner runs: adr approve adrdom/terms.md"
         ),
         "{}",
         err
@@ -2221,13 +2237,13 @@ fn a_supersedes_line_added_after_approval_waits_for_approval() {
     assert_ne!(edited, approved);
     std::fs::write(&record, &edited).unwrap();
 
-    // A plan awaiting approval is a status, not a finding (bd83aa22): check
+    // A plan awaiting approval is a status, not a finding (f699dd2d-cb01-4d32-85de-7fd3ddec7165): check
     // prints no line for it, only for the question approve asked and the
     // edit then changed; nothing is asked until approve runs.
     let rows = asked_row_count(&dir);
     let checked = adr(&dir, &["check"], &[], "");
     assert!(
-        stdout(&checked).contains("changed since asked; owner runs: adr approve"),
+        stdout(&checked).contains("changed since asked); owner runs: adr approve"),
         "{}",
         stdout(&checked)
     );

@@ -41,7 +41,9 @@ mod topic;
 mod whole;
 mod words;
 
-pub(crate) use file::{file_form_lines, neighbours_map, neighbours_of, topic_file_status_line};
+pub(crate) use file::{
+    file_form_lines, neighbours_map, neighbours_of, terms_file_lines, topic_file_status_line,
+};
 pub(crate) use findings::{terms_report, topic_file_report_judged};
 pub(crate) use listing::{listed_report_judged, rest, unreadable_topic_lines};
 pub(crate) use topic::{term_dependents, topic_file_parts};
@@ -268,8 +270,11 @@ impl Records {
 
     /// Every thing with an identifier, for the form `entry` prints.
     pub(crate) fn book(&self) -> &crate::entry::Book {
-        self.book
-            .get_or_init(|| crate::entry::Book::new(&self.topic_files, &self.terms_list, &self.led))
+        self.book.get_or_init(|| {
+            let removed =
+                rules::removed_versions(&self.root, &self.led, &|rel| self.root.join(rel).exists());
+            crate::entry::Book::new(&self.topic_files, &removed, &self.terms_list, &self.led)
+        })
     }
 
     pub(crate) fn index(&self) -> &rules::RepoIndex {

@@ -55,6 +55,18 @@ impl Entry {
         }
     }
 
+    /// The question of `rf` bearing `heading`; a bare heading when none does.
+    pub fn of_heading(led: &Ledger, rf: &RecordFile, heading: &str) -> Entry {
+        match rf
+            .sections
+            .iter()
+            .find(|s| s.heading_text.trim() == heading.trim())
+        {
+            Some(sec) => Entry::of_section(led, rf, sec),
+            None => Entry::bare(heading, &rf.rel, QuestionStatus::NotAsked),
+        }
+    }
+
     /// The term `term`, in the terms file.
     pub fn of_term(term: &Term) -> Entry {
         Entry {
@@ -106,7 +118,11 @@ impl Entry {
 
     /// The thing without its identifier and its tail: `"<name>" <file>`.
     pub fn quoted(&self) -> String {
-        format!("\"{}\" {}", self.name, self.file)
+        if self.file.is_empty() {
+            format!("\"{}\"", self.name)
+        } else {
+            format!("\"{}\" {}", self.name, self.file)
+        }
     }
 
     /// A question of `file` the records hold no identifier for, a heading
@@ -175,9 +191,17 @@ pub struct Book {
 const PREFIX_MIN: usize = 8;
 
 impl Book {
-    pub fn new(topic_files: &[RecordFile], terms: &[Term], led: &Ledger) -> Book {
+    /// `removed` holds the latest approved version of each topic file gone
+    /// from disk (see `rules::removed_versions`): its questions are read as
+    /// those of a topic file, so an answered one prints its option.
+    pub fn new(
+        topic_files: &[RecordFile],
+        removed: &[std::sync::Arc<RecordFile>],
+        terms: &[Term],
+        led: &Ledger,
+    ) -> Book {
         let mut things: Vec<(Entry, bool)> = Vec::new();
-        for rf in topic_files {
+        for rf in topic_files.iter().chain(removed.iter().map(|a| &**a)) {
             for sec in rf.sections.iter().filter(|s| s.id.is_some()) {
                 let entry = Entry::of_section(led, rf, sec);
                 let live = !status::question_status_in(led, rf, sec).is_dead();
@@ -320,7 +344,7 @@ mod tests {
         );
         let led = crate::ledger::parse(&ledger);
         let files = vec![rf];
-        (Book::new(&files, &[term()], &led), files)
+        (Book::new(&files, &[], &[term()], &led), files)
     }
 
     // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
@@ -329,18 +353,18 @@ mod tests {
         let (book, _) = book();
         assert_eq!(
             book.of_id(Q1).unwrap().inline(),
-            format!("{Q1} \"Does a hold?\" adrdom/decisions/topic.md: Yes.")
+            format!("{Q1} \"Does a hold?\" adrdom/decisions/topic.md (Yes.)")
         );
         let asked = book.of_id(Q2).unwrap().inline();
         assert!(
             asked.starts_with(&format!(
-                "{Q2} \"Does b hold?\" adrdom/decisions/topic.md: [asked @"
-            )) && asked.ends_with(']'),
+                "{Q2} \"Does b hold?\" adrdom/decisions/topic.md (asked @"
+            )) && asked.ends_with(')'),
             "{asked}"
         );
         assert_eq!(
             book.of_id(T1).unwrap().inline(),
-            format!("{T1} \"owner\" adrdom/terms.md: The person the repository belongs to.")
+            format!("{T1} \"owner\" adrdom/terms.md (The person the repository belongs to.)")
         );
         let bare = Entry {
             id: None,
@@ -348,7 +372,15 @@ mod tests {
             file: "f.md".to_string(),
             tail: Tail::Definition("d".to_string()),
         };
-        assert_eq!(bare.inline(), "\"x\" f.md: d");
+        assert_eq!(bare.inline(), "\"x\" f.md (d)");
+    }
+
+    // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
+    #[test]
+    fn an_entry_with_no_known_file_leaves_the_file_and_its_space_out() {
+        let e = Entry::bare("Does x hold?", "", QuestionStatus::NotAsked);
+        assert_eq!(e.inline(), "\"Does x hold?\" (not asked)");
+        assert_eq!(e.quoted(), "\"Does x hold?\"");
     }
 
     // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
@@ -372,7 +404,7 @@ mod tests {
         let (book, _) = book();
         assert_eq!(
             book.of_id(GONE).unwrap().inline(),
-            format!("{GONE} \"Does gone hold?\" adrdom/decisions/old.md: [superseded]")
+            format!("{GONE} \"Does gone hold?\" adrdom/decisions/old.md (superseded)")
         );
         assert_eq!(
             book.of_id(Q3).unwrap().tail,

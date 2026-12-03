@@ -50,7 +50,16 @@ fn approve_asks_every_question_of_the_file_in_the_run_that_accepts_it() {
 
     // The next move is the owner's answer; nothing is left to ask.
     let show = stdout(&adr(&dir, &["show", REL], &[], ""));
-    assert!(show.contains("[asked @"), "{}", show);
+    assert!(
+        show.contains(&format!(
+            "{} \"1.1 What is the unit of authority called?\" {} (asked @{})\n",
+            id,
+            REL,
+            current_version(&dir, &id)
+        )),
+        "{}",
+        show
+    );
     let moves = file_moves(&dir, REL);
     assert!(
         moves
@@ -121,7 +130,14 @@ fn approve_of_an_edited_question_asks_it_again_under_its_new_text() {
     )
     .unwrap();
     let show = stdout(&adr(&dir, &["show", REL], &[], ""));
-    assert!(show.contains("[changed since asked]"), "{}", show);
+    assert!(
+        show.contains(&format!(
+            "{} \"1.1 What is the unit of authority called?\" {} (changed since asked)\n",
+            id, REL
+        )),
+        "{}",
+        show
+    );
 
     let out = approve(&dir);
     assert!(out.status.success(), "{}", stderr(&out));

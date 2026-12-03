@@ -111,6 +111,18 @@ fn unhook_q2_from_the_refused_question(_dir: &std::path::Path, record: &std::pat
     std::fs::write(record, changed).unwrap();
 }
 
+const EX: &str = "adrdom/decisions/example.md";
+
+// A question as a command names it: `<id> "<heading>" <file> (<tail>)`.
+fn ent(id: &str, heading: &str, tail: &str) -> String {
+    format!("{} \"{}\" {} ({})", id, heading, EX, tail)
+}
+
+// An asked question at its current version.
+fn asked_ent(dir: &std::path::Path, id: &str, heading: &str) -> String {
+    ent(id, heading, &format!("asked @{}", current_version(dir, id)))
+}
+
 // --- every refusal in one run ----------------------------------------------
 
 // One run of approve names every fault of every question it was about to
@@ -230,19 +242,24 @@ fn approve_asks_a_later_tier_candidate_while_the_lower_tier_is_open() {
     // Nothing is left to ask; show names the owner's answer to Q1 and
     // leaves Q2 under `not yet`: `answer` takes Q1 first.
     let printed = nothing_to_ask_and_show(&dir, &record);
+    let q2_id = extract_ids(&std::fs::read_to_string(&record).unwrap())[1].clone();
     assert!(
         printed.contains(&format!(
-            "owner runs: adr answer {}@{} <letter>  # \"1.1 What color is the widget?\"",
+            "owner runs: adr answer {}@{} <letter>  # \"1.1 What color is the widget?\" {}",
             q1_id,
-            current_version(&dir, &q1_id)
+            current_version(&dir, &q1_id),
+            EX
         )),
         "{}",
         printed
     );
     assert!(
-        printed.contains(
-            "not yet: \"1.2 Does the widget's paint match its color?\" is asked and waits for \"1.1 What color is the widget?\""
-        ),
+        printed.lines().any(|l| l
+            == format!(
+                "not yet: {} waits for {}",
+                asked_ent(&dir, &q2_id, "1.2 Does the widget's paint match its color?"),
+                asked_ent(&dir, &q1_id, "1.1 What color is the widget?")
+            )),
         "{}",
         printed
     );
@@ -319,11 +336,16 @@ fn approve_asks_a_candidate_standing_on_a_refused_question_and_the_plan_change_w
     // What the owner would read next: the refused question, the plan
     // change, and Q2 under `not yet`.
     let shown = nothing_to_ask_and_show(&dir, &record);
+    let q2_id = extract_ids(&std::fs::read_to_string(&record).unwrap())[1].clone();
     assert_eq!(
         moves_of(&shown),
         vec![
             "agent rewrites the plan".to_string(),
-            "not yet: \"1.2 Does the widget's paint match its color?\" is asked and waits for \"1.1 What color is the widget?\"".to_string(),
+            format!(
+                "not yet: {} waits for {}",
+                asked_ent(&dir, &q2_id, "1.2 Does the widget's paint match its color?"),
+                ent(&q1_id, "1.1 What color is the widget?", "refused")
+            ),
         ],
         "{}",
         shown
@@ -422,22 +444,22 @@ Standard: plain words.
     let refused = adr_answer(&dir, &q2_id, "A");
     assert!(!refused.status.success());
     let err = stderr(&refused);
-    assert!(
-        err.contains("\"1.2 Does the widget's paint match its color?\" waits: \"1.0 Is the widget on backorder?\" is refused and holds the tiers above it"),
-        "{}",
-        err
-    );
-    assert!(
-        err.contains(
-            "agent rewrites the plan, owner runs: adr approve adrdom/decisions/example.md"
-        ),
-        "{}",
-        err
+    assert_eq!(
+        err.trim_end(),
+        format!(
+            "{} waits: {} is refused and holds the tiers above it; agent rewrites the plan, owner runs: adr approve adrdom/decisions/example.md",
+            asked_ent(&dir, &q2_id, "1.2 Does the widget's paint match its color?"),
+            ent(&qx_id, "1.0 Is the widget on backorder?", "refused")
+        )
     );
     let next = nothing_to_ask_and_show(&dir, &record);
     assert!(next.contains("agent rewrites the plan"), "{}", next);
     assert!(
-        next.contains("not yet: \"1.2 Does the widget's paint match its color?\" is asked and waits for \"1.0 Is the widget on backorder?\""),
+        next.contains(&format!(
+            "not yet: {} waits for {}",
+            asked_ent(&dir, &q2_id, "1.2 Does the widget's paint match its color?"),
+            ent(&qx_id, "1.0 Is the widget on backorder?", "refused")
+        )),
         "{}",
         next
     );
@@ -566,15 +588,25 @@ Standard: plain words.
     let out = approve_out(&dir, "adrdom/decisions/example.md");
     assert!(out.status.success(), "{}", stderr(&out));
     assert_eq!(asked_row_count(&dir), 3, "Q2 is asked");
+    let ids = extract_ids(&std::fs::read_to_string(&record).unwrap());
     let shown = nothing_to_ask_and_show(&dir, &record);
     let expected = vec![
         format!(
-            "owner runs: adr answer {}@{} <letter>  # \"1.0 Is the widget in stock?\"",
+            "owner runs: adr answer {}@{} <letter>  # \"1.0 Is the widget in stock?\" {}",
             qx_id,
-            current_version(&dir, &qx_id)
+            current_version(&dir, &qx_id),
+            EX
         ),
         "agent rewrites the plan".to_string(),
-        "not yet: \"1.2 Does the widget's paint match its color?\" is asked and waits for \"1.1 What color is the widget?\"".to_string(),
+        format!(
+            "not yet: {} waits for {}",
+            asked_ent(
+                &dir,
+                &ids[2],
+                "1.2 Does the widget's paint match its color?"
+            ),
+            ent(&q1_id, "1.1 What color is the widget?", "refused")
+        ),
     ];
     assert_eq!(moves_of(&shown), expected, "{}", shown);
 
@@ -629,7 +661,9 @@ fn answer_takes_a_question_in_the_order_it_stands_on() {
         assert_eq!(
             stderr(&out).trim_end(),
             format!(
-                "\"1.2 Does the widget's paint match its color?\" waits: \"1.1 What color is the widget?\" has no decision yet; owner runs: adr answer {}@{} <letter>",
+                "{} waits: {} has no decision yet; owner runs: adr answer {}@{} <letter>",
+                asked_ent(&dir, &q2_id, "1.2 Does the widget's paint match its color?"),
+                asked_ent(&dir, &q1_id, "1.1 What color is the widget?"),
                 q1_id,
                 current_version(&dir, &q1_id)
             )
@@ -671,7 +705,11 @@ fn answer_refuses_a_question_standing_on_a_refused_question() {
         assert!(!out.status.success(), "{}", letter);
         assert_eq!(
             stderr(&out).trim_end(),
-            "\"1.2 Does the widget's paint match its color?\" waits: \"1.1 What color is the widget?\" is refused and the question stands on it; agent rewrites the plan, owner runs: adr approve adrdom/decisions/example.md"
+            format!(
+                "{} waits: {} is refused and the question stands on it; agent rewrites the plan, owner runs: adr approve adrdom/decisions/example.md",
+                asked_ent(&dir, &q2_id, "1.2 Does the widget's paint match its color?"),
+                ent(&q1_id, "1.1 What color is the widget?", "refused")
+            )
         );
     }
 }
@@ -752,10 +790,9 @@ fn approve_refuses_a_set_naming_an_option_the_target_does_not_have() {
 
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(!out.status.success());
-    assert!(
-        stderr(&out).contains("\"1.2 Does the widget's paint match its color?\" depends on \"1.1 What color is the widget?\" under an answer set naming option C, which it does not have"),
-        "{}",
-        stderr(&out)
+    assert_eq!(
+        stderr(&out).trim_end(),
+        "\"1.2 Does the widget's paint match its color?\" adrdom/decisions/example.md (not asked) depends on \"1.1 What color is the widget?\" adrdom/decisions/example.md (not asked) under an answer set naming option C, which it does not have; agent rewrites the answer set"
     );
 }
 
@@ -864,17 +901,24 @@ fn approve_refuses_when_a_refused_section_was_edited_since_refusal() {
     // rule, with its move.
     assert_eq!(
         stderr(&out).trim_end(),
-        "adrdom/decisions/example.md: 1.1 What color is the widget?: text changed since being refused; agent restores adrdom/decisions/example.md"
+        format!(
+            "{}: text changed since being refused; agent restores adrdom/decisions/example.md",
+            ent(&id, "1.1 What color is the widget?", "refused")
+        )
+    );
+    let finding = format!(
+        "{}: text changed since being refused; agent restores adrdom/decisions/example.md",
+        ent(&id, "1.1 What color is the widget?", "refused")
     );
     let checked = stdout(&adr(&dir, &["check"], &[], ""));
-    assert!(checked.contains("adrdom/decisions/example.md: 1.1 What color is the widget?: text changed since being refused;"), "{}", checked);
+    assert!(checked.lines().any(|l| l == finding), "{}", checked);
     let shown = stdout(&adr(
         &dir,
         &["show", "adrdom/decisions/example.md"],
         &[],
         "",
     ));
-    assert!(shown.contains("adrdom/decisions/example.md: 1.1 What color is the widget?: text changed since being refused;"), "{}", shown);
+    assert!(shown.lines().any(|l| l == finding), "{}", shown);
 
     // Nothing changed: the file is exactly as edited, no new ledger rows.
     let after = std::fs::read_to_string(&record).unwrap();
@@ -1088,12 +1132,16 @@ fn answer_names_one_approve_clause_for_every_edited_heading() {
     assert_eq!(err.matches("owner runs: adr approve").count(), 1, "{}", err);
     // The refusal names both headings; its approve clause carries no `#`
     // comment, so no clause after it is read as part of one.
-    assert!(
-        err.contains(
-            "\"Is alpha ready?\" has no decision yet, \"Is beta ready?\" has no decision yet"
-        ),
-        "{}",
-        err
+    let ids = extract_ids(&std::fs::read_to_string(&record).unwrap());
+    let changed = |i: usize, h: &str| ent(&ids[i], h, "changed since asked");
+    assert_eq!(
+        err.trim_end(),
+        format!(
+            "{} waits: {} has no decision yet, {} has no decision yet; owner runs: adr approve adrdom/decisions/example.md",
+            asked_ent(&dir, &q3_id, "Is delta ready?"),
+            changed(0, "Is alpha ready?"),
+            changed(1, "Is beta ready?")
+        )
     );
     assert!(!err.contains('#'), "{}", err);
 }

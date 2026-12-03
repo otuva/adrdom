@@ -14,6 +14,7 @@ pub(super) fn check_ids(
     missing_answered: &[Finding],
     raw_hashes: &HashMap<String, (Vec<String>, String)>,
     removed: &[(String, Vec<crate::moves::RemovalHold>)],
+    removed_versions: &[std::sync::Arc<RecordFile>],
 ) -> Vec<Failure> {
     let mut out = Vec::new();
     // Every identifier a topic file holds.
@@ -62,7 +63,7 @@ pub(super) fn check_ids(
     let mut struck: HashSet<String> = HashSet::new();
     let sole = stale.len() == 1;
     // Every question these ids name has an `asked` row, so the book holds it.
-    let book = Book::new(records, &[], led);
+    let book = Book::new(records, removed_versions, &[], led);
     let question = |id: &str| book.of_id(id).expect("the ledger asked the question");
     for rel in &stale {
         for (id, _, _) in crate::rules::struck_asked_ids(rel, sole, records, led) {

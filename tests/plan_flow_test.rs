@@ -138,7 +138,6 @@ fn plan_lifecycle_end_to_end() {
     let q1_id = id_for_heading(&state_0_approved, "### 1.1");
     let q2_id = id_for_heading(&state_0_approved, "### 1.2");
     let q3_id = id_for_heading(&state_0_approved, "### 1.3");
-    let _ = &q2_id;
 
     // --- 2. approve asks the file and writes the assumes rows -----------------
     let check_out = adr(&dir, &["check"], &[], "");
@@ -204,14 +203,34 @@ fn plan_lifecycle_end_to_end() {
     assert!(stderr(&out).is_empty(), "{}", stderr(&out));
     assert_eq!(stdout(&out), "", "{}", stdout(&out));
     let shown = stdout(&adr(&dir, &["show"], &[], ""));
+    let file = "adrdom/decisions/widget.md";
+    let entry = |id: &str, heading: &str| {
+        format!(
+            "{} \"{}\" {} (asked @{})",
+            id,
+            heading,
+            file,
+            current_version(&dir, id)
+        )
+    };
+    let q1 = entry(&q1_id, "1.1 What color is the widget?");
     for mv in [
         format!(
-            "owner runs: adr answer {}@{} <letter>  # \"1.1 What color is the widget?\"",
+            "owner runs: adr answer {}@{} <letter>  # \"1.1 What color is the widget?\" {}",
             q1_id,
-            current_version(&dir, &q1_id)
+            current_version(&dir, &q1_id),
+            file
         ),
-        "not yet: \"1.2 Does the paint match the widget's color?\" is asked and waits for \"1.1 What color is the widget?\"".to_string(),
-        "not yet: \"1.3 Does the paint need a second coat?\" is asked and waits for \"1.1 What color is the widget?\"".to_string(),
+        format!(
+            "not yet: {} waits for {}",
+            entry(&q2_id, "1.2 Does the paint match the widget's color?"),
+            q1
+        ),
+        format!(
+            "not yet: {} waits for {}",
+            entry(&q3_id, "1.3 Does the paint need a second coat?"),
+            q1
+        ),
     ] {
         assert!(shown.lines().any(|l| l.trim() == mv), "{}\n{}", mv, shown);
     }
@@ -233,9 +252,10 @@ fn plan_lifecycle_end_to_end() {
         stdout(&out)
     );
     assert!(
-        stdout(&out).contains(
-            "answer set on 1.1 What color is the widget? changed after ask; agent restores the answer set"
-        ),
+        stdout(&out).contains(&format!(
+            "answer set on {} changed after ask; agent restores the answer set",
+            q1
+        )),
         "{}",
         stdout(&out)
     );
@@ -321,9 +341,13 @@ fn plan_lifecycle_end_to_end() {
         shown
     );
 
-    let out = adr(&dir, &["show", "--all"], &[], "");
+    let out = adr(&dir, &["show", &q3_id], &[], "");
     assert!(
-        stdout(&out).contains("[refused] 1.3 Does the paint need a second coat?"),
+        stdout(&out).lines().any(|l| l
+            == format!(
+            "{} \"1.3 Does the paint need a second coat?\" adrdom/decisions/widget.md (refused)",
+            q3_id
+        )),
         "{}",
         stdout(&out)
     );
@@ -378,6 +402,6 @@ fn plan_lifecycle_end_to_end() {
 
     let out = adr(&dir, &["check"], &[], "");
     assert!(out.status.success(), "check should pass: {}", stdout(&out));
-    // Every question answered and tested: a pass prints nothing (bd83aa22).
+    // Every question answered and tested: a pass prints nothing (f699dd2d).
     assert_eq!(stdout(&out), "", "{}", stdout(&out));
 }

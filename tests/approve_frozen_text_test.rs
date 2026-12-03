@@ -311,8 +311,8 @@ fn approve_refuses_a_changed_answered_line_naming_another_files_question() {
         ),
     );
     approve_record(&dir, rel);
-    let ids = extract_ids(&std::fs::read_to_string(&path).unwrap());
-    answer_all(&dir, &ids);
+    let ids_a = extract_ids(&std::fs::read_to_string(&path).unwrap());
+    answer_all(&dir, &ids_a);
     commit(&dir, "answer");
     let answered = std::fs::read_to_string(&path).unwrap();
 
@@ -329,12 +329,21 @@ fn approve_refuses_a_changed_answered_line_naming_another_files_question() {
         let out = adr_owner(&dir, &["approve", path.to_str().unwrap()], "");
         assert!(!out.status.success(), "approve should refuse {}", line);
         let err = stderr(&out);
-        assert!(
-            err.contains("\"Is A do a thing?\" depends on")
-                && err.contains("a decision of another topic file"),
-            "{}: {}",
-            line,
-            err
+        let a_entry = format!("{} \"Is A do a thing?\" {} (x, a decision.)", ids_a[0], rel);
+        let target = if line.ends_with(&b_id) {
+            format!("{} \"Is B do a thing?\" {} (x, a decision.)", b_id, rel_b)
+        } else {
+            "\"Is B do a thing?\"".to_string()
+        };
+        assert_eq!(
+            err.trim_end(),
+            format!(
+                "{a} depends on {t}, a decision of another topic file; agent rewrites the depends line of {a}",
+                a = a_entry,
+                t = target
+            ),
+            "{}",
+            line
         );
         assert!(
             !err.contains("text changed since being answered"),
@@ -384,10 +393,16 @@ fn approve_refuses_a_changed_answered_line_naming_three_questions() {
     let out = adr_owner(&dir, &["approve", path.to_str().unwrap()], "");
     assert!(!out.status.success(), "approve should refuse");
     let err = stderr(&out);
-    assert!(
-        err.contains("\"Is D do a thing?\" depends on 3 questions, the most is 2"),
-        "{}",
-        err
+    let entry = |i: usize, h: &str| format!("{} \"{}\" {} (x, a decision.)", ids[i], h, rel);
+    assert_eq!(
+        err.trim_end(),
+        format!(
+            "{d} depends on 3 questions, the most is 2: {}, {}, {}; agent rewrites the depends line of {d}",
+            entry(0, "Is A do a thing?"),
+            entry(1, "Is B do a thing?"),
+            entry(2, "Is C do a thing?"),
+            d = entry(3, "Is D do a thing?")
+        )
     );
     assert!(
         !err.contains("text changed since being answered"),

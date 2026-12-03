@@ -1,5 +1,6 @@
 //! Rules on the terms file.
 use super::*;
+use crate::entry::Entry;
 use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::RecordFile;
@@ -101,7 +102,7 @@ pub fn terms_refusals(
     // every dependent pair, built once rather than once per pair.
     let lookup = terms::phrase_lookup(&tf.terms);
     for dep in &dependents {
-        let label = dep.source.label();
+        let source = dep.source.entry();
         for (word, uuid) in &dep.pairs {
             let Some(target) = tf
                 .terms
@@ -112,8 +113,8 @@ pub fn terms_refusals(
                 refusals.push(terms_finding(msg::term_removed_but_carried(
                     uuid,
                     word,
-                    &label,
-                    dep.source.decision_ref(),
+                    source,
+                    dep.source.is_decision(),
                 )));
                 continue;
             };
@@ -125,18 +126,16 @@ pub fn terms_refusals(
                 // holds a retire of a term?"): the agent rewords the
                 // definition and the owner re-approves.
                 let user = match &dep.source {
-                    state::DependentSource::Decision { id, heading, .. } => {
-                        msg::RetiredUser::Decision(id, heading)
+                    state::DependentSource::Decision(_) => msg::RetiredUser::Decision,
+                    state::DependentSource::Asked(e) => msg::RetiredUser::Asked(&e.file),
+                    state::DependentSource::PlanHeading(e) => {
+                        msg::RetiredUser::PlanHeading(&e.file)
                     }
-                    state::DependentSource::Asked { rel, .. } => msg::RetiredUser::Asked(rel),
-                    state::DependentSource::PlanHeading { rel, .. } => {
-                        msg::RetiredUser::PlanHeading(rel)
-                    }
-                    state::DependentSource::Term { .. } => msg::RetiredUser::Definition,
+                    state::DependentSource::Term(_) => msg::RetiredUser::Definition,
                 };
                 refusals.push(terms_finding(msg::term_retired_but_carried(
-                    &target.name,
-                    &label,
+                    &Entry::of_term(target),
+                    source,
                     user,
                 )));
                 continue;
@@ -147,7 +146,7 @@ pub fn terms_refusals(
             // check is skipped for it (`from_word` is false).
             let is_decision_or_term = matches!(
                 dep.source,
-                state::DependentSource::Decision { .. } | state::DependentSource::Term { .. }
+                state::DependentSource::Decision(_) | state::DependentSource::Term(_)
             );
             if dep.from_word && is_decision_or_term {
                 let still_resolves = lookup.get(word) == Some(uuid);
@@ -169,9 +168,9 @@ pub fn terms_refusals(
                     // as the retired case above.
                     refusals.push(terms_finding(msg::word_moved_off_term(
                         word,
-                        &target.name,
-                        &label,
-                        dep.source.decision_id(),
+                        &Entry::of_term(target),
+                        source,
+                        dep.source.is_decision(),
                     )));
                 }
             }

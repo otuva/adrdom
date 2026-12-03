@@ -61,7 +61,7 @@ fn show_of_a_topic_file_prints_an_unreadable_terms_file_and_offers_no_approve() 
     );
 }
 
-// adr: 1af76f91-5644-42ef-97ea-8f70f934c26c
+// adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
 //
 // An origin that cannot be read as text stops the approve of its blame file;
 // show prints the stop and does not offer the owner's approve.
@@ -337,9 +337,11 @@ fn generic_moves_name_an_act_on_a_thing() {
         )],
         moves: Vec::new(),
     };
+    let bare = |h: &str, f: &str, st| adr::entry::Entry::bare(h, f, st);
+    use adr::status::QuestionStatus::{NoBody, NotAsked};
     let said = [
-        msg::not_asked_yet("H?", "adrdom/decisions/a b.md", &held),
-        msg::not_written("H?", &held),
+        msg::not_asked_yet(&bare("H?", "adrdom/decisions/a b.md", NotAsked), &held),
+        msg::not_written(&bare("H?", "x.md", NoBody), &held),
         msg::terms_missing().text(),
         msg::update_failed(
             "adrdom/ledger.tsv",
@@ -359,7 +361,7 @@ fn generic_moves_name_an_act_on_a_thing() {
     ];
     let wants = [
         "owner runs: adr approve 'adrdom/decisions/a b.md'",
-        "agent writes the body of \"H?\"",
+        "agent writes the body of \"H?\" x.md (no body)",
         "agent writes adrdom/terms.md, owner runs: adr approve adrdom/terms.md",
         "agent rewrites adrdom/ledger.tsv, then runs: adr plan x.md",
         "agent rewrites x.md, owner runs: adr approve x.md",
@@ -378,25 +380,23 @@ fn generic_moves_name_an_act_on_a_thing() {
         }
     }
     let waits = answer_waits(
-        "H?",
+        &bare("H?", "x.md", NotAsked),
         "x.md",
         vec![
             Waits::Unwritten {
-                heading: "A?".into(),
+                entry: bare("A?", "x.md", NoBody),
                 report: held.clone(),
             },
             Waits::Asking {
-                heading: "B?".into(),
+                entry: bare("B?", "x.md", NotAsked),
                 report: held.clone(),
             },
         ],
     );
     assert!(
-        waits
-            .0
-            .next
-            .render()
-            .contains("agent writes the body of \"A?\", agent rewrites the question"),
+        waits.0.next.render().contains(
+            "agent writes the body of \"A?\" x.md (no body), agent rewrites the question"
+        ),
         "{}",
         waits.0.next
     );

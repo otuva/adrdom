@@ -25,7 +25,7 @@ pub use judge::{
     TopicFileJudge,
 };
 pub(crate) use removal::latest_approved_version;
-pub use removal::{removal_awaiting, removal_holds, RemovalHolds};
+pub use removal::{removal_awaiting, removal_holds, removed_versions, RemovalHolds};
 pub use terms_file::{terms_banned_hits, terms_refusals};
 pub use topic::{
     blame_line_refusals, closed_findings, copying_sections, cross_file_heading_refusals,

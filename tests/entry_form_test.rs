@@ -82,7 +82,7 @@ fn the_build_move_of_an_untested_decision_names_it_by_identifier_heading_file_an
     let line = line_with_text(&out, "agent builds");
     assert!(
         line.contains(&format!(
-            "agent builds {} \"{}\" {}: Yes.",
+            "agent builds {} \"{}\" {} (Yes.)",
             id, BASE_HEADING, BASE
         )),
         "{}",
@@ -108,7 +108,7 @@ fn a_stale_tie_names_the_question_by_identifier_heading_file_and_status() {
     let out = check_output(&dir);
     let line = line_with_text(&out, "tied to a test and not a current decision");
     assert!(
-        line.contains(&format!("{} \"{}\" {}: [asked @", id, HEADING, REL)),
+        line.contains(&format!("{} \"{}\" {} (asked @", id, HEADING, REL)),
         "{}",
         line
     );
@@ -126,7 +126,7 @@ fn a_plan_neighbour_line_names_the_decision_by_identifier_heading_file_and_optio
     let line = line_with_text(&out, &base_id);
     assert!(
         line.trim_start().starts_with(&format!(
-            "decision {} \"{}\" {}: Yes.: heading",
+            "decision {} \"{}\" {} (Yes.): heading",
             base_id, BASE_HEADING, BASE
         )),
         "{}",

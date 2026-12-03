@@ -126,7 +126,7 @@ fn a_file_prints_each_question_as_an_entry_with_what_its_move_reads() {
     );
     let first = ls
         .iter()
-        .position(|l| l.contains(&format!(" \"{}\" {}: [asked @", H1, REL)))
+        .position(|l| l.contains(&format!(" \"{}\" {} (asked @", H1, REL)))
         .expect(&shown);
     assert!(
         ls[first].split(' ').next().unwrap().len() == 36,
@@ -158,7 +158,7 @@ fn an_answered_questions_reference_lines_print_only_when_it_is_asked_for_whole()
         "the status line, the entry, the move: {}",
         listed
     );
-    assert!(ls[1].ends_with(": Yes."), "{}", listed);
+    assert!(ls[1].ends_with(" (Yes.)"), "{}", listed);
     assert!(!listed.contains("depends:"), "{}", listed);
     let whole = plain(&dir, &[BASE_Q]);
     assert!(whole.contains("\nstands on:\n"), "{}", whole);
@@ -183,7 +183,7 @@ fn a_file_prints_what_it_holds_beyond_its_latest_approval_marked() {
     let new = ls
         .iter()
         .position(|l| {
-            *l == "+ \"Does the third widget glow?\" adrdom/decisions/topic.md: [not asked]"
+            *l == "+ \"Does the third widget glow?\" adrdom/decisions/topic.md (not asked)"
         })
         .unwrap_or_else(|| panic!("{}", shown));
     assert_eq!(ls[new + 1], "  + depends: widget", "{}", shown);
@@ -233,31 +233,53 @@ fn the_readers_marked_words_stand_under_a_question_and_all_of_them_under_the_fla
         .cloned()
         .filter(|l| l.starts_with("  ["))
         .collect();
-    assert_eq!(
-        under,
-        [
-            "  [inconsistent] widget",
-            "  [closes B] Does the base hold?",
-            "  [same] Does the second widget glow?"
-        ],
-        "{}",
-        shown
-    );
+    // Each neighbour by its entry: its identifier, name and file, then its
+    // option or status.
+    let words: Vec<(&str, &str)> = [
+        ("  [inconsistent] ", "\"widget\" adrdom/terms.md ("),
+        (
+            "  [closes B] ",
+            "\"Does the base hold?\" adrdom/decisions/base.md (",
+        ),
+        (
+            "  [same] ",
+            "\"Does the second widget glow?\" adrdom/decisions/topic.md (",
+        ),
+    ]
+    .to_vec();
+    assert_eq!(under.len(), words.len(), "{}", shown);
+    for (line, (word, entry)) in under.iter().zip(&words) {
+        assert!(
+            line.starts_with(word) && line.contains(entry),
+            "{}: {}",
+            line,
+            shown
+        );
+    }
     assert!(!shown.contains("[consistent]"), "{}", shown);
     let all = plain(&dir, &[REL, "--reader"]);
-    assert!(
-        all.contains("  [consistent] paint\n    Reason for consistent."),
-        "{}",
-        all
+    let all_lines = lines(&all);
+    let reason_after = |word: &str, entry: &str, reason: &str| {
+        let at = all_lines
+            .iter()
+            .position(|l| l.starts_with(word) && l.contains(entry))
+            .unwrap_or_else(|| panic!("{}{}: {}", word, entry, all));
+        assert_eq!(all_lines[at + 1], reason, "{}", all);
+    };
+    reason_after(
+        "  [consistent] ",
+        "\"paint\" adrdom/terms.md (",
+        "    Reason for consistent.",
     );
-    assert!(
-        all.contains("  [same] Does the second widget glow?\n    Reason for same."),
-        "{}",
-        all
+    reason_after(
+        "  [same] ",
+        "\"Does the second widget glow?\" adrdom/decisions/topic.md (",
+        "    Reason for same.",
     );
     let whole = plain(&dir, &[H1]);
     assert!(
-        whole.contains("  [closes B] Does the base hold?"),
+        whole.lines().any(|l| l.starts_with("  [closes B] ")
+            && l.contains("\"Does the base hold?\" adrdom/decisions/base.md (")),
         "{}",
         whole
     );
@@ -272,16 +294,13 @@ fn the_neighbours_of_a_question_print_under_their_flag_alone() {
     let dir = repo();
     let plain_run = plain(&dir, &[REL]);
     assert!(!plain_run.contains("; no line"), "{}", plain_run);
+    let base = extract_ids(&std::fs::read_to_string(dir.join(BASE)).unwrap())[0].clone();
+    let line = format!(
+        "  decision {} \"{}\" {} (Yes.): heading; no line",
+        base, BASE_Q, BASE
+    );
     let flagged = plain(&dir, &[REL, "--neighbours"]);
-    assert!(
-        flagged.contains("  decision \"Does the base hold?\": heading; no line"),
-        "{}",
-        flagged
-    );
+    assert!(flagged.contains(&line), "{}", flagged);
     let whole = plain(&dir, &[H1, "--neighbours"]);
-    assert!(
-        whole.contains("  decision \"Does the base hold?\": heading; no line"),
-        "{}",
-        whole
-    );
+    assert!(whole.contains(&line), "{}", whole);
 }

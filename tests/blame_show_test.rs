@@ -45,11 +45,8 @@ fn show_prints_a_blame_file_with_its_status_origin_and_rows() {
     {
         assert!(!row.contains('['), "{}", row);
     }
-
-    let all = stdout(&adr(&dir, &["show", "--all"], &[], ""));
-    assert!(all.contains(&text), "{}", all);
-    assert!(!all.contains("from: "), "{}", all);
-    assert!(!all.contains("decision 1"), "{}", all);
+    assert!(!text.contains("from: "), "{}", text);
+    assert!(!text.contains("decision 1"), "{}", text);
 }
 
 // A blame file never approved is new, every line of it marked; one approved
@@ -96,8 +93,8 @@ fn show_marks_a_draft_blame_file_against_its_latest_approval() {
     );
 }
 
-// Two blame files: `show --all` prints each in the file form, and `show`
-// with one of them prints that one alone.
+// Two blame files: `show` with the path of each prints it in the file form,
+// and the one named prints that one alone.
 #[test]
 fn show_prints_each_blame_file_and_one_alone_when_it_is_named() {
     let dir = blame_setup();
@@ -119,11 +116,11 @@ fn show_prints_each_blame_file_and_one_alone_when_it_is_named() {
     let out = adr_owner(&dir, &["approve", path_b.to_str().unwrap()], "");
     assert!(out.status.success(), "{}", stderr(&out));
 
-    let text = stdout(&adr(&dir, &["show", "--all"], &[], ""));
-    assert!(text.contains("[approved] adrdom/blame/a.md\n"), "{}", text);
-    assert!(text.contains("[approved] adrdom/blame/b.md\n"), "{}", text);
-
     let one = stdout(&adr(&dir, &["show", "adrdom/blame/a.md"], &[], ""));
+    assert!(one.starts_with("[approved] adrdom/blame/a.md\n"), "{}", one);
+    let two = stdout(&adr(&dir, &["show", "adrdom/blame/b.md"], &[], ""));
+    assert!(two.starts_with("[approved] adrdom/blame/b.md\n"), "{}", two);
+    assert!(!two.contains("adrdom/blame/a.md"), "{}", two);
     assert!(!one.contains("adrdom/blame/b.md"), "{}", one);
     // A topic file named alone prints no blame file.
     let topic = stdout(&adr(
@@ -156,12 +153,16 @@ fn a_blame_file_with_a_bad_header_and_one_with_a_bad_row_are_both_still_printed(
         "origin: docs/y.md\nblob: 0000000000000000000000000000000000000000\n\n1-1 detail\n2-2\tdetail\n",
     );
 
-    let out = adr(&dir, &["show", "--all"], &[], "");
+    let out = adr(&dir, &["show", "adrdom/blame/a.md"], &[], "");
     assert!(out.status.success(), "{}", stderr(&out));
-    let text = stdout(&out);
+    let text_a = stdout(&out);
+    let out = adr(&dir, &["show", "adrdom/blame/b.md"], &[], "");
+    assert!(out.status.success(), "{}", stderr(&out));
+    let text_b = stdout(&out);
+    let text = format!("{}{}", text_a, text_b);
 
-    assert!(text.contains("[new] adrdom/blame/a.md\n"), "{}", text);
-    assert!(text.contains("[new] adrdom/blame/b.md\n"), "{}", text);
+    assert!(text_a.contains("[new] adrdom/blame/a.md\n"), "{}", text);
+    assert!(text_b.contains("[new] adrdom/blame/b.md\n"), "{}", text);
     assert!(
         text.lines()
             .any(|l| l.starts_with("adrdom/blame/a.md: line 1: missing \"origin: <path>\"")),
@@ -198,8 +199,9 @@ fn short_show_names_the_approval_a_blame_file_waits_for() {
     let out = adr(&dir, &["show"], &[], "");
     assert!(out.status.success(), "{}", stderr(&out));
     let text = stdout(&out);
+    assert!(text.contains("[new] adrdom/blame/x.md\n"), "{}", text);
     assert!(
-        text.contains("[new] adrdom/blame/x.md\nowner runs: adr approve adrdom/blame/x.md\n"),
+        text.ends_with("owner runs: adr approve adrdom/blame/x.md\n"),
         "{}",
         text
     );
@@ -220,10 +222,10 @@ fn short_show_names_the_approval_a_blame_file_waits_for() {
 }
 
 // adr: a469ecb9-a4f1-4a2a-89c5-7378cc1138b4
-// adr: cdc905a2-5b58-4c38-beff-4a8bd3b6f42e
+// adr: 297c6a8f-227d-4e31-9132-7cd6ff7ac3ad
 //
 // "the count of decision rows with and without a question is printed for the
-// owner" (ee27fd4c A), "a computed view under a flag" (cdc905a2 A): with
+// owner" (ee27fd4c A), "a computed view under a flag" (297c6a8f A): with
 // `--questions` the listing of a blame file ends in one line counting its
 // decision rows a question names and the ones none names, the same by the name
 // of the blame file in the question and by its identifier; without the flag
@@ -258,13 +260,6 @@ fn show_counts_decision_rows_with_and_without_a_question_under_its_flag() {
         "{}",
         stdout(&plain)
     );
-
-    // `--all` takes the flag too, and without it prints no count.
-    let all = stdout(&adr(&dir, &["show", "--all", "--questions"], &[], ""));
-    assert_eq!(all.matches("decision rows:").count(), 1, "{}", all);
-    assert!(all.contains(&format!("{}{}", listing, count)), "{}", all);
-    let all = stdout(&adr(&dir, &["show", "--all"], &[], ""));
-    assert!(!all.contains("decision rows"), "{}", all);
 
     // Approved: the line holds the identifier, and the count is the same.
     approve_record(&dir, topic);
@@ -323,7 +318,8 @@ fn a_blame_id_never_replaces_the_name_of_a_question() {
     assert!(!shown.contains("depends: widget, x"), "{}", shown);
 }
 
-// adr: b0acc95b-3dd5-4158-ac5c-65a2159972a9
+// adr: 91c63162-ddba-43de-a5fd-f595b0170209
+// adr: 297c6a8f-227d-4e31-9132-7cd6ff7ac3ad
 //
 // "what the next move on the file reads, and the rest under a flag": show of
 // a draft blame file prints its rows, which approve reads, and the move; the

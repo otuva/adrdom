@@ -25,9 +25,13 @@ fn show_moves(dir: &Path) -> Vec<String> {
         .collect()
 }
 
-/// The build line of `heading`.
-fn build_line(heading: &str) -> String {
-    format!("agent builds \"{}\"", heading)
+/// The build line of the decision `id` of "Is A do a thing?" or "Is B do a
+/// thing?" of `two_answered_decisions`: the move names it by its entry.
+fn build_line(id: &str, heading: &str) -> String {
+    format!(
+        "agent builds {} \"{}\" {} (x, a decision.)",
+        id, heading, STAYS_REL
+    )
 }
 
 // adr: 640f10f8-6c4e-43a1-b4fe-8eacaad3ab50
@@ -63,8 +67,8 @@ fn show_prints_a_handoffs_path_on_the_build_move_of_each_decision_it_names_until
         &format!("# Handoff\n\ndecisions: {}\n\nWhat was seen.\n", ids[0]),
     );
     let moves = show_moves(&dir);
-    let a = build_line("Is A do a thing?");
-    let b = build_line("Is B do a thing?");
+    let a = build_line(&ids[0], "Is A do a thing?");
+    let b = build_line(&ids[1], "Is B do a thing?");
     assert!(
         moves.contains(&format!("{}, with adrdom/notes/handoff/build-a.md", a)),
         "{:#?}",
@@ -146,10 +150,17 @@ fn show_prints_a_research_notes_path_on_each_planning_step_of_its_topic_only() {
             .map(str::to_string)
             .collect()
     };
-    let step = |found: &str, next: &str| {
+    let step = |status: &str, found: &str, next: &str| {
+        // The entry of the question alone is the finding of a heading with
+        // no body: its status is in the entry.
+        let found = if found.is_empty() {
+            String::new()
+        } else {
+            format!(" {}", found)
+        };
         vec![format!(
-            "{}: \"Is C do a thing?\" {}; {}{}",
-            rel, found, next, with
+            "\"Is C do a thing?\" {} ({}){}; {}{}",
+            rel, status, found, next, with
         )]
     };
     let plan_run = format!("agent runs: adr plan {}", rel);
@@ -161,15 +172,23 @@ fn show_prints_a_research_notes_path_on_each_planning_step_of_its_topic_only() {
     );
     assert_eq!(
         noted(&dir),
-        step("has no neighbours on record for its heading", &plan_run)
+        step(
+            "no body",
+            "has no neighbours on record for its heading",
+            &plan_run
+        )
     );
     let plan = adr(&dir, &["plan", rel], &[], "");
     assert!(!stdout(&plan).contains("adrdom/notes"), "{}", stdout(&plan));
     assert_eq!(
         noted(&dir),
         step(
-            "is [no body]",
-            "agent writes the body of \"Is C do a thing?\""
+            "no body",
+            "",
+            &format!(
+                "agent writes the body of \"Is C do a thing?\" {} (no body)",
+                rel
+            )
         )
     );
     write_record(
@@ -183,6 +202,7 @@ fn show_prints_a_research_notes_path_on_each_planning_step_of_its_topic_only() {
     assert_eq!(
         noted(&dir),
         step(
+            "not asked",
             "has no reader rows for its heading with its body",
             &plan_run
         )
@@ -215,8 +235,8 @@ fn show_prints_a_research_notes_path_on_each_planning_step_of_its_topic_only() {
     assert_eq!(
         noted(&dir),
         vec![format!(
-            "agent writes the body of \"Is C do a thing?\"{}",
-            with
+            "agent writes the body of \"Is C do a thing?\" {} (no body){}",
+            rel, with
         )]
     );
 }
@@ -272,7 +292,7 @@ fn a_linked_worktree_reads_the_main_working_trees_planner_notes() {
     assert!(
         moves.contains(&format!(
             "{}, with {}",
-            build_line("Is A do a thing?"),
+            build_line(&ids[0], "Is A do a thing?"),
             shown.display()
         )),
         "{:#?}",

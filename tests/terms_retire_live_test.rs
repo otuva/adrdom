@@ -102,8 +102,9 @@ fn assert_retire_refused(dir: &Path, terms: &Path, rows_before: usize, heading: 
         err
     );
     assert!(
-        err.contains("term \"decision\" retired but used by")
-            && err.contains("; agent rewrites the "),
+        err.contains(
+            "\"decision\" adrdom/terms.md (A choice answered by the owner.) retired but used by"
+        ) && err.contains("; agent rewrites the "),
         "stderr should name the retired term in use: {}",
         err
     );

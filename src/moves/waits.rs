@@ -205,11 +205,11 @@ mod tests {
         );
         assert_eq!(
             said.found,
-            "\"heading\" x.md: [no body] waits: \"a\" x.md: [no body] has no decision yet, \"b\" x.md: [no body] has no decision yet"
+            "\"heading\" x.md (no body) waits: \"a\" x.md (no body) has no decision yet, \"b\" x.md (no body) has no decision yet"
         );
         assert_eq!(
             said.next.render(),
-            "agent writes the body of \"a\" x.md: [no body], agent writes the body of \"b\" x.md: [no body], owner runs: adr approve x.md"
+            "agent writes the body of \"a\" x.md (no body), agent writes the body of \"b\" x.md (no body), owner runs: adr approve x.md"
         );
     }
 }

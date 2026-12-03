@@ -94,8 +94,8 @@ pub(crate) const CLAUDE_MD_MARKER: &str =
 pub(crate) const CLAUDE_MD_IMPORT: &str = "@AGENTS.md";
 
 /// The commit hooks run check as it is by hand: a pass prints nothing, and
-/// every line is a finding with its move (per "Does check print a line with no
-/// move on it?", bd83aa22 A). Once check passes, each hook runs the
+/// every line is a finding with its move (per "What does a command print of
+/// what it reads in the records?", f699dd2d A). Once check passes, each hook runs the
 /// repository's own hook of the same name, `.githooks/<name>.own`, with git's
 /// arguments and input, and returns its exit code
 /// (adr-code: 6ac1dde1-fe11-47af-861a-334dbf917b11).

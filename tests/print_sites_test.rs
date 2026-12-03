@@ -9,7 +9,7 @@ use std::path::Path;
 
 const REL: &str = "adrdom/decisions/gate.md";
 
-// adr: 1af76f91-5644-42ef-97ea-8f70f934c26c
+// adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
 // adr: 8846f6d1-cd8c-4b87-b6f2-35bc8adf6763
 //
 // Every line a command prints goes through the one printer in src/out,
@@ -456,10 +456,19 @@ fn no_move_says_retry_without_naming_the_command() {
 }
 
 /// The findings and moves a command printed: every line at the left edge
-/// that is no status line, no topic line and no question `plan` read.
+/// that names a move, a finding with its move or a move alone, and no
+/// entry, status line or topic line.
 fn report_of(out: &str) -> Vec<String> {
     out.lines()
-        .filter(|l| !l.starts_with([' ', '[', '"', '#', '+', '-']))
+        .filter(|l| !l.starts_with([' ', '[', '#', '+', '-']))
+        .filter(|l| {
+            l.starts_with("agent ")
+                || l.starts_with("owner runs:")
+                || l.starts_with("not yet")
+                || l.contains("; agent ")
+                || l.contains("; owner runs: ")
+                || l.contains("; not yet")
+        })
         .map(str::to_string)
         .collect()
 }
@@ -468,7 +477,7 @@ fn report_of(out: &str) -> Vec<String> {
 /// findings for the file, and show and plan one list of moves: a finding
 /// renders one way in every command (per "Does a command compute a move of
 /// its own?", aac5c313 A, and "What does a command print when it writes
-/// nothing?", 1af76f91 A).
+/// nothing?", f699dd2d A).
 fn assert_one_report(dir: &Path, plan_out: Option<&str>, stage: &str) -> Vec<String> {
     let show = report_of(&stdout(&adr(dir, &["show", REL], &[], "")));
     let check: Vec<String> = stdout(&adr(dir, &["check"], &[], ""))
@@ -504,7 +513,7 @@ fn assert_one_report(dir: &Path, plan_out: Option<&str>, stage: &str) -> Vec<Str
 }
 
 // adr: aac5c313-dedd-466b-a0c3-ead5e99ce913
-// adr: 1af76f91-5644-42ef-97ea-8f70f934c26c
+// adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
 //
 // At every planning stage -- headings only, the lines written, the bodies
 // written, ready -- show, plan and check print the same findings, each
@@ -529,7 +538,7 @@ fn every_planning_stage_prints_one_report_in_every_command() {
     let out = plan(&dir);
     assert!(!assert_one_report(&dir, Some(&out), "headings planned").is_empty());
     assert!(
-        report_of(&out).iter().any(|l| l.contains("[no body]")),
+        report_of(&out).iter().any(|l| l.contains("(no body)")),
         "{}",
         out
     );

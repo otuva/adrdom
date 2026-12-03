@@ -1196,7 +1196,7 @@ fn answer_refuses_a_section_with_no_terms_line() {
     );
     assert_eq!(
         stderr(&out).trim_end(),
-        format!("{} (\"1.1 What is the authority?\"): no terms line; owner runs: adr approve adrdom/decisions/example.md", id)
+        format!("{} \"1.1 What is the authority?\" adrdom/decisions/example.md (asked @{}): no terms line; owner runs: adr approve adrdom/decisions/example.md", id, current_version(&dir, &id))
     );
 }
 
@@ -1257,7 +1257,7 @@ fn answer_refuses_a_malformed_terms_line() {
     );
     assert_eq!(
         stderr(&out).trim_end(),
-        format!("{} (\"1.1 What is the unit of authority called?\"): malformed terms line; owner runs: adr approve adrdom/decisions/example.md", id)
+        format!("{} \"1.1 What is the unit of authority called?\" adrdom/decisions/example.md (asked @{}): malformed terms line; owner runs: adr approve adrdom/decisions/example.md", id, current_version(&dir, &id))
     );
 }
 
@@ -1288,8 +1288,9 @@ fn answer_refuses_a_terms_line_naming_a_nonexistent_term() {
     assert_eq!(
         stderr(&out).trim_end(),
         format!(
-            "{} (\"1.1 What is the unit of authority called?\"): terms line names term 00000000-0000-0000-0000-000000000000 (\"authority\") that no longer exists; owner runs: adr approve adrdom/decisions/example.md",
-            id
+            "{} \"1.1 What is the unit of authority called?\" adrdom/decisions/example.md (asked @{}): terms line names term 00000000-0000-0000-0000-000000000000 \"authority\" that no longer exists; owner runs: adr approve adrdom/decisions/example.md",
+            id,
+            current_version(&dir, &id)
         )
     );
 }
@@ -1321,8 +1322,9 @@ fn answer_refuses_a_terms_line_naming_a_retired_term() {
     assert_eq!(
         stderr(&out).trim_end(),
         format!(
-            "{} (\"1.1 What is the unit of authority called?\"): terms line names retired term \"authority\"; owner runs: adr approve adrdom/decisions/example.md",
-            id
+            "{} \"1.1 What is the unit of authority called?\" adrdom/decisions/example.md (asked @{}): terms line names retired term 99999999-9999-9999-9999-999999999999 \"authority\" adrdom/terms.md (A fixture term for tests.); owner runs: adr approve adrdom/decisions/example.md",
+            id,
+            current_version(&dir, &id)
         )
     );
 }
@@ -1539,8 +1541,12 @@ fn answer_with_a_bare_id_is_refused_and_writes_nothing() {
     assert!(err.contains("no version given"), "{}", err);
     assert!(
         err.contains(&format!(
-            "{} (\"1.1 What is the unit of authority called?\"): no version given; owner runs: adr answer {}@",
-            question_id, question_id
+            "{} \"1.1 What is the unit of authority called?\" {} (asked @{}): no version given; owner runs: adr answer {}@{}",
+            question_id,
+            "adrdom/decisions/example.md",
+            current_version(&dir, question_id),
+            question_id,
+            current_version(&dir, question_id)
         )),
         "expected the next move to name adr answer with a version: {}",
         err

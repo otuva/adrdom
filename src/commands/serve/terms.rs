@@ -5,7 +5,6 @@ use super::html::{banner, esc, page, plural, st};
 use crate::commands::show::{self, Records};
 use crate::out::{self, Line, Status};
 use crate::repo;
-use crate::status;
 
 pub(super) fn render_terms(r: &Records, last: &[Line], token: &str) -> String {
     let mut body = banner(last);
@@ -32,25 +31,11 @@ pub(super) fn render_terms(r: &Records, last: &[Line], token: &str) -> String {
     };
 
     let (file_status, report) = show::terms_report(r, tf);
-    let dependents: Vec<usize> = tf
-        .terms
-        .iter()
-        .map(|t| show::term_dependents(r, t).len())
-        .collect();
-    let unpaired = tf
-        .terms
-        .iter()
-        .zip(&dependents)
-        .filter(|(t, n)| !t.retired && **n == 0)
-        .count();
-    let mut summary = format!(
+    let summary = format!(
         "{} in {}.",
         plural(tf.terms.len(), "term", "terms"),
         esc(repo::TERMS_PATH)
     );
-    if unpaired > 0 {
-        summary.push_str(&format!(" {} paired by nothing.", unpaired));
-    }
     body.push_str(&format!("<p class=\"summary\">{}</p>\n", summary));
     let st_line = Line::Status {
         subject: repo::TERMS_PATH.to_string(),
@@ -89,46 +74,49 @@ pub(super) fn render_terms(r: &Records, last: &[Line], token: &str) -> String {
         ));
     }
 
+    // The lines `adr show adrdom/terms.md` prints of the entries: each
+    // entry, and the lines of its change under it; first a change of the
+    // file as a whole.
+    let listed: Vec<Line> = show::terms_file_lines(r, tf, file_status, false)
+        .into_iter()
+        .skip(1)
+        .collect();
+    let starts = |l: &Line| matches!(l, Line::Entry { .. } | Line::Status { .. });
+    let first = listed.iter().position(starts).unwrap_or(listed.len());
+    body.push_str(&super::html::lines(&listed[..first]));
     body.push_str("<ul class=\"terms-list\" id=\"terms\">\n");
-    for (t, n) in tf.terms.iter().zip(&dependents) {
-        let aliases = t.aliases.join(", ");
-        let data_k = format!("{} {} {}", t.name, aliases, t.definition).to_lowercase();
-        body.push_str(&format!(
-            "<li{} data-k=\"{}\"><div class=\"name\">{}",
-            if t.retired { " class=\"retired\"" } else { "" },
-            esc(&data_k),
-            esc(&t.name)
-        ));
-        if !t.aliases.is_empty() {
-            body.push_str(&format!("<span class=\"forms\">{}</span>", esc(&aliases)));
-        }
-        body.push_str("</div><div>");
-        body.push_str(&format!("<p class=\"def\">{}</p>", esc(&t.definition)));
-        if *n > 0 {
+    for (i, l) in listed[first..].iter().enumerate() {
+        let name = match l {
+            Line::Entry { entry, .. } => Some(&entry.name),
+            Line::Status { subject, .. } => Some(subject),
+            _ => None,
+        };
+        if let Some(name) = name {
+            if i > 0 {
+                body.push_str("</li>\n");
+            }
+            let t = tf.terms.iter().find(|t| &t.name == name);
+            let data_k = match t {
+                Some(t) => format!("{} {} {}", t.name, t.aliases.join(", "), t.definition),
+                None => name.clone(),
+            }
+            .to_lowercase();
             body.push_str(&format!(
-                "<p class=\"use\">Paired by <a href=\"/decisions\">{}</a></p>",
-                plural(*n, "decision", "decisions")
+                "<li{} data-k=\"{}\">",
+                if t.is_some_and(|t| t.retired) {
+                    " class=\"retired\""
+                } else {
+                    ""
+                },
+                esc(&data_k)
             ));
-        } else {
-            body.push_str("<p class=\"use\">Paired by nothing yet</p>");
         }
-        body.push_str("</div></li>\n");
+        body.push_str(&format!("{}\n", out::html(l)));
+    }
+    if first < listed.len() {
+        body.push_str("</li>\n");
     }
     body.push_str("</ul>\n");
-    // The status of each entry, folded: the lines `adr show` prints for them.
-    body.push_str(&format!(
-        "<details class=\"answered\"><summary>{}</summary>\n",
-        plural(tf.terms.len(), "entry status", "entry statuses")
-    ));
-    for t in &tf.terms {
-        let line = Line::Status {
-            subject: t.name.clone(),
-            status: Status::Term(status::term_status(&r.led, tf, t)),
-            mark: None,
-        };
-        body.push_str(&format!("<div>{}</div>\n", st(&line, false, None)));
-    }
-    body.push_str("</details>\n");
     body.push_str("<p class=\"no-match\" id=\"no-match\" hidden>No term matches.</p>\n");
     body.push_str(
         r#"<script>

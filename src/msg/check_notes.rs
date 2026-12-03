@@ -5,8 +5,8 @@ use super::*;
 // --- check notes ------------------------------------------------------------
 
 /// An untested current decision, a note and never a failure (per "What does
-/// check do with an untested current decision?"), with its move (per "Does
-/// check print a line with no move on it?", bd83aa22 A): `mv` is the move's
+/// check do with an untested current decision?"), with its move (per "What
+/// does a command print of what it reads in the records?", f699dd2d A): `mv` is the move's
 /// text, `moves::of_untested`, which names the decision.
 pub fn untested(mv: Next) -> Said {
     said(

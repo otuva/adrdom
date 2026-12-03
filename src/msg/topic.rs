@@ -1,6 +1,8 @@
 //! The refusals about the shape, tells, depends lines and tiers of a topic file.
 
 use super::*;
+use crate::ledger::Ledger;
+use crate::record::RecordFile;
 
 // --- a topic file's own shape/tells/depends/tier refusals ------------------
 // Shared by `rules::record_refusals` (approve + check) and, for the
@@ -83,17 +85,23 @@ pub fn section_shape_error(q: &crate::entry::Entry, e: &str) -> Said {
     )
 }
 
+/// What a tell is found in: a question in the one form, or the context
+/// prose of the file.
+fn subject_of(q: Option<&Entry>) -> String {
+    q.map_or_else(|| "\"context\"".to_string(), Entry::inline)
+}
+
 /// One provenance/code-state/date/loaded-heading tell (per "Does the tool
 /// stop loaded phrases in a question?").
 pub fn tell(
     rel: &str,
     line: usize,
-    label: &str,
+    q: Option<&Entry>,
     phrase: &str,
     kind: crate::tells::TellKind,
 ) -> Said {
     use crate::tells::TellKind;
-    let at = format!("{}:{}: \"{}\": ", rel, line + 1, label);
+    let at = format!("{}:{}: {}: ", rel, line + 1, subject_of(q));
     let (r, found, mv) = match kind {
         TellKind::Provenance => (
             &rule::TELL_NAMES_SPEAKER,
@@ -133,7 +141,7 @@ pub fn tell(
 pub fn too_long(
     rel: &str,
     line: usize,
-    label: &str,
+    q: &Entry,
     kind: crate::tells::LengthKind,
     words: usize,
 ) -> Said {
@@ -162,10 +170,10 @@ pub fn too_long(
     said(
         r,
         format!(
-            "{}:{}: \"{}\": the {} has {} words, the most is {}",
+            "{}:{}: {}: the {} has {} words, the most is {}",
             rel,
             line + 1,
-            label,
+            q.inline(),
             thing,
             words,
             most
@@ -315,18 +323,18 @@ pub fn bad_option_letter(dependent: &Entry, target: &Entry, letter: char) -> Sai
 /// place and are never moved.
 pub fn stand_cap_exceeded(
     rel: &str,
-    parent: Option<&str>,
-    open: &[String],
+    parent: Option<&Entry>,
+    open: &[Entry],
     answered: usize,
     cap: usize,
 ) -> Said {
     let names = open
         .iter()
-        .map(|h| format!("\"{}\"", h))
+        .map(Entry::inline)
         .collect::<Vec<_>>()
         .join(", ");
     let on = match parent {
-        Some(h) => format!("on \"{}\"", h),
+        Some(q) => format!("on {}", q.inline()),
         None => "on terms alone".to_string(),
     };
     let found = if answered == 0 {
@@ -359,13 +367,19 @@ pub fn stand_cap_exceeded(
 
 use crate::record::DeriveError;
 
-fn derive_what(rel: &str, e: &DeriveError) -> (&'static rule::Rule, String, Next) {
+fn derive_what(
+    rf: &RecordFile,
+    led: &Ledger,
+    e: &DeriveError,
+) -> (&'static rule::Rule, String, Next) {
+    let q = |h: &str| Entry::of_heading(led, rf, h).inline();
     match e {
         DeriveError::Dangling { section, entry } => (
             &rule::DEPENDS_ENTRY_RESOLVES,
             format!(
-                "{}: \"{}\" depends on \"{}\" which is no heading in this file",
-                rel, section, entry
+                "{} depends on \"{}\" which is no heading in this file",
+                q(section),
+                entry
             ),
             Next::agent(Act::Rewrites(Part::Entry)),
         ),
@@ -373,25 +387,21 @@ fn derive_what(rel: &str, e: &DeriveError) -> (&'static rule::Rule, String, Next
             &rule::DEPENDS_LINES_HAVE_NO_CYCLE,
             format!(
                 "{}: depends lines lead back to their own question: {}",
-                rel,
-                names
-                    .iter()
-                    .map(|n| format!("\"{}\"", n))
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                rf.rel,
+                names.iter().map(|n| q(n)).collect::<Vec<_>>().join(", ")
             ),
             Next::agent(Act::Rewrites(Part::LineOf(LineKind::Depends))),
         ),
         DeriveError::SelfDep(h) => (
             &rule::QUESTION_NOT_ON_ITSELF,
-            format!("{}: \"{}\" depends on itself", rel, h),
+            format!("{} depends on itself", q(h)),
             Next::agent(Act::Removes(Part::Entry)),
         ),
     }
 }
 
-pub fn derive_error(rel: &str, e: &DeriveError) -> Said {
-    let (r, found, next) = derive_what(rel, e);
+pub fn derive_error(rf: &RecordFile, led: &Ledger, e: &DeriveError) -> Said {
+    let (r, found, next) = derive_what(rf, led, e);
     said(r, found, next)
 }
 
@@ -426,39 +436,40 @@ mod tests {
                 "blame: second blame line, line 6"
             )
             .text(),
-            "\"Does X?\" x.md: [not asked]: blame second line, line 6; agent rewrites the blame line"
+            "\"Does X?\" x.md (not asked): blame second line, line 6; agent rewrites the blame line"
         );
     }
 
     #[test]
     fn a_tell_and_a_length_hit_pick_their_rule_from_their_kind() {
         use crate::tells::{LengthKind, TellKind};
+        let e = Entry::bare("H?", "x.md", crate::status::QuestionStatus::NotAsked);
         assert_eq!(
-            tell("x.md", 1, "H?", "said", TellKind::Provenance)
+            tell("x.md", 1, Some(&e), "said", TellKind::Provenance)
                 .rule
                 .name,
             rule::TELL_NAMES_SPEAKER.name
         );
         assert_eq!(
-            tell("x.md", 1, "H?", "and", TellKind::Join).rule.name,
+            tell("x.md", 1, Some(&e), "and", TellKind::Join).rule.name,
             rule::TELL_JOINS_TWO_QUESTIONS.name
         );
         assert_eq!(
-            too_long("x.md", 1, "H?", LengthKind::OneWordOption, 3)
+            too_long("x.md", 1, &e, LengthKind::OneWordOption, 3)
                 .rule
                 .name,
             rule::DOES_OPTION_IS_ONE_WORD.name
         );
         assert_eq!(
-            too_long("x.md", 1, "H?", LengthKind::Option, 30).rule.name,
+            too_long("x.md", 1, &e, LengthKind::Option, 30).rule.name,
             rule::OPTION_WORD_LIMIT.name
         );
         assert_eq!(
-            too_long("x.md", 1, "H?", LengthKind::Why, 30).rule.name,
+            too_long("x.md", 1, &e, LengthKind::Why, 30).rule.name,
             rule::WHY_WORD_LIMIT.name
         );
         assert_eq!(
-            too_long("x.md", 1, "H?", LengthKind::Costs, 30).rule.name,
+            too_long("x.md", 1, &e, LengthKind::Costs, 30).rule.name,
             rule::COSTS_WORD_LIMIT.name
         );
     }

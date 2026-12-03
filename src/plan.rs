@@ -350,7 +350,7 @@ impl Shared {
         Shared {
             phrase_lookup: terms::phrase_lookup(terms_list),
             cross: depends::cross_file_heading_index(all, led),
-            book: Book::new(all, terms_list, led),
+            book: Book::new(all, &[], terms_list, led),
             rows,
             heading_ids: crate::neighbours::read(root),
             by_hash,
@@ -368,9 +368,8 @@ impl Shared {
 /// as `show` prints it.
 #[derive(Debug, Clone)]
 pub struct ReaderWord {
-    /// What the neighbour is called: a decision's heading, a term's name or
-    /// a sibling question's heading.
-    pub name: String,
+    /// The neighbour: a decision, a term or a sibling question.
+    pub entry: crate::entry::Entry,
     pub word: String,
     pub reason: String,
     /// The question's `supersedes:` line names the neighbour.
@@ -441,7 +440,7 @@ impl Shared {
                 continue;
             };
             out.push(ReaderWord {
-                name: entry.name,
+                entry,
                 word: r.word.clone(),
                 reason: r.reason.clone(),
                 on_supersedes: matches!(targets.get(&target), Some(LineKind::Supersedes)),

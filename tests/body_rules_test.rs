@@ -61,6 +61,16 @@ fn check_approve_and_plan_find_a_loaded_phrase_in_a_body() {
             out
         );
     }
+    // The location, then the question in the one form.
+    for out in [&chk, &apr, &pln] {
+        assert!(
+            out.lines().any(|l| l.contains(
+                ": \"Does the decision hold?\" adrdom/decisions/example.md (not asked): \"currently\" states what the code does; agent rewrites the line"
+            ) && l.contains("adrdom/decisions/example.md:")),
+            "{}",
+            out
+        );
+    }
     assert!(apr.contains("agent rewrites the line"), "{}", apr);
     // The list is the tool's own (src/tells.rs): the repository carries no
     // phrase file, and "currently" is in that list.
@@ -96,7 +106,9 @@ fn check_approve_and_plan_find_a_question_that_pairs_no_term() {
     let (chk, apr, pln) = three(&dir, &rec, true);
     for out in [&chk, &apr, &pln] {
         assert!(
-            out.contains("\"Does the lid hold?\" uses no term"),
+            out.contains(
+                "\"Does the lid hold?\" adrdom/decisions/example.md (not asked) uses no term"
+            ),
             "{}",
             out
         );
@@ -195,7 +207,7 @@ fn check_approve_and_plan_find_an_entry_with_no_set_on_an_unanswered_question() 
     let (chk, apr, pln) = three(&dir, &rec, true);
     for out in [&chk, &apr, &pln] {
         assert!(
-            out.contains("\"Does the decision stay?\" depends on \"Does the decision hold?\" without an answer set"),
+            out.contains("\"Does the decision stay?\" adrdom/decisions/example.md (not asked) depends on \"Does the decision hold?\" adrdom/decisions/example.md (not asked) without an answer set"),
             "{}",
             out
         );
@@ -250,7 +262,7 @@ fn check_approve_and_plan_find_a_set_on_an_answered_question() {
     let (chk, apr, pln) = three(&dir, &rec, true);
     for out in [&chk, &apr, &pln] {
         assert!(
-            out.contains("\"Does the decision stand?\" depends on \"Does the lid stay?\", which is answered, under an answer set"),
+            out.contains("\"Does the decision stand?\" adrdom/decisions/example.md (not asked) depends on 11111111-2222-3333-4444-555555555555 \"Does the lid stay?\" adrdom/decisions/example.md (Yes.), which is answered, under an answer set"),
             "{}",
             out
         );

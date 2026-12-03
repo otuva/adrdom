@@ -126,7 +126,7 @@ fn show_with_no_argument_prints_what_has_a_move() {
     let ls = lines(&shown);
     let entry = ls
         .iter()
-        .position(|l| l.starts_with(&format!("{} \"{}\" {}: [asked @", two, TWO, GATE)))
+        .position(|l| l.starts_with(&format!("{} \"{}\" {} (asked @", two, TWO, GATE)))
         .unwrap_or_else(|| panic!("{}", shown));
     assert!(
         ls[entry + 1].contains("Problem: the widget breaks."),
@@ -205,7 +205,7 @@ fn a_question_named_by_its_identifier_prints_whole() {
     let ls = lines(&shown);
     assert_eq!(
         ls[0],
-        format!("{} \"{}\" {}: Yes the widget holds.", one, ONE, GATE),
+        format!("{} \"{}\" {} (Yes the widget holds.)", one, ONE, GATE),
         "{}",
         shown
     );
@@ -269,7 +269,7 @@ fn every_name_a_thing_has_finds_it_and_several_print_each() {
     );
     let term = show(&dir, &["widget"]);
     assert!(
-        term.starts_with("99999999-9999-9999-9999-999999999999 \"widget\" adrdom/terms.md: "),
+        term.starts_with("99999999-9999-9999-9999-999999999999 \"widget\" adrdom/terms.md ("),
         "{}",
         term
     );
@@ -281,7 +281,7 @@ fn every_name_a_thing_has_finds_it_and_several_print_each() {
         topic
     );
     assert!(
-        topic.contains(&format!("{} \"{}\" {}: [asked @", two, TWO, GATE)),
+        topic.contains(&format!("{} \"{}\" {} (asked @", two, TWO, GATE)),
         "{}",
         topic
     );
@@ -307,7 +307,7 @@ fn a_superseded_question_is_named_by_its_identifier_alone() {
     let ls = lines(&shown);
     assert_eq!(
         ls[0],
-        format!("{} \"{}\" {}: [superseded]", one, ONE, GATE),
+        format!("{} \"{}\" {} (superseded)", one, ONE, GATE),
         "{}",
         shown
     );
@@ -418,7 +418,7 @@ fn words_that_match_nothing_print_one_line_then_the_three_nearest_decisions() {
     assert_eq!(ls.len(), 5, "three entries under the line: {}", shown);
     for l in &ls[2..] {
         assert!(
-            l.starts_with("  ") && l.contains(&format!(" {}: Yes the widget holds.", GATE)),
+            l.starts_with("  ") && l.contains(&format!(" {} (Yes the widget holds.)", GATE)),
             "{}",
             shown
         );
@@ -435,7 +435,7 @@ fn words_print_ten_matches_then_the_count_and_the_command_for_the_rest() {
     let dir = twelve();
     let shown = show(&dir, &["breaks"]);
     assert_eq!(
-        shown.lines().filter(|l| l.contains("[asked @")).count(),
+        shown.lines().filter(|l| l.contains("(asked @")).count(),
         10,
         "{}",
         shown
@@ -448,7 +448,7 @@ fn words_print_ten_matches_then_the_count_and_the_command_for_the_rest() {
     );
     let all = show(&dir, &["--all", "breaks"]);
     assert_eq!(
-        all.lines().filter(|l| l.contains("[asked @")).count(),
+        all.lines().filter(|l| l.contains("(asked @")).count(),
         12,
         "{}",
         all

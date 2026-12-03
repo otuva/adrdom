@@ -63,7 +63,7 @@ fn locate_asked(
         // b5ca161f-c88c-4f02-a9d9-1d406cf3a252): the ledger still says it is
         // closed, by the heading its `asked` row carries.
         if unread.is_empty() && state::is_superseded(&led, id) {
-            let q = crate::entry::Book::new(&[], &[], &led)
+            let q = crate::entry::Book::new(&[], &[], &[], &led)
                 .of_id(id)
                 .expect("a superseded question has an asked row");
             return Err(stop(

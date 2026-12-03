@@ -13,7 +13,7 @@ The agent writes the questions. Only you answer. Git hooks refuse what breaks an
 ```sh
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/otuva/adrdom/releases/latest/download/adrdom-installer.sh | sh
 cd your-repo && adr install --claude
-adr show        # every current decision, and whose move is next
+adr show        # whose move is next; adr show <id, heading or words> finds a decision
 ```
 
 <p align="center"><img src="docs/demo.gif" alt="adr demo: approve, answer, then a refused commit" width="900"></p>
@@ -98,7 +98,7 @@ Standard: retry with backoff, bounded.
 ```
 $ adr show adrdom/decisions/http.md
 [approved] Http (adrdom/decisions/http.md)
-[answered A] Does the client retry a failed request?
+de980582-c508-4d73-a581-0444e7a6d52c "Does the client retry a failed request?" adrdom/decisions/http.md
   Yes.
 ```
 
@@ -113,7 +113,7 @@ $ tail -1 adrdom/state/ledger.tsv
 |---|---|
 | `plan <file>` | do the file's next step, print the move |
 | `read` | read current decisions against each other |
-| `show [file]` | decisions and moves |
+| `show [name or words]` | the moves; a decision, term or file by id, heading, name or words |
 | `check` | what the hooks run |
 | `ban` | ban the lines on stdin |
 

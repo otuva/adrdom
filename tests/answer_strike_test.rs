@@ -189,13 +189,19 @@ fn a_superseded_section_put_back_fails_check_with_the_agent_move() {
     put(&dir, "a", Q1, None);
     answer_ok(&dir, "a", Q1, "A");
     let a_text = read(&dir, "a");
+    let id1 = id_of(&dir.join(rel("a")), Q1);
     put(&dir, "b", Q4, Some(Q1));
     answer_ok(&dir, "b", Q4, "A");
     no_superseded_failure(&dir);
     std::fs::write(dir.join(rel("a")), a_text).unwrap();
     let f = check_failures(&dir);
-    assert!(f.contains(&format!("\"{}\" is superseded", Q1)), "{}", f);
-    assert!(f.contains("agent removes the question"), "{}", f);
+    let line = format!(
+        "{} \"{}\" {} (superseded) has its section still in its file; agent removes the question",
+        id1,
+        Q1,
+        rel("a")
+    );
+    assert!(f.lines().any(|l| l == line), "{}", f);
 }
 
 // adr: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
@@ -251,6 +257,7 @@ fn show_superseded_reads_a_struck_section_from_the_ledger_and_git() {
     let dir = setup();
     put(&dir, "a", Q1, None);
     answer_ok(&dir, "a", Q1, "A");
+    let id_one = id_of(&dir.join(rel("a")), Q1);
     put(&dir, "b", Q4, Some(Q1));
     run_git(&dir, &["add", "-A"]);
     assert!(run_git(&dir, &["commit", "-q", "-m", "both asked"])
@@ -258,30 +265,24 @@ fn show_superseded_reads_a_struck_section_from_the_ledger_and_git() {
         .success());
     answer_ok(&dir, "b", Q4, "A");
     assert!(!read(&dir, "a").contains(Q1));
-    let show = |flags: &[&str]| {
-        let p = dir.join(rel("a"));
-        let mut args = vec!["show", p.to_str().unwrap()];
-        args.extend_from_slice(flags);
-        let out = adr(&dir, &args, &[], "");
-        assert!(out.status.success(), "{}", stderr(&out));
-        stdout(&out)
-    };
-    assert!(!show(&[]).contains(Q1));
-    let s = show(&["--superseded"]);
-    assert!(
-        s.contains(&format!("[superseded] {}\n  replaced by: {}\n", Q1, Q4)),
-        "{}",
-        s
+    let id1 = id_one.clone();
+    let p = dir.join(rel("a"));
+    let shown = adr(&dir, &["show", p.to_str().unwrap()], &[], "");
+    assert!(!stdout(&shown).contains(Q1), "{}", stdout(&shown));
+    let out = adr(&dir, &["show", &id1], &[], "");
+    assert!(out.status.success(), "{}", stderr(&out));
+    let id4 = id_of(&dir.join(rel("b")), Q4);
+    let expected = format!(
+        "{id1} \"{q1}\" {a} (superseded)\n    Problem: p.\n    Standard: s.\n  * - A) x.\n  *   Why: w.\n  *   Costs: c.\n    - B) y.\n      Why: w.\n      Costs: c.\nstands on:\n  {term} \"widget\" adrdom/terms.md (A fixture term for tests.)\nreplaced by:\n  {id4} \"{q4}\" {b} (x.)\n",
+        id1 = id_one,
+        q1 = Q1,
+        a = rel("a"),
+        term = "99999999-9999-9999-9999-999999999999",
+        id4 = id4,
+        q4 = Q4,
+        b = rel("b"),
     );
-    let s = show(&["--superseded", "--dependents"]);
-    assert!(
-        s.contains(&format!(
-            "[superseded] {}\n  depends: widget\n  replaced by: {}\n",
-            Q1, Q4
-        )),
-        "{}",
-        s
-    );
+    assert_eq!(stdout(&out), expected);
 }
 
 fn many_heading(i: usize) -> String {
@@ -440,8 +441,11 @@ fn a_question_standing_on_a_struck_sibling_behaves_as_before_the_strike() {
             all
         );
     }
+    let tall_line = format!("{} \"{}\" {} (asked @", id_of(&a, tall), tall, rel("a"));
     assert!(
-        show_file(&dir, "a").contains(&"[asked".to_string()),
+        show_file(&dir, "a")
+            .lines()
+            .any(|l| l.starts_with(&tall_line)),
         "{}",
         show_file(&dir, "a")
     );

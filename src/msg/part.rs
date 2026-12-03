@@ -196,12 +196,12 @@ mod tests {
             (Part::LineOf(LineKind::Depends), "the depends line"),
             (
                 Part::LineUnder(LineKind::Id, entry("a")),
-                "the id line of a \"H?\" x.md: Yes.",
+                "the id line of a \"H?\" x.md (Yes.)",
             ),
             (Part::OneOf(Many::IdLines), "one of the id lines"),
             (
                 Part::Retie(LineKind::TieComment, vec![entry("a"), entry("b")]),
-                "the tie comment to a \"H?\" x.md: Yes. and b \"H?\" x.md: Yes.",
+                "the tie comment to a \"H?\" x.md (Yes.) and b \"H?\" x.md (Yes.)",
             ),
             (Part::Entry, "the entry"),
             (Part::EntryOf(h()), "the entry of \"h\""),
@@ -215,10 +215,10 @@ mod tests {
             (Part::Option, "the option"),
             (
                 Part::Body(vec![entry("a")]),
-                "the body of a \"H?\" x.md: Yes.",
+                "the body of a \"H?\" x.md (Yes.)",
             ),
             (Part::Plan, "the plan"),
-            (Part::Decision(entry("a")), "a \"H?\" x.md: Yes."),
+            (Part::Decision(entry("a")), "a \"H?\" x.md (Yes.)"),
             (Part::Program("codex".into()), "the codex program"),
             (Part::Input, "the input"),
             (Part::Pending, "it"),

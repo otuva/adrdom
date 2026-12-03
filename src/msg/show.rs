@@ -6,6 +6,7 @@
 // nothing to ask.
 
 // --- show: the lines of its listing ----------------------------------------
+use crate::entry::Entry;
 // Labels and layout, no refusal among them: a note carries no `Next`.
 
 /// The header of a group of findings on a terminal (per "What does the tool
@@ -110,9 +111,13 @@ pub fn show_struck_unsure() -> String {
 /// every other change of the plan (per "What does the owner see of a
 /// decision that stays current through a changed depends line?"): the
 /// headings of the superseded questions its line left, then its own.
-pub fn show_stays_current(off: &[String], decision: &str) -> String {
-    let off: Vec<String> = off.iter().map(|h| format!("\"{}\"", h)).collect();
-    format!("stays current, off {}: \"{}\"", off.join(", "), decision)
+pub fn show_stays_current(off: &[Entry], decision: &Entry) -> String {
+    let off: Vec<String> = off.iter().map(Entry::inline).collect();
+    format!(
+        "stays current, off {}: {}",
+        off.join(", "),
+        decision.inline()
+    )
 }
 
 #[cfg(test)]

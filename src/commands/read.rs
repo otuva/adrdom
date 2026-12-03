@@ -10,8 +10,8 @@
 //! commit run the reading of the whole set?", 8cba4463); each pair marked
 //! same or inconsistent is printed, and the move is a question that
 //! supersedes one of the pair ("Does the tool print each pair the reader
-//! marks?", 27bd0855). Per "What does a command print when it writes
-//! nothing?" (1af76f91 A), those pairs and the move they call for are all
+//! marks?", 27bd0855). Per "What does a command print of what it reads in
+//! the records?" (f699dd2d A), those pairs and the move they call for are all
 //! it prints: a reading that marks nothing prints nothing.
 //!
 //! The pool is the current decisions only, no term. The reader is asked in
@@ -75,7 +75,8 @@ fn read_all(root: &std::path::Path) -> Result<Vec<Line>, String> {
     let led = ledger::read(&root.join(repo::LEDGER_PATH));
     let files = record::load_all(root);
     let terms = state::load_terms(root).map(|t| t.terms).unwrap_or_default();
-    let book = Book::new(&files, &terms, &led);
+    let removed = crate::rules::removed_versions(root, &led, &|rel| root.join(rel).exists());
+    let book = Book::new(&files, &removed, &terms, &led);
     let recs = index::pool(&files, &led, &terms);
     let decisions: Vec<&Rec> = recs.iter().filter(|r| r.kind == "decision").collect();
     if decisions.len() < 2 {

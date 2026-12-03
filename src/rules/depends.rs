@@ -87,7 +87,7 @@ pub fn depends_shape_refusals(
                     .as_deref()
                     .is_some_and(|sid| set_frozen_ids(led, sid, tid, set))
                 {
-                    let target = Book::new(&[], &[], led)
+                    let target = Book::new(&[], &[], &[], led)
                         .of_id(tid)
                         .expect("a question struck from the file was asked");
                     out.push(msg::set_on_answered_question(
@@ -151,7 +151,7 @@ pub fn supersedes_refusals(
     only: Option<usize>,
 ) -> Vec<Finding> {
     // Every question the file's lines name, in the one form, held or struck.
-    let book = Book::new(all, &[], led);
+    let book = Book::new(all, &[], &[], led);
     let question = |i: usize| Entry::of_section(led, rf, &rf.sections[i]);
     let refuse = |index: usize, said: msg::Said| Finding::said(Class::Plan, said).in_section(index);
     let mut out: Vec<Finding> = Vec::new();
@@ -198,7 +198,9 @@ pub fn supersedes_refusals(
                             msg::ask_supersedes_not_current(
                                 &question(i),
                                 old,
-                                book.of_id(old).as_ref(),
+                                book.of_id(old)
+                                    .or_else(|| heading_entry(all, led, old))
+                                    .as_ref(),
                             ),
                         ));
                     }
@@ -337,7 +339,8 @@ pub fn derive_finding(
         .filter(|(_, s)| named.contains(&s.heading_text.as_str()))
         .map(|(i, _)| i)
         .collect();
-    let f = other_file.unwrap_or_else(|| Finding::said(Class::Plan, msg::derive_error(rel, err)));
+    let f =
+        other_file.unwrap_or_else(|| Finding::said(Class::Plan, msg::derive_error(rf, led, err)));
     Some(f.in_sections(at))
 }
 
@@ -378,7 +381,9 @@ pub fn depends_line_cap_findings(
                     Entry::of_section(led, rf, &rf.sections[idx]),
                 )),
                 (None, record::Dep::Id { id, .. }) if state::is_struck_from(led, id, rel) => {
-                    Book::new(&[], &[], led).of_id(id).map(|q| (id.clone(), q))
+                    Book::new(&[], &[], &[], led)
+                        .of_id(id)
+                        .map(|q| (id.clone(), q))
                 }
                 _ => None,
             };
@@ -460,6 +465,30 @@ pub fn cap_finding(
     let (parent, open, answered) = state::over_cap_headings(led, rf, replaced)?;
     Some(Finding::said(
         Class::Plan,
-        msg::stand_cap_exceeded(rel, parent.as_deref(), &open, answered, record::STAND_CAP),
+        msg::stand_cap_exceeded(
+            rel,
+            parent
+                .as_deref()
+                .map(|h| Entry::of_heading(led, rf, h))
+                .as_ref(),
+            &open
+                .iter()
+                .map(|h| Entry::of_heading(led, rf, h))
+                .collect::<Vec<_>>(),
+            answered,
+            record::STAND_CAP,
+        ),
     ))
+}
+
+/// The question of `all` that bears `heading`, in the one form: what a line
+/// that names a question by its heading names.
+fn heading_entry(all: &[RecordFile], led: &Ledger, heading: &str) -> Option<Entry> {
+    let heading = heading.trim();
+    all.iter().find_map(|rf| {
+        rf.sections
+            .iter()
+            .find(|s| s.heading_text.trim() == heading)
+            .map(|s| Entry::of_section(led, rf, s))
+    })
 }

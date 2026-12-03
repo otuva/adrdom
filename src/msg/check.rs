@@ -74,7 +74,7 @@ pub fn ledger_id_not_found(id: &str, q: Option<&Entry>) -> Said {
 pub fn withdrawn_id_present(q: &Entry) -> Said {
     said(
         &crate::rule::WITHDRAWN_ID_STAYS_OUT,
-        format!("withdrawn question still present: {}", q.inline()),
+        q.inline(),
         Next::agent(Act::Removes(Part::Section)),
     )
 }
@@ -166,7 +166,7 @@ pub fn refused_row_without_line(q: &Entry) -> Said {
 pub fn edited_after_asking(q: &Entry, report: &crate::moves::Report) -> Said {
     said(
         &crate::rule::ASKED_TEXT_FROZEN,
-        format!("{}: changed since asked", q.inline()),
+        q.inline(),
         report.moves_tail(Next::agent(Act::Restores(Part::File(q.file.clone())))),
     )
 }
@@ -838,18 +838,29 @@ pub fn brief_comment_stale(
     )
 }
 
-pub fn duplicate_heading_in_file(heading: &str, rel: &str) -> Said {
+/// `same` are the questions of one file that bear one heading, two or more.
+pub fn duplicate_heading_in_file(same: &[Entry]) -> Said {
+    let (first, rest) = same.split_first().expect("a heading used twice");
+    let rest: Vec<String> = rest.iter().map(Entry::inline).collect();
     said(
         &rule::HEADING_ONCE_IN_FILE,
-        format!("{}: the heading \"{}\" appears twice", rel, heading),
+        format!(
+            "{} appears twice, also as {}",
+            first.inline(),
+            rest.join(" and ")
+        ),
         Next::agent(Act::Rewrites(Part::OneOf(Many::Headings))),
     )
 }
 
-pub fn duplicate_heading_across_files(heading: &str, rel1: &str, rel2: &str) -> Said {
+pub fn duplicate_heading_across_files(first: &Entry, second: &Entry) -> Said {
     said(
         &crate::rule::HEADING_IN_ONE_FILE,
-        format!("duplicate heading \"{}\" in {} and {}", heading, rel1, rel2),
+        format!(
+            "duplicate heading: {} and {}",
+            first.inline(),
+            second.inline()
+        ),
         Next::agent(Act::Rewrites(Part::OneOf(Many::Sections))),
     )
 }

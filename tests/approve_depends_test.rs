@@ -35,8 +35,13 @@ fn approve_refuses_a_heading_with_no_depends_line() {
         stdout(&out)
     );
     let err = stderr(&out);
+    let q = "\"1.1 No depends?\" adrdom/decisions/example.md (not asked)";
     assert!(
-        err.contains("\"1.1 No depends?\" has no depends line; agent writes the depends line of"),
+        err.lines().any(|l| l
+            == format!(
+                "{} has no depends line; agent writes the depends line of {}",
+                q, q
+            )),
         "{}",
         err
     );
@@ -72,8 +77,13 @@ fn approve_accepts_a_term_and_a_question_of_the_file_and_refuses_a_missing_line(
         "approve should have refused: {}",
         stdout(&out)
     );
+    let q = "\"1.1 No depends?\" adrdom/decisions/missing.md (not asked)";
     assert!(
-        stderr(&out).contains("\"1.1 No depends?\" has no depends line"),
+        stderr(&out).lines().any(|l| l
+            == format!(
+                "{} has no depends line; agent writes the depends line of {}",
+                q, q
+            )),
         "{}",
         stderr(&out)
     );
@@ -128,6 +138,17 @@ fn one_question(heading: &str, depends: &str) -> String {
 const OTHER_FILE_REFUSAL: &str =
     "a decision of another topic file; agent rewrites the depends line of";
 
+/// The finding for `Third?` of example.md, which names `target` (how the
+/// depends line reads the decision of another file: the identifier by its
+/// entry, the heading as written).
+fn other_file_finding(target: &str) -> String {
+    let third = "\"Third?\" adrdom/decisions/example.md (not asked)";
+    format!(
+        "{} depends on {}, {} {}",
+        third, target, OTHER_FILE_REFUSAL, third
+    )
+}
+
 // adr: 9afe335c-2a7a-4625-b115-f74d3f091cac
 //
 // A depends entry names a term, or a question of the same topic file: a
@@ -154,18 +175,16 @@ fn approve_refuses_an_entry_naming_a_current_decision_of_another_file() {
             stdout(&out)
         );
         let err = stderr(&out);
-        assert!(err.contains("\"Third?\" depends on "), "{}", err);
-        assert!(err.contains(OTHER_FILE_REFUSAL), "{}", err);
-        assert!(
-            err.contains(&"agent rewrites the depends line of \"Third?\"".to_string()),
-            "{}",
-            err
-        );
-        assert!(
-            err.contains("Some earlier heading?") || err.contains(&decided_id),
-            "{}",
-            err
-        );
+        let target = if entry == decided_id {
+            format!(
+                "{} \"Some earlier heading?\" adrdom/decisions/earlier.md (x.)",
+                decided_id
+            )
+        } else {
+            "\"Some earlier heading?\"".to_string()
+        };
+        let finding = other_file_finding(&target);
+        assert!(err.lines().any(|l| l == finding), "{}", err);
         assert_eq!(
             err.matches("depends on ").count(),
             1,
@@ -175,7 +194,7 @@ fn approve_refuses_an_entry_naming_a_current_decision_of_another_file() {
 
         let check = stdout(&adr(&dir, &["check"], &[], ""));
         assert!(
-            check.contains(OTHER_FILE_REFUSAL),
+            check.lines().any(|l| l == finding),
             "check must report the same finding: {}",
             check
         );
@@ -230,6 +249,11 @@ fn approve_refuses_an_edited_entry_naming_a_current_decision_of_another_file() {
         );
         let err = stderr(&out);
         assert!(err.contains(OTHER_FILE_REFUSAL), "{}", err);
+        assert!(
+            err.contains(" \"Third?\" adrdom/decisions/example.md ("),
+            "{}",
+            err
+        );
     }
 }
 
@@ -250,14 +274,12 @@ fn check_does_not_report_an_answered_question_standing_on_a_decision_of_another_
     assert!(!check.contains(OTHER_FILE_REFUSAL), "{}", check);
     assert!(!check.contains("depends on"), "{}", check);
 
-    let show = stdout(&adr(
-        &dir,
-        &["show", "--dependents", "adrdom/decisions/earlier.md"],
-        &[],
-        "",
-    ));
+    let show = stdout(&adr(&dir, &["show", &decided_id], &[], ""));
     assert!(
-        show.contains("Does X stand on the earlier one?"),
+        show.contains(&format!(
+            "stands on it:\n  {} \"Does X stand on the earlier one?\" adrdom/decisions/topic-x.md (x.)\n",
+            x_id
+        )),
         "{}",
         show
     );
@@ -283,7 +305,7 @@ fn approve_via_ledger_fixture(dir: &std::path::Path, x_id: &str, decided_id: &st
 // adr: 9afe335c-2a7a-4625-b115-f74d3f091cac
 //
 // A draft in another file whose depends entry is the heading text of a
-// decision is not listed as standing on it by `show --dependents`.
+// decision is not listed as standing on it by `show` of that decision.
 #[test]
 fn show_dependents_does_not_list_a_draft_naming_a_decision_of_another_file_by_heading() {
     let dir = init_repo();
@@ -294,14 +316,14 @@ fn show_dependents_does_not_list_a_draft_naming_a_decision_of_another_file_by_he
         "adrdom/decisions/example.md",
         &one_question("Third?", "Some earlier heading?"),
     );
-    let shown = stdout(&adr(&dir, &["show", "--all", "--dependents"], &[], ""));
-    assert!(shown.contains("Some earlier heading?"), "{}", shown);
-    assert!(!shown.contains("dependents: Third?"), "{}", shown);
+    let shown = stdout(&adr(&dir, &["show", "Some earlier heading?"], &[], ""));
     assert!(
-        !shown.contains("Third? (adrdom/decisions/example.md)"),
+        shown.starts_with("66666666-6666-6666-6666-666666666666 \"Some earlier heading?\""),
         "{}",
         shown
     );
+    assert!(!shown.contains("stands on it:"), "{}", shown);
+    assert!(!shown.contains("Third?"), "{}", shown);
 }
 
 // adr: 010901e0-c02d-49eb-98bc-d584756d7f51
@@ -352,13 +374,20 @@ fn approve_refuses_a_depends_line_naming_three_questions() {
         stdout(&out)
     );
     let err = stderr(&out);
-    let refusal = "\"Over three?\" depends on 3 questions, the most is 2: \"Root a?\", \"Root b?\", \"Root c?\"; agent rewrites the depends line of \"Over three?\"";
-    assert!(err.contains(refusal), "{}", err);
+    let n = |h: &str| format!("\"{}\" adrdom/decisions/three.md (not asked)", h);
+    let refusal = format!(
+        "{o} depends on 3 questions, the most is 2: {a}, {b}, {c}; agent rewrites the depends line of {o}",
+        o = n("Over three?"),
+        a = n("Root a?"),
+        b = n("Root b?"),
+        c = n("Root c?")
+    );
+    assert!(err.lines().any(|l| l == refusal), "{}", err);
     assert!(!err.contains("Over two?"), "{}", err);
 
     let check = stdout(&adr(&dir, &["check"], &[], ""));
     assert!(
-        check.contains(refusal),
+        check.lines().any(|l| l == refusal),
         "check reports the same finding: {}",
         check
     );
@@ -398,8 +427,28 @@ fn approve_refuses_an_edited_depends_line_naming_three_questions() {
     std::fs::write(&record, edited).unwrap();
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(!out.status.success(), "{}", stdout(&out));
+    let ids = extract_ids(&approved);
+    let e = |i: usize, h: &str| {
+        format!(
+            "{} \"{}\" adrdom/decisions/example.md (asked @{})",
+            ids[i],
+            h,
+            current_version(&dir, &ids[i])
+        )
+    };
+    let over = format!(
+        "{} \"Over?\" adrdom/decisions/example.md (changed since asked)",
+        ids[3]
+    );
     assert!(
-        stderr(&out).contains("\"Over?\" depends on 3 questions, the most is 2"),
+        stderr(&out).lines().any(|l| l
+            == format!(
+                "{o} depends on 3 questions, the most is 2: {}, {}, {}; agent rewrites the depends line of {o}",
+                e(0, "Root a?"),
+                e(1, "Root b?"),
+                e(2, "Root c?"),
+                o = over
+            )),
         "{}",
         stderr(&out)
     );
@@ -423,9 +472,8 @@ fn approve_refuses_a_term_entry_that_resolves_to_nothing() {
     );
     let err = stderr(&out);
     assert!(
-        err.contains(
-            "\"1.1 Q?\" depends on \"nosuchterm\" which is no term; agent writes the term"
-        ),
+        err.lines().any(|l| l
+            == "\"1.1 Q?\" adrdom/decisions/example.md (not asked) depends on \"nosuchterm\" which is no term; agent writes the term"),
         "{}",
         err
     );
@@ -457,7 +505,8 @@ fn approve_refuses_a_term_entry_that_resolves_to_a_retired_term() {
     );
     let err = stderr(&out);
     assert!(
-        err.contains("\"1.1 Q?\" names the retired term \"gadget\"; agent rewrites the entry"),
+        err.lines().any(|l| l
+            == "\"1.1 Q?\" adrdom/decisions/example.md (not asked) names the retired term \"gadget\"; agent rewrites the entry"),
         "{}",
         err
     );
@@ -485,10 +534,11 @@ fn approve_refuses_a_decision_entry_that_is_not_current() {
     );
     let err = stderr(&out);
     assert!(
-        err.contains(&format!(
-            "\"1.1 Q?\" depends on {} which names no term and no question of this file; agent rewrites the entry",
-            uuid
-        )),
+        err.lines().any(|l| l
+            == format!(
+                "\"1.1 Q?\" adrdom/decisions/example.md (not asked) depends on {} which names no term and no question of this file; agent rewrites the entry",
+                uuid
+            )),
         "{}",
         err
     );
@@ -512,7 +562,7 @@ fn approve_refuses_a_dangling_heading_dependency() {
     );
     let err = stderr(&out);
     assert!(
-        err.contains("\"1.1 Q?\" depends on \"Missing?\" which is no heading in this file; agent rewrites the entry"),
+        err.contains("\"1.1 Q?\" adrdom/decisions/example.md (not asked) depends on \"Missing?\" which is no heading in this file; agent rewrites the entry"),
         "{}",
         err
     );
@@ -562,7 +612,7 @@ fn approve_refuses_a_heading_that_depends_on_itself() {
     );
     let err = stderr(&out);
     assert!(
-        err.contains("\"A?\" depends on itself; agent removes the entry"),
+        err.contains("\"A?\" adrdom/decisions/example.md (not asked) depends on itself; agent removes the entry"),
         "{}",
         err
     );
@@ -794,7 +844,7 @@ fn approve_question_hash_moves_when_only_an_answer_set_changes() {
     // covers: the file awaits approval again, and approve writes a new file
     // row and a new row for 1.2 only.
     let shown = stdout(&adr(&dir, &["show", "--all"], &[], ""));
-    assert!(shown.contains("[changed since asked] 1.2 "), "{}", shown);
+    assert!(shown.contains("(changed since asked)\n"), "{}", shown);
     let out2 = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(out2.status.success(), "approve failed: {}", stderr(&out2));
     assert!(
@@ -865,10 +915,15 @@ fn approve_turns_a_depends_name_into_an_id_and_show_turns_it_back_into_words() {
     );
 
     // `show` reads that same id back and prints the words, unprompted.
-    let show1 = adr(&dir, &["show", "--all"], &[], "");
+    let b_id = extract_ids(&approved)[1].clone();
+    let show1 = adr(&dir, &["show", &b_id], &[], "");
     assert!(show1.status.success(), "{}", stderr(&show1));
     assert!(
-        stdout(&show1).contains("depends: 1.1 Is the widget red?"),
+        stdout(&show1).contains(&format!(
+            "stands on:\n  {} \"1.1 Is the widget red?\" adrdom/decisions/example.md (asked @{})\n",
+            a_id,
+            current_version(&dir, &a_id)
+        )),
         "{}",
         stdout(&show1)
     );
@@ -898,16 +953,15 @@ fn approve_turns_a_depends_name_into_an_id_and_show_turns_it_back_into_words() {
 
     // B's dependency still resolves -- and now prints the *new* wording,
     // proving the depends line was never the text.
-    let show2 = adr(&dir, &["show", "--all"], &[], "");
+    let show2 = adr(&dir, &["show", &b_id], &[], "");
     assert!(show2.status.success(), "{}", stderr(&show2));
     let shown2 = stdout(&show2);
     assert!(
-        shown2.contains("[asked @") && shown2.contains("] 1.1 Is the gadget red?"),
-        "{}",
-        shown2
-    );
-    assert!(
-        shown2.contains("depends: 1.1 Is the gadget red?=A"),
+        shown2.contains(&format!(
+            "stands on:\n  {} \"1.1 Is the gadget red?\" adrdom/decisions/example.md (asked @{})\n",
+            a_id,
+            current_version(&dir, &a_id)
+        )),
         "{}",
         shown2
     );
@@ -958,8 +1012,13 @@ fn a_depends_line_reverted_by_hand_after_approve_awaits_the_next_approve() {
     // since asked, and show names the owner's approve.
     let rows = asked_row_count(&dir);
     let shown = stdout(&adr(&dir, &["show", "--all"], &[], ""));
+    let b_id = extract_ids(&approved)[1].clone();
     assert!(
-        shown.contains("[changed since asked] 1.1 Is B stand on A?"),
+        shown.lines().any(|l| l
+            == format!(
+                "{} \"1.1 Is B stand on A?\" adrdom/decisions/topic.md (changed since asked)",
+                b_id
+            )),
         "{}",
         shown
     );
@@ -971,13 +1030,15 @@ fn a_depends_line_reverted_by_hand_after_approve_awaits_the_next_approve() {
     assert_eq!(asked_row_count(&dir), rows);
 
     let check_out = adr(&dir, &["check"], &[], "");
-    // The file's status is no line of check's (bd83aa22); the question asked
+    // The file's status is no line of check's (f699dd2d-cb01-4d32-85de-7fd3ddec7165); the question asked
     // and then edited is, with the owner's approve as its move.
     let checked = stdout(&check_out);
     assert!(
-        checked.contains(
-            "1.1 Is B stand on A?: changed since asked; owner runs: adr approve adrdom/decisions/topic.md"
-        ),
+        checked.lines().any(|l| l
+            == format!(
+                "{} \"1.1 Is B stand on A?\" adrdom/decisions/topic.md (changed since asked); owner runs: adr approve adrdom/decisions/topic.md",
+                b_id
+            )),
         "{}",
         checked
     );
@@ -1021,9 +1082,8 @@ fn approve_refuses_a_depends_set_on_an_answered_question_of_the_file() {
     );
     let err = stderr(&out);
     assert!(
-        err.contains(
-            "\"1.1 Is B stand on A?\" depends on \"1.1 Is A do a thing?\", which is answered, under an answer set"
-        ),
+        err.lines().any(|l| l
+            == "\"1.1 Is B stand on A?\" adrdom/decisions/topic-a.md (not asked) depends on 11111111-2222-3333-4444-555555555555 \"1.1 Is A do a thing?\" adrdom/decisions/topic-a.md (x.), which is answered, under an answer set; agent removes the answer set, owner runs: adr approve adrdom/decisions/topic-a.md"),
         "{}",
         err
     );

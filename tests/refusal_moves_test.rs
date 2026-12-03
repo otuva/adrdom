@@ -62,7 +62,7 @@ fn an_entry_on_a_question_of_another_file_is_refused_in_both_states() {
         ),
     );
     let refusal = format!(
-        "{}: \"Is the widget beta hold?\" depends on \"Is the widget alpha hold?\" which is no heading in this file; agent rewrites the entry",
+        "\"Is the widget beta hold?\" {} (not asked) depends on \"Is the widget alpha hold?\" which is no heading in this file; agent rewrites the entry",
         B
     );
     let out = adr(&dir, &["check"], &[], "");
@@ -78,8 +78,8 @@ fn an_entry_on_a_question_of_another_file_is_refused_in_both_states() {
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains(&format!(
-            "{}: \"Is the widget beta hold?\" depends on \"Is the widget alpha hold?\", a decision of another topic file; agent rewrites the depends line of \"Is the widget beta hold?\"",
-            B
+            "\"Is the widget beta hold?\" {b} (not asked) depends on \"Is the widget alpha hold?\", a decision of another topic file; agent rewrites the depends line of \"Is the widget beta hold?\" {b} (not asked)",
+            b = B
         )),
         "{}",
         stderr(&out)
@@ -167,11 +167,11 @@ fn the_cap_refusal_names_the_questions_and_the_move() {
     let path = write_record(&dir, rel, &plan("widget"));
 
     let refusal = format!(
-        "{}: 5 questions stand on terms alone, the most is 4: \
-\"Is the widget one hold?\", \"Is the widget two hold?\", \"Is the widget three hold?\", \
-\"Is the widget four hold?\", \"{}\"; \
+        "{rel}: 5 questions stand on terms alone, the most is 4: \
+\"Is the widget one hold?\" {rel} (not asked), \"Is the widget two hold?\" {rel} (not asked), \"Is the widget three hold?\" {rel} (not asked), \
+\"Is the widget four hold?\" {rel} (not asked), \"{}\" {rel} (not asked); \
 agent writes the question",
-        rel, FIFTH
+        FIFTH, rel = rel
     );
     let out = adr(&dir, &["check"], &[], "");
     assert!(stdout(&out).contains(&refusal), "{}", stdout(&out));
@@ -211,9 +211,9 @@ fn the_cap_refusal_names_only_the_questions_not_answered() {
     std::fs::write(&path, content).unwrap();
 
     let refusal = format!(
-        "{}: 5 questions stand on terms alone, 4 answered, the most is 4: \"Is the widget five hold?\"; \
+        "{}: 5 questions stand on terms alone, 4 answered, the most is 4: \"Is the widget five hold?\" {} (no body); \
 agent writes the question",
-        rel
+        rel, rel
     );
     let out = adr_owner(&dir, &["approve", path.to_str().unwrap()], "");
     assert!(!out.status.success());
@@ -258,8 +258,8 @@ fn a_refusal_names_the_question_beside_its_identifier() {
     let out = adr(&dir, &["check"], &[], "");
     assert!(
         stdout(&out).contains(&format!(
-            "{}: {} is answered and no tracked file holds its tie; agent builds \"{}\"",
-            A, ALPHA, ALPHA
+            "no tracked file holds the tie of an answered decision; agent builds {} \"{}\" {} (Yes the widget holds.)",
+            alpha, ALPHA, A
         )),
         "{}",
         stdout(&out)
@@ -272,13 +272,13 @@ fn a_refusal_names_the_question_beside_its_identifier() {
     let beta = answered(&dir, A, &with_beta, 1);
     write_test_comment(&dir, &beta);
 
-    // Under alpha, show names under its flag the question that stands on
-    // it: what would lose its ground with alpha.
-    let shown = stdout(&adr(&dir, &["show", "--all", "--dependents"], &[], ""));
+    // Under alpha, show names the question that stands on it: what would
+    // lose its ground with alpha.
+    let shown = stdout(&adr(&dir, &["show", &alpha], &[], ""));
     assert!(
-        shown.contains(&format!(
-            "[answered A] {}\n  Yes the widget holds.\n  depends: widget\n  dependents: {}\n",
-            ALPHA, BETA
+        shown.ends_with(&format!(
+            "stands on it:\n  {} \"{}\" {} (Yes the widget holds.)\n",
+            beta, BETA, A
         )),
         "{}",
         shown
@@ -303,8 +303,8 @@ fn a_refusal_names_the_question_beside_its_identifier() {
     let text = stdout(&out);
     assert!(
         text.contains(&format!(
-            "{} (\"{}\") tied to a test and not a current decision, at tested.txt:1; agent rewrites the tie comment",
-            alpha, ALPHA
+            "{} \"{}\" {} (superseded) tied to a test and not a current decision, at tested.txt:1; agent rewrites the tie comment to {} \"{}\" {} (Yes the widget holds.)",
+            alpha, ALPHA, A, gamma, GAMMA, A
         )),
         "{}",
         text
@@ -322,9 +322,8 @@ fn a_refusal_names_the_question_beside_its_identifier() {
     assert!(!out.status.success());
     assert!(
         stderr(&out).contains(&format!(
-            "{}: \"Is the widget delta hold?\": supersedes {} (\"{}\"), which is not a current decision; agent rewrites the entry",
-            A,
-            alpha, ALPHA
+            "\"Is the widget delta hold?\" {} (no body): supersedes {} \"{}\" {} (superseded), which is not a current decision; agent rewrites the entry",
+            A, alpha, ALPHA, A
         )),
         "{}",
         stderr(&out)
@@ -469,7 +468,7 @@ fn outside_a_repository_every_command_names_the_step_that_clears_it() {
         (vec!["serve", "--port", "0"], true),
         (vec!["show"], false),
         (vec!["show", "x.md"], false),
-        (vec!["show", "--all", "--neighbours", "--dependents"], false),
+        (vec!["show", "--all", "--neighbours"], false),
         (vec!["show", "x.md", "--questions"], false),
         (vec!["check"], false),
         (vec!["check", "--staged"], false),

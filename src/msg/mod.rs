@@ -596,19 +596,26 @@ mod tests {
             approve_terms_entry_not_waiting("c", &["a".to_string()]).text(),
             approve_terms_entry_not_waiting("c", &[]).text(),
             approve_entry_on_other_file("adrdom/decisions/x.md").text(),
-            too_long("x.md", 3, "heading", crate::tells::LengthKind::Option, 21).text(),
-            term_removed_but_carried("uuid-1", Some("word"), "term \"x\"", None).text(),
-            term_retired_but_carried("x", "term \"y\"", RetiredUser::Definition).text(),
-            term_retired_but_carried(
-                "x",
-                "id-1: \"heading\"",
-                RetiredUser::Decision("id-1", "heading"),
+            too_long(
+                "x.md",
+                3,
+                &q("heading"),
+                crate::tells::LengthKind::Option,
+                21,
             )
             .text(),
-            term_retired_but_carried("x", "x.md: \"heading\"", RetiredUser::Asked("x.md")).text(),
-            term_retired_but_carried("x", "x.md: \"heading\"", RetiredUser::PlanHeading("x.md"))
+            term_removed_but_carried("uuid-1", Some("word"), &term_entry(), false).text(),
+            term_retired_but_carried(&term_entry(), &term_entry(), RetiredUser::Definition).text(),
+            term_retired_but_carried(&term_entry(), &q("heading"), RetiredUser::Decision).text(),
+            term_retired_but_carried(&term_entry(), &q("heading"), RetiredUser::Asked("x.md"))
                 .text(),
-            word_moved_off_term("word", "term", "id-1: \"heading\"", Some("id-1")).text(),
+            term_retired_but_carried(
+                &term_entry(),
+                &q("heading"),
+                RetiredUser::PlanHeading("x.md"),
+            )
+            .text(),
+            word_moved_off_term("word", &term_entry(), &q("heading"), true).text(),
             definition_too_long("x", 3).text(),
             terms_banned_word(3, "").text(),
             shape_error("x.md", "missing h1").text(),
@@ -616,7 +623,7 @@ mod tests {
             tell(
                 "x.md",
                 3,
-                "context",
+                None,
                 "claude",
                 crate::tells::TellKind::Provenance,
             )
@@ -667,9 +674,14 @@ mod tests {
             )
             .0
             .text(),
-            stand_cap_exceeded("x.md", None, &["heading".to_string()], 0, 4).text(),
-            stand_cap_exceeded("x.md", Some("parent?"), &["heading".to_string()], 3, 4).text(),
-            derive_error("x.md", &DeriveError::SelfDep("heading".to_string())).text(),
+            stand_cap_exceeded("x.md", None, &[q("heading")], 0, 4).text(),
+            stand_cap_exceeded("x.md", Some(&q("parent?")), &[q("heading")], 3, 4).text(),
+            derive_error(
+                &crate::record::build("x.md".into(), "x.md".to_string(), vec![]),
+                &crate::ledger::parse(""),
+                &DeriveError::SelfDep("heading".to_string()),
+            )
+            .text(),
             answered_id_missing(&q("heading")).text(),
             id_not_found("id-1"),
             already_closed(&q("heading"), crate::status::QuestionStatus::Refused),
@@ -830,8 +842,8 @@ mod tests {
                 Next::agent(Act::Removes(Part::LineOf(LineKind::FromComment))),
             )
             .text(),
-            duplicate_heading_in_file("heading", "x.md").text(),
-            duplicate_heading_across_files("heading", "x.md", "y.md").text(),
+            duplicate_heading_in_file(&[q("heading"), q("heading")]).text(),
+            duplicate_heading_across_files(&q("heading"), &q("heading")).text(),
             bad_topic_file_name(
                 "adrdom/decisions/Bad_Name.md",
                 "adrdom/decisions/bad-name.md",
@@ -1023,7 +1035,7 @@ mod tests {
     #[test]
     fn moves_name_one_act_each() {
         let asked =
-            term_retired_but_carried("x", "x.md: \"H?\"", RetiredUser::Asked("x.md")).text();
+            term_retired_but_carried(&term_entry(), &q("H?"), RetiredUser::Asked("x.md")).text();
         assert!(
             asked.ends_with("agent rewrites the question, owner runs: adr approve x.md"),
             "{}",
@@ -1031,7 +1043,8 @@ mod tests {
         );
         assert!(!asked.contains("strikes it"), "{}", asked);
         let heading =
-            term_retired_but_carried("x", "x.md: \"H?\"", RetiredUser::PlanHeading("x.md")).text();
+            term_retired_but_carried(&term_entry(), &q("H?"), RetiredUser::PlanHeading("x.md"))
+                .text();
         assert!(
             heading.ends_with("agent rewrites the heading, owner runs: adr approve x.md"),
             "{}",
@@ -1039,17 +1052,17 @@ mod tests {
         );
         assert!(!heading.contains("strikes it"), "{}", heading);
         let decision =
-            term_retired_but_carried("x", "id-1", RetiredUser::Decision("id-1", "H?")).text();
+            term_retired_but_carried(&term_entry(), &q("H?"), RetiredUser::Decision).text();
         assert!(
             decision.contains("then writes the question"),
             "{}",
             decision
         );
-        let removed = term_removed_but_carried("u", Some("w"), "id-1", Some(("id-1", "H?"))).text();
+        let removed = term_removed_but_carried("u", Some("w"), &q("H?"), true).text();
         assert!(removed.contains("then writes the question"), "{}", removed);
-        let moved = word_moved_off_term("w", "t", "id-1", Some("id-1")).text();
+        let moved = word_moved_off_term("w", &term_entry(), &q("H?"), true).text();
         assert!(
-            moved.ends_with("agent rewrites the entry of \"t\""),
+            moved.ends_with("agent rewrites the entry of \"term\""),
             "{}",
             moved
         );

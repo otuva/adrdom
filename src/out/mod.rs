@@ -30,11 +30,6 @@ pub enum Line {
         depth: usize,
         text: String,
     },
-    /// A topic's heading line in a listing of every topic:
-    /// `# <topic> (<path>)`. It reads as a `Record` at depth 0 does.
-    Topic {
-        text: String,
-    },
     /// A thing in the records and its status; `mark` is the side of a
     /// change beyond its latest approval the thing is on as a whole: a thing
     /// new since that approval (`Added`) or struck from it (`Removed`), the
@@ -51,7 +46,7 @@ pub enum Line {
     /// words are not statuses (a closed list), so the line is no `Status`.
     Word {
         word: String,
-        name: String,
+        entry: crate::entry::Entry,
     },
     /// A thing in the records in the one form every command prints it in
     /// (per "What does the tool print of a thing in the records it names?",

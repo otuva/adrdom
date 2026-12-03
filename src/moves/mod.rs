@@ -281,7 +281,7 @@ impl Move {
 /// follow from its status: what every command that reads the thing prints,
 /// each finding whole with the move that clears it, then the moves (per
 /// "Does a command compute a move of its own?", aac5c313 A, and "What does
-/// a command print when it writes nothing?", 1af76f91 A). A finding is never
+/// a command print of what it reads in the records?", f699dd2d A). A finding is never
 /// turned into a move of its own: it carries its move.
 #[derive(Debug, Clone, Default)]
 pub struct Report {
@@ -420,7 +420,7 @@ mod tests {
         });
         assert_eq!(
             m.text(),
-            "not yet: id-1 \"A?\" x.md: [asked] is built once id-2 \"B?\" x.md: [asked] is answered"
+            "not yet: id-1 \"A?\" x.md (asked) is built once id-2 \"B?\" x.md (asked) is answered"
         );
         let m = Move::new(MoveKind::Build {
             entry: Entry {
@@ -428,7 +428,7 @@ mod tests {
                 ..entry("id-1", "Does it?")
             },
         });
-        assert_eq!(m.text(), "agent builds id-1 \"Does it?\" x.md: Yes.");
+        assert_eq!(m.text(), "agent builds id-1 \"Does it?\" x.md (Yes.)");
         assert_eq!(
             Move::new(MoveKind::Approve {
                 path: "x.md".into()

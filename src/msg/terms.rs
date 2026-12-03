@@ -153,21 +153,19 @@ pub fn circular_definition(names: &[String]) -> Said {
 /// uuid that no longer exists in `adrdom/terms.md` at all.
 /// `word` is the word `source` names the term by, when it names it by a
 /// word (its terms line); a depends line names it by the identifier alone.
-/// `decision` is the dependent's id and heading when it is a current
-/// decision. Marking the term retired is not offered: a retire is held while
+/// `decision` says the dependent is a current decision. Marking the term retired is not offered: a retire is held while
 /// the dependent stands (per "What holds a retire of a term?"), so the move
-/// is restoring the term as it was, then superseding the decision, named
-/// by its identifier and heading (`named`).
+/// is restoring the term as it was, then superseding the decision.
 pub fn term_removed_but_carried(
     uuid: &str,
     word: Option<&str>,
-    source: &str,
-    decision: Option<(&str, &str)>,
+    source: &Entry,
+    decision: bool,
 ) -> Said {
-    let next = match decision {
-        Some(_) => Next::agent(Act::Restores(Part::Term)).then(Act::Writes(Part::Question)),
-        None => Next::agent(Act::Restores(Part::Term))
-            .and_owner_runs(Cmd::adr("approve adrdom/terms.md")),
+    let next = if decision {
+        Next::agent(Act::Restores(Part::Term)).then(Act::Writes(Part::Question))
+    } else {
+        Next::agent(Act::Restores(Part::Term)).and_owner_runs(Cmd::adr("approve adrdom/terms.md"))
     };
     said(
         &crate::rule::TERM_STAYS_WHILE_USED,
@@ -177,7 +175,7 @@ pub fn term_removed_but_carried(
                 Some(w) => format!("{} \"{}\"", uuid, w),
                 None => uuid.to_string(),
             },
-            source
+            source.inline()
         ),
         next,
     )
@@ -189,13 +187,15 @@ pub fn term_removed_but_carried(
 /// definition is reworded by the agent and re-approved by the owner --
 /// terms are never superseded (per "What holds a retire of a term?"; the fix for a term-dependent is
 /// always this same pair, so it's fixed here).
-pub fn term_retired_but_carried(name: &str, source: &str, user: RetiredUser) -> Said {
+pub fn term_retired_but_carried(term: &Entry, source: &Entry, user: RetiredUser) -> Said {
+    let name = &term.name;
     let found = format!(
-        "adrdom/terms.md: term \"{}\" retired but used by {}",
-        name, source
+        "adrdom/terms.md: term {} retired but used by {}",
+        term.inline(),
+        source.inline()
     );
     match user {
-        RetiredUser::Decision(..) => said(
+        RetiredUser::Decision => said(
             &crate::rule::TERM_NOT_RETIRED_WHILE_NAMED,
             found,
             Next::agent(Act::Rewrites(Part::EntryOf(name.to_string())))
@@ -222,8 +222,8 @@ pub fn term_retired_but_carried(name: &str, source: &str, user: RetiredUser) -> 
 
 /// What still names a retired term, with the part of it a move needs.
 pub enum RetiredUser<'a> {
-    /// A current decision, by its identifier and heading.
-    Decision(&'a str, &'a str),
+    /// A current decision.
+    Decision,
     /// An asked question, by its topic file.
     Asked(&'a str),
     /// A heading of an approved plan, by its topic file.
@@ -235,24 +235,22 @@ pub enum RetiredUser<'a> {
 /// A dependent's pairing (`word=uuid`) no longer resolves that word to
 /// that term at all -- the wording moved, without the term being retired
 /// or removed. `next` mirrors `term_retired_but_carried`'s split.
-pub fn word_moved_off_term(
-    word: &str,
-    term_name: &str,
-    source: &str,
-    decision_id: Option<&str>,
-) -> Said {
-    let next = match decision_id {
+pub fn word_moved_off_term(word: &str, term: &Entry, source: &Entry, decision: bool) -> Said {
+    let next = if decision {
         // A current decision is never re-asked: the wording in the terms
         // file returns.
-        Some(_) => Next::agent(Act::Rewrites(Part::EntryOf(term_name.to_string()))),
-        None => Next::agent(Act::Rewrites(Part::Definition))
-            .and_owner_runs(Cmd::adr("approve adrdom/terms.md")),
+        Next::agent(Act::Rewrites(Part::EntryOf(term.name.clone())))
+    } else {
+        Next::agent(Act::Rewrites(Part::Definition))
+            .and_owner_runs(Cmd::adr("approve adrdom/terms.md"))
     };
     said(
         &crate::rule::WORD_STAYS_ON_TERM,
         format!(
-            "adrdom/terms.md: word \"{}\" no longer names term \"{}\", used by {}",
-            word, term_name, source
+            "adrdom/terms.md: word \"{}\" no longer names term {}, used by {}",
+            word,
+            term.inline(),
+            source.inline()
         ),
         next,
     )

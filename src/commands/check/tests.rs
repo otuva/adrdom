@@ -73,7 +73,8 @@ pub(super) fn check_tests(
     for id in untested {
         // Per "What does check do with an untested current decision?": a
         // note on every run, never a failure, with the move that builds it
-        // (per "Does check print a line with no move on it?", bd83aa22 A).
+        // (per "What does a command print of what it reads in the records?",
+        // f699dd2d A).
         let Some(&(rf, i)) = place.get(id.as_str()) else {
             continue;
         };
@@ -99,7 +100,8 @@ pub(super) fn check_tests(
         );
     }
 
-    let book = Book::new(records, &[], led);
+    let removed = crate::rules::removed_versions(root, led, &|rel| source.exists(root, rel));
+    let book = Book::new(records, &removed, &[], led);
     let mut stale: Vec<(&String, &Vec<String>)> = test_ids
         .iter()
         .filter(|(id, _)| !current.contains(*id))

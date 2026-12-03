@@ -243,6 +243,7 @@ fn build(
         .into_iter()
         .map(str::to_string)
         .collect();
+    let removed_versions = rules::removed_versions(root, led, &|rel| source.exists(root, rel));
     let removed_files: Vec<(String, Vec<crate::moves::RemovalHold>)> =
         rules::removal_awaiting(led, &|rel| source.exists(root, rel))
             .into_iter()
@@ -289,6 +290,7 @@ fn build(
             &missing_answered,
             &raw_hashes,
             &removed_files,
+            &removed_versions,
         ),
     );
     push_failures(
@@ -407,8 +409,8 @@ fn check_args(staged: bool, message: Option<&Path>, since: Option<&str>) -> Vec<
 /// adding its one extra ledger comparison on top.
 ///
 /// Every line is a finding with its move, the failures first, then the
-/// notes; a pass prints nothing, by hand or in a hook (per "Does check print a
-/// line with no move on it?", bd83aa22 A).
+/// notes; a pass prints nothing, by hand or in a hook (per "What does a command print of what it reads in the
+/// records?", f699dd2d A).
 pub fn run(staged: bool, message: Option<PathBuf>, since: Option<String>, push: bool) -> i32 {
     let place = match crate::satellite::locate() {
         Located::NotARepo => {
