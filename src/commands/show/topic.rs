@@ -24,11 +24,33 @@ pub(super) fn topic_file(r: &Records, rf: &RecordFile, views: Views) -> Vec<Line
 }
 
 /// A topic file in the file form without its findings and moves, for a
-/// caller that holds the file's report already.
+/// caller that holds the file's report already: the listing, then the
+/// decisions that stay current through a changed depends line.
 pub(super) fn topic_file_lines(r: &Records, rf: &RecordFile, views: Views) -> Vec<Line> {
+    let TopicFileLines {
+        mut listing,
+        stays_current,
+    } = topic_file_parts(r, rf, views);
+    listing.extend(stays_current);
+    listing
+}
+
+/// The file form of a topic file without its findings and moves, in two
+/// parts: the listing, and apart from every other change of the plan, one
+/// line for each decision that stays current through a changed depends line
+/// (per "What does the owner see of a decision that stays current through a
+/// changed depends line?"). The terminal prints the second after the first;
+/// the page shows it as a block of its own.
+pub(crate) struct TopicFileLines {
+    pub(crate) listing: Vec<Line>,
+    pub(crate) stays_current: Vec<Line>,
+}
+
+/// `TopicFileLines` of `rf`.
+pub(crate) fn topic_file_parts(r: &Records, rf: &RecordFile, views: Views) -> TopicFileLines {
     let led = &r.led;
     let mut lines = vec![topic_file_status_line(led, rf)];
-    let changes = approval::topic_file(&r.root, rf, led);
+    let changes = approval::topic_file(&r.root, rf, &r.topic_files, led);
     if let Some(prose) = &changes.prose {
         lines.push(change_status(
             "prose",
@@ -129,7 +151,21 @@ pub(super) fn topic_file_lines(r: &Records, rf: &RecordFile, views: Views) -> Ve
             &r.names,
         ));
     }
-    lines
+    let stays_current = changes
+        .stays_current
+        .iter()
+        .map(|d| {
+            let off: Vec<String> = d.off.iter().map(|id| names_of(id, &r.names)).collect();
+            Line::Record {
+                depth: 0,
+                text: msg::show_stays_current(&off, &d.heading),
+            }
+        })
+        .collect();
+    TopicFileLines {
+        listing: lines,
+        stays_current,
+    }
 }
 
 /// The status of a question as a status line names it: its status, the

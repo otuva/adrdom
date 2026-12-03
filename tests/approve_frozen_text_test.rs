@@ -3,13 +3,6 @@ mod common;
 use common::*;
 use std::path::{Path, PathBuf};
 
-fn body(n: &str) -> String {
-    format!(
-        "Problem: p{n}.\n\nStandard: s{n}.\n\n- A) x, a decision.\n  Why: w.\n  Costs: c.\n- B) y, a decision.\n  Why: w.\n  Costs: c.\n",
-        n = n
-    )
-}
-
 fn setup() -> PathBuf {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
@@ -40,17 +33,6 @@ fn ledger_rows(dir: &Path, event: &str) -> Vec<Vec<String>> {
         .map(|l| l.split('\t').map(str::to_string).collect::<Vec<_>>())
         .filter(|f| f[1] == event)
         .collect()
-}
-
-fn commit(dir: &Path, message: &str) {
-    run_git(dir, &["add", "-A"]);
-    let out = run_git(dir, &["commit", "-q", "-m", message]);
-    assert!(
-        out.status.success(),
-        "commit failed: {}{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    );
 }
 
 /// The file's depends line changed since its answer: check fails it once,
@@ -139,7 +121,7 @@ fn approve_takes_a_swapped_uuid_entry_in_an_answered_section() {
     let rel = "adrdom/decisions/topic-a.md";
     let content = format!(
         "# Topic A\n\n### Is A do a thing?\ndepends: decision\n\n{}",
-        body("1")
+        numbered_body("1")
     );
     let path = write_record(&dir, rel, &content);
     approve_record(&dir, rel);
@@ -178,7 +160,7 @@ fn approve_takes_a_deleted_entry_in_an_answered_section() {
     let rel = "adrdom/decisions/topic-a.md";
     let content = format!(
         "# Topic A\n\n### Is A do a thing?\ndepends: decision, other\n\n{}",
-        body("1")
+        numbered_body("1")
     );
     let path = write_record(&dir, rel, &content);
     approve_record(&dir, rel);
@@ -212,7 +194,7 @@ fn approve_refuses_an_answered_section_whose_line_and_body_changed() {
     let rel = "adrdom/decisions/topic-a.md";
     let content = format!(
         "# Topic A\n\n### Is A do a thing?\ndepends: decision, other\n\n{}",
-        body("1")
+        numbered_body("1")
     );
     let path = write_record(&dir, rel, &content);
     approve_record(&dir, rel);
@@ -237,7 +219,7 @@ fn approve_accepts_an_untouched_answered_section_with_a_new_heading() {
     let rel = "adrdom/decisions/topic-a.md";
     let content = format!(
         "# Topic A\n\n### Is A do a thing?\ndepends: decision, other\n\n{}",
-        body("1")
+        numbered_body("1")
     );
     let path = write_record(&dir, rel, &content);
     approve_record(&dir, rel);
@@ -247,7 +229,7 @@ fn approve_accepts_an_untouched_answered_section_with_a_new_heading() {
     let mut cur = std::fs::read_to_string(&path).unwrap();
     cur.push_str(&format!(
         "\n### Is B do a thing?\ndepends: decision\n\n{}",
-        body("2")
+        numbered_body("2")
     ));
     std::fs::write(&path, cur).unwrap();
     let out = adr_owner(&dir, &["approve", path.to_str().unwrap()], "");
@@ -267,8 +249,8 @@ fn approve_refuses_a_changed_answer_set_on_an_answered_section() {
     let rel = "adrdom/decisions/topic-a.md";
     let content = format!(
         "# Topic A\n\n### Is A do a thing?\ndepends: decision\n\n{}\n### Is B stand on A?\ndepends: Is A do a thing?=A\n\n{}",
-        body("1"),
-        body("2")
+        numbered_body("1"),
+        numbered_body("2")
     );
     let path = write_record(&dir, rel, &content);
     approve_record(&dir, rel);
@@ -298,20 +280,6 @@ fn approve_refuses_a_changed_answer_set_on_an_answered_section() {
     assert!(!chk.status.success(), "check also fails it");
 }
 
-/// The section of `heading` in `content`, its `depends:` line set to `line`.
-fn with_depends_line(content: &str, heading: &str, line: &str) -> String {
-    let mut lines: Vec<String> = content.lines().map(str::to_string).collect();
-    let at = lines
-        .iter()
-        .position(|l| *l == format!("### {}", heading))
-        .unwrap();
-    let dep = (at + 1..lines.len())
-        .find(|&j| lines[j].starts_with("depends: "))
-        .unwrap();
-    lines[dep] = line.to_string();
-    lines.join("\n") + "\n"
-}
-
 // adr: 1ae15839-2d24-49bd-9d32-ff7204b068f6
 //
 // An answered question whose changed depends line names a question of
@@ -327,7 +295,7 @@ fn approve_refuses_a_changed_answered_line_naming_another_files_question() {
         rel_b,
         &format!(
             "# Topic B\n\n### Is B do a thing?\ndepends: decision\n\n{}",
-            body("2")
+            numbered_body("2")
         ),
     );
     approve_record(&dir, rel_b);
@@ -339,7 +307,7 @@ fn approve_refuses_a_changed_answered_line_naming_another_files_question() {
         rel,
         &format!(
             "# Topic A\n\n### Is A do a thing?\ndepends: decision\n\n{}",
-            body("1")
+            numbered_body("1")
         ),
     );
     approve_record(&dir, rel);
@@ -393,7 +361,11 @@ fn approve_refuses_a_changed_answered_line_naming_three_questions() {
         ("Is C do a thing?", "3"),
         ("Is D do a thing?", "4"),
     ] {
-        content.push_str(&format!("\n### {}\ndepends: decision\n\n{}", h, body(n)));
+        content.push_str(&format!(
+            "\n### {}\ndepends: decision\n\n{}",
+            h,
+            numbered_body(n)
+        ));
     }
     let path = write_record(&dir, rel, &content);
     approve_record(&dir, rel);

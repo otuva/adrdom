@@ -455,10 +455,21 @@ fn entry_approve_form(tf: &crate::terms::TermsFile, name: &str, token: &str) -> 
 /// The parts of `path` that stand beyond its latest approval, one line each:
 /// a chip (`+` new, `-` struck, `changed`), the status badges and the
 /// heading, the neighbours of a question folded under it, and the lines of
-/// the change folded under "show the change".
+/// the change folded under "show the change". For a topic file, then, the
+/// decisions that stay current through a changed depends line, in a block
+/// of their own apart from every other change, as `adr show <path>` prints
+/// them (per "What does the owner see of a decision that stays current
+/// through a changed depends line?").
 fn change_block(r: &Records, path: &str, rf: Option<&RecordFile>) -> String {
-    let Ok(all) = show::file_form_lines(r, path, Views::default()) else {
-        return String::new();
+    let (all, stays_current) = match r.topic_files.iter().find(|f| f.rel == path) {
+        Some(file) => {
+            let parts = show::topic_file_parts(r, file, Views::default());
+            (parts.listing, parts.stays_current)
+        }
+        None => match show::file_form_lines(r, path, Views::default()) {
+            Ok(all) => (all, Vec::new()),
+            Err(_) => return String::new(),
+        },
     };
     struct Group {
         head: Option<Line>,
@@ -577,6 +588,12 @@ fn change_block(r: &Records, path: &str, rf: Option<&RecordFile>) -> String {
             ));
         }
         s.push_str("</div>\n");
+    }
+    if !stays_current.is_empty() {
+        s.push_str(&format!(
+            "<div class=\"chg stays\">\n{}</div>\n",
+            lines(&stays_current)
+        ));
     }
     if s.is_empty() {
         return s;

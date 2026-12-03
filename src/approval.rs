@@ -6,6 +6,7 @@
 //! approved text is the newest committed version of the path whose hash is
 //! the one the ledger approved (`approved_text`). Each part is named by a
 //! status of `status::FileStatus`, never by words of its own.
+use crate::depends;
 use crate::ledger::Ledger;
 use crate::record::{self, RecordFile};
 use crate::repo;
@@ -440,12 +441,21 @@ pub struct TopicChanges {
     /// from it the latest plan held: `struck` then names every one of them,
     /// by identifier, and some may have left by an earlier approval.
     pub struck_unsure: bool,
+    /// Each decision that stays current through a changed depends line off
+    /// a question the plan supersedes, shown apart from every other change
+    /// (per "What does the owner see of a decision that stays current
+    /// through a changed depends line?",
+    /// `depends::stays_current_off_supersedes`).
+    pub stays_current: Vec<depends::StaysCurrent>,
 }
 
 /// What the topic file `rf` (as loaded) holds beyond its latest approval.
-pub fn topic_file(root: &Path, rf: &RecordFile, led: &Ledger) -> TopicChanges {
+/// `all` is every loaded topic file, what a `supersedes:` entry of `rf`
+/// written as a heading resolves against.
+pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger) -> TopicChanges {
     let rel = rf.rel.as_str();
     let plan_ok = state::plan_approved(led, rf, rel);
+    let stays_current = depends::stays_current_off_supersedes(root, rf, all, led);
     let prose = if state::context_approved(led, rf, rel) {
         None
     } else {
@@ -467,6 +477,7 @@ pub fn topic_file(root: &Path, rf: &RecordFile, led: &Ledger) -> TopicChanges {
             questions: vec![None; rf.sections.len()],
             struck: Vec::new(),
             struck_unsure: false,
+            stays_current,
         };
     }
     // The committed version of the latest approved plan, when one holds it
@@ -550,6 +561,7 @@ pub fn topic_file(root: &Path, rf: &RecordFile, led: &Ledger) -> TopicChanges {
         questions,
         struck,
         struck_unsure,
+        stays_current,
     }
 }
 

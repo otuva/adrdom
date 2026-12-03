@@ -382,6 +382,89 @@ pub fn left_out_of_supersedes(
     out
 }
 
+/// A decision of a topic file that stays current through a changed depends
+/// line: its heading, and the identifier of each question the plan
+/// supersedes that its line named at HEAD and names no more.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StaysCurrent {
+    pub heading: String,
+    pub off: Vec<String>,
+}
+
+/// What the plan of `rf` leaves current by a changed depends line (per
+/// "What does the owner see of a decision that stays current through a
+/// changed depends line?"): each current decision of `rf` whose depends
+/// line alone changed (`state::depends_line_changed`) off a question that a
+/// live, unanswered question of `rf` supersedes (`replaced_ids`), in file
+/// order. The line it left is HEAD's copy of the section, the copy
+/// `state::depends_line_changed` compares against. A decision the plan
+/// supersedes itself does not stay current and is left out. `all` is every
+/// loaded topic file, what a `supersedes:` entry written as a heading
+/// resolves against. A view: it judges nothing.
+pub fn stays_current_off_supersedes(
+    root: &std::path::Path,
+    rf: &RecordFile,
+    all: &[RecordFile],
+    led: &Ledger,
+) -> Vec<StaysCurrent> {
+    let changed: Vec<&Section> = rf
+        .sections
+        .iter()
+        .filter(|s| {
+            s.id.as_deref().is_some_and(|id| state::is_current(led, id))
+                && state::depends_line_changed(root, led, rf, s)
+        })
+        .collect();
+    if changed.is_empty() {
+        return Vec::new();
+    }
+    let Some(head) = crate::approval::head_topic(root, &rf.rel) else {
+        return Vec::new();
+    };
+    let replaced = replaced_ids(
+        &std::collections::HashSet::new(),
+        rf,
+        &cross_file_heading_index(all, led),
+        led,
+    );
+    let names = |f: &RecordFile, sec: &Section, target: &str| {
+        let at = f
+            .sections
+            .iter()
+            .find(|s| s.id.as_deref() == Some(target))
+            .map(|s| (f.rel.as_str(), s.heading_text.trim()));
+        sec.depends
+            .iter()
+            .any(|d| entry_names_target(d, &f.rel, target, at))
+    };
+    let mut out = Vec::new();
+    for sec in changed {
+        let Some(id) = sec.id.as_deref() else {
+            continue;
+        };
+        if replaced.contains(id) {
+            continue;
+        }
+        let Some(old) = head.sections.iter().find(|s| s.id.as_deref() == Some(id)) else {
+            continue;
+        };
+        let off: Vec<String> = rf
+            .sections
+            .iter()
+            .filter_map(|t| t.id.as_deref())
+            .filter(|t| replaced.contains(*t) && names(&head, old, t) && !names(rf, sec, t))
+            .map(str::to_string)
+            .collect();
+        if !off.is_empty() {
+            out.push(StaysCurrent {
+                heading: sec.heading_text.clone(),
+                off,
+            });
+        }
+    }
+    out
+}
+
 /// The `rel` of every topic file in `all` whose plan is approved, judged on
 /// the file exactly as loaded.
 pub fn approved_plan_rels(all: &[RecordFile], led: &Ledger) -> std::collections::HashSet<String> {
