@@ -37,6 +37,14 @@ A decision is built once a test outside `adrdom/` carries the comment `adr: <id>
 Code that follows a decision may carry the comment `adr-code: <id>`, found by search; it counts as no test and no rule judges it. <!-- from: 1259323f-cdec-4101-9d47-a165a286089f -->
 In a satellite, `adrdom/primary` holds the path to the record; a test there with `adr: <id>` counts for the primary, and a command that writes the record runs in the primary. <!-- from: a8280dd1-4bfa-4eeb-9656-1cd06381590a, 13ddec51-ce03-4645-99ae-2bbf4f30712d, 0e16fbf3-1401-4538-bd12-25303994af10 -->
 
+### Planner notes
+
+What a planner learns of the code and the field ends with its session; a planner note carries it to the session that makes the next move. A planner that learned what that session needs writes one. <!-- from: 4ba98e6d-0dd7-47fd-9c8e-185517e7d4c0, fdcfbfa2-6184-4283-8bff-185462713098 -->
+
+A planner note is a report, not the record. It holds what its planner saw, with the path, and what it measured, with how and with what it did not run, each against a decision or a question, and the decisions beside those. A decision is named by its identifier and quoted, never retold. It says nothing of what must be done, and nothing of what no decision covers: a planner that sees such a thing writes the question, or writes nothing; written down is not settled. A sentence on what the system does with no decision behind it is not a fact; a builder does not build it or test for it, and says it in chat. <!-- from: 4ba98e6d-0dd7-47fd-9c8e-185517e7d4c0, f839c27f-822b-4ed4-8f88-92e05a691bf4 -->
+
+Planner notes lie untracked in `adrdom/notes`: a handoff in `handoff/`, with a line `decisions: <id>, <id>` naming the decisions of its build; every other one in `research/<topic>/`. A move that ends in `with <path>` has a planner note: read it before the move. <!-- from: 640f10f8-6c4e-43a1-b4fe-8eacaad3ab50, c95e9dbe-ffc9-4bd5-ab0a-09dd9196a5a9, 524f844e-2209-4574-8fd8-388a35df30e2, 123402f4-314a-4b16-9cb9-47444db8f4b2 -->
+
 ### Review
 
 A behaviour is what the code does or prints. In a review of a build, name the decision behind each behaviour the diff adds or changes; a behaviour with no decision behind it is a finding. Findings go in chat. <!-- from: 125ee772-d011-4dab-b53e-97a09ec03198, c3127af2-4c96-48d5-a164-bac49a9a09ec, 41c41584-1ea3-4f15-b7ec-76a1dc99d32f, 0a742360-83c2-479d-b858-4bea646c9b36 -->
