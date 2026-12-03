@@ -752,5 +752,10 @@ fn the_overview_draws_what_an_open_question_takes_out_of_force() {
         rest = &rest[1..];
     }
     assert_eq!(drawn, printed, "{}", block);
-    assert_eq!(block.matches("not on the line").count(), 1, "{}", block);
+    assert!(
+        block.contains("2 decisions, 1 not on the line"),
+        "{}",
+        block
+    );
+    assert_eq!(block.matches(" apart\"").count(), 1, "{}", block);
 }

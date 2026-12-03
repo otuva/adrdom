@@ -94,9 +94,9 @@ pub(super) struct Tree<'a> {
     pub(super) home: Option<&'a str>,
     /// Every node open, not the roots alone.
     pub(super) open: bool,
-    /// The identifiers of the nodes that carry `tag`, and the tag.
-    pub(super) tagged: &'a [String],
-    pub(super) tag: &'a str,
+    /// The identifiers of the nodes drawn apart, with the class `apart`:
+    /// under a supersedes line, the decisions the line leaves out.
+    pub(super) apart: &'a [String],
 }
 
 /// A run of nodes of a tree as the page draws it: nested lists, a node's
@@ -153,18 +153,12 @@ pub(super) fn tree(run: &[&Line], how: &Tree) -> String {
         let id = id_of(l);
         let again = under > 0 && id.as_ref().is_some_and(|id| drawn.contains(id));
         let folds = under > 0 && !again;
-        let mut words = node(l, home, if again { 0 } else { under });
-        if id.as_ref().is_some_and(|id| how.tagged.contains(id)) {
-            words = words.replacen(
-                "</span><span class=\"tail\">",
-                &format!(
-                    " <span class=\"tag\">{}</span></span><span class=\"tail\">",
-                    esc(how.tag)
-                ),
-                1,
-            );
-        }
-        let class = node_class(l, home);
+        let words = node(l, home, if again { 0 } else { under });
+        let class = if id.as_ref().is_some_and(|id| how.apart.contains(id)) {
+            format!("{} apart", node_class(l, home))
+        } else {
+            node_class(l, home).to_string()
+        };
         if again {
             let first = anchor(id.as_deref().unwrap_or(""));
             s.push_str(&format!(

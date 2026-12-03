@@ -316,17 +316,21 @@ fn falls(r: &Records, rf: &RecordFile) -> String {
                 .map(|(_, _, id)| id)
                 .collect();
         s.push_str(&format!(
-            "<div class=\"falls\"><div class=\"falls-by\"><span class=\"name\">{}</span> <span class=\"word\">{}</span> <span class=\"n\">{}</span></div>\n{}</div>\n",
+            "<div class=\"falls\"><div class=\"falls-by\"><span class=\"name\">{}</span> <span class=\"word\">{}</span> <span class=\"n\">{}{}</span></div>\n{}</div>\n",
             esc(sec.heading_text.trim()),
             esc(&crate::msg::show_supersedes()),
             plural(nodes.len(), "decision", "decisions"),
+            if left_out.is_empty() {
+                String::new()
+            } else {
+                format!(", {} not on the line, drawn lighter", left_out.len())
+            },
             super::html::tree(
                 &nodes,
                 &super::html::Tree {
                     home: Some(&rf.rel),
                     open: true,
-                    tagged: &left_out,
-                    tag: "not on the line",
+                    apart: &left_out,
                 }
             )
         ));
