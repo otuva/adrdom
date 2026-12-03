@@ -42,7 +42,7 @@ fn answer_one_question(dir: &std::path::Path) -> (std::path::PathBuf, String) {
 
 #[test]
 fn check_passes_on_a_clean_repo() {
-    // adr: bd83aa22-94fc-49ac-b215-a82990ff8c65
+    // adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let (_record, id) = answer_one_question(&dir);
@@ -66,7 +66,7 @@ fn check_parse_failure() {
     let out = adr(&dir, &["check"], &[], "");
     assert!(!out.status.success());
     assert!(
-        stdout(&out).contains("adrdom/decisions/bad.md: \"4.1 Bad option test?\": missing Problem line; agent rewrites the question"),
+        stdout(&out).contains("\"4.1 Bad option test?\" adrdom/decisions/bad.md (not asked): missing Problem line; agent rewrites the question"),
         "{}",
         stdout(&out)
     );
@@ -76,7 +76,7 @@ fn check_parse_failure() {
 #[test]
 fn check_ids_failure_missing_id() {
     // a missing id means the plan was never approved; an unapproved file
-    // is no failure, and its status is no line of check's (bd83aa22).
+    // is no failure, and its status is no line of check's (f699dd2d).
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     write_record(&dir, "adrdom/decisions/example.md", ONE_QUESTION);
@@ -127,10 +127,17 @@ fn check_answers_failure_hand_written_answer_line() {
 
     let out = adr(&dir, &["check"], &[], "");
     assert!(!out.status.success());
+    let id = extract_ids(&std::fs::read_to_string(&record).unwrap())[0].clone();
+    let line = stdout(&out)
+        .lines()
+        .find(|l| l.contains("answer line without ledger row"))
+        .unwrap_or_default()
+        .to_string();
     assert!(
-        stdout(&out).contains(
-            "3.1 Is this pass?: answer line without ledger row; agent removes the answer line"
-        ),
+        line.starts_with(&format!(
+            "{} \"3.1 Is this pass?\" adrdom/decisions/example.md (asked @",
+            id
+        )) && line.ends_with("): answer line without ledger row; agent removes the answer line"),
         "{}",
         stdout(&out)
     );
@@ -393,8 +400,10 @@ fn check_tests_note_when_untested() {
     let out_text = stdout(&out);
     assert!(out.status.success(), "{}", out_text);
     let untested_line = |t: &str| {
-        t.lines()
-            .any(|l| l.contains("no tracked file holds its tie") && l.contains("3.1 Is this pass?"))
+        t.lines().any(|l| {
+            l.contains("no tracked file holds the tie of an answered decision; agent builds")
+                && l.contains("\"3.1 Is this pass?\"")
+        })
     };
     assert!(
         untested_line(&out_text),
@@ -577,7 +586,7 @@ fn check_tests_ignores_a_tie_under_adrdom_and_an_untracked_tie() {
     let out = adr(&dir, &["check"], &[], "");
     assert!(out.status.success(), "{}", stdout(&out));
     assert!(
-        stdout(&out).contains("builds \"3.1 Is this pass?\""),
+        stdout(&out).contains(&format!("agent builds {} \"3.1 Is this pass?\"", id)),
         "a tie under adrdom/ must not count: {}",
         stdout(&out)
     );
@@ -588,7 +597,7 @@ fn check_tests_ignores_a_tie_under_adrdom_and_an_untracked_tie() {
     let out2 = adr(&dir, &["check"], &[], "");
     assert!(out2.status.success(), "{}", stdout(&out2));
     assert!(
-        stdout(&out2).contains("builds \"3.1 Is this pass?\""),
+        stdout(&out2).contains(&format!("agent builds {} \"3.1 Is this pass?\"", id)),
         "an untracked tie must not count: {}",
         stdout(&out2)
     );
@@ -598,7 +607,7 @@ fn check_tests_ignores_a_tie_under_adrdom_and_an_untracked_tie() {
     let out3 = adr(&dir, &["check"], &[], "");
     assert!(out3.status.success(), "{}", stdout(&out3));
     assert!(
-        !stdout(&out3).contains("no tracked file holds its tie"),
+        !stdout(&out3).contains("no tracked file holds the tie of an answered decision"),
         "{}",
         stdout(&out3)
     );
@@ -1084,7 +1093,7 @@ fn check_tests_ignores_adr_prefix_that_is_not_a_uuid() {
     let out = adr(&dir, &["check"], &[], "");
     assert!(out.status.success(), "check should pass: {}", stdout(&out));
     assert!(
-        !stdout(&out).contains("no tracked file holds its tie"),
+        !stdout(&out).contains("no tracked file holds the tie of an answered decision"),
         "{}",
         stdout(&out)
     );
@@ -1158,7 +1167,7 @@ Standard: s2.\n\n\
     assert!(!text.contains("parse:"), "{}", text);
     assert!(
         text.contains(&format!(
-            "\"1.1 First question?\": stray line {}; agent rewrites the question",
+            "\"1.1 First question?\" adrdom/decisions/example.md (not asked): stray line {}; agent rewrites the question",
             stray_line_no
         )),
         "{}",
@@ -1210,7 +1219,7 @@ fn check_passes_a_body_under_an_unapproved_heading() {
 //
 // A plan with no body under any heading (a bare skeleton) awaits approval:
 // nothing in it fails check, approve refuses the heading with no body, and
-// check names that with its move, as a note (fe14991d, bd83aa22); no count
+// check names that with its move, as a note (fe14991d, f699dd2d); no count
 // of files awaiting approval.
 #[test]
 fn check_notes_a_heading_with_no_body_in_a_draft() {
@@ -1249,7 +1258,7 @@ fn check_notes_a_heading_with_no_body_in_a_draft() {
 // The prose edited after approve, with the heading (and its `approved`
 // row) untouched: `check` still passes -- the heading itself is approved,
 // so no body lives under an unapproved heading -- and prints no line for
-// the file awaiting approval (bd83aa22).
+// the file awaiting approval (f699dd2d).
 #[test]
 fn check_passes_a_file_whose_context_prose_alone_is_stale() {
     let dir = init_repo();
@@ -1311,7 +1320,7 @@ fn check_fails_a_question_heading_duplicated_across_two_files() {
     let text = stdout(&out);
     assert!(
         text.contains(
-            "duplicate heading \"9.9 Same heading?\" in adrdom/decisions/a.md and adrdom/decisions/b.md; agent rewrites one of the sections"
+            "duplicate heading: \"9.9 Same heading?\" adrdom/decisions/a.md (no body) and \"9.9 Same heading?\" adrdom/decisions/b.md (no body); agent rewrites one of the sections"
         ),
         "{}",
         text
@@ -1328,7 +1337,7 @@ fn check_notes_a_question_heading_duplicated_within_one_file_in_a_draft_and_fail
     // adr: 912f4f3b-1213-435a-af0d-7617017fcff4
     let rel = "adrdom/decisions/dup.md";
     let content = "# Dup\n\n### 9.9 Same heading?\ndepends: widget\n\n### 9.9 Same heading?\ndepends: widget\n";
-    let want = "adrdom/decisions/dup.md: the heading \"9.9 Same heading?\" appears twice; agent rewrites one of the headings";
+    let want = "\"9.9 Same heading?\" adrdom/decisions/dup.md (no body) appears twice, also as \"9.9 Same heading?\" adrdom/decisions/dup.md (no body); agent rewrites one of the headings";
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");
@@ -1600,7 +1609,7 @@ fn check_fails_a_withdrawn_id_still_present_in_a_record() {
     assert!(!text.contains("ids:"), "{}", text);
     assert!(
         text.contains(&format!(
-            "withdrawn id {} (\"1.1 Some question?\") still present in",
+            "{} \"1.1 Some question?\" adrdom/decisions/example.md (withdrawn); agent removes the section",
             wd_id
         )),
         "{}",
@@ -1610,9 +1619,8 @@ fn check_fails_a_withdrawn_id_still_present_in_a_record() {
     // approve clears it. show names the same finding.
     let line = text
         .lines()
-        .find(|l| l.contains("still present in"))
+        .find(|l| l.contains("(withdrawn); agent removes the section"))
         .unwrap();
-    assert!(line.ends_with("; agent removes the section"), "{}", line);
     let shown = stdout(&adr(
         &dir,
         &["show", "adrdom/decisions/example.md"],
@@ -1623,10 +1631,10 @@ fn check_fails_a_withdrawn_id_still_present_in_a_record() {
 }
 
 // A topic file whose every question is answered and tested is no line of
-// check's: "done" names no move (bd83aa22 supersedes d981f6b0).
+// check's: "done" names no move (f699dd2d supersedes d981f6b0).
 #[test]
 fn check_prints_no_done_line_for_a_fully_answered_file() {
-    // adr: bd83aa22-94fc-49ac-b215-a82990ff8c65
+    // adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let (_record, id) = answer_one_question(&dir);
@@ -1813,7 +1821,10 @@ fn check_fails_an_asked_section_whose_terms_line_is_malformed() {
     assert!(!out.status.success());
     let text = stdout(&out);
     assert!(
-        text.contains("adrdom/decisions/example.md: 1.1 Some question?: malformed terms line"),
+        text.contains(&format!(
+            "{} \"1.1 Some question?\" adrdom/decisions/example.md (changed since asked): malformed terms line; owner runs: adr approve adrdom/decisions/example.md",
+            question_id
+        )),
         "{}",
         text
     );
@@ -1851,16 +1862,17 @@ fn check_fails_an_asked_section_whose_terms_line_names_a_missing_uuid() {
     assert!(!out.status.success());
     let text = stdout(&out);
     assert!(
-        text.contains(
-            "adrdom/decisions/example.md: 1.1 Some question?: term decision not found; owner runs: adr approve adrdom/decisions/example.md"
-        ),
+        text.contains(&format!(
+            "{} \"1.1 Some question?\" adrdom/decisions/example.md (changed since asked): term decision not found; owner runs: adr approve adrdom/decisions/example.md",
+            question_id
+        )),
         "{}",
         text
     );
     assert!(
         text.contains(&format!(
-            "term {} (\"decision\") removed but used by adrdom/decisions/example.md",
-            missing_uuid
+            "term {} \"decision\" removed but used by {} \"1.1 Some question?\" adrdom/decisions/example.md (changed since asked)",
+            missing_uuid, question_id
         )),
         "{}",
         text
@@ -1893,16 +1905,16 @@ fn check_fails_an_asked_section_bound_to_a_retired_term() {
     assert!(!out.status.success());
     let text = stdout(&out);
     assert!(
-        text.contains(
-            "adrdom/decisions/example.md: 1.1 Some question?: uses the retired term decision"
-        ),
+        text.contains(&format!(
+            "{} \"1.1 Some question?\" adrdom/decisions/example.md (changed since asked): uses the retired term {} \"decision\" adrdom/terms.md (A choice answered by the owner.); owner runs: adr approve adrdom/decisions/example.md",
+            question_id, term_id
+        )),
         "{}",
         text
     );
     assert!(
-        text.contains(
-            "uses the retired term decision; owner runs: adr approve adrdom/decisions/example.md"
-        ),
+        text.contains("uses the retired term")
+            && text.contains("; owner runs: adr approve adrdom/decisions/example.md"),
         "an asked-only question bound to a retired term is still re-asked: {}",
         text
     );
@@ -1929,7 +1941,10 @@ fn check_fails_an_asked_section_with_no_terms_line() {
     assert!(!out.status.success());
     let text = stdout(&out);
     assert!(
-        text.contains("adrdom/decisions/example.md: 1.1 Some question?: no terms line"),
+        text.contains(&format!(
+            "{} \"1.1 Some question?\" adrdom/decisions/example.md (changed since asked): no terms line; owner runs: adr approve adrdom/decisions/example.md",
+            question_id
+        )),
         "{}",
         text
     );
@@ -1985,7 +2000,10 @@ fn check_fails_an_answered_section_with_no_terms_line_by_restoring_or_supersedin
     assert!(!out.status.success());
     let text = stdout(&out);
     assert!(
-        text.contains("adrdom/decisions/example.md: 1.1 Some question?: no terms line"),
+        text.contains(&format!(
+            "{} \"1.1 Some question?\" adrdom/decisions/example.md (x.): no terms line; agent restores the terms line",
+            question_id
+        )),
         "{}",
         text
     );
@@ -2059,7 +2077,7 @@ fn check_passes_when_a_new_term_would_now_match_words_already_answered_in_text()
 
 #[test]
 fn check_prints_no_line_for_a_term_paired_by_nothing() {
-    // adr: bd83aa22-94fc-49ac-b215-a82990ff8c65
+    // adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
     // A term no question pairs names no move: check prints nothing of it.
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
@@ -2295,7 +2313,7 @@ fn check_staged_treats_a_staged_deleted_topic_file_as_gone() {
     let text = stdout(&out);
     assert!(!out.status.success(), "{}", text);
     assert!(
-        text.contains(&format!("{} (\"3.1 Is this pass?\", answered) was removed with its file; agent restores adrdom/decisions/example.md, then writes the question, owner runs: adr approve adrdom/decisions/example.md", id))
+        text.contains(&format!("{} \"3.1 Is this pass?\" adrdom/decisions/example.md (Yes it passes.) was removed with its file; agent restores adrdom/decisions/example.md, then writes the question, owner runs: adr approve adrdom/decisions/example.md", id))
             && text.contains("owner runs: adr approve adrdom/decisions/example.md"),
         "a staged deletion must be read as the file being gone, at a commit: {}",
         text
@@ -2328,7 +2346,7 @@ fn check_staged_reads_a_newly_staged_test_files_tie_from_the_index() {
     let out = adr(&dir, &["check", "--staged"], &[], "");
     assert!(out.status.success(), "{}", stdout(&out));
     assert!(
-        !stdout(&out).contains("no tracked file holds its tie"),
+        !stdout(&out).contains("no tracked file holds the tie of an answered decision"),
         "{}",
         stdout(&out)
     );
@@ -2338,7 +2356,7 @@ fn check_staged_reads_a_newly_staged_test_files_tie_from_the_index() {
     let out2 = adr(&dir, &["check"], &[], "");
     assert!(out2.status.success(), "{}", stdout(&out2));
     assert!(
-        stdout(&out2).contains("builds \"3.1 Is this pass?\""),
+        stdout(&out2).contains(&format!("agent builds {} \"3.1 Is this pass?\"", id)),
         "{}",
         stdout(&out2)
     );
@@ -2468,11 +2486,10 @@ fn check_reports_a_test_tied_to_a_decision_that_was_later_superseded() {
         stdout(&out)
     );
     assert!(
-        line_with(
-            &stdout(&out),
-            &old_id,
-            " tied to a test and not a current decision"
-        ),
+        stdout(&out).lines().any(|l| l.starts_with(&format!(
+            "{} \"1.1 What is the unit of authority called?\" adrdom/decisions/example.md (superseded) tied to a test and not a current decision",
+            old_id
+        ))),
         "{}",
         stdout(&out)
     );
@@ -2502,11 +2519,10 @@ fn check_reports_a_test_tied_to_a_refused_decision() {
         stdout(&out)
     );
     assert!(
-        line_with(
-            &stdout(&out),
-            &id,
-            " tied to a test and not a current decision"
-        ),
+        stdout(&out).lines().any(|l| l.starts_with(&format!(
+            "{} \"1.1 What color is the widget?\" adrdom/decisions/example.md (refused) tied to a test and not a current decision",
+            id
+        ))),
         "{}",
         stdout(&out)
     );
@@ -2540,7 +2556,7 @@ fn check_fails_a_topic_file_it_cannot_read() {
     );
 }
 
-// adr: bd83aa22-94fc-49ac-b215-a82990ff8c65
+// adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
 //
 // The commit hooks run check with no flag: a pass prints nothing, by hand
 // or in a hook, and a failure prints the failing line with its move.
@@ -2645,15 +2661,16 @@ fn check_an_untested_decision_is_a_note_whether_or_not_its_tier_is_open() {
     let text = stdout(&out);
     assert!(out.status.success(), "{}", text);
     assert!(
-        text.contains(
-            "adrdom/decisions/example.md: Is this pass? is answered and no tracked file holds its tie; not yet: \"Is this pass?\" is answered and is built once \"Is that pass?\" is answered"
-        ),
+        text.lines().any(|l| l.starts_with(&format!(
+            "no tracked file holds the tie of an answered decision; not yet: {} \"Is this pass?\" adrdom/decisions/example.md (Yes it passes.) is built once {} \"Is that pass?\" adrdom/decisions/example.md (asked @",
+            first, second
+        )) && l.ends_with(") is answered")),
         "{}",
         text
     );
     assert_eq!(
         text.lines()
-            .filter(|l| l.contains("no tracked file holds its tie"))
+            .filter(|l| l.contains("no tracked file holds the tie of an answered decision"))
             .count(),
         1,
         "{}",
@@ -2672,11 +2689,19 @@ fn check_an_untested_decision_is_a_note_whether_or_not_its_tier_is_open() {
     let out = adr(&dir, &["check"], &[], "");
     let text = stdout(&out);
     assert!(out.status.success(), "{}", text);
-    assert!(text.contains("builds \"Is this pass?\""), "{}", text);
-    assert!(text.contains("builds \"Is that pass?\""), "{}", text);
+    assert!(
+        text.contains(&format!("agent builds {} \"Is this pass?\"", first)),
+        "{}",
+        text
+    );
+    assert!(
+        text.contains(&format!("agent builds {} \"Is that pass?\"", second)),
+        "{}",
+        text
+    );
     assert_eq!(
         text.lines()
-            .filter(|l| l.contains("no tracked file holds its tie"))
+            .filter(|l| l.contains("no tracked file holds the tie of an answered decision"))
             .count(),
         2,
         "{}",
@@ -2689,7 +2714,7 @@ fn check_an_untested_decision_is_a_note_whether_or_not_its_tier_is_open() {
     let out = adr(&dir, &["check"], &[], "");
     assert!(out.status.success(), "{}", stdout(&out));
     assert!(
-        !stdout(&out).contains("no tracked file holds its tie"),
+        !stdout(&out).contains("no tracked file holds the tie of an answered decision"),
         "{}",
         stdout(&out)
     );
@@ -2712,8 +2737,13 @@ fn check_an_untested_decision_is_a_note_beside_a_refused_sibling() {
     let text = stdout(&out);
     assert!(out.status.success(), "{}", text);
     assert!(
-        text.contains("Is this pass? is answered and no tracked file holds its tie; not yet:")
-            && text.contains("\"Is that pass?\" beside it is refused"),
+        text.lines().any(|l| l.starts_with(&format!(
+            "no tracked file holds the tie of an answered decision; not yet: {} \"Is this pass?\" adrdom/decisions/example.md (Yes it passes.) is built once ",
+            first
+        )) && l.ends_with(&format!(
+            "{} \"Is that pass?\" adrdom/decisions/example.md (refused) beside it is refused",
+            second
+        ))),
         "{}",
         text
     );
@@ -2736,7 +2766,7 @@ fn check_never_counts_an_adr_code_comment_as_a_tie() {
     let out = adr(&dir, &["check"], &[], "");
     assert!(out.status.success(), "{}", stdout(&out));
     assert!(
-        stdout(&out).contains("builds \"3.1 Is this pass?\""),
+        stdout(&out).contains(&format!("agent builds {} \"3.1 Is this pass?\"", id)),
         "an adr-code comment must not tie the decision: {}",
         stdout(&out)
     );
@@ -2784,7 +2814,7 @@ fn check_counts_an_adr_tie_that_follows_an_adr_code_comment_on_one_line() {
     let out = adr(&dir, &["check"], &[], "");
     assert!(out.status.success(), "{}", stdout(&out));
     assert!(
-        !stdout(&out).contains("builds \"3.1 Is this pass?\""),
+        !stdout(&out).contains(&format!("agent builds {} \"3.1 Is this pass?\"", id)),
         "{}",
         stdout(&out)
     );

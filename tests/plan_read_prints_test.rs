@@ -2,7 +2,7 @@
 // `show` reads ("Does a command compute a move of its own?", aac5c313 A),
 // and a command that writes nothing prints what it reads, its status, the
 // findings and the move, and nothing else ("What does a command print when it
-// writes nothing?", 1af76f91 A). The embedding model and the reader are the
+// writes nothing?", f699dd2d A). The embedding model and the reader are the
 // fakes.
 
 mod common;
@@ -89,20 +89,28 @@ fn plan_moves(out: &str) -> Vec<String> {
         .collect()
 }
 
+/// A line `plan` prints for a question it read: the question's entry, then
+/// the step it was read at.
+fn is_read(line: &str) -> bool {
+    line.ends_with(": heading") || line.ends_with(": heading with its body")
+}
+
 /// The findings and the moves a command printed: every line at the left
 /// edge that is no status line, no topic line and no question `plan` read.
 fn report(out: &str) -> Vec<String> {
     out.lines()
-        .filter(|l| !l.starts_with([' ', '[', '"', '#', '+', '-']))
+        .filter(|l| !l.starts_with([' ', '[', '#', '+', '-']) && !is_read(l))
         .map(str::to_string)
         .collect()
 }
 
 /// The findings and moves `show` printed about the topic file: those naming
-/// its path or one of its headings.
+/// its path or one of its headings, the entries `show` lists for the moves
+/// left out.
 fn show_report_of_file(out: &str) -> Vec<String> {
     report(out)
         .into_iter()
+        .filter(|l| is_move(l) || !l.ends_with(')') || l.contains("; "))
         .filter(|l| l.contains(REL) || l.contains(H1) || l.contains(H2))
         .collect()
 }
@@ -209,16 +217,14 @@ fn plan_names_the_moves_show_names_at_every_step() {
 fn plan_line_kind(line: &str) -> Option<&'static str> {
     if line.starts_with('[') && line.ends_with(&format!("({})", REL)) {
         Some("status")
-    } else if line.starts_with('"')
-        && (line.ends_with("\": heading") || line.ends_with("\": heading with its body"))
-    {
+    } else if is_read(line) {
         Some("read")
-    } else if ["  decision \"", "  term \"", "  question \""]
+    } else if ["  decision ", "  term ", "  question "]
         .iter()
         .any(|p| line.starts_with(p))
     {
         Some("neighbour")
-    } else if line.starts_with(&format!("{}: ", REL)) {
+    } else if line.contains(&format!(" {} (", REL)) {
         Some("finding")
     } else if is_move(line) {
         Some("move")
@@ -227,7 +233,7 @@ fn plan_line_kind(line: &str) -> Option<&'static str> {
     }
 }
 
-// adr: 1af76f91-5644-42ef-97ea-8f70f934c26c
+// adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
 #[test]
 fn plan_prints_the_status_what_it_read_the_findings_and_the_moves_and_nothing_else() {
     let dir = repo();
@@ -278,7 +284,7 @@ fn plan_prints_the_status_what_it_read_the_findings_and_the_moves_and_nothing_el
     );
 }
 
-// adr: 1af76f91-5644-42ef-97ea-8f70f934c26c
+// adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
 #[test]
 fn read_prints_the_marked_pairs_and_the_move_and_nothing_else() {
     let dir = repo();
@@ -289,6 +295,7 @@ fn read_prints_the_marked_pairs_and_the_move_and_nothing_else() {
     assert!(a.status.success(), "{}{}", stdout(&a), stderr(&a));
     let id = ids(&dir)[0].clone();
     assert!(adr_answer(&dir, &id, "A").status.success());
+    let base_id = extract_ids(&std::fs::read_to_string(dir.join(BASE)).unwrap())[0].clone();
 
     // Nothing marked: nothing printed.
     assert_eq!(ok(&dir, &["read"]), "");
@@ -312,7 +319,38 @@ fn read_prints_the_marked_pairs_and_the_move_and_nothing_else() {
     let out = ok(&dir, &["read"]);
     let lines: Vec<&str> = out.lines().collect();
     assert_eq!(lines.len(), 2, "{}", out);
-    assert!(lines[0].starts_with("same: \""), "{}", out);
+    let (first, second) = if base_id < id {
+        (
+            format!(
+                "{} \"Does the base [word:same] hold?\" {} (Yes.)",
+                base_id, BASE
+            ),
+            format!(
+                "{} \"Does the first [word:same] thing glow?\" {} (Yes.)",
+                id, REL
+            ),
+        )
+    } else {
+        (
+            format!(
+                "{} \"Does the first [word:same] thing glow?\" {} (Yes.)",
+                id, REL
+            ),
+            format!(
+                "{} \"Does the base [word:same] hold?\" {} (Yes.)",
+                base_id, BASE
+            ),
+        )
+    };
+    assert_eq!(
+        lines[0],
+        format!(
+            "same: {} and {}: The fake reader's reason.; agent writes the question",
+            first, second
+        ),
+        "{}",
+        out
+    );
     assert_eq!(lines[1], "agent writes the question");
 }
 

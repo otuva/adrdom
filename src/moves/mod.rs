@@ -15,6 +15,7 @@ pub use topic::{
 };
 pub use waits::{answer_waits, Waits};
 
+use crate::entry::Entry;
 use crate::ledger::Ledger;
 use crate::msg::{Act, LineKind, Next, Part};
 use crate::record::{self, RecordFile};
@@ -39,8 +40,7 @@ pub enum Mover {
 /// of the approved plan never asked (`NotAsked`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemovalHold {
-    pub id: String,
-    pub heading: String,
+    pub entry: Entry,
     pub status: QuestionStatus,
 }
 
@@ -50,46 +50,48 @@ pub enum MoveKind {
     PlanUnresolved,
     /// The agent runs `adr plan` on the file.
     Plan { rel: String },
-    /// The agent writes the bodies of these headings.
-    WriteBodies { headings: Vec<String> },
+    /// The agent writes the bodies of these questions.
+    WriteBodies { questions: Vec<Entry> },
     /// The owner approves the file at `path`.
     Approve { path: String },
     /// The owner approves one entry of the terms file that waits, by its
     /// name (da0dc8b1).
     ApproveEntry { name: String },
-    /// The owner answers this asked question.
+    /// The owner answers the asked question `id`, at `version`; `entry` is
+    /// the question as the comment after the command names it, when the
+    /// caller holds it.
     Answer {
         id: String,
         version: String,
-        heading: String,
+        entry: Option<Entry>,
     },
     /// An asked question `answer` does not take until `on` are settled.
-    AnswerWaits { heading: String, on: Vec<String> },
+    AnswerWaits { entry: Entry, on: Vec<Entry> },
     /// A refused question holds the questions after it: the plan changes.
-    Refused { heading: String },
+    Refused { entry: Entry },
     /// The agent builds a decision and ties a test to it.
-    Build { heading: String, id: String },
+    Build { entry: Entry },
     /// The agent moves a test's tie from a decision that is not current to
-    /// the current decisions (heading, id) that took its place, or removes it
-    /// when none did (2381d759).
-    Retie { to: Vec<(String, String)> },
+    /// the current decisions that took its place, or removes it when none
+    /// did (2381d759).
+    Retie { to: Vec<Entry> },
     /// The agent writes the from-comment a sentence of the brief lacks.
     BriefTieWrite,
     /// The agent rewrites a from-comment of the brief that names no
     /// decision or term, or is malformed.
     BriefTieFix,
     /// The agent moves a from-comment of the brief from a decision that is
-    /// not current to the current decisions (heading, id) that took its
-    /// place, or removes it when none did.
-    BriefTieRetie { to: Vec<(String, String)> },
+    /// not current to the current decisions that took its place, or removes
+    /// it when none did.
+    BriefTieRetie { to: Vec<Entry> },
     /// An answered decision built once the question beside it is answered.
-    BuildWaits { heading: String, beside: String },
+    BuildWaits { entry: Entry, beside: Entry },
     /// An answered decision built once the plan changes: the question
     /// beside it is refused.
-    BuildWaitsRefused { heading: String, beside: String },
+    BuildWaitsRefused { entry: Entry, beside: Entry },
     /// An answered decision built once its file's tiers derive: no tier is
     /// known to wait on.
-    BuildWaitsTiers { heading: String },
+    BuildWaitsTiers { entry: Entry },
     /// The agent writes a question that supersedes one decision of each pair
     /// the reader marked same or inconsistent.
     SupersedeMarkedPairs,
@@ -108,11 +110,6 @@ pub struct Move {
     /// ("What does show print of a planner note?", 123402f4 A): set by
     /// `with_notes`, empty under every other command.
     pub notes: Vec<String>,
-}
-
-/// The identifiers of the decisions a tie moves to.
-fn ids(to: &[(String, String)]) -> Vec<String> {
-    to.iter().map(|(_, id)| id.clone()).collect()
 }
 
 impl Move {
@@ -184,8 +181,8 @@ impl Move {
                 Next::agent(Act::Rewrites(Part::Plan)),
             ]),
             MoveKind::Plan { rel } => Next::agent_runs(command(&["plan", rel])),
-            MoveKind::WriteBodies { headings } => {
-                Next::agent(Act::Writes(Part::Body(headings.clone())))
+            MoveKind::WriteBodies { questions } => {
+                Next::agent(Act::Writes(Part::Body(questions.clone())))
             }
             MoveKind::Approve { path } => Next::owner_runs(command(&["approve", path])),
             MoveKind::ApproveEntry { name } => {
@@ -195,15 +192,15 @@ impl Move {
                 command(&["answer", &format!("{}@{}", id, version)]).then("<letter>"),
             ),
             MoveKind::Refused { .. } => Next::agent(Act::Rewrites(Part::Plan)),
-            MoveKind::Build { heading, .. } => {
-                let action = Act::Builds(Part::Decision(heading.clone()));
+            MoveKind::Build { entry } => {
+                let action = Act::Builds(Part::Decision(entry.clone()));
                 self.build_mover(action)
             }
             MoveKind::Retie { to } => {
                 let action = if to.is_empty() {
                     Act::Removes(Part::LineOf(LineKind::TieComment))
                 } else {
-                    Act::Rewrites(Part::Retie(LineKind::TieComment, ids(to)))
+                    Act::Rewrites(Part::Retie(LineKind::TieComment, to.clone()))
                 };
                 self.build_mover(action)
             }
@@ -217,7 +214,7 @@ impl Move {
                 let action = if to.is_empty() {
                     Act::Removes(Part::LineOf(LineKind::FromComment))
                 } else {
-                    Act::Rewrites(Part::Retie(LineKind::FromComment, ids(to)))
+                    Act::Rewrites(Part::Retie(LineKind::FromComment, to.clone()))
                 };
                 self.build_mover(action)
             }
@@ -237,9 +234,9 @@ impl Move {
     /// show print of a planner note?", 123402f4 A).
     pub fn text(&self) -> String {
         let line = match &self.kind {
-            MoveKind::Answer { heading, .. } => {
-                format!("{}  # \"{}\"", self.clause_text(), heading)
-            }
+            MoveKind::Answer {
+                entry: Some(entry), ..
+            } => format!("{}  # {}", self.clause_text(), entry.quoted()),
             _ => self.clause_text(),
         };
         crate::msg::noted(line, &self.notes)
@@ -254,22 +251,27 @@ impl Move {
     /// The clauses of the move, a wait nobody takes yet among them.
     pub fn clause(&self) -> Next {
         match &self.kind {
-            MoveKind::AnswerWaits { heading, on } => {
-                Next::not_yet(format!("\"{}\" is asked and waits for {}", heading, quoted(on)))
+            MoveKind::AnswerWaits { entry, on } => {
+                Next::not_yet(format!("{} waits for {}", entry.inline(), inline_list(on)))
             }
-            MoveKind::BuildWaits { heading, beside } => {
-                Next::not_yet(format!("\"{}\" is answered and is built once \"{}\" is answered", heading, beside))
-            }
-            MoveKind::BuildWaitsRefused { heading, beside } => Next::not_yet(format!(
-                "\"{}\" is answered and is built once the plan changes, \"{}\" beside it is refused",
-                heading, beside
+            MoveKind::BuildWaits { entry, beside } => Next::not_yet(format!(
+                "{} is built once {} is answered",
+                entry.inline(),
+                beside.inline()
             )),
-            MoveKind::BuildWaitsTiers { heading } => {
-                Next::not_yet(format!("\"{}\" is answered and is built once the tiers of its file derive", heading))
-            }
-            MoveKind::CommitWaits => {
-                Next::not_yet(format!("commit, after the owner approves {}", crate::repo::TERMS_PATH))
-            }
+            MoveKind::BuildWaitsRefused { entry, beside } => Next::not_yet(format!(
+                "{} is built once the plan changes, {} beside it is refused",
+                entry.inline(),
+                beside.inline()
+            )),
+            MoveKind::BuildWaitsTiers { entry } => Next::not_yet(format!(
+                "{} is built once the tiers of its file derive",
+                entry.inline()
+            )),
+            MoveKind::CommitWaits => Next::not_yet(format!(
+                "commit, after the owner approves {}",
+                crate::repo::TERMS_PATH
+            )),
             _ => self.next().expect("a move with a mover"),
         }
     }
@@ -279,7 +281,7 @@ impl Move {
 /// follow from its status: what every command that reads the thing prints,
 /// each finding whole with the move that clears it, then the moves (per
 /// "Does a command compute a move of its own?", aac5c313 A, and "What does
-/// a command print when it writes nothing?", 1af76f91 A). A finding is never
+/// a command print of what it reads in the records?", f699dd2d A). A finding is never
 /// turned into a move of its own: it carries its move.
 #[derive(Debug, Clone, Default)]
 pub struct Report {
@@ -319,10 +321,12 @@ pub fn clause(kind: MoveKind) -> Next {
     Move::new(kind).next().expect("a move with a mover")
 }
 
-pub(super) fn quoted(headings: &[String]) -> String {
-    headings
+/// `<entry>, <entry>`: things of the records one after another, each in
+/// the one form.
+pub(crate) fn inline_list(entries: &[Entry]) -> String {
+    entries
         .iter()
-        .map(|h| format!("\"{}\"", h))
+        .map(Entry::inline)
         .collect::<Vec<_>>()
         .join(", ")
 }
@@ -330,6 +334,14 @@ pub(super) fn quoted(headings: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A question of `x.md` in the one form, with an identifier.
+    fn entry(id: &str, heading: &str) -> Entry {
+        Entry {
+            id: Some(id.to_string()),
+            ..Entry::bare(heading, "x.md", QuestionStatus::Asked)
+        }
+    }
 
     // adr: 50b31713-4fea-4aa3-842a-79c2750660ba
     #[test]
@@ -346,10 +358,10 @@ mod tests {
                 .render(),
             "agent restores x.md"
         );
-        assert!(!crate::msg::edited_after_asking("x.md", "h", &empty)
+        assert!(!crate::msg::edited_after_asking(&entry("i", "h"), &empty)
             .text()
             .contains("each finding of the file names"));
-        assert!(crate::msg::edited_after_asking("x.md", "h", &empty)
+        assert!(crate::msg::edited_after_asking(&entry("i", "h"), &empty)
             .text()
             .ends_with("agent restores x.md"));
     }
@@ -369,8 +381,8 @@ mod tests {
         );
         assert_eq!(
             Move::new(MoveKind::BuildWaits {
-                heading: "h".into(),
-                beside: "b".into()
+                entry: entry("i", "h"),
+                beside: entry("j", "b")
             })
             .actor(),
             Mover::NotYet
@@ -381,8 +393,7 @@ mod tests {
         );
         let build = || {
             Move::new(MoveKind::Build {
-                heading: "h".into(),
-                id: "i".into(),
+                entry: entry("i", "h"),
             })
         };
         assert_eq!(build().actor(), Mover::Agent);
@@ -397,20 +408,27 @@ mod tests {
         let m = Move::new(MoveKind::Answer {
             id: "id-1".into(),
             version: "abcd".into(),
-            heading: "Does it?".into(),
+            entry: Some(entry("id-1", "Does it?")),
         });
         assert_eq!(
             m.text(),
-            "owner runs: adr answer id-1@abcd <letter>  # \"Does it?\""
+            "owner runs: adr answer id-1@abcd <letter>  # \"Does it?\" x.md"
         );
         let m = Move::new(MoveKind::BuildWaits {
-            heading: "A?".into(),
-            beside: "B?".into(),
+            entry: entry("id-1", "A?"),
+            beside: entry("id-2", "B?"),
         });
         assert_eq!(
             m.text(),
-            "not yet: \"A?\" is answered and is built once \"B?\" is answered"
+            "not yet: id-1 \"A?\" x.md (asked) is built once id-2 \"B?\" x.md (asked) is answered"
         );
+        let m = Move::new(MoveKind::Build {
+            entry: Entry {
+                tail: crate::entry::Tail::Option("Yes.".into()),
+                ..entry("id-1", "Does it?")
+            },
+        });
+        assert_eq!(m.text(), "agent builds id-1 \"Does it?\" x.md (Yes.)");
         assert_eq!(
             Move::new(MoveKind::Approve {
                 path: "x.md".into()

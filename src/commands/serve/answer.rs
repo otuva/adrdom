@@ -89,7 +89,7 @@ pub(super) fn render_next(
         let names: Vec<String> = sec
             .supersedes
             .iter()
-            .map(|id| r.names.get(id).cloned().unwrap_or_else(|| id.clone()))
+            .map(|id| r.names().get(id).cloned().unwrap_or_else(|| id.clone()))
             .collect();
         body.push_str(&format!(
             "<p class=\"stands-on\">Supersedes: {}</p>\n",
@@ -290,7 +290,7 @@ fn depends_text(r: &Records, sec: &Section) -> Vec<String> {
             Dep::Text { text, set } => format!("{}{}", text, record::set_suffix(set)),
             Dep::Id { id, set } => format!(
                 "{}{}",
-                r.names.get(id).unwrap_or(id),
+                r.names().get(id).unwrap_or(id),
                 record::set_suffix(set)
             ),
         })

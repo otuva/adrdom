@@ -31,33 +31,6 @@ fn manifest() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// Whether `s` holds an identifier written as eight, four, four, four and
-/// twelve hexadecimal digits.
-fn holds_uuid(s: &str) -> bool {
-    let b = s.as_bytes();
-    let shape = [8usize, 4, 4, 4, 12];
-    let total = 36;
-    if b.len() < total {
-        return false;
-    }
-    (0..=b.len() - total).any(|start| {
-        let mut at = start;
-        for (i, len) in shape.iter().enumerate() {
-            if i > 0 {
-                if b[at] != b'-' {
-                    return false;
-                }
-                at += 1;
-            }
-            if !b[at..at + len].iter().all(|c| c.is_ascii_hexdigit()) {
-                return false;
-            }
-            at += len;
-        }
-        true
-    })
-}
-
 //
 // Every rule a finding can carry comes from at least one decision, and every
 // decision it names is a current decision of this repository's records.
@@ -236,15 +209,9 @@ fn assert_finding_shape(command: &str, line: &str, headings: &[String]) {
             line
         );
     }
-    // A move that runs a command names the question it acts on by identifier
-    // (`adr answer <id>@<version> <letter>`): the found part carries none.
-    let before_move = parts[..parts.len() - 1].join("; ");
-    assert!(
-        !holds_uuid(&before_move),
-        "{}: an identifier before the move: {}",
-        command,
-        line
-    );
+    // A question the found part names is named by its entry, identifier
+    // included, so the found part is not held to carry none; what it never
+    // carries is a heading of this repository's own decisions, below.
     for h in headings {
         assert!(
             !line.contains(h.as_str()),
@@ -283,9 +250,8 @@ fn first_unanswered_waits(dir: &Path) -> std::process::Output {
 // The line a command prints for a finding is one line of two parts: what
 // was found and the move, every clause of it one act of the tool's fixed
 // set; nothing on what the rule protects. It opens with no category tag and
-// names neither an identifier nor a heading of this repository's own
-// decisions. check, show, plan, approve and answer print it the same
-// way.
+// names no heading of this repository's own decisions. check, show, plan,
+// approve and answer print it the same way.
 #[test]
 fn a_finding_names_what_it_found_and_the_move() {
     // adr: 50b31713-4fea-4aa3-842a-79c2750660ba

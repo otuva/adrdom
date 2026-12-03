@@ -51,7 +51,14 @@ fn approve_reasks_on_edit() {
     );
     std::fs::write(&record, edited).unwrap();
     let shown = stdout(&adr(&dir, &["show", "--all"], &[], ""));
-    assert!(shown.contains("[changed since asked] "), "{}", shown);
+    assert!(
+        shown.contains(&format!(
+            "{} \"1.1 What is the unit of authority called?\" adrdom/decisions/example.md (changed since asked)\n",
+            extract_ids(&content)[0]
+        )),
+        "{}",
+        shown
+    );
     plan_record(&dir, "adrdom/decisions/example.md");
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(out.status.success(), "approve failed: {}", stderr(&out));
@@ -209,7 +216,9 @@ fn a_heading_added_after_approval_and_a_never_approved_file_are_not_asked() {
         "",
     ));
     assert!(
-        shown.contains("[not asked] 1.2 What color is the second widget?"),
+        shown.contains(
+            "\"1.2 What color is the second widget?\" adrdom/decisions/example.md (not asked)\n"
+        ),
         "{}",
         shown
     );
@@ -426,7 +435,8 @@ fn approve_pairs_nothing_for_a_word_only_on_a_retired_term() {
     assert!(!out.status.success());
     let err = stderr(&out);
     assert!(
-        err.contains("\"1.1 What is the unit of authority called?\" uses no term"),
+        err.lines().any(|l| l
+            == "\"1.1 What is the unit of authority called?\" adrdom/decisions/example.md (not asked) uses no term; agent writes the term"),
         "{}",
         err
     );
@@ -500,19 +510,20 @@ fn approve_refuses_a_candidate_that_pairs_no_term() {
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(!out.status.success());
     let err = stderr(&out);
-    assert!(
-        err.contains("\"1.1 Is this pass?\" uses no term"),
-        "{}",
-        err
-    );
     // The refusal names the next move, and it is the agent's to make.
-    assert!(
-        err.contains("agent writes the depends line of \"1.1 Is this pass?\""),
+    let q = "\"1.1 Is this pass?\" adrdom/decisions/example.md (not asked)";
+    assert_eq!(
+        err.lines().collect::<Vec<_>>(),
+        vec![
+            format!(
+                "{} has no depends line; agent writes the depends line of {}",
+                q, q
+            ),
+            format!("{} uses no term; agent writes the term", q),
+        ],
         "{}",
         err
     );
-    assert!(err.contains("agent writes the term"), "{}", err);
-    assert!(err.contains("agent "), "{}", err);
 
     // No terms line written to the record...
     let after = std::fs::read_to_string(&record).unwrap();

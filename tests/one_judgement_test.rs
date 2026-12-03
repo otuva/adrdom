@@ -137,8 +137,8 @@ fn an_answered_question_no_file_holds_is_named_and_approve_is_not() {
     let missing = checked
         .lines()
         .find(|l| {
-            l.contains("is answered and current but missing from every topic file")
-                && l.contains("Does the widget hold?")
+            l.contains("is missing from every topic file; agent restores the section")
+                && l.contains("\"Does the widget hold?\" adrdom/decisions/gate.md (answered A)")
         })
         .unwrap_or_else(|| panic!("{}", checked))
         .to_string();

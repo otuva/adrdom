@@ -139,8 +139,10 @@ fn check_still_refuses_a_live_section_standing_on_a_superseded_decision() {
     let text = stdout(&out);
     assert!(!out.status.success(), "{}", text);
     assert!(
-        text.contains(&format!("depends on {} (", alpha))
-            && text.contains("which names no term and no question of this file"),
+        text.contains(&format!(
+            "depends on {} \"Does alpha hold authority?\" adrdom/decisions/a.md (superseded) which names no term and no question of this file; agent rewrites the entry",
+            alpha
+        )),
         "{}",
         text
     );

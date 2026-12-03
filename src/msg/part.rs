@@ -2,6 +2,11 @@
 //! repository the tool reads (per "What does a finding line hold?", 50b31713
 //! A). Every act of a move names one `Part`, and `Part::render` is the one
 //! place its words are written; a message holds no words of its own for it.
+//! A part that names a thing of the records carries its `Entry` and renders
+//! it in the one form (per "What does the tool print of a thing in the
+//! records it names?", d9e7a3fc A).
+
+use crate::entry::Entry;
 
 /// A line of a question's section, or of the records, by what it holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,12 +84,12 @@ pub enum Part {
     Line,
     /// A line by its kind.
     LineOf(LineKind),
-    /// A line by its kind, under this heading.
-    LineUnder(LineKind, String),
+    /// A line by its kind, under this question.
+    LineUnder(LineKind, Entry),
     /// One of several parts of a kind.
     OneOf(Many),
-    /// A line by its kind, with these identifiers in it.
-    Retie(LineKind, Vec<String>),
+    /// A line by its kind, with these decisions in it.
+    Retie(LineKind, Vec<Entry>),
     /// The entry a finding names, of a depends, supersedes or terms line.
     Entry,
     /// The entry of this term in the terms file.
@@ -105,12 +110,12 @@ pub enum Part {
     Heading,
     /// The option a finding names.
     Option,
-    /// The bodies of these headings.
-    Body(Vec<String>),
+    /// The bodies of these questions.
+    Body(Vec<Entry>),
     /// The plan of a topic file.
     Plan,
-    /// The decision of this heading, tied to a test by this identifier.
-    Decision(String),
+    /// A decision.
+    Decision(Entry),
     /// A program the tool calls and does not ship.
     Program(String),
     /// What was piped to the command.
@@ -119,13 +124,13 @@ pub enum Part {
     Pending,
 }
 
-/// `"a"`, `"a", "b"`: headings as a move names them.
-fn quoted(items: &[String]) -> String {
-    items
+/// The entries one after another, each in the one form.
+fn joined(entries: &[Entry], sep: &str) -> String {
+    entries
         .iter()
-        .map(|h| format!("\"{}\"", h))
+        .map(Entry::inline)
         .collect::<Vec<_>>()
-        .join(", ")
+        .join(sep)
 }
 
 impl Part {
@@ -141,9 +146,9 @@ impl Part {
             Part::RowAt(n) => format!("the row at line {}", n),
             Part::Line => "the line".into(),
             Part::LineOf(k) => format!("the {}", k.name()),
-            Part::LineUnder(k, h) => format!("the {} of \"{}\"", k.name(), h),
+            Part::LineUnder(k, q) => format!("the {} of {}", k.name(), q.inline()),
             Part::OneOf(m) => format!("one of the {}", m.name()),
-            Part::Retie(k, ids) => format!("the {} to {}", k.name(), ids.join(" and ")),
+            Part::Retie(k, to) => format!("the {} to {}", k.name(), joined(to, " and ")),
             Part::Entry => "the entry".into(),
             Part::EntryOf(name) => format!("the entry of \"{}\"", name),
             Part::AnswerSet => "the answer set".into(),
@@ -154,9 +159,9 @@ impl Part {
             Part::Section => "the section".into(),
             Part::Heading => "the heading".into(),
             Part::Option => "the option".into(),
-            Part::Body(hs) => format!("the body of {}", quoted(hs)),
+            Part::Body(qs) => format!("the body of {}", joined(qs, ", ")),
             Part::Plan => "the plan".into(),
-            Part::Decision(heading) => format!("\"{}\"", heading),
+            Part::Decision(entry) => entry.inline(),
             Part::Program(name) => format!("the {} program", name),
             Part::Input => "the input".into(),
             Part::Pending => "it".into(),
@@ -173,6 +178,12 @@ mod tests {
     /// place a review reads whole.
     fn every_part() -> Vec<(Part, &'static str)> {
         let h = || "h".to_string();
+        let entry = |id: &str| Entry {
+            id: Some(id.to_string()),
+            name: "H?".to_string(),
+            file: "x.md".to_string(),
+            tail: crate::entry::Tail::Option("Yes.".to_string()),
+        };
         let all = vec![
             (Part::Repository, "a git repository"),
             (Part::File("x.md".into()), "x.md"),
@@ -183,11 +194,14 @@ mod tests {
             (Part::RowAt(3), "the row at line 3"),
             (Part::Line, "the line"),
             (Part::LineOf(LineKind::Depends), "the depends line"),
-            (Part::LineUnder(LineKind::Id, h()), "the id line of \"h\""),
+            (
+                Part::LineUnder(LineKind::Id, entry("a")),
+                "the id line of a \"H?\" x.md (Yes.)",
+            ),
             (Part::OneOf(Many::IdLines), "one of the id lines"),
             (
-                Part::Retie(LineKind::TieComment, vec!["a".into(), "b".into()]),
-                "the tie comment to a and b",
+                Part::Retie(LineKind::TieComment, vec![entry("a"), entry("b")]),
+                "the tie comment to a \"H?\" x.md (Yes.) and b \"H?\" x.md (Yes.)",
             ),
             (Part::Entry, "the entry"),
             (Part::EntryOf(h()), "the entry of \"h\""),
@@ -199,9 +213,12 @@ mod tests {
             (Part::Section, "the section"),
             (Part::Heading, "the heading"),
             (Part::Option, "the option"),
-            (Part::Body(vec![h()]), "the body of \"h\""),
+            (
+                Part::Body(vec![entry("a")]),
+                "the body of a \"H?\" x.md (Yes.)",
+            ),
             (Part::Plan, "the plan"),
-            (Part::Decision(h()), "\"h\""),
+            (Part::Decision(entry("a")), "a \"H?\" x.md (Yes.)"),
             (Part::Program("codex".into()), "the codex program"),
             (Part::Input, "the input"),
             (Part::Pending, "it"),

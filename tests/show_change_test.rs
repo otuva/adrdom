@@ -1,9 +1,9 @@
 // What `adr show <file>` prints of a file beyond its latest approval, at the
 // edges: a part whose approved text no commit holds, a question put back
 // after a plan change struck it, blank lines and entries reordered, a
-// removed topic file, and identifiers in prose (per "Does show print what a
-// file holds past its latest approval?", 91f9652a A, and "What does a command
-// print when it writes nothing?", 1af76f91 A).
+// removed topic file, and identifiers in prose (per "Does show print what
+// changed in a file since its latest approval?", a99d89df A, and "What does
+// a command print of what it reads in the records?", f699dd2d A).
 
 mod common;
 
@@ -62,7 +62,7 @@ fn approved() -> (PathBuf, PathBuf) {
     (dir, path)
 }
 
-// adr: 91f9652a-f053-4b32-9534-c9c39e7639a4
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 //
 // An edit of blank lines alone in the prose changes what approve signs, so
 // show marks the line it added: never a changed part with nothing marked.
@@ -80,7 +80,7 @@ fn a_blank_line_edit_of_the_prose_is_marked() {
     assert!(shown.contains("\n  + \n"), "{}", shown);
 }
 
-// adr: 91f9652a-f053-4b32-9534-c9c39e7639a4
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 //
 // The approved text no commit holds (approved, not committed, then edited):
 // the change says so above its lines rather than pass them off as new.
@@ -112,7 +112,7 @@ fn a_change_whose_approved_text_no_commit_holds_says_so() {
     );
 }
 
-// adr: 91f9652a-f053-4b32-9534-c9c39e7639a4
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 //
 // A question a plan change struck and the owner approved, then put back:
 // beyond the latest approved plan, it reads as new.
@@ -128,13 +128,13 @@ fn a_question_put_back_after_a_plan_change_struck_it_reads_as_new() {
     std::fs::write(&path, without_id(&full, TWO)).unwrap();
     let shown = show(&dir, &[REL]);
     assert!(
-        shown.contains(&format!("+ [not asked] {}\n", TWO)),
+        shown.contains(&format!("\n+ \"{}\" {} (not asked)\n", TWO, REL)),
         "{}",
         shown
     );
 }
 
-// adr: 91f9652a-f053-4b32-9534-c9c39e7639a4
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 //
 // A struck question whose approved plan no commit holds is named by its
 // heading (the one its asked row carries), not by its identifier.
@@ -156,13 +156,18 @@ fn a_question_struck_from_an_uncommitted_asked_plan_is_named_by_its_heading() {
     std::fs::write(&path, &full[..at]).unwrap();
     let shown = show(&dir, &[REL]);
     assert!(
-        shown.contains(&format!("- [removed] {}\n", TWO)),
+        shown.contains(&format!(
+            "- {} \"{}\" {} (removed)\n",
+            extract_ids(&full[at..])[0],
+            TWO,
+            REL
+        )),
         "{}",
         shown
     );
 }
 
-// adr: 91f9652a-f053-4b32-9534-c9c39e7639a4
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 //
 // When the ledger alone cannot tell which questions approved for the file
 // the latest plan held, every one gone is named, and show says why: a
@@ -212,7 +217,7 @@ fn every_question_gone_is_named_when_the_ledger_cannot_tell_which_were_struck() 
     let _ = path;
 }
 
-// adr: 91f9652a-f053-4b32-9534-c9c39e7639a4
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 //
 // The terms file reordered: the file differs from its approval though no
 // entry does, and show prints the whole file's change marked.
@@ -290,31 +295,33 @@ fn an_identifier_in_prose_is_printed_as_the_file_holds_it() {
     );
 }
 
-// adr: c5e10ae8-258d-4f29-b9fe-13cb7ad2a550
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 //
-// A topic file gone from disk, its removal not approved: its current
-// decisions are listed under it, as every file's are; its file form prints
-// each question's lines and the letter of an answer.
+// A topic file gone from disk, its removal not approved: its file form
+// prints each question as its entry, the option picked of an answered one,
+// and the body of an asked one.
 #[test]
 fn a_removed_topic_file_lists_its_decisions_and_their_letters() {
     let (dir, path) = approved();
-    assert!(adr_answer(&dir, &id_of(&path, ONE), "A").status.success());
+    let one = id_of(&path, ONE);
+    assert!(adr_answer(&dir, &one, "A").status.success());
     commit_all(&dir);
     std::fs::remove_file(&path).unwrap();
-    let listing = show(&dir, &[]);
-    assert!(
-        listing.contains(&format!("[removed] {}\n  {}\n    Yes.\n", REL, ONE)),
-        "{}",
-        listing
-    );
     let form = show(&dir, &[REL]);
     assert!(
-        form.contains(&format!("[answered A] {}\n", ONE))
-            && !form.contains(&format!("[answered A] {}\n  depends: widget\n", ONE)),
+        form.starts_with(&format!("[removed] {}\n", REL)),
         "{}",
         form
     );
-    assert!(form.contains(&"[asked @".to_string()), "{}", form);
+    let entry = format!("\n{} \"{}\" {} (Yes.)\n", one, ONE, REL);
+    let at = form.find(&entry).unwrap_or_else(|| panic!("{}", form));
+    // The reference lines of an answered question stay out.
+    assert!(
+        !form[at + entry.len()..].starts_with("  depends:"),
+        "{}",
+        form
+    );
+    assert!(form.contains(" (asked @"), "{}", form);
     assert!(form.contains("  Problem: the widget breaks.\n"), "{}", form);
 }
 
@@ -354,7 +361,7 @@ fn an_unreadable_terms_or_topic_file_is_named() {
     );
 }
 
-// adr: 91f9652a-f053-4b32-9534-c9c39e7639a4
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 // adr: d2851ea1-fcb6-476a-b321-c813a594d5e5
 //
 // A blame file's change prints each row as the file carries it, `decision`
@@ -384,7 +391,7 @@ fn a_blame_draft_prints_each_row_as_written_with_no_status() {
     }
 }
 
-// adr: 91f9652a-f053-4b32-9534-c9c39e7639a4
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 //
 // A repository whose objects are named by sha256 (64 hex characters): the
 // approved text is found in its history all the same, and an edited
@@ -431,7 +438,7 @@ fn an_approved_text_is_found_in_a_sha256_repository() {
     );
 }
 
-// adr: 91f9652a-f053-4b32-9534-c9c39e7639a4
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 //
 // approve signs a question's `id:` line with the rest of it, so the change
 // show prints of a question holds that line too: an identifier written by
@@ -452,7 +459,7 @@ fn the_change_of_a_question_shows_its_id_line() {
     assert!(shown.contains(&format!("+ id: {}\n", new)), "{}", shown);
 }
 
-// adr: 91f9652a-f053-4b32-9534-c9c39e7639a4
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 //
 // A blank line added at the end of the terms file or of a blame file
 // changes what approve signs: show marks the blank line it added, so a
@@ -507,7 +514,7 @@ fn a_blank_line_added_at_the_end_of_a_file_is_marked() {
     );
 }
 
-// adr: 91f9652a-f053-4b32-9534-c9c39e7639a4
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 //
 // A question struck by a plan change the owner approved and nobody has
 // committed yet, then put back: no commit holds the approved plan, so the
@@ -524,7 +531,7 @@ fn a_question_put_back_after_an_uncommitted_strike_reads_as_new() {
     std::fs::write(&path, without_id(&full, TWO)).unwrap();
     let shown = show(&dir, &[REL]);
     assert!(
-        shown.contains(&format!("+ [not asked] {}\n", TWO)),
+        shown.contains(&format!("\n+ \"{}\" {} (not asked)\n", TWO, REL)),
         "{}",
         shown
     );

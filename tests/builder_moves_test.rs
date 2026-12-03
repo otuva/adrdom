@@ -54,8 +54,8 @@ fn make_planner(dir: &Path, session: &str) {
     std::fs::write(path, format!("{}\tplanner\n", session)).unwrap();
 }
 
-fn build_line(heading: &str, _id: &str, who: &str) -> String {
-    format!("{} builds \"{}\"", who, heading)
+fn build_line(heading: &str, id: &str, who: &str) -> String {
+    format!("{} builds {} \"{}\"", who, id, heading)
 }
 
 // adr: 9a2ff21b-c20b-4c63-95f2-a7a3cbe236b8
@@ -122,19 +122,20 @@ fn a_tie_to_a_superseded_decision_names_the_current_successor_and_fails_nothing(
         .lines()
         .find(|l| l.contains(&old) && l.contains("tied to a test and not a current decision"))
         .unwrap_or_else(|| panic!("{}", text));
-    assert!(
-        line.ends_with(&format!("agent rewrites the tie comment to {}", new)),
-        "{}",
-        line
+    assert_eq!(
+        line,
+        format!(
+            "{} \"{}\" adrdom/decisions/example.md (superseded) tied to a test and not a current decision, at tested.txt:1; agent rewrites the tie comment to {} \"2.1 What is the second unit of authority called?\" adrdom/decisions/example.md (The unit 2 is a widget2.)",
+            old, FIRST_HEADING, new
+        )
     );
-    assert!(line.contains(FIRST_HEADING), "{}", line);
     // In a planner's session the move opens with builder.
     make_planner(&dir, "s1");
     let (ok, text) = check_text(&dir, Some("s1"));
     assert!(ok, "{}", text);
     assert!(
         text.lines().any(|l| l.contains(&old)
-            && l.contains(&format!("builder rewrites the tie comment to {}", new))),
+            && l.contains(&format!("builder rewrites the tie comment to {} ", new))),
         "{}",
         text
     );
@@ -165,10 +166,12 @@ fn a_tie_to_a_decision_superseded_twice_names_the_last_current_one() {
         .lines()
         .find(|l| l.contains(&first) && l.contains("tied to a test"))
         .unwrap_or_else(|| panic!("{}", text));
-    assert!(
-        line.ends_with(&format!("agent rewrites the tie comment to {}", third)),
-        "{}",
-        line
+    assert_eq!(
+        line,
+        format!(
+            "{} \"{}\" adrdom/decisions/example.md (superseded) tied to a test and not a current decision, at tested.txt:1; agent rewrites the tie comment to {} \"3.1 What is the third unit of authority called?\" adrdom/decisions/example.md (The unit 3 is a widget3.)",
+            first, FIRST_HEADING, third
+        )
     );
     assert!(!line.contains(&second), "{}", line);
 }

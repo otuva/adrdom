@@ -118,9 +118,11 @@ fn names() -> HashSet<&'static str> {
         .collect()
 }
 
-/// The status of each line `show` opens with one, `[<status>]` (after the
-/// `+ ` or `- ` of a thing new or struck as a whole): the name
-/// with an answered question's letter or an asked one's version taken off.
+/// The status of each line `show` prints with one: `[<status>]` opening a
+/// line (after the `+ ` or `- ` of a thing new or struck as a whole), or the
+/// tail of an entry, `<id> "<name>" <file> (<status>)`. The name is taken
+/// with an asked question's version taken off; the tail of an entry that
+/// ends in a full stop is an option or a definition, not a status.
 fn bracketed(text: &str) -> Vec<String> {
     text.lines()
         .map(|l| {
@@ -128,8 +130,24 @@ fn bracketed(text: &str) -> Vec<String> {
                 .or_else(|| l.strip_prefix("- "))
                 .unwrap_or(l)
         })
-        .filter_map(|l| l.strip_prefix('['))
-        .filter_map(|l| l.split_once(']').map(|(s, _)| s.to_string()))
+        .filter_map(|l| {
+            // A retired term prints its status on a line of its own.
+            if l == "  retired: yes" {
+                return Some("retired".to_string());
+            }
+            if let Some(rest) = l.strip_prefix('[') {
+                return rest.split_once(']').map(|(s, _)| s.to_string());
+            }
+            let rest = match l.split_once(' ') {
+                Some((id, rest)) if id.len() == 36 && rest.starts_with('"') => rest,
+                _ => l,
+            };
+            if !rest.starts_with('"') || l.contains("; ") || !l.ends_with(')') {
+                return None;
+            }
+            let tail = &l[l.rfind(" (")? + 2..l.len() - 1];
+            (!tail.ends_with('.')).then(|| tail.to_string())
+        })
         .map(|s| match s.split_once(" @") {
             Some((name, _)) => name.to_string(),
             None => s,
@@ -166,7 +184,8 @@ fn commit_all(dir: &Path) {
 // A topic file walked through every status a question takes, and the terms
 // file and the topic file through theirs: every bracketed status `show`
 // prints is a name of a closed list, and every name of the question list
-// is printed at some step.
+// is printed at some step, but the answered one, which prints the option
+// picked.
 #[test]
 fn show_prints_every_status_by_its_name() {
     let dir = widget_repo();
@@ -223,7 +242,7 @@ fn show_prints_every_status_by_its_name() {
     .unwrap();
     let shown = show(&dir, &[REL]);
     assert!(
-        shown.contains("[not asked] Does the widget glow?"),
+        shown.contains("\n+ \"Does the widget glow?\" adrdom/decisions/gate.md (not asked)\n"),
         "{}",
         shown
     );
@@ -241,7 +260,10 @@ fn show_prints_every_status_by_its_name() {
     std::fs::write(&path, &edited).unwrap();
     let shown = show(&dir, &[REL]);
     assert!(
-        shown.contains(&format!("[changed since asked] {}", heads[0])),
+        shown.contains(&format!(
+            " \"{}\" {} (changed since asked)\n",
+            heads[0], REL
+        )),
         "{}",
         shown
     );
@@ -270,8 +292,8 @@ fn show_prints_every_status_by_its_name() {
             "2999-01-01T00:00:00Z",
         );
     }
-    // A superseded question prints under its flag alone.
-    seen.extend(bracketed(&show(&dir, &[REL, "--superseded"])));
+    // A superseded question prints by its full id alone.
+    seen.extend(bracketed(&show(&dir, &[&id_of(&path, heads[2])])));
 
     // Changed: the prose edited after the approval.
     let text = std::fs::read_to_string(&path).unwrap().replacen(
@@ -303,7 +325,7 @@ fn show_prints_every_status_by_its_name() {
     let out = adr_owner(&dir, &["approve", "adrdom/terms.md"], "");
     assert!(out.status.success(), "{}", stderr(&out));
     let shown = show(&dir, &["adrdom/terms.md"]);
-    assert!(shown.contains("[retired] lever"), "{}", shown);
+    assert!(shown.contains("\n  retired: yes\n"), "{}", shown);
     seen.extend(bracketed(&shown));
     std::fs::write(&terms_path, &terms[..lever]).unwrap();
     seen.extend(bracketed(&show(&dir, &["adrdom/terms.md"])));
@@ -321,7 +343,13 @@ fn show_prints_every_status_by_its_name() {
             s
         );
     }
-    for q in QuestionStatus::ALL {
+    // An answered question prints the option picked in the place of its
+    // status (per "What does the tool print of a thing in the records it
+    // names?", d9e7a3fc A).
+    for q in QuestionStatus::ALL
+        .iter()
+        .filter(|q| **q != QuestionStatus::Answered)
+    {
         assert!(
             seen.iter().any(|s| s == q.name()),
             "[{}] was never printed: {:?}",

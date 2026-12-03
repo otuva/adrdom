@@ -66,9 +66,8 @@ impl Q<'_> {
 /// carries one (the owner's answer, the build), else by the heading.
 fn names(m: &Move, sec: &Section) -> bool {
     match &m.kind {
-        MoveKind::Answer { id, .. } | MoveKind::Build { id, .. } => {
-            sec.id.as_deref() == Some(id.as_str())
-        }
+        MoveKind::Answer { id, .. } => sec.id.as_deref() == Some(id.as_str()),
+        MoveKind::Build { entry } => sec.id.is_some() && sec.id == entry.id,
         _ => named(m).contains(&sec.heading_text.as_str()),
     }
 }
@@ -82,10 +81,12 @@ fn names_a_question(m: &Move) -> bool {
 /// by heading.
 fn named(m: &Move) -> Vec<&str> {
     match &m.kind {
-        MoveKind::Answer { heading, .. }
-        | MoveKind::AnswerWaits { heading, .. }
-        | MoveKind::Refused { heading } => {
-            vec![heading]
+        MoveKind::Answer {
+            entry: Some(entry), ..
+        }
+        | MoveKind::AnswerWaits { entry, .. }
+        | MoveKind::Refused { entry } => {
+            vec![&entry.name]
         }
         _ => Vec::new(),
     }
@@ -115,7 +116,7 @@ pub(super) fn files(r: &Records, once: bool) -> Vec<File<'_>> {
                     status: status::question_status_in(&r.led, rf, sec),
                     line: Line::Status {
                         subject: sec.heading_text.clone(),
-                        status: show::question_status_of(&r.led, rf, sec),
+                        status: crate::entry::question_status_of(&r.led, rf, sec),
                         mark: None,
                     },
                     moves: report
@@ -170,6 +171,13 @@ mod tests {
         }
     }
 
+    fn entry(id: Option<&str>, heading: &str) -> crate::entry::Entry {
+        crate::entry::Entry {
+            id: id.map(str::to_string),
+            ..crate::entry::Entry::bare(heading, "x.md", QuestionStatus::Asked)
+        }
+    }
+
     // A move that carries an identifier names the question with that
     // identifier, whatever the heading; one that carries none names it by
     // heading.
@@ -181,7 +189,7 @@ mod tests {
             Move::new(MoveKind::Answer {
                 id: id.into(),
                 version: "v".into(),
-                heading: "Does it?".into(),
+                entry: None,
             })
         };
         assert!(names(&answer("id-1"), &q));
@@ -191,14 +199,13 @@ mod tests {
         );
         let build = |id: &str, heading: &str| {
             Move::new(MoveKind::Build {
-                heading: heading.into(),
-                id: id.into(),
+                entry: entry(Some(id), heading),
             })
         };
         assert!(names(&build("id-2", "another heading"), &other));
         assert!(!names(&build("id-2", "Does it?"), &q));
         let waits = Move::new(MoveKind::AnswerWaits {
-            heading: "Does it?".into(),
+            entry: entry(None, "Does it?"),
             on: Vec::new(),
         });
         assert!(

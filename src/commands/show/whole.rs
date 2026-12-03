@@ -1,0 +1,331 @@
+//! A thing in the records asked for whole (per "What does the tool print of
+//! a thing in the records asked for whole?", 8de020ad A): its entry, its text
+//! as the record holds it with the option picked marked, what it stands on,
+//! what stands on it, and the findings and moves that concern it. A file or a
+//! topic is printed in its file form.
+use super::concern::of_printed;
+use super::file::{file_form, neighbours_of};
+use super::name::Target;
+use super::topic::{is_answered, reader_lines};
+use super::{Records, Views};
+use crate::approval;
+use crate::entry::{self, Entry};
+use crate::msg;
+use crate::out::Line;
+use crate::plan;
+use crate::record::{self, Dep, RecordFile, Section};
+use crate::state;
+use crate::status::{self, QuestionStatus};
+use crate::terms::Term;
+use crate::view::named;
+
+/// The lines of the things `targets` name, each whole, in order.
+pub(super) fn targets(r: &Records, targets: &[Target], views: Views) -> Result<Vec<Line>, String> {
+    let mut lines = Vec::new();
+    for t in targets {
+        match t {
+            Target::Question { rel, idx } => {
+                let rf = r
+                    .topic_files
+                    .iter()
+                    .find(|rf| &rf.rel == rel)
+                    .expect("a target names a file the records hold");
+                lines.extend(question(r, rf, *idx, views));
+            }
+            Target::Past { id } => lines.extend(past(r, id)),
+            Target::Term { idx } => lines.extend(term(r, &r.terms_list[*idx])),
+            Target::File { rel } => lines.extend(file_form(r, rel, views)?),
+        }
+    }
+    Ok(lines)
+}
+
+/// The question `idx` of `rf` whole.
+fn question(r: &Records, rf: &RecordFile, idx: usize, views: Views) -> Vec<Line> {
+    let sec = &rf.sections[idx];
+    let st = status::question_status_in(&r.led, rf, sec);
+    let mut lines = vec![Line::entry(0, Entry::of_section(&r.led, rf, sec))];
+    lines.extend(text_lines(r, rf, sec));
+    lines.extend(references(r, rf, sec));
+    lines.extend(stands_on_it(r, rf, sec));
+    lines.extend(replaced_by(r, sec));
+    if views.reader || !is_answered(st) {
+        lines.extend(reader_lines(
+            r,
+            rf,
+            idx,
+            views.reader,
+            &plan::BodyIndex::of(rf),
+        ));
+    }
+    if views.neighbours
+        && matches!(
+            st,
+            QuestionStatus::NoBody | QuestionStatus::NotAsked | QuestionStatus::Asked
+        )
+    {
+        lines.extend(
+            neighbours_of(r, rf, &sec.heading_text)
+                .into_iter()
+                .map(|text| Line::Record { depth: 1, text }),
+        );
+    }
+    lines.extend(of_printed(r, &[(rf, idx)], &[]));
+    lines
+}
+
+/// A question no topic file holds any more whole: its entry, its text from
+/// the newest committed version of the file that held it, and what replaced
+/// it.
+fn past(r: &Records, id: &str) -> Vec<Line> {
+    let mut lines = Vec::new();
+    if let Some(entry) = r.book().of_id(id) {
+        lines.push(Line::entry(0, entry.clone()));
+        let old = approval::committed_topics(&r.root, &entry.file)
+            .find(|v| v.sections.iter().any(|s| s.id.as_deref() == Some(id)));
+        if let Some(old) = &old {
+            if let Some(sec) = old.sections.iter().find(|s| s.id.as_deref() == Some(id)) {
+                lines.extend(text_lines(r, old, sec));
+                lines.extend(references(r, old, sec));
+            }
+        }
+    }
+    lines.extend(replaced_by_of(r, id));
+    lines
+}
+
+/// The term `t` whole: its entry, its aliases, the current decisions that
+/// stand on it, and its move.
+fn term(r: &Records, t: &Term) -> Vec<Line> {
+    let mut lines = vec![Line::entry(0, Entry::of_term(t))];
+    if !t.aliases.is_empty() {
+        lines.push(Line::Record {
+            depth: 1,
+            text: msg::show_aliases(&t.aliases),
+        });
+    }
+    let on_it = super::term_dependents(r, t);
+    if !on_it.is_empty() {
+        lines.push(Line::Record {
+            depth: 0,
+            text: msg::show_stands_on_it(),
+        });
+        lines.extend(on_it.into_iter().map(|e| Line::entry(1, e)));
+    }
+    lines.extend(of_printed(r, &[], &[t]));
+    lines
+}
+
+/// The lines of the section `sec` of `rf` as the file holds them, less its
+/// heading and the lines the entry and the lists after it say again (`id:`,
+/// `terms:`, `depends:`, `supersedes:`, an `unrelated:` line, the answer): the
+/// lines of the option the owner picked marked with a leading `*`.
+fn text_lines(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
+    let picked = entry::answer_letter(&r.led, sec);
+    let mut in_picked = false;
+    let mut lines = Vec::new();
+    for line in section_lines(rf, sec) {
+        if let Some(letter) = option_letter(&line) {
+            in_picked = Some(letter) == picked;
+        } else if !line.starts_with(char::is_whitespace) {
+            in_picked = false;
+        }
+        // A `blame:` line names its file as the file form does, not by its
+        // identifier.
+        let line = if line.starts_with("blame:") {
+            named(&line, r.names())
+        } else {
+            line
+        };
+        lines.push(Line::Record {
+            depth: 1,
+            text: format!("{}{}", if in_picked { "* " } else { "  " }, line),
+        });
+    }
+    lines
+}
+
+/// The letter of an option line, `- A) ...`.
+fn option_letter(line: &str) -> Option<char> {
+    let rest = line.strip_prefix("- ")?;
+    let mut chars = rest.chars();
+    let letter = chars.next()?;
+    (chars.next() == Some(')')).then_some(letter)
+}
+
+/// The lines of `sec` the whole form prints as text, no blank line among
+/// them.
+pub(super) fn section_lines(rf: &RecordFile, sec: &Section) -> Vec<String> {
+    rf.lines[sec.start + 1..sec.end]
+        .iter()
+        .map(|l| l.trim_end())
+        .filter(|l| !l.trim().is_empty() && !is_listed(l))
+        .map(str::to_string)
+        .collect()
+}
+
+/// A line of a section the entry or a list says in its place.
+fn is_listed(line: &str) -> bool {
+    ["id: ", "terms: ", "depends:", "supersedes:", "**Answer:**"]
+        .iter()
+        .any(|p| line.starts_with(p))
+        || line.starts_with(crate::tells::UNRELATED_PREFIX)
+}
+
+/// What `sec` stands on and what it supersedes, each as an entry.
+fn references(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
+    let mut lines = Vec::new();
+    if !sec.depends.is_empty() {
+        lines.push(Line::Record {
+            depth: 0,
+            text: msg::show_stands_on(),
+        });
+        for d in &sec.depends {
+            let line = match d {
+                Dep::Id { id, .. } => match r.book().of_id(id) {
+                    Some(e) => Line::entry(1, e),
+                    None => Line::Record {
+                        depth: 1,
+                        text: id.clone(),
+                    },
+                },
+                Dep::Text { text, .. } => stood_on_by_name(r, rf, text),
+            };
+            lines.push(with_set(line, d.set()));
+        }
+    }
+    if !sec.supersedes.is_empty() {
+        lines.push(Line::Record {
+            depth: 0,
+            text: msg::show_supersedes(),
+        });
+        for id in &sec.supersedes {
+            lines.push(match r.book().of_id(id) {
+                Some(e) => Line::entry(1, e),
+                None => Line::Record {
+                    depth: 1,
+                    text: id.clone(),
+                },
+            });
+        }
+    }
+    lines
+}
+
+/// `line` with the answer set its depends entry carries after it on the same
+/// line (`=A`, `=A|B`, `=*`), spelled as the depends line spells it.
+fn with_set(line: Line, set: Option<&record::AnswerSet>) -> Line {
+    let suffix = record::set_suffix(&set.cloned());
+    if suffix.is_empty() {
+        return line;
+    }
+    match line {
+        entry @ Line::Entry { .. } => entry.with_set(suffix),
+        Line::Record { depth, text } => Line::Record {
+            depth,
+            text: format!("{} {}", text, suffix),
+        },
+        other => other,
+    }
+}
+
+/// A depends entry written as a name: the term of that name or alias, or the
+/// question of that heading in the same file.
+fn stood_on_by_name(r: &Records, rf: &RecordFile, text: &str) -> Line {
+    let text = text.trim();
+    let term = r.terms_list.iter().find(|t| {
+        std::iter::once(&t.name)
+            .chain(&t.aliases)
+            .any(|n| n.trim().eq_ignore_ascii_case(text))
+    });
+    if let Some(t) = term {
+        return Line::entry(1, Entry::of_term(t));
+    }
+    match rf.sections.iter().find(|s| s.heading_text.trim() == text) {
+        Some(s) => Line::entry(1, Entry::of_section(&r.led, rf, s)),
+        None => Line::Record {
+            depth: 1,
+            text: text.to_string(),
+        },
+    }
+}
+
+/// The current and open questions whose depends line names `sec`, in the
+/// order of the topic files, as entries. A refused, superseded or withdrawn
+/// question is left out: its depends line is a record of what it stood on,
+/// nothing rests on `sec` through it any more. An entry written as a heading
+/// text names `sec` in its own file only; an identifier names it wherever the
+/// line stands (per "What does a depends entry name?").
+fn stands_on_it(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
+    let heading = sec.heading_text.trim();
+    let mut found = Vec::new();
+    for other in &r.topic_files {
+        let same_file = other.rel == rf.rel;
+        for dependent in &other.sections {
+            if (same_file && dependent.heading_text.trim() == heading)
+                || state::is_dead(&r.led, dependent)
+            {
+                continue;
+            }
+            let names_it = dependent.depends.iter().any(|d| match d {
+                record::Dep::Id { id, .. } => sec.id.as_deref() == Some(id.as_str()),
+                record::Dep::Text { text, .. } => same_file && text.trim() == heading,
+            });
+            if names_it {
+                found.push(Line::entry(1, Entry::of_section(&r.led, other, dependent)));
+            }
+        }
+    }
+    labelled(msg::show_stands_on_it(), found)
+}
+
+/// What replaced a superseded question, as entries.
+fn replaced_by(r: &Records, sec: &Section) -> Vec<Line> {
+    sec.id
+        .as_deref()
+        .map(|id| replaced_by_of(r, id))
+        .unwrap_or_default()
+}
+
+/// What replaced the question `id`: each `superseded` row holds the id of a
+/// question that replaced it; a decision several questions supersede has one
+/// row for each (per "Does one decision supersede several?"), named in
+/// ledger order.
+fn replaced_by_of(r: &Records, id: &str) -> Vec<Line> {
+    let mut by: Vec<&str> = Vec::new();
+    for row in r
+        .led
+        .rows
+        .iter()
+        .filter(|row| row.id == id && row.event == "superseded")
+    {
+        let b = row.detail.trim();
+        if !b.is_empty() && !by.contains(&b) {
+            by.push(b);
+        }
+    }
+    let found = by
+        .into_iter()
+        .map(|b| match r.book().of_id(b) {
+            Some(e) => Line::entry(1, e),
+            None => Line::Record {
+                depth: 1,
+                text: b.to_string(),
+            },
+        })
+        .collect();
+    labelled(msg::show_replaced_by(), found)
+}
+
+/// `found` under `label`; nothing when there is none.
+fn labelled(label: String, found: Vec<Line>) -> Vec<Line> {
+    if found.is_empty() {
+        return found;
+    }
+    let mut lines = vec![Line::Record {
+        depth: 0,
+        text: label,
+    }];
+    lines.extend(found);
+    lines
+}

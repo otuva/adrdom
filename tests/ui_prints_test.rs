@@ -154,16 +154,164 @@ fn cli(dir: &Path, args: &[&str], owner: bool, err: bool) -> Vec<String> {
         .collect()
 }
 
+/// The files `adr show` takes by path in `dir`: the terms file and every
+/// topic file.
+fn files(dir: &Path) -> Vec<String> {
+    let mut files = vec!["adrdom/terms.md".to_string()];
+    let mut topics: Vec<String> = std::fs::read_dir(dir.join("adrdom/decisions"))
+        .map(|d| {
+            d.filter_map(|e| e.ok())
+                .map(|e| format!("adrdom/decisions/{}", e.file_name().to_string_lossy()))
+                .filter(|f| f.ends_with(".md"))
+                .collect()
+        })
+        .unwrap_or_default();
+    topics.sort();
+    files.extend(topics);
+    files
+}
+
 /// Every line a command that writes nothing prints for the records of `dir`:
-/// `adr show`, `adr show --all` and `adr check`.
+/// `adr show`, `adr show` of each file and `adr check`.
 fn terminal(dir: &Path) -> Vec<String> {
     let mut lines = cli(dir, &["show"], false, false);
-    lines.extend(cli(dir, &["show", "--all"], false, false));
+    for f in files(dir) {
+        lines.extend(cli(dir, &["show", &f], false, false));
+    }
     lines.extend(cli(dir, &["check"], false, false));
     lines
 }
 
-const PAGES: [&str; 4] = ["/", "/next", "/decisions", "/terms"];
+/// An entry line `<id> "<name>" <file> (<tail>)`, with the mark of a change
+/// and the id left off: its name, file and tail.
+fn entry_parts(line: &str) -> Option<(String, String, String)> {
+    let bare = line
+        .strip_prefix("+ ")
+        .or_else(|| line.strip_prefix("- "))
+        .unwrap_or(line);
+    let bare = match bare.split_once(' ') {
+        Some((id, rest)) if id.len() == 36 && id.matches('-').count() == 4 => rest,
+        _ => bare,
+    };
+    let rest = bare.strip_prefix('"')?;
+    let (name, rest) = rest.split_once("\" ")?;
+    let (file, tail) = rest.split_once(" (")?;
+    Some((
+        name.to_string(),
+        file.to_string(),
+        tail.strip_suffix(')')?.to_string(),
+    ))
+}
+
+/// The text of `html` without its tags, the entities of a page decoded.
+fn page_text(html: &str) -> String {
+    let mut text = String::new();
+    let mut in_tag = false;
+    for c in html.chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            c if !in_tag => text.push(c),
+            _ => {}
+        }
+    }
+    text.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&amp;", "&")
+}
+
+/// The text of a line of a question's body or of the lines under its heading,
+/// without its label.
+fn body_text(line: &str) -> Option<String> {
+    let bare = line
+        .strip_prefix("+ ")
+        .or_else(|| line.strip_prefix("- "))
+        .unwrap_or(line);
+    for label in ["depends: ", "Problem: ", "Standard: ", "Why: ", "Costs: "] {
+        if let Some(t) = bare.strip_prefix(label) {
+            return Some(t.to_string());
+        }
+    }
+    // An option is `- A) sentence`, behind the mark of a change if any.
+    let mut option = line.strip_prefix("+ ").unwrap_or(line);
+    for _ in 0..2 {
+        let mut chars = option.chars();
+        if let (Some(c), Some(')'), Some(' ')) = (chars.next(), chars.next(), chars.next()) {
+            if c.is_ascii_uppercase() {
+                return Some(chars.as_str().to_string());
+            }
+        }
+        option = match option.strip_prefix("- ") {
+            Some(rest) => rest,
+            None => break,
+        };
+    }
+    None
+}
+
+/// What the page shows of a line a command prints: an entry whose tail is a
+/// status as the badge and the name (`[asked] name`), the version left off,
+/// any other line as `page_words` has it.
+fn page_form(line: &str) -> String {
+    const STATUSES: [&str; 8] = [
+        "asked",
+        "not asked",
+        "no body",
+        "superseded",
+        "withdrawn",
+        "refused",
+        "changed since asked",
+        "answered",
+    ];
+    if let Some((name, _, tail)) = entry_parts(line) {
+        let status = tail.split(" @").next().unwrap_or(&tail);
+        if STATUSES.contains(&status) {
+            return format!("[{}] {}", status, name);
+        }
+    }
+    page_words(line)
+}
+
+/// What the page shows of an entry whose tail is the option picked: the
+/// heading, the option's sentence and the badge `[answered]` of the heading
+/// (the page adds the letter), as the page words of the line.
+fn answered_forms(line: &str) -> Option<Vec<String>> {
+    let (name, _, tail) = entry_parts(line)?;
+    let status = tail.split(" @").next().unwrap_or(&tail).to_string();
+    let known = [
+        "asked",
+        "not asked",
+        "no body",
+        "superseded",
+        "withdrawn",
+        "refused",
+        "changed since asked",
+    ];
+    if known.contains(&status.as_str())
+        || line.contains(" terms.md (")
+        || line.contains("/terms.md (")
+    {
+        return None;
+    }
+    Some(vec![name.clone(), tail, format!("[answered] {}", name)])
+}
+
+/// A line of a page without the letter of an answer in its badge.
+fn without_letter(line: String) -> String {
+    match line.strip_prefix("[answered ") {
+        Some(rest) => match rest.split_once("] ") {
+            Some((_, name)) => format!("[answered] {}", name),
+            None => line,
+        },
+        None => line,
+    }
+}
+
+/// The pages the terminal's lines are compared with. The terms page is
+/// compared in its own test.
+const PAGES: [&str; 3] = ["/", "/next", "/decisions"];
 
 /// What the page shows of a line the terminal prints, by kind: a status, a
 /// finding or an agent's or a waiting move as text; the owner's move as the
@@ -204,7 +352,10 @@ fn is_status_or_move(l: &str) -> bool {
 /// never as the command's text.
 fn assert_page_is_terminal(dir: &Path, page: &Page) {
     let terminal = terminal(dir);
-    let words: Vec<String> = terminal.iter().map(|l| page_words(l)).collect();
+    let mut words: Vec<String> = terminal.iter().map(|l| page_form(l)).collect();
+    for l in &terminal {
+        words.extend(answered_forms(l).unwrap_or_default());
+    }
     let mut every_page: Vec<String> = Vec::new();
     let mut bodies = String::new();
     for path in PAGES {
@@ -215,7 +366,7 @@ fn assert_page_is_terminal(dir: &Path, page: &Page) {
             "{} shows an owner move as text",
             path
         );
-        for l in page_lines(&body) {
+        for l in page_lines(&body).into_iter().map(without_letter) {
             assert!(
                 words.contains(&l),
                 "{} shows {:?}, which no command prints: {:#?}",
@@ -228,29 +379,57 @@ fn assert_page_is_terminal(dir: &Path, page: &Page) {
         bodies.push_str(&body);
     }
     let (_, _, overview_body) = page.request("GET / HTTP/1.1", "");
-    let overview = page_lines(&overview_body);
+    let overview: Vec<String> = page_lines(&overview_body)
+        .into_iter()
+        .map(without_letter)
+        .collect();
     let mut owed = cli(dir, &["show"], false, false);
     owed.extend(cli(dir, &["check"], false, false));
     for l in owed {
         match kind(&l) {
             Kind::Owner => assert_owner_move_shown(&l, &overview_body),
             Kind::Heading => {}
-            Kind::Text => assert!(
-                overview.contains(&page_words(&l)),
-                "/ lacks {:?}: {:#?}",
-                l,
-                overview
-            ),
+            // A line of a question's body is shown by the page that asks
+            // it, as the question's text; any other line is on the overview.
+            Kind::Text => match body_text(&l) {
+                Some(text) => assert!(
+                    page_text(&bodies).contains(&text),
+                    "no page shows the body line {:?}",
+                    l
+                ),
+                None => assert!(
+                    overview.contains(&page_form(&l)),
+                    "/ lacks {:?}: {:#?}",
+                    l,
+                    overview
+                ),
+            },
         }
     }
-    for l in cli(dir, &["show", "--all"], false, false)
+    let mut shown_files = Vec::new();
+    for f in files(dir) {
+        shown_files.extend(cli(dir, &["show", &f], false, false));
+    }
+    for l in &shown_files {
+        if let Some(forms) = answered_forms(l) {
+            let badge = forms.last().unwrap();
+            assert!(
+                every_page.contains(badge),
+                "no page shows {:?} of {:?}: {:#?}",
+                badge,
+                l,
+                every_page
+            );
+        }
+    }
+    for l in shown_files
         .into_iter()
-        .filter(|l| is_status_or_move(l))
+        .filter(|l| is_status_or_move(l) || page_form(l).starts_with('['))
     {
         match kind(&l) {
             Kind::Owner => assert_owner_move_shown(&l, &bodies),
             _ => assert!(
-                every_page.contains(&page_words(&l)),
+                every_page.contains(&page_form(&l)),
                 "no page shows {:?}: {:#?}",
                 l,
                 every_page
@@ -275,6 +454,25 @@ fn draft() -> std::path::PathBuf {
     write_record(&dir, REL, TWO_QUESTIONS);
     plan_record(&dir, REL);
     dir
+}
+
+// The terms page is the page of the terms file: every line it shows is a
+// line `adr show adrdom/terms.md` prints.
+#[test]
+fn the_terms_page_shows_what_the_terminal_prints_of_the_terms_file() {
+    // adr: a9e9e370-7768-4a79-b67b-7fe0926b5670
+    let dir = draft();
+    let page = Page::start(&dir);
+    let printed = cli(&dir, &["show", "adrdom/terms.md"], false, false);
+    let shown = page.lines("/terms");
+    for l in &shown {
+        assert!(
+            printed.contains(l),
+            "/terms shows {:?}, which no command prints: {:#?}",
+            l,
+            printed
+        );
+    }
 }
 
 #[test]
@@ -311,7 +509,7 @@ fn every_page_shows_what_the_terminal_prints_at_each_status() {
     assert!(
         check
             .iter()
-            .any(|l| l.contains("is answered and no tracked file holds its tie")),
+            .any(|l| l.contains("no tracked file holds the tie of an answered decision")),
         "{:?}",
         check
     );
@@ -326,12 +524,8 @@ fn every_page_shows_what_the_terminal_prints_at_each_status() {
     let ids = extract_ids(&std::fs::read_to_string(dir.join(REL)).unwrap());
     let refused = adr_answer(&dir, &ids[1], "refuse");
     assert!(refused.status.success(), "{}", stderr(&refused));
-    let show = cli(&dir, &["show", "--all"], false, false);
-    assert!(
-        show.iter().any(|l| l.starts_with("[refused] ")),
-        "{:?}",
-        show
-    );
+    let show = cli(&dir, &["show", REL], false, false);
+    assert!(show.iter().any(|l| l.ends_with(" (refused)")), "{:?}", show);
     assert!(
         show.iter().any(|l| l == "agent rewrites the plan"),
         "{:?}",

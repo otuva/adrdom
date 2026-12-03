@@ -71,11 +71,22 @@ fn show(dir: &Path, envs: &[(&str, &str)]) -> String {
 fn under(shown: &str, heading: &str) -> Vec<String> {
     shown
         .lines()
-        .skip_while(|l| !l.ends_with(&format!("] {}", heading)))
+        .skip_while(|l| l.starts_with(' ') || !l.contains(&format!("\"{}\" ", heading)))
         .skip(1)
         .take_while(|l| l.starts_with("  "))
         .map(|l| l.trim().to_string())
         .collect()
+}
+
+/// The neighbour line's entry of the base decision, a widget term, a paint
+/// term and a question of the topic file not yet asked.
+fn dec(dir: &Path) -> String {
+    format!("decision {} \"{}\" {} (Yes.)", base_id(dir), BASE_Q, BASE)
+}
+const WIDGET: &str = "term 99999990-9999-9999-9999-999999999999 \"widget\" adrdom/terms.md (A fixture term for tests.)";
+const PAINT: &str = "term 99999991-9999-9999-9999-999999999999 \"paint\" adrdom/terms.md (A fixture term for tests.)";
+fn unasked(heading: &str) -> String {
+    format!("question \"{}\" {} (not asked)", heading, REL)
 }
 
 fn base_id(dir: &Path) -> String {
@@ -135,21 +146,21 @@ fn show_prints_a_line_for_each_neighbour_with_both_words_and_the_agents_line() {
     assert!(
         lines
             .iter()
-            .any(|l| l.starts_with(&format!("decision \"{}\": heading; no line", BASE_Q))),
+            .any(|l| l == &format!("{}: heading; no line", dec(&dir))),
         "{}",
         shown
     );
     assert!(
         lines
             .iter()
-            .any(|l| l.starts_with("term \"widget\": heading; on the depends line")),
+            .any(|l| l == &format!("{}: heading; on the depends line", WIDGET)),
         "{}",
         shown
     );
     assert!(
         lines
             .iter()
-            .any(|l| l.starts_with("term \"paint\": heading; no line")),
+            .any(|l| l == &format!("{}: heading; no line", PAINT)),
         "{}",
         shown
     );
@@ -160,17 +171,20 @@ fn show_prints_a_line_for_each_neighbour_with_both_words_and_the_agents_line() {
     let shown = show(&dir, &NO_TOOLS);
     let lines = under(&shown, H1);
     assert!(
-        lines.iter().any(|l| l.starts_with(&format!(
-            "decision \"{}\": body unrelated; no line; ",
-            BASE_Q
-        ))),
+        lines.iter().any(|l| l
+            == &format!(
+                "{}: body unrelated; no line; The fake reader's reason.",
+                dec(&dir)
+            )),
         "{}",
         shown
     );
     assert!(
-        lines
-            .iter()
-            .any(|l| l.starts_with(&format!("question \"{}\": body unrelated; no line; ", H2))),
+        lines.iter().any(|l| l
+            == &format!(
+                "{}: body unrelated; no line; The fake reader's reason.",
+                unasked(H2)
+            )),
         "{}",
         shown
     );
@@ -180,10 +194,7 @@ fn show_prints_a_line_for_each_neighbour_with_both_words_and_the_agents_line() {
         shown
     );
     assert_eq!(
-        lines
-            .iter()
-            .filter(|l| l.starts_with("decision ") && l.contains(BASE_Q))
-            .count(),
+        lines.iter().filter(|l| l.starts_with(&dec(&dir))).count(),
         2,
         "{}",
         shown
@@ -220,18 +231,18 @@ fn show_prints_a_line_for_each_neighbour_with_both_words_and_the_agents_line() {
     let shown = show(&dir, &NO_TOOLS);
     let lines = under(&shown, H1);
     assert!(
-        lines.iter().any(|l| l.starts_with(&format!(
-            "decision \"{}\": heading; on the supersedes line",
-            BASE_Q
-        ))),
+        lines
+            .iter()
+            .any(|l| l == &format!("{}: heading; on the supersedes line", dec(&dir))),
         "{}",
         shown
     );
     assert!(
-        lines.iter().any(|l| l.starts_with(&format!(
-            "decision \"{}\": body consistent; on the supersedes line; ",
-            BASE_Q
-        ))),
+        lines.iter().any(|l| l
+            == &format!(
+                "{}: body consistent; on the supersedes line; The reader's reason.",
+                dec(&dir)
+            )),
         "{}",
         shown
     );
@@ -261,7 +272,7 @@ fn an_asked_question_with_no_records_prints_no_neighbour_line() {
     // Planned before the records existed: no rows, and no invented line.
     std::fs::write(dir.join("adrdom/state/reader.tsv"), "").unwrap();
     let shown = show(&dir, &NO_TOOLS);
-    assert!(shown.contains(&format!("] {}", H1)), "{}", shown);
+    assert!(shown.contains(&format!("\"{}\" ", H1)), "{}", shown);
     assert!(!shown.contains("neighbour"), "{}", shown);
 }
 
@@ -307,7 +318,7 @@ fn the_next_lines_follow_the_planning_steps() {
         .status
         .success());
     ends(&next(&dir), &|h| {
-        format!("agent writes the body of \"{}\"", h)
+        format!("agent writes the body of \"{}\" {} (no body)", h, REL)
     });
     // The bodies written over a file with its heading neighbours on record:
     // the bodies are read next.

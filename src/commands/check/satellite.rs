@@ -67,7 +67,7 @@ pub(crate) fn report(
     let index = match tests {
         Some(t) => t,
         None => {
-            owned = tests::test_index(code, &source);
+            owned = crate::ties::all(code, &source);
             &owned
         }
     };

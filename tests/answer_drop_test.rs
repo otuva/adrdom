@@ -391,9 +391,13 @@ fn an_answer_never_removes_an_answered_question() {
     let ledger_before = std::fs::read_to_string(ledger_path(&dir)).unwrap();
     let out = adr_answer(&dir, &one, "B");
     assert!(!out.status.success(), "{}{}", stdout(&out), stderr(&out));
-    let err = stderr(&out);
-    assert!(err.contains(TWO) && err.contains("answered"), "{}", err);
-    assert!(err.contains("agent writes the question"), "{}", err);
+    assert_eq!(
+        stderr(&out).trim_end(),
+        format!(
+            "answering would remove {} \"{}\" {} (Yes the widget holds.); agent writes the question, owner runs: adr approve {}",
+            two, TWO, REL, REL
+        )
+    );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
     assert_eq!(
         std::fs::read_to_string(ledger_path(&dir)).unwrap(),

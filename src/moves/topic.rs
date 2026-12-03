@@ -22,7 +22,7 @@ pub fn of_removed_topic_file(rel: &str, findings: Vec<Finding>) -> Report {
 /// Every move of the topic file `rf`, in the order they are taken: what is
 /// answered is built before anything new is written, then the findings of
 /// its plan, the planning or ask moves, the owner's answers, and what waits.
-/// `plan_ok` is read by the caller off the file as loaded. `tests` is `check::test_index`: an
+/// `plan_ok` is read by the caller off the file as loaded. `tests` is `ties::all`: an
 /// answered decision with a test tied to it is built. `planning` is
 /// `plan::load` of the file: a plan that waits for its approval, or holds a
 /// heading with no body, follows the planning steps from it ("What does the
@@ -73,24 +73,24 @@ pub fn of_topic_file(
                     answers.push(Move::new(MoveKind::Answer {
                         id: id.clone(),
                         version: record::version_of(&rf.lines, sec),
-                        heading: heading.to_string(),
+                        entry: Some(Entry::of_section(led, rf, sec)),
                     }));
                 } else {
-                    let on: Vec<String> = w
+                    let on: Vec<Entry> = w
                         .unanswered
                         .iter()
                         .chain(&w.refused_target)
                         .chain(&w.refused_tier)
-                        .map(|&j| rf.sections[j].heading_text.clone())
+                        .map(|&j| Entry::of_section(led, rf, &rf.sections[j]))
                         .collect();
                     waiting.push(Move::new(MoveKind::AnswerWaits {
-                        heading: heading.to_string(),
+                        entry: Entry::of_section(led, rf, sec),
                         on,
                     }));
                 }
             }
             QuestionStatus::Refused => held.push(Move::new(MoveKind::Refused {
-                heading: heading.to_string(),
+                entry: Entry::of_section(led, rf, sec),
             })),
             QuestionStatus::Answered => {
                 let Some(id) = &sec.id else { continue };
@@ -106,7 +106,7 @@ pub fn of_topic_file(
                 if state::conflicting_rulings(led, id).is_some() {
                     continue;
                 }
-                let m = of_untested(rf, i, id, role);
+                let m = of_untested(led, rf, i, role);
                 match m.kind {
                     MoveKind::Build { .. } => build.push(m),
                     _ => build_waits.push(m),
@@ -191,7 +191,7 @@ pub fn of_unasked_question_in(j: &Judging, rf: &RecordFile, unwritten: bool) -> 
 /// then every finding `approve` refuses on (`rules::judge_topic_file_in`)
 /// that is no planning step, each cleared by its own move; the planning
 /// steps come from the planning records (`of_planning`). `all` is every
-/// topic file as loaded and `tests` is `check::test_index`. The one move a
+/// topic file as loaded and `tests` is `ties::all`. The one move a
 /// command that names one file prints (per "Does a command compute a move
 /// of its own?", aac5c313 A).
 pub fn of_topic_file_in(
@@ -286,7 +286,14 @@ pub fn of_topic_file_judged(
     // the list check reads): a draft never approved strikes nothing.
     let sole = index.stale().len() == 1;
     let stale = index.stale().contains(&rf.rel);
-    findings.extend(crate::rules::struck_asked(&rf.rel, stale, sole, all, led));
+    findings.extend(crate::rules::struck_asked(
+        &rf.rel,
+        stale,
+        sole,
+        all,
+        &index.planning.book,
+        led,
+    ));
     // A closed question whose depends line alone changed is cleared by the
     // same approve (per "What does change the depends line of an answered
     // question?"), so it joins the findings after the moves too.
@@ -316,8 +323,10 @@ pub fn with_notes(report: &mut Report, rf: &RecordFile, notes: &crate::notes::No
         notes.of_topic(&topic).to_vec()
     };
     for m in &mut report.moves {
-        if let MoveKind::Build { id, .. } = &m.kind {
-            m.notes = notes.of_decision(id).to_vec();
+        if let MoveKind::Build { entry } = &m.kind {
+            m.notes = notes
+                .of_decision(entry.id.as_deref().unwrap_or_default())
+                .to_vec();
         } else if m.next().is_some_and(|n| n.is_planning_step(&rf.rel)) {
             m.notes = of_topic(&rf.rel);
         }
@@ -331,31 +340,27 @@ pub fn with_notes(report: &mut Report, rf: &RecordFile, notes: &crate::notes::No
     }
 }
 
-/// The move of the answered decision `id`, section `i` of `rf`, that no
-/// test names yet: the agent builds it, or nobody yet while a question
-/// beside it waits for an answer or is refused (per "Does the agent build
-/// on a decision before its tier is fully answered?"). The same move
+/// The move of the answered decision, section `i` of `rf`, that no test
+/// names yet: the agent builds it, or nobody yet while a question beside it
+/// waits for an answer or is refused (per "Does the agent build on a
+/// decision before its tier is fully answered?"). The same move
 /// `of_topic_file` names for it; what `check` prints beside an untested
 /// decision.
-pub fn of_untested(rf: &RecordFile, i: usize, id: &str, role: crate::session::Role) -> Move {
-    let heading = rf.sections[i].heading_text.clone();
+pub fn of_untested(led: &Ledger, rf: &RecordFile, i: usize, role: crate::session::Role) -> Move {
+    let entry = Entry::of_section(led, rf, &rf.sections[i]);
     // A question beside it that still waits for an answer is named ahead of
     // a refused one: the refused one has its own line, and the answer is
     // what the build waits for longest.
     match state::unresolved_sibling(rf, i) {
         Some(s) if s.is_refused() => Move::new(MoveKind::BuildWaitsRefused {
-            heading,
-            beside: s.heading_text.clone(),
+            entry,
+            beside: Entry::of_section(led, rf, s),
         }),
         Some(s) => Move::new(MoveKind::BuildWaits {
-            heading,
-            beside: s.heading_text.clone(),
+            entry,
+            beside: Entry::of_section(led, rf, s),
         }),
-        None => Move::new(MoveKind::Build {
-            heading,
-            id: id.to_string(),
-        })
-        .in_session(role),
+        None => Move::new(MoveKind::Build { entry }).in_session(role),
     }
 }
 
@@ -409,7 +414,12 @@ pub fn of_planning(rf: &RecordFile, p: &crate::plan::Planning) -> Vec<Move> {
         NextMove::Plan => vec![Move::new(MoveKind::Plan {
             rel: rf.rel.clone(),
         })],
-        NextMove::WriteBodies(headings) => vec![Move::new(MoveKind::WriteBodies { headings })],
+        NextMove::WriteBodies(headings) => vec![Move::new(MoveKind::WriteBodies {
+            questions: headings
+                .iter()
+                .map(|h| Entry::bare(h, &rf.rel, QuestionStatus::NoBody))
+                .collect(),
+        })],
         NextMove::Ready => approve(),
     }
 }
@@ -494,7 +504,7 @@ pub fn of_marked_pairs() -> Move {
 mod tests {
     use super::*;
 
-    // adr: 1af76f91-5644-42ef-97ea-8f70f934c26c
+    // adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
     //
     // A blame file's report is read once for `show`: a draft with
     // nothing to clear is the owner's approve, a draft with a finding has

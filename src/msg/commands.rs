@@ -288,17 +288,18 @@ pub fn reader_stopped(neighbour: &str, e: impl Display) -> String {
 
 /// The reader gave no word for a pair of texts, asked twice: nothing of
 /// that call is kept, and the next run of the same command reads the pair
-/// again. `subject` is what the pair was read for (`<rel>: "<heading>"`
-/// under plan, the two decisions under read); `next` is that command.
+/// again. `subject` is what the pair was read for (the question under plan,
+/// the first decision under read), `neighbour` the other of the pair;
+/// `next` is that command.
 /// The reader's own error is flattened to one line: a stack trace of
 /// several lines never runs into the move.
-pub fn reader_no_word(subject: &str, neighbour: &str, e: impl Display, next: Next) -> Said {
+pub fn reader_no_word(subject: &Entry, neighbour: &Entry, e: impl Display, next: Next) -> Said {
     said(
         &crate::rule::READER_GIVES_A_WORD,
         format!(
             "{}: the reader gave no word for the neighbour {}: {}",
-            subject,
-            neighbour,
+            subject.inline(),
+            neighbour.inline(),
             crate::reader::flatten(&e.to_string())
         ),
         next,
@@ -385,7 +386,7 @@ pub fn removal_holds_open(rel: &str, hold: &crate::moves::RemovalHold) -> Said {
         format!(
             "{} cannot be removed: {} is {}",
             rel,
-            named(&hold.id, Some(&hold.heading)),
+            hold.entry.inline(),
             crate::moves::hold_words(hold.status)
         ),
         crate::moves::removal_next(rel, std::slice::from_ref(hold)),

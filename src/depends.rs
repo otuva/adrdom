@@ -6,6 +6,7 @@
 //! deliberately has no ledger/terms access (see `Dep`'s own doc comment),
 //! so this lives alongside `state.rs`'s other ledger-aware helpers rather
 //! than there.
+use crate::entry::Entry;
 use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::{Dep, RecordFile, Section};
@@ -152,20 +153,20 @@ pub fn resolve_dep(
     }
 }
 
-/// The refusal text for a `resolve_dep` failure, `rel: "<heading>" ...`,
-/// the same wording `approve` and `check` already used (callers add their
-/// own prefix, e.g. `approve: `).
+/// The refusal text for a `resolve_dep` failure of the entry of question
+/// `q`, the same wording `approve` and `check` already used (callers add
+/// their own prefix, e.g. `approve: `).
 ///
-/// `name` is what the identifier of a `NotCurrentDecision` or `OtherFile`
-/// names, when the caller can tell: a term's name, or the heading of a
-/// question in any state.
-pub fn dep_refusal_text(rel: &str, heading: &str, err: &DepError, name: Option<&str>) -> msg::Said {
+/// `named` is what the identifier of a `NotCurrentDecision`, `OtherFile` or
+/// `RetiredTermId` names, when the caller can tell: a term, or a question in
+/// any state.
+pub fn dep_refusal_text(q: &Entry, err: &DepError, named: Option<&Entry>) -> msg::Said {
     match err {
-        DepError::NotCurrentDecision(id) => msg::dep_not_current_decision(rel, heading, id, name),
-        DepError::OtherFile(id) => msg::dep_names_decision_of_other_file(rel, heading, id, name),
-        DepError::RetiredTermId(id) => msg::dep_retired_term_id(rel, heading, id, name),
-        DepError::NoTerm(text) => msg::dep_no_term(rel, heading, text),
-        DepError::RetiredTerm(text) => msg::dep_retired_term(rel, heading, text),
+        DepError::NotCurrentDecision(id) => msg::dep_not_current_decision(q, id, named),
+        DepError::OtherFile(id) => msg::dep_names_decision_of_other_file(q, id, named),
+        DepError::RetiredTermId(id) => msg::dep_retired_term_id(q, id, named),
+        DepError::NoTerm(text) => msg::dep_no_term(q, text),
+        DepError::RetiredTerm(text) => msg::dep_retired_term(q, text),
     }
 }
 
@@ -279,9 +280,9 @@ pub fn supersedes_entries(
 /// `check`'s `plan` check for both an `Id` entry and a heading-shaped
 /// `Text` entry.
 pub fn bad_letters(
-    rel: &str,
-    dependent_heading: &str,
+    dependent: &Entry,
     target: &Section,
+    target_entry: &Entry,
     letters: &[char],
 ) -> Vec<msg::Said> {
     if target.options.is_empty() {
@@ -290,7 +291,7 @@ pub fn bad_letters(
     letters
         .iter()
         .filter(|l| !target.options.iter().any(|o| o.letter == **l))
-        .map(|l| msg::bad_option_letter(rel, dependent_heading, &target.heading_text, *l))
+        .map(|l| msg::bad_option_letter(dependent, target_entry, *l))
         .collect()
 }
 

@@ -1,42 +1,52 @@
-//! `adr show`: what the records hold and every move. With no file, every
-//! current decision and every move (per "What does show print when no file
-//! is named?", c5e10ae8 A). With a file approve takes -- a topic file, the
-//! terms file or a blame file -- every question or entry with its
-//! status (a blame file: its origin and each row as written), every depends
-//! and supersedes line and the body of an asked question, with what the file
-//! holds beyond its latest approval marked (per "Does show print what a file
-//! holds past its latest approval?", 91f9652a A), then the moves of that
-//! file. What it computes from the records comes under a flag (per
-//! "Does a command print a computed view under a flag?", cdc905a2 A):
-//! `--neighbours`, `--dependents`, `--questions`, `--reader`
-//! and `--superseded`. The reference lines of an
-//! answered question are one of them: printed under `--dependents` (per "Does
-//! show print the reference lines of a question that is answered?", d1d6fed2 A).
-//! What the next move on the file reads is in the plain listing, the rest
-//! under a flag (per "What does show print for a file under adrdom?",
-//! b0acc95b A): the option picked prints under an answered question, what
-//! the build move reads; a superseded question, which no move reads, prints
-//! under `--superseded` with what replaced it. The reader's word
+//! `adr show`: what its arguments name, or with none what has a move (per
+//! "What does show print of the records?", 0b065754 A). An argument names a
+//! thing by its identifier or the opening of one, its heading, name, topic or
+//! file, and one that names nothing is a word (per "What names a thing in the
+//! records to show?", d6281523 A); a superseded question is named by its
+//! identifier alone (per "What names a superseded question to show?",
+//! 414b7128 A). A thing named whole is printed whole (per "What does the tool
+//! print of a thing in the records asked for whole?", 8de020ad A), a topic or
+//! a file as its entries, and a file approve takes with what it holds beyond
+//! its latest approval marked (per "Does show print what changed in a file
+//! since its latest approval?", a99d89df A). Words are matched against the
+//! questions by `search` and the ten best printed, the line that holds the
+//! word under an answered entry that holds it in its body alone, and with no
+//! match the three decisions nearest by embedding (per "What do words given
+//! to show match?", 87e93b8e A, "What does show print of a question that
+//! words match in its body alone?", 91c4dfbb A, "What does show print when
+//! words match nothing in the records?", ca2ec4d5 A, "What bounds the
+//! questions show prints?", 7ed5147d A). A thing is an `entry` (per "What
+//! does the tool print of a thing in the records it names?", d9e7a3fc A),
+//! followed by the move it has and what that move reads (per "What does the
+//! tool print of a thing in the records that has a move?", 91c63162 A), and
+//! a command reads only what it prints (per "Does a command read the records
+//! for what it does not print?", 39745cad A). What it computes comes under a
+//! flag (per "Does a command keep a computed view under a flag?", 297c6a8f
+//! A): `--neighbours`, `--questions` and `--reader`; the reader's word
 //! `inconsistent`, `same` or `closes` with its letter on a neighbour comes
 //! under a question not yet answered in the plain listing, every word under
-//! `--reader` (per "What does show print of a reader's word on a question?",
-//! 6e72f34e A). Every line goes through
-//! `out` (per "What does a command print when it writes nothing?", 1af76f91 A).
+//! `--reader` (per "What does show print of the word a reader gave on a
+//! question?", 4e2c1edd A). The reference lines of an answered question
+//! print when it is asked for whole (per "Does show print an answered
+//! question's reference lines?", 852f2fcc A). Every line goes through `out`
+//! (per "What does a command print of what it reads in the records?",
+//! f699dd2d A).
+mod bare;
+mod concern;
 mod file;
 mod findings;
 mod listing;
+mod name;
 mod topic;
+mod whole;
+mod words;
 
 pub(crate) use file::{
-    file_form, file_form_lines, neighbours_map, neighbours_of, topic_file_status_line,
+    file_form_lines, neighbours_map, neighbours_of, terms_file_lines, topic_file_status_line,
 };
 pub(crate) use findings::{terms_report, topic_file_report_judged};
-pub(crate) use listing::{
-    decision_lines, listed_report_judged, rest, summary, unreadable_topic_lines,
-};
-pub(crate) use topic::{question_status_of, term_dependents, topic_file_parts};
-
-use file::whole;
+pub(crate) use listing::{listed_report_judged, rest, unreadable_topic_lines};
+pub(crate) use topic::{term_dependents, topic_file_parts};
 
 use crate::blame;
 use crate::ledger::{self, Ledger};
@@ -59,10 +69,6 @@ pub struct Views {
     /// Each neighbour of a question not yet answered, with the reader's word
     /// and the agent's line.
     pub neighbours: bool,
-    /// What stands on each question or term entry.
-    pub dependents: bool,
-    /// Each superseded question of a topic file, with what replaced it.
-    pub superseded: bool,
     /// For a blame file: how many of its decision rows a question names and
     /// how many none names (per "What does check do with a decision row
     /// that no question names?", ee27fd4c A).
@@ -70,10 +76,6 @@ pub struct Views {
     /// Every word the reader gave on every neighbour of each question, with
     /// its reason.
     pub reader: bool,
-    /// Each decision's id under its heading, the one a test tie names (a
-    /// computed view under a flag, per "Does a command print a computed view
-    /// under a flag?", cdc905a2 A).
-    pub ids: bool,
 }
 
 /// Everything `show` reads, loaded once; the page reads its lines from the
@@ -88,19 +90,24 @@ pub(crate) struct Records {
     pub(crate) terms_list: Vec<Term>,
     pub(crate) topic_files: Vec<RecordFile>,
     pub(crate) unreadable_topic_files: Vec<(String, String)>,
-    blame: blame::Index,
-    pub(crate) unreadable_blame_files: Vec<(String, String)>,
-    pub(crate) tests: HashMap<String, Vec<String>>,
+    /// The blame files and the ones that cannot be read, read the first time
+    /// a form prints something of them (per "Does a command read the records
+    /// for what it does not print?", 39745cad A).
+    blame: std::cell::OnceCell<(blame::Index, Vec<(String, String)>)>,
+    /// The test ties, read the first time a form prints one.
+    tests: std::cell::OnceCell<HashMap<String, Vec<String>>>,
     /// Where `show` runs when that is a satellite: `root` is then the
     /// primary's.
     pub(crate) satellite: Option<Place>,
     /// The satellites the record's list names that have no checkout, read
-    /// once.
-    pub(crate) missing: Vec<crate::satellite::Row>,
+    /// the first time a form prints one.
+    missing: std::cell::OnceCell<Vec<crate::satellite::Row>>,
     /// Every question's heading, every term's name and every blame file's
     /// name by its identifier: what turns an identifier on a line back into
     /// words.
-    pub(crate) names: HashMap<String, String>,
+    names: std::cell::OnceCell<HashMap<String, String>>,
+    /// Every thing with an identifier in the form `entry` prints.
+    book: std::cell::OnceCell<crate::entry::Book>,
     /// What the judgement of every topic file reads of the whole
     /// repository, read the first time a file is judged and kept for the
     /// rest (`rules::RepoIndex`).
@@ -146,38 +153,6 @@ impl Records {
             .into_iter()
             .map(|(f, e)| (state::rel_path(&root, &f), e.to_string()))
             .collect();
-        let (blame_files, unreadable_blame_files) = blame::load_all_with_errors(&root);
-        let blame = blame::Index::of(blame_files, &led);
-        let missing = crate::satellite::missing(&root);
-        let code_root = satellite.as_ref().map_or(&root, |p| &p.code);
-        let tests = crate::commands::check::test_index(code_root, &repo::Source::WorkingTree);
-        let mut names: HashMap<String, String> = terms_list
-            .iter()
-            .filter_map(|t| Some((t.id.clone()?, t.name.clone())))
-            .collect();
-        // A question no topic file holds any more (struck, or its file
-        // removed) by the heading its latest `asked` row carries; one a
-        // topic file holds by its heading there.
-        for row in led
-            .rows
-            .iter()
-            .filter(|r| r.event == "asked" && !r.detail.is_empty())
-        {
-            names.insert(row.id.clone(), row.detail.clone());
-        }
-        names.extend(view::heading_texts(&topic_files));
-        // A blame file by the name its path gives, under the identifier its
-        // id line holds: what turns the identifier of a `blame:` line back
-        // into the name approve turned (a copy of a file's id names nothing,
-        // and no blame file's name replaces a question's or a term's).
-        for e in blame.entries() {
-            let Some(id) = e.id() else { continue };
-            if blame.keeper_of(id).is_some_and(|k| k.rel() == e.rel()) {
-                names
-                    .entry(id.to_ascii_lowercase())
-                    .or_insert_with(|| e.name.clone());
-            }
-        }
         Records {
             root,
             led,
@@ -186,12 +161,12 @@ impl Records {
             terms_list,
             topic_files,
             unreadable_topic_files,
-            blame,
-            unreadable_blame_files,
-            tests,
+            blame: std::cell::OnceCell::new(),
+            tests: std::cell::OnceCell::new(),
             satellite,
-            missing,
-            names,
+            missing: std::cell::OnceCell::new(),
+            names: std::cell::OnceCell::new(),
+            book: std::cell::OnceCell::new(),
             index: std::cell::OnceCell::new(),
             minted_terms: std::cell::OnceCell::from(minted),
             notes: std::cell::OnceCell::new(),
@@ -216,7 +191,90 @@ impl Records {
     /// Whether a decision with no test has a build move
     /// (`satellite::builds`).
     pub(crate) fn builds(&self) -> bool {
-        crate::satellite::builds(self.satellite.is_some(), &self.missing)
+        crate::satellite::builds(self.satellite.is_some(), self.missing())
+    }
+
+    /// The satellites of the record's list with no checkout.
+    pub(crate) fn missing(&self) -> &[crate::satellite::Row] {
+        self.missing
+            .get_or_init(|| crate::satellite::missing(&self.root))
+    }
+
+    /// The root the test ties are read from: the checkout `show` runs in.
+    fn code_root(&self) -> &std::path::Path {
+        self.satellite.as_ref().map_or(&self.root, |p| &p.code)
+    }
+
+    /// Every test tie (`ties::all`).
+    pub(crate) fn ties(&self) -> &HashMap<String, Vec<String>> {
+        self.tests
+            .get_or_init(|| crate::ties::all(self.code_root(), &repo::Source::WorkingTree))
+    }
+
+    /// The test ties of `ids` alone (`ties::of`).
+    pub(crate) fn ties_of(&self, ids: &[&str]) -> HashMap<String, Vec<String>> {
+        crate::ties::of(self.code_root(), &repo::Source::WorkingTree, ids)
+    }
+
+    fn blame_read(&self) -> &(blame::Index, Vec<(String, String)>) {
+        self.blame.get_or_init(|| {
+            let (files, unreadable) = blame::load_all_with_errors(&self.root);
+            (blame::Index::of(files, &self.led), unreadable)
+        })
+    }
+
+    pub(crate) fn blame(&self) -> &blame::Index {
+        &self.blame_read().0
+    }
+
+    pub(crate) fn unreadable_blame_files(&self) -> &[(String, String)] {
+        &self.blame_read().1
+    }
+
+    pub(crate) fn names(&self) -> &HashMap<String, String> {
+        self.names.get_or_init(|| {
+            let mut names: HashMap<String, String> = self
+                .terms_list
+                .iter()
+                .filter_map(|t| Some((t.id.clone()?, t.name.clone())))
+                .collect();
+            // A question no topic file holds any more (struck, or its file
+            // removed) by the heading its latest `asked` row carries; one a
+            // topic file holds by its heading there.
+            for row in self
+                .led
+                .rows
+                .iter()
+                .filter(|r| r.event == "asked" && !r.detail.is_empty())
+            {
+                names.insert(row.id.clone(), row.detail.clone());
+            }
+            names.extend(view::heading_texts(&self.topic_files));
+            // A blame file by the name its path gives, under the identifier
+            // its id line holds: what turns the identifier of a `blame:` line
+            // back into the name approve turned (a copy of a file's id names
+            // nothing, and no blame file's name replaces a question's or a
+            // term's).
+            let blame = self.blame();
+            for e in blame.entries() {
+                let Some(id) = e.id() else { continue };
+                if blame.keeper_of(id).is_some_and(|k| k.rel() == e.rel()) {
+                    names
+                        .entry(id.to_ascii_lowercase())
+                        .or_insert_with(|| e.name.clone());
+                }
+            }
+            names
+        })
+    }
+
+    /// Every thing with an identifier, for the form `entry` prints.
+    pub(crate) fn book(&self) -> &crate::entry::Book {
+        self.book.get_or_init(|| {
+            let removed =
+                rules::removed_versions(&self.root, &self.led, &|rel| self.root.join(rel).exists());
+            crate::entry::Book::new(&self.topic_files, &removed, &self.terms_list, &self.led)
+        })
     }
 
     pub(crate) fn index(&self) -> &rules::RepoIndex {
@@ -227,7 +285,7 @@ impl Records {
                 &self.terms_list,
                 &self.led,
                 &repo::Source::WorkingTree,
-                self.blame.clone(),
+                self.blame().clone(),
             )
         })
     }
@@ -256,43 +314,31 @@ impl Records {
 /// The arguments `show` ran with, as the command line names them: what a
 /// refusal's move names to run again (per "Does a refusal name the command
 /// that clears it?").
-fn show_args(record_arg: Option<&std::path::Path>, all: bool, views: &Views) -> Vec<String> {
-    let mut args: Vec<String> = Vec::new();
-    if let Some(p) = record_arg {
-        args.push(p.display().to_string());
-    }
+fn show_args(args: &[String], all: bool, views: &Views) -> Vec<String> {
+    let mut out: Vec<String> = args.to_vec();
     if all {
-        args.push("--all".to_string());
+        out.push("--all".to_string());
     }
     if views.neighbours {
-        args.push("--neighbours".to_string());
-    }
-    if views.dependents {
-        args.push("--dependents".to_string());
+        out.push("--neighbours".to_string());
     }
     if views.questions {
-        args.push("--questions".to_string());
+        out.push("--questions".to_string());
     }
     if views.reader {
-        args.push("--reader".to_string());
+        out.push("--reader".to_string());
     }
-    if views.superseded {
-        args.push("--superseded".to_string());
-    }
-    if views.ids {
-        args.push("--ids".to_string());
-    }
-    args
+    out
 }
 
-pub fn run(record_arg: Option<PathBuf>, all: bool, views: Views) -> i32 {
+pub fn run(args: Vec<String>, all: bool, views: Views) -> i32 {
     let place = match crate::satellite::locate() {
         Located::NotARepo => {
-            let args = show_args(record_arg.as_deref(), all, &views);
-            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            let given = show_args(&args, all, &views);
+            let given: Vec<&str> = given.iter().map(String::as_str).collect();
             out::eprint(&[out::refusal(
                 Command::Show,
-                &msg::not_a_repo("show", &args, Actor::Agent),
+                &msg::not_a_repo("show", &given, Actor::Agent),
             )]);
             return 1;
         }
@@ -317,21 +363,21 @@ pub fn run(record_arg: Option<PathBuf>, all: bool, views: Views) -> i32 {
             text: msg::record_line(&r.root.display().to_string()),
         });
     }
-    match &record_arg {
-        Some(p) => match file_form(
-            &r,
-            &state::given_rel(&r.root, p).unwrap_or_else(|| p.display().to_string()),
-            views,
-        ) {
-            Ok(shown) => lines.extend(shown),
-            Err(refusal) => {
-                out::eprint(&[out::refusal(Command::Show, &refusal)]);
-                return 1;
-            }
-        },
-        None if all => lines.extend(whole(&r, views)),
-        None => lines.extend(summary(&r, views.ids)),
+    let shown = if args.is_empty() {
+        Ok(bare::bare(&r, all, views))
+    } else {
+        match name::resolve(&r, &args) {
+            Some(targets) => whole::targets(&r, &targets, views),
+            None => Ok(words::words(&r, &args, all)),
+        }
     };
+    match shown {
+        Ok(shown) => lines.extend(shown),
+        Err(refusal) => {
+            out::eprint(&[out::refusal(Command::Show, &refusal)]);
+            return 1;
+        }
+    }
     out::print(&lines);
     0
 }

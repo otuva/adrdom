@@ -1,6 +1,7 @@
 //! How a listing is presented and dressed: the order and dedupe of its lines, colour, groups and shape.
 use super::rendering::{mark_of, text, word_class};
-use super::{Line, Status};
+use super::{Line, Status, INDENT};
+use crate::approval::Side;
 use crate::status::{FileStatus, QuestionStatus, TermStatus};
 
 /// The lines as every output shows them, the terminal's standard output and
@@ -94,7 +95,7 @@ pub enum Group {
 impl Group {
     fn of(line: &Line) -> Group {
         match line {
-            Line::Record { .. } | Line::Topic { .. } | Line::Status { .. } | Line::Word { .. } => {
+            Line::Record { .. } | Line::Status { .. } | Line::Word { .. } | Line::Entry { .. } => {
                 Group::Questions
             }
             Line::Finding(_) | Line::Stop { .. } => Group::Findings,
@@ -179,7 +180,6 @@ fn status_colour(status: &Status) -> Option<&'static str> {
 fn painted(line: &Line) -> String {
     let t = text(line);
     match line {
-        Line::Topic { .. } => sgr(BOLD, &t),
         Line::Record { .. } => t,
         Line::Status { status, mark, .. } => {
             let Some(code) = status_colour(status) else {
@@ -199,6 +199,22 @@ fn painted(line: &Line) -> String {
             "same" => sgr("1;33", &t),
             _ => sgr(DIM, &t),
         },
+        Line::Entry {
+            depth,
+            entry,
+            mark,
+            set,
+        } => entry_lines(
+            *depth,
+            entry,
+            *mark,
+            set.as_deref(),
+            Style {
+                colour: true,
+                shape: false,
+            },
+        )
+        .concat(),
         Line::Finding(_) => sgr(YELLOW, &t),
         Line::Stop { .. } => sgr(RED, &t),
         Line::Move(m) => match m.actor() {
@@ -207,6 +223,57 @@ fn painted(line: &Line) -> String {
             crate::moves::Mover::Agent | crate::moves::Mover::Builder => t,
         },
         Line::Event(_) => sgr(GREEN, &t),
+    }
+}
+
+/// An entry as `style` writes it: one line, `<id> "<name>" <file>: <tail>`,
+/// or with shape the tail on a line of its own under the rest (per "What
+/// does the tool add to the shape of a terminal listing?", a5503032 A). With
+/// colour the id is dim and the status bracket of the tail takes the colour
+/// of a status line; the option picked and the definition stay plain. The
+/// words are `visible`, as `text` writes them.
+fn entry_lines(
+    depth: usize,
+    entry: &crate::entry::Entry,
+    mark: Option<Side>,
+    set: Option<&str>,
+    style: Style,
+) -> Vec<String> {
+    let dim = |s: String| if style.colour { sgr(DIM, &s) } else { s };
+    let indent = INDENT.repeat(depth);
+    let id = entry
+        .id
+        .as_ref()
+        .map(|id| dim(super::visible(id)))
+        .unwrap_or_default();
+    // A thing the records hold nothing of is its identifier alone.
+    if entry.is_unheld() {
+        let set = set.map(|s| format!(" {}", s)).unwrap_or_default();
+        return vec![format!("{}{}{}{}", indent, mark_of(mark), id, set)];
+    }
+    let space = if id.is_empty() { "" } else { " " };
+    let mut head = format!(
+        "{}{}{}{}{}",
+        indent,
+        mark_of(mark),
+        id,
+        space,
+        super::visible(&entry.quoted())
+    );
+    let set = set.map(|s| format!(" {}", s)).unwrap_or_default();
+    let tail = super::visible(&entry.tail_text());
+    let tail = match &entry.tail {
+        crate::entry::Tail::Status(st) if style.colour => match status_colour(st) {
+            Some(code) => sgr(code, &tail),
+            None => tail,
+        },
+        _ => tail,
+    };
+    if style.shape {
+        head.push_str(&set);
+        vec![head, format!("{}{}{}", indent, INDENT, tail)]
+    } else {
+        vec![format!("{}: {}{}", head, tail, set)]
     }
 }
 
@@ -240,17 +307,15 @@ fn render_after(lines: &[Line], style: Style, last: &mut Option<Group>) -> Vec<S
             }
         }
         for l in run {
-            // A topic heading is set off by a blank line, also when it opens
-            // a call that continues the stream's group.
-            let apart = if out.is_empty() {
-                continued
-            } else {
-                !out.last().is_some_and(|s| s.is_empty())
-            };
-            if matches!(l, Line::Topic { .. }) && apart {
-                out.push(String::new());
+            match l {
+                Line::Entry {
+                    depth,
+                    entry,
+                    mark,
+                    set,
+                } => out.extend(entry_lines(*depth, entry, *mark, set.as_deref(), style)),
+                _ => out.push(paint(l)),
             }
-            out.push(paint(l));
         }
         *last = Some(group);
     }
@@ -290,9 +355,9 @@ mod tests {
     fn a_closes_word_prints_with_its_letter_in_red_and_one_page_class() {
         let l = Line::Word {
             word: "closes B".to_string(),
-            name: "Does it?".to_string(),
+            entry: crate::entry::Entry::bare("Does it?", "x.md", QuestionStatus::NotAsked),
         };
-        assert_eq!(text(&l), "  [closes B] Does it?");
+        assert_eq!(text(&l), "  [closes B] \"Does it?\" x.md (not asked)");
         assert_eq!(painted(&l), format!("\x1b[1;31m{}\x1b[0m", text(&l)));
         assert!(
             html(&l).starts_with("<p class=\"word word-closes\">"),
@@ -306,7 +371,8 @@ mod tests {
 
     fn sample() -> Vec<Line> {
         vec![
-            Line::Topic {
+            Line::Record {
+                depth: 0,
                 text: "# Example (x.md)".to_string(),
             },
             Line::Status {
@@ -320,7 +386,7 @@ mod tests {
             },
             Line::Word {
                 word: "inconsistent".to_string(),
-                name: "Does it not?".to_string(),
+                entry: crate::entry::Entry::bare("Does it not?", "x.md", QuestionStatus::NotAsked),
             },
             Line::Finding(Finding::new(
                 &crate::rule::TOPIC_FILE_SHAPE,
@@ -330,7 +396,8 @@ mod tests {
             Line::Move(Move::new(MoveKind::Approve {
                 path: "x.md".to_string(),
             })),
-            Line::Topic {
+            Line::Record {
+                depth: 0,
                 text: "# Other (y.md)".to_string(),
             },
             Line::Event(Event::Asked {
@@ -351,7 +418,7 @@ mod tests {
             shape: false,
         };
         let lines = render_lines(&sample(), on);
-        assert_eq!(lines[0], "\u{1b}[1m# Example (x.md)\u{1b}[0m");
+        assert_eq!(lines[0], "# Example (x.md)");
         assert!(
             lines[1].starts_with("\u{1b}[32m[answered A]\u{1b}[0m Does it?"),
             "{:?}",
@@ -492,19 +559,6 @@ mod tests {
             render_after(&stop("c"), shaped, &mut last),
             vec!["", "Findings", "show: c"]
         );
-        // A topic heading that opens a continuing call is set off by a blank
-        // line; one that opens a stream is not.
-        let rec = [Line::Record {
-            depth: 1,
-            text: "x".to_string(),
-        }];
-        let top = [Line::Topic {
-            text: "# T (t.md)".to_string(),
-        }];
-        let mut q = None;
-        assert_eq!(render_after(&top, shaped, &mut q), vec!["# T (t.md)"]);
-        assert_eq!(render_after(&rec, shaped, &mut q), vec!["  x"]);
-        assert_eq!(render_after(&top, shaped, &mut q), vec!["", "# T (t.md)"]);
         // Piped output ignores the state.
         let mut none = None;
         assert_eq!(
@@ -512,5 +566,145 @@ mod tests {
             vec!["show: a"]
         );
         assert_eq!(none, None);
+    }
+
+    // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
+    //
+    // An entry that carries an answer set keeps its shape: the set ends the
+    // head line and the tail stays on the line under it.
+    #[test]
+    fn an_entry_with_an_answer_set_ends_its_head_line_with_the_set() {
+        use crate::entry::{Entry, Tail};
+        let entry = Entry {
+            id: Some("11111111-1111-4111-8111-111111111111".to_string()),
+            name: "Does it?".to_string(),
+            file: "x.md".to_string(),
+            tail: Tail::Status(Status::Question {
+                status: QuestionStatus::Answered,
+                letter: Some('A'),
+                version: None,
+            }),
+        };
+        let l = [Line::entry(1, entry).with_set("=A|B".to_string())];
+        let shaped = Style {
+            colour: false,
+            shape: true,
+        };
+        assert_eq!(
+            render_lines(&l, shaped),
+            vec![
+                "  11111111-1111-4111-8111-111111111111 \"Does it?\" x.md =A|B",
+                "    [answered A]"
+            ]
+        );
+        assert_eq!(
+            render_lines(&l, Style::PLAIN),
+            vec!["  11111111-1111-4111-8111-111111111111 \"Does it?\" x.md (answered A) =A|B"]
+        );
+    }
+
+    // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
+    // A thing the records hold nothing of keeps the answer set its reference carries.
+    #[test]
+    fn an_identifier_alone_keeps_its_answer_set() {
+        let id = "11111111-1111-4111-8111-111111111111";
+        let l = [Line::entry(1, crate::entry::Entry::unheld(id)).with_set("=A".to_string())];
+        let shaped = Style {
+            colour: false,
+            shape: true,
+        };
+        let want = vec![format!("  {} =A", id)];
+        assert_eq!(render_lines(&l, shaped), want);
+        assert_eq!(render_lines(&l, Style::PLAIN), want);
+        assert!(super::super::html(&l[0]).contains("<span class=\"set\">=A</span>"));
+    }
+
+    // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
+    // adr: a5503032-f7f1-45a2-874a-5580d1211d37
+    // adr: 17059963-8eb3-479c-8f12-1df7b25b19f6
+    //
+    // An entry is one line piped, two on a terminal (the tail under the
+    // rest), and with colour the id is dim and a status bracket takes its
+    // colour; the page shows the same words.
+    #[test]
+    fn an_entry_is_one_line_piped_two_shaped_and_coloured_by_its_status() {
+        use crate::entry::{Entry, Tail};
+        let entry = Entry {
+            id: Some("11111111-1111-4111-8111-111111111111".to_string()),
+            name: "Does it?".to_string(),
+            file: "adrdom/decisions/x.md".to_string(),
+            tail: Tail::Status(Status::Question {
+                status: QuestionStatus::Answered,
+                letter: Some('A'),
+                version: None,
+            }),
+        };
+        let l = [Line::entry(1, entry)];
+        assert_eq!(
+            render_lines(&l, Style::PLAIN),
+            vec![
+                "  11111111-1111-4111-8111-111111111111 \"Does it?\" adrdom/decisions/x.md (answered A)"
+            ]
+        );
+        let shaped = Style {
+            colour: false,
+            shape: true,
+        };
+        assert_eq!(
+            render_lines(&l, shaped),
+            vec![
+                "  11111111-1111-4111-8111-111111111111 \"Does it?\" adrdom/decisions/x.md",
+                "    [answered A]"
+            ]
+        );
+        let both = render_lines(
+            &l,
+            Style {
+                colour: true,
+                shape: true,
+            },
+        );
+        assert!(both[0].contains("\u{1b}[2m11111111-1111-4111-8111-111111111111\u{1b}[0m"));
+        assert_eq!(both[1], "    \u{1b}[32m[answered A]\u{1b}[0m");
+        let page = html(&l[0]);
+        assert!(
+            page.starts_with("<p class=\"entry depth-1\"><span class=\"id\">1111")
+                && page.contains("tail s-answered\">[answered A]</span>"),
+            "{}",
+            page
+        );
+    }
+
+    // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
+    //
+    // An entry with no file leaves the file out, and a bare identifier is
+    // the identifier alone, on a terminal and on the page.
+    #[test]
+    fn an_entry_with_no_file_or_only_an_identifier_leaves_out_what_it_lacks() {
+        use crate::entry::Entry;
+        let id = "11111111-1111-4111-8111-111111111111";
+        let bare = Entry::unheld(id);
+        let l = [Line::entry(0, bare)];
+        assert_eq!(render_lines(&l, Style::PLAIN), vec![id]);
+        let shaped = Style {
+            colour: false,
+            shape: true,
+        };
+        assert_eq!(render_lines(&l, shaped), vec![id]);
+        assert_eq!(
+            html(&l[0]),
+            format!("<p class=\"entry depth-0\"><span class=\"id\">{id}</span></p>")
+        );
+        let no_file = Entry::bare("Does x hold?", "", QuestionStatus::NotAsked);
+        let l = [Line::entry(0, no_file)];
+        assert_eq!(
+            render_lines(&l, Style::PLAIN),
+            vec!["\"Does x hold?\" (not asked)".to_string()]
+        );
+        assert_eq!(
+            render_lines(&l, shaped),
+            vec!["\"Does x hold?\"", "  [not asked]"]
+        );
+        assert!(!html(&l[0]).contains("class=\"file\""), "{}", html(&l[0]));
     }
 }

@@ -91,7 +91,6 @@ pub(super) fn do_approve_record(
     // here (`record_refusals`, shared with `check`) instead of returned at
     // the first, so one `approve` call tells the agent everything it owes
     // the owner before asking again.
-    let names = crate::view::heading_names(&all_records, led);
     // `all_records` is still as loaded, so its plan hashes are the raw ones.
     let replaced_base = depends::replaced_base(
         &all_records,
@@ -108,6 +107,7 @@ pub(super) fn do_approve_record(
     // whole (`rules::judge_records`): collected, not returned at the first,
     // so one `approve` call tells the agent everything it owes the owner
     // before asking again. Nothing is written while one stands.
+    let book = crate::entry::Book::new(&all_records, &[], terms_list, led);
     let judge = rules::TopicFileJudge {
         root,
         rel,
@@ -116,9 +116,9 @@ pub(super) fn do_approve_record(
         terms_list,
         phrase_lookup: &phrase_lookup,
         cross_file_headings: &cross_file_headings,
-        names: &names,
         replaced: &replaced,
         blame: &blame_index,
+        book: &book,
         led,
         planning,
         shared: None,

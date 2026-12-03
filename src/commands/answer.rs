@@ -54,12 +54,12 @@ pub fn run(id_arg: String, letter: String) -> i32 {
                     })
                     .map(|s| {
                         (
-                            s.heading_text.clone(),
+                            crate::entry::Entry::of_section(&led, &rf, s),
                             crate::record::version_of(&rf.lines, s),
                         )
                     })
             });
-            let asked = found.as_ref().map(|(h, v)| (h.as_str(), v.as_str()));
+            let asked = found.as_ref().map(|(q, v)| (q, v.as_str()));
             out::eprint_stop(
                 Command::Answer,
                 &msg::answer_missing_version(&id_arg, asked),

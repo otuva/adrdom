@@ -32,7 +32,7 @@ fn topic(lines: &str) -> String {
 
 /// A finding of the topic file: its path, the question's heading, then `rest`.
 fn found(rest: &str) -> String {
-    format!("{}: \"{}\": {}", REL, HEADING, rest)
+    format!("\"{}\" {} (not asked): {}", HEADING, REL, rest)
 }
 
 fn ledger_text(dir: &Path) -> String {
@@ -412,11 +412,8 @@ fn a_heading_with_a_depends_and_a_blame_line_has_no_body() {
     );
 
     let shown = stdout(&adr(&dir, &["show", REL], &[], ""));
-    assert!(
-        shown.contains(&format!("[no body] {}\n", HEADING)),
-        "{}",
-        shown
-    );
+    let entry = format!("+ \"{}\" {} (no body)", HEADING, REL);
+    assert!(shown.lines().any(|l| l == entry), "{}", shown);
     assert!(shown.lines().any(|l| l == "  + blame: x 1-2"), "{}", shown);
     assert!(!shown.contains("stray line"), "{}", shown);
 }

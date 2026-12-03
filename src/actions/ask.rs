@@ -46,7 +46,7 @@ pub(super) fn ask_open_questions(
         let Some(new_line) = terms::format_terms_line(&pairs) else {
             return Err(finding(
                 Class::Terms,
-                msg::pairs_no_term_at_write(&rf.rel, &sec.heading_text),
+                msg::pairs_no_term_at_write(&crate::entry::Entry::of_section(led, rf, &sec)),
             ));
         };
         match sec.terms_line {

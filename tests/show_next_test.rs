@@ -51,20 +51,58 @@ fn setup() -> (PathBuf, PathBuf) {
     (dir, path)
 }
 
-/// The moves `show` prints for the one topic file: every line that is not
-/// the file's topic line, a status line or a decision under it.
+/// The moves and findings `show` prints for the one topic file: every line
+/// that is not an entry, the file's topic line, a status line or a line
+/// under one of them.
 fn next(dir: &Path) -> Vec<String> {
     let out = adr(dir, &["show"], &[], "");
     assert!(out.status.success(), "{}", stderr(&out));
     moves_in(&stdout(&out))
 }
 
+/// Whether `line` is an entry: `<id> "<name>" <file> (<tail>)`, the id left
+/// out for a question without one. A finding starts with an entry and goes
+/// on after a semicolon.
+fn is_entry(line: &str) -> bool {
+    let starts = line.starts_with('"')
+        || line
+            .split_once(' ')
+            .is_some_and(|(id, rest)| id.len() == 36 && rest.starts_with('"'));
+    starts && !line.contains("; ")
+}
+
 fn moves_in(shown: &str) -> Vec<String> {
     shown
         .lines()
-        .filter(|l| !l.starts_with(' ') && !l.starts_with("# ") && !l.starts_with(['[', '+', '-']))
+        .filter(|l| {
+            !l.starts_with(' ')
+                && !l.starts_with("# ")
+                && !l.starts_with(['[', '+', '-'])
+                && !is_entry(l)
+        })
         .map(str::to_string)
         .collect()
+}
+
+/// The entry of the asked question `id`, as a move names it.
+fn asked_e(dir: &Path, id: &str, heading: &str) -> String {
+    format!(
+        "{} \"{}\" {} (asked @{})",
+        id,
+        heading,
+        REL,
+        current_version(dir, id)
+    )
+}
+
+/// The entry of the question `id` answered A.
+fn picked_e(id: &str, heading: &str) -> String {
+    format!("{} \"{}\" {} (Yes the widget holds.)", id, heading, REL)
+}
+
+/// The entry of the question `id` refused.
+fn refused_e(id: &str, heading: &str) -> String {
+    format!("{} \"{}\" {} (refused)", id, heading, REL)
 }
 
 fn id_of(path: &Path, heading: &str) -> String {
@@ -83,12 +121,12 @@ fn plan_for() -> String {
 }
 
 /// Asserts `lines` are the findings of one planning step: one or more per
-/// heading of `headings`, each a `plan:` finding about its heading that
-/// ends with the move `mv` names for it.
+/// heading of `headings`, each a finding about its heading, named by its
+/// entry, that ends with the move `mv` names for it.
 fn assert_each_names(lines: &[String], headings: &[&str], mv: impl Fn(&str) -> String) {
     assert!(!lines.is_empty(), "no finding");
     for l in lines {
-        assert!(l.starts_with(&format!("{}: ", REL)), "{}", l);
+        assert!(l.starts_with('"'), "{}", l);
         assert!(
             headings
                 .iter()
@@ -99,7 +137,9 @@ fn assert_each_names(lines: &[String], headings: &[&str], mv: impl Fn(&str) -> S
     }
     for h in headings {
         assert!(
-            lines.iter().any(|l| l.contains(&format!("\"{}\"", h))),
+            lines
+                .iter()
+                .any(|l| l.starts_with(&format!("\"{}\" {} (", h, REL))),
             "no finding for {}: {:?}",
             h,
             lines
@@ -109,20 +149,26 @@ fn assert_each_names(lines: &[String], headings: &[&str], mv: impl Fn(&str) -> S
 
 fn answer_for(dir: &Path, id: &str, heading: &str) -> String {
     format!(
-        "owner runs: adr answer {} <letter>  # \"{}\"",
+        "owner runs: adr answer {} <letter>  # \"{}\" {}",
         id_at_version(dir, id),
-        heading
+        heading,
+        REL
     )
 }
 
-fn build_of(heading: &str, _id: &str) -> String {
-    format!("agent builds \"{}\"", heading)
+fn build_of(heading: &str, id: &str) -> String {
+    format!("agent builds {}", picked_e(id, heading))
 }
 
-/// The line for an asked question `answer` would refuse: it names what the
-/// question waits on.
-fn waits(heading: &str, on: &str) -> String {
-    format!("not yet: \"{}\" is asked and waits for \"{}\"", heading, on)
+/// The line for an asked question `answer` would refuse: it names, by their
+/// entries, what the question waits on.
+fn waits(waiter: String, on: &[String]) -> String {
+    format!("not yet: {} waits for {}", waiter, on.join(", "))
+}
+
+/// THREE waits for TWO alone.
+fn three_waits(dir: &Path, three: &str, two: &str) -> String {
+    waits(asked_e(dir, three, THREE), &[asked_e(dir, two, TWO)])
 }
 
 // adr: f8d92841-aef7-4cd7-bd94-0e07c03e4cb6
@@ -149,7 +195,7 @@ fn show_names_the_next_move_at_every_step() {
     let waiting = vec![
         answer_for(&dir, &one, ONE),
         answer_for(&dir, &two, TWO),
-        waits(THREE, TWO),
+        three_waits(&dir, &three, &two),
     ];
     assert_eq!(next(&dir), waiting);
 
@@ -173,9 +219,12 @@ fn show_names_the_next_move_at_every_step() {
         text.replacen("the widget breaks.", "the widget breaks in use.", 1),
     )
     .unwrap();
-    let shown = stdout(&adr(&dir, &["show", "--all"], &[], ""));
+    let shown = stdout(&adr(&dir, &["show", p], &[], ""));
     assert!(
-        shown.contains(&format!("\n[changed since asked] {}\n", ONE)),
+        shown.contains(&format!(
+            "\n{} \"{}\" {} (changed since asked)\n",
+            one, ONE, REL
+        )),
         "{}",
         shown
     );
@@ -184,7 +233,7 @@ fn show_names_the_next_move_at_every_step() {
         vec![
             approve_move(),
             answer_for(&dir, &two, TWO),
-            waits(THREE, TWO)
+            three_waits(&dir, &three, &two)
         ]
     );
     approve_record(&dir, REL);
@@ -194,7 +243,7 @@ fn show_names_the_next_move_at_every_step() {
         vec![
             answer_for(&dir, &one, ONE),
             answer_for(&dir, &two, TWO),
-            waits(THREE, TWO)
+            three_waits(&dir, &three, &two)
         ]
     );
 
@@ -205,10 +254,11 @@ fn show_names_the_next_move_at_every_step() {
         vec![
             answer_for(&dir, &two, TWO),
             format!(
-                "not yet: \"{}\" is answered and is built once \"{}\" is answered",
-                ONE, TWO
+                "not yet: {} is built once {} is answered",
+                picked_e(&one, ONE),
+                asked_e(&dir, &two, TWO)
             ),
-            waits(THREE, TWO),
+            three_waits(&dir, &three, &two),
         ]
     );
 
@@ -250,7 +300,7 @@ fn next_names_an_owner_answer_only_where_answer_takes_the_question() {
         vec![
             answer_for(&dir, &one, ONE),
             answer_for(&dir, &two, TWO),
-            waits(THREE, TWO)
+            three_waits(&dir, &three, &two)
         ]
     );
     assert!(!adr_answer(&dir, &three, "A").status.success());
@@ -260,9 +310,9 @@ fn next_names_an_owner_answer_only_where_answer_takes_the_question() {
     let lines = next(&dir);
     assert!(lines.contains(&answer_for(&dir, &two, TWO)), "{:?}", lines);
     assert!(
-        lines.contains(&format!(
-            "not yet: \"{}\" is asked and waits for \"{}\", \"{}\"",
-            THREE, TWO, ONE
+        lines.contains(&waits(
+            asked_e(&dir, &three, THREE),
+            &[asked_e(&dir, &two, TWO), refused_e(&one, ONE)]
         )),
         "{:?}",
         lines
@@ -278,7 +328,14 @@ fn next_names_an_owner_answer_only_where_answer_takes_the_question() {
     // TWO answered: THREE still waits, for the refused ONE alone.
     assert!(adr_answer(&dir, &two, "A").status.success());
     let lines = next(&dir);
-    assert!(lines.contains(&waits(THREE, ONE)), "{:?}", lines);
+    assert!(
+        lines.contains(&waits(
+            asked_e(&dir, &three, THREE),
+            &[refused_e(&one, ONE)]
+        )),
+        "{:?}",
+        lines
+    );
     let refused = adr_answer(&dir, &three, "A");
     assert!(!refused.status.success());
     assert!(
@@ -312,10 +369,12 @@ fn show_names_the_plan_change_an_answered_decision_waits_for() {
         .success());
 
     let refused = "agent rewrites the plan".to_string();
-    let waits_for_plan = |heading: &str| {
+    let (one, two) = (id_of(&path, ONE), id_of(&path, TWO));
+    let waits_for_plan = |entry: String| {
         format!(
-            "not yet: \"{}\" is answered and is built once the plan changes, \"{}\" beside it is refused",
-            heading, TWO
+            "not yet: {} is built once the plan changes, {} beside it is refused",
+            entry,
+            refused_e(&two, TWO)
         )
     };
 
@@ -328,8 +387,9 @@ fn show_names_the_plan_change_an_answered_decision_waits_for() {
             answer_for(&dir, &four, FOUR),
             refused.clone(),
             format!(
-                "not yet: \"{}\" is answered and is built once \"{}\" is answered",
-                ONE, FOUR
+                "not yet: {} is built once {} is answered",
+                picked_e(&one, ONE),
+                asked_e(&dir, &four, FOUR)
             ),
         ]
     );
@@ -337,7 +397,11 @@ fn show_names_the_plan_change_an_answered_decision_waits_for() {
     assert!(adr_answer(&dir, &four, "A").status.success());
     assert_eq!(
         next(&dir),
-        vec![refused, waits_for_plan(ONE), waits_for_plan(FOUR)]
+        vec![
+            refused,
+            waits_for_plan(picked_e(&one, ONE)),
+            waits_for_plan(picked_e(&four, FOUR))
+        ]
     );
 }
 
@@ -370,9 +434,9 @@ fn show_prints_the_refusal_of_a_plan_as_the_next_move() {
     std::fs::write(&path, text).unwrap();
 
     let refusal = format!(
-        "{}: 5 questions stand on terms alone, 4 answered, the most is 4: \"Is the widget gate five hold?\"; \
+        "{}: 5 questions stand on terms alone, 4 answered, the most is 4: \"Is the widget gate five hold?\" {} (no body); \
 agent writes the question",
-        REL
+        REL, REL
     );
     let five = "Is the widget gate five hold?";
     assert_eq!(
@@ -380,9 +444,9 @@ agent writes the question",
         vec![
             refusal.clone(),
             format!(
-                "{}: \"{}\" has no neighbours on record for its heading; {}",
-                REL,
+                "\"{}\" {} (no body) has no neighbours on record for its heading; {}",
                 five,
+                REL,
                 plan_for()
             ),
         ]
@@ -396,7 +460,7 @@ agent writes the question",
     assert!(out.status.success());
     let plan_lines: Vec<String> = stdout(&out)
         .lines()
-        .filter(|l| l.starts_with(&format!("{}: ", REL)))
+        .filter(|l| !l.is_empty())
         .map(|l| l.to_string())
         .collect();
     assert_eq!(plan_lines.first(), Some(&refusal), "{:?}", plan_lines);
@@ -414,8 +478,8 @@ agent writes the question",
 // adr: 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40
 // adr: f19e7914-ad97-4f6b-87dd-9301e53cd068
 //
-// A superseded question stays in its topic file, and show names under it
-// the question that took its place. The agent names the decision it
+// A superseded question stays in its topic file, and show of it by its full
+// id names the question that took its place. The agent names the decision it
 // replaces by its heading, under the heading of the plan; approve turns the
 // heading into the identifier and show turns it back.
 #[test]
@@ -449,21 +513,31 @@ fn show_names_what_replaced_a_superseded_question() {
     commit_all(&dir, "the replacement, asked");
     assert!(adr_answer(&dir, &two, "A").status.success());
 
-    // What replaced a superseded question is computed from the records:
-    // it comes under its flag.
-    let shown = stdout(&adr(
-        &dir,
-        &["show", "--all", "--dependents", "--superseded"],
-        &[],
-        "",
-    ));
-    let expected = format!(
-        "[superseded] {one}\n  depends: widget\n  replaced by: {two}\n\
-[answered A] {two}\n  Yes the widget holds.\n  depends: widget\n  supersedes: {one}\n",
-        one = ONE,
-        two = TWO
+    // What replaced a superseded question is computed from the records: it
+    // comes in the form of the question asked for whole, by its full id.
+    let shown = stdout(&adr(&dir, &["show", &one], &[], ""));
+    assert!(
+        shown.starts_with(&format!("{} \"{}\" {} (superseded)\n", one, ONE, REL)),
+        "{}",
+        shown
     );
-    assert!(shown.contains(&expected), "{}", shown);
+    assert!(
+        shown.contains(&format!(
+            "replaced by:\n  {} \"{}\" {} (Yes the widget holds.)\n",
+            two, TWO, REL
+        )),
+        "{}",
+        shown
+    );
+    let shown = stdout(&adr(&dir, &["show", &two], &[], ""));
+    assert!(
+        shown.contains(&format!(
+            "supersedes:\n  {} \"{}\" {} (superseded)\n",
+            one, ONE, REL
+        )),
+        "{}",
+        shown
+    );
 
     // A heading that names no current decision: approve refuses it and
     // names the move.
@@ -477,8 +551,8 @@ fn show_names_what_replaced_a_superseded_question() {
     assert!(!approved.status.success());
     assert!(
         stderr(&approved).contains(&format!(
-            "{}: \"{}\": supersedes \"{}\", which is not a current decision; agent rewrites the entry",
-            REL, THREE, ONE
+            "\"{}\" {} (not asked): supersedes \"{}\", which is not a current decision; agent rewrites the entry",
+            THREE, REL, ONE
         )),
         "{}",
         stderr(&approved)
@@ -511,10 +585,14 @@ fn show_prints_no_next_when_nothing_is_left() {
 }
 
 //
-// With no topic file and no flag show prints the short listing: each
-// current decision as its heading and its answer, and the moves. With a
-// topic file it prints the file form: each question with its status, its
-// lines and the body of an asked one; --all prints that for every file.
+// adr: 0b065754-5de8-45ee-8831-7e73629d830f
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
+//
+// With no argument show prints what has a move: the entry of the asked
+// question with its body, and its move; the answered decision with no move
+// is left out. With a topic file it prints the file form: every question as
+// its entry, its lines and the body of an asked one; `--all` lifts the ten
+// and changes nothing here.
 #[test]
 fn show_is_short_until_it_is_asked_for_the_whole() {
     let dir = init_repo();
@@ -535,33 +613,36 @@ fn show_is_short_until_it_is_asked_for_the_whole() {
     assert!(adr_answer(&dir, &one, "A").status.success());
     write_test_comment(&dir, &one);
 
+    let body = "  Problem: the widget breaks.\n  Standard: plain words.\n  \
+- A) Yes the widget holds.\n    Why: reasons.\n    Costs: costs.\n  \
+- B) No the widget does not hold.\n    Why: other reasons.\n    Costs: other costs.\n";
     let short = stdout(&adr(&dir, &["show"], &[], ""));
     assert_eq!(
         short,
         format!(
-            "# Gate ({rel})\n  {one}\n    Yes the widget holds.\nowner runs: adr answer {id}@{version} <letter>  # \"{three}\"\n",
+            "{id} \"{three}\" {rel} (asked @{version})\n{body}owner runs: adr answer {id}@{version} <letter>  # \"{three}\" {rel}\n",
             rel = REL,
-            one = ONE,
             three = THREE,
             id = three,
-            version = version
+            version = version,
+            body = body
         )
     );
 
     let whole = format!(
-        "[approved] Gate ({rel})\n[answered A] {one}\n  Yes the widget holds.\n\
-[asked @{version}] {three}\n  depends: {one}=A\n  Problem: the widget breaks.\n  Standard: plain words.\n  \
-- A) Yes the widget holds.\n    Why: reasons.\n    Costs: costs.\n  \
-- B) No the widget does not hold.\n    Why: other reasons.\n    Costs: other costs.\n\
-owner runs: adr answer {id}@{version} <letter>  # \"{three}\"\n",
+        "[approved] Gate ({rel})\n{one_id} \"{one}\" {rel} (Yes the widget holds.)\n\
+{id} \"{three}\" {rel} (asked @{version})\n  depends: {one}=A\n{body}\
+owner runs: adr answer {id}@{version} <letter>  # \"{three}\" {rel}\n",
         rel = REL,
+        one_id = one,
         one = ONE,
         three = THREE,
         id = three,
-        version = version
+        version = version,
+        body = body
     );
     assert_eq!(stdout(&adr(&dir, &["show", p], &[], "")), whole);
-    assert!(stdout(&adr(&dir, &["show", "--all"], &[], "")).starts_with(&whole));
+    assert_eq!(stdout(&adr(&dir, &["show", "--all"], &[], "")), short);
 }
 
 // adr: cd83e277-ebf0-4458-a77a-c526ab4cfeca
@@ -577,14 +658,13 @@ owner runs: adr answer {id}@{version} <letter>  # \"{three}\"\n",
 fn show_and_answer_agree_on_whether_the_asked_text_stands() {
     let (dir, path) = setup();
     approve_record(&dir, REL);
-    let two = id_of(&path, TWO);
-    let one = id_of(&path, ONE);
+    let (one, two, three) = (id_of(&path, ONE), id_of(&path, TWO), id_of(&path, THREE));
     assert_eq!(
         next(&dir),
         vec![
             answer_for(&dir, &one, ONE),
             answer_for(&dir, &two, TWO),
-            waits(THREE, TWO)
+            three_waits(&dir, &three, &two)
         ]
     );
 
@@ -604,7 +684,10 @@ fn show_and_answer_agree_on_whether_the_asked_text_stands() {
         vec![
             approve_move(),
             answer_for(&dir, &one, ONE),
-            waits(THREE, TWO)
+            waits(
+                asked_e(&dir, &three, THREE),
+                &[format!("{} \"{}\" {} (changed since asked)", two, TWO, REL)]
+            )
         ]
     );
     let refused = adr_owner(
@@ -617,8 +700,10 @@ fn show_and_answer_agree_on_whether_the_asked_text_stands() {
     assert_eq!(
         stderr(&refused).trim_end(),
         format!(
-            "answer: \"{}\" is changed since it was asked; {}",
+            "answer: {} \"{}\" {} (changed since asked) is changed since it was asked; {}",
+            two,
             TWO,
+            REL,
             approve_move()
         )
     );
@@ -649,7 +734,13 @@ fn answer_on_a_question_never_asked_names_the_approve() {
     assert!(!out.status.success());
     assert_eq!(
         stderr(&out).trim_end(),
-        format!("answer: \"{}\" is not asked; {}", ONE, approve_move())
+        format!(
+            "answer: {} \"{}\" {} (not asked); {}",
+            one,
+            ONE,
+            REL,
+            approve_move()
+        )
     );
     assert_eq!(next(&dir), vec![approve_move()], "show names the same move");
 
@@ -670,28 +761,29 @@ fn answer_on_a_question_never_asked_names_the_approve() {
     assert_eq!(
         stderr(&out).trim_end(),
         format!(
-            "answer: \"{}\" has moved since that version was read; show prints it as it is now; owner runs: adr show {}",
-            ONE,
+            "answer: {} has moved since that version was read; show prints it as it is now; owner runs: adr show {}",
+            asked_e(&dir, &one, ONE),
             REL
         )
     );
 }
 
-// adr: b0e865b4-9204-4c55-9f5b-dcb755b3a03b
+// adr: d6281523-7525-41ec-8cb5-ab10eb345d44
+// adr: ca2ec4d5-78d5-4013-93b4-1b7d19b0d521
 //
-// `show <file>` on a file approve does not take says so and names the
-// files it takes, instead of sending the agent to fix a topic file; the
-// terms file is one approve takes, so show prints it.
+// An argument that is no file approve takes is words, and the terms file is
+// one approve takes, so show prints it as a file.
 #[test]
-fn show_refuses_a_file_approve_does_not_take() {
+fn show_takes_a_path_approve_does_not_take_as_words() {
     let (dir, _path) = setup();
     approve_record(&dir, REL);
     std::fs::write(dir.join("README.md"), "# Readme\n").unwrap();
     let out = adr(&dir, &["show", "README.md"], &[], "");
-    assert!(!out.status.success());
-    assert_eq!(
-        stderr(&out).trim_end(),
-        "show: README.md is not a file approve takes; agent rewrites the path"
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert!(
+        stdout(&out).starts_with("no question holds "),
+        "{}",
+        stdout(&out)
     );
     let terms = adr(&dir, &["show", "adrdom/terms.md"], &[], "");
     assert!(terms.status.success(), "{}", stderr(&terms));

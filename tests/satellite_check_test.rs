@@ -136,13 +136,19 @@ fn a_tie_in_a_satellite_clears_the_untested_note_and_the_build_move_of_the_prima
     let (primary, sat, id) = satellite_pair();
     let out = adr(&primary, &["check"], &[], "");
     assert!(
-        stdout(&out).contains("is answered and no tracked file holds its tie"),
+        stdout(&out).contains(&format!(
+            "no tracked file holds the tie of an answered decision; agent builds {} \"1.1 What is the unit of authority called?\" adrdom/decisions/example.md (The authoritative sentence is a decision.)",
+            id
+        )),
         "{}",
         stdout(&out)
     );
     let shown = adr(&primary, &["show"], &[], "");
     assert!(
-        stdout(&shown).contains("agent builds \"1.1 What is the unit of authority called?\""),
+        stdout(&shown).contains(&format!(
+            "agent builds {} \"1.1 What is the unit of authority called?\"",
+            id
+        )),
         "{}",
         stdout(&shown)
     );
@@ -151,13 +157,16 @@ fn a_tie_in_a_satellite_clears_the_untested_note_and_the_build_move_of_the_prima
     let out = adr(&primary, &["check"], &[], "");
     assert!(out.status.success(), "{}", stdout(&out));
     assert!(
-        !stdout(&out).contains("no tracked file holds its tie"),
+        !stdout(&out).contains("no tracked file holds the tie of an answered decision"),
         "{}",
         stdout(&out)
     );
     let shown = adr(&primary, &["show"], &[], "");
     assert!(
-        !stdout(&shown).contains("agent builds \"1.1 What is the unit of authority called?\""),
+        !stdout(&shown).contains(&format!(
+            "agent builds {} \"1.1 What is the unit of authority called?\"",
+            id
+        )),
         "{}",
         stdout(&shown)
     );
@@ -185,9 +194,11 @@ fn show_in_a_satellite_names_its_primary_first_and_lists_its_decisions() {
         "record: {}",
         std::fs::canonicalize(&primary).unwrap().display()
     );
+    // The record line leads every show; what a show lists is what its
+    // arguments name, and no decision has a move in a satellite.
     for args in [
         &["show"][..],
-        &["show", "--ids"],
+        &["show", &id],
         &["show", "adrdom/decisions/example.md"],
         &["show", "--all"],
     ] {
@@ -201,14 +212,16 @@ fn show_in_a_satellite_names_its_primary_first_and_lists_its_decisions() {
             args,
             text
         );
-        assert!(
-            text.contains("What is the unit of authority called?"),
-            "{:?}: {}",
-            args,
-            text
-        );
+        if args.len() == 2 && args[1] != "--all" {
+            assert!(
+                text.contains("What is the unit of authority called?"),
+                "{:?}: {}",
+                args,
+                text
+            );
+        }
     }
-    let out = adr(&sat, &["show", "--ids"], &[], "");
+    let out = adr(&sat, &["show", &id], &[], "");
     assert!(stdout(&out).contains(&id), "{}", stdout(&out));
 }
 
@@ -240,7 +253,7 @@ fn an_untested_decision_is_not_reported_in_a_satellite_and_a_stale_tie_is() {
     let (_, sat, _) = satellite_pair();
     let out = adr(&sat, &["check"], &[], "");
     assert!(out.status.success(), "{}", stdout(&out));
-    assert!(!stdout(&out).contains("no tracked file holds its tie"));
+    assert!(!stdout(&out).contains("no tracked file holds the tie of an answered decision"));
     let shown = adr(&sat, &["show"], &[], "");
     assert!(
         !stdout(&shown).contains("agent builds \"1.1 What is the unit of authority called?\""),
@@ -248,7 +261,7 @@ fn an_untested_decision_is_not_reported_in_a_satellite_and_a_stale_tie_is() {
         stdout(&shown)
     );
     assert!(
-        !stdout(&shown).contains("no tracked file holds its tie"),
+        !stdout(&shown).contains("no tracked file holds the tie of an answered decision"),
         "{}",
         stdout(&shown)
     );
@@ -294,7 +307,11 @@ fn a_satellite_missing_at_its_path_is_a_note_with_its_url_and_clears_nothing_els
         "{}",
         text
     );
-    assert!(!text.contains("no tracked file holds its tie"), "{}", text);
+    assert!(
+        !text.contains("no tracked file holds the tie of an answered decision"),
+        "{}",
+        text
+    );
     assert!(!sat.exists(), "check cloned the satellite");
     let shown = stdout(&adr(&primary, &["show"], &[], ""));
     assert!(
@@ -320,7 +337,7 @@ fn a_missing_satellite_with_no_url_says_so() {
         "{}",
         stdout(&out)
     );
-    assert!(!stdout(&out).contains("no tracked file holds its tie"));
+    assert!(!stdout(&out).contains("no tracked file holds the tie of an answered decision"));
 }
 
 // adr: 03f47941-43c5-479f-bf64-2d030361092d
@@ -438,7 +455,7 @@ fn linked_worktree(main: &Path, name: &str) -> PathBuf {
 fn a_linked_worktree_of_a_satellite_finds_the_primary_from_the_main_working_tree() {
     let (primary, sat, id) = satellite_pair();
     let wt = linked_worktree(&sat, "satwt");
-    for args in [&["check"][..], &["show"], &["show", "--ids"]] {
+    for args in [&["check"][..], &["show"], &["show", &id]] {
         let out = adr(&wt, args, &[], "");
         assert!(out.status.success(), "{:?}: {}", args, stderr(&out));
         assert!(
@@ -447,7 +464,7 @@ fn a_linked_worktree_of_a_satellite_finds_the_primary_from_the_main_working_tree
             stderr(&out)
         );
     }
-    let shown = stdout(&adr(&wt, &["show", "--ids"], &[], ""));
+    let shown = stdout(&adr(&wt, &["show", &id], &[], ""));
     assert!(shown.contains(&id), "{}", shown);
     assert!(
         shown.contains(&primary.file_name().unwrap().to_string_lossy().to_string()),
@@ -464,7 +481,11 @@ fn a_linked_worktree_of_the_primary_finds_its_satellite_and_counts_the_tie_in_it
     let out = adr(&wt, &["check"], &[], "");
     let text = stdout(&out);
     assert!(!text.contains("not found"), "{}", text);
-    assert!(text.contains("no tracked file holds its tie"), "{}", text);
+    assert!(
+        text.contains("no tracked file holds the tie of an answered decision; agent builds"),
+        "{}",
+        text
+    );
     assert!(commit_file(&sat, "tied.txt", &format!("adr: {}\n", id))
         .status
         .success());
@@ -474,7 +495,8 @@ fn a_linked_worktree_of_the_primary_finds_its_satellite_and_counts_the_tie_in_it
         assert!(out.status.success(), "{:?}: {}", args, text);
         assert!(!text.contains("not found"), "{:?}: {}", args, text);
         assert!(
-            !text.contains("no tracked file holds its tie") && !text.contains("agent builds"),
+            !text.contains("no tracked file holds the tie of an answered decision")
+                && !text.contains("agent builds"),
             "{:?}: {}",
             args,
             text
@@ -509,7 +531,11 @@ fn a_commit_in_a_linked_worktree_of_the_primary_counts_the_tie_in_the_satellite(
     assert!(c.status.success(), "{}", stderr(&c));
     let text = format!("{}{}", stdout(&c), stderr(&c));
     assert!(!text.contains("not found"), "{}", text);
-    assert!(!text.contains("no tracked file holds its tie"), "{}", text);
+    assert!(
+        !text.contains("no tracked file holds the tie of an answered decision"),
+        "{}",
+        text
+    );
     // A stale tie in the satellite is reported with the satellite's path.
     assert!(commit_file(&sat, "stale.txt", &format!("adr: {}\n", STRAY))
         .status

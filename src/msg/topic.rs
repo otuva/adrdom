@@ -1,6 +1,8 @@
 //! The refusals about the shape, tells, depends lines and tiers of a topic file.
 
 use super::*;
+use crate::ledger::Ledger;
+use crate::record::RecordFile;
 
 // --- a topic file's own shape/tells/depends/tier refusals ------------------
 // Shared by `rules::record_refusals` (approve + check) and, for the
@@ -35,8 +37,8 @@ pub fn heading_not_a_question(rel: &str, line: usize) -> Said {
     )
 }
 
-pub fn section_shape_error(rel: &str, heading: &str, e: &str) -> Said {
-    let at = format!("{}: \"{}\": ", rel, heading);
+pub fn section_shape_error(q: &crate::entry::Entry, e: &str) -> Said {
+    let at = format!("{}: ", q.inline());
     if e.starts_with("depends: duplicate entry") {
         return said(
             &rule::DEPENDS_ENTRY_ONCE,
@@ -83,17 +85,23 @@ pub fn section_shape_error(rel: &str, heading: &str, e: &str) -> Said {
     )
 }
 
+/// What a tell is found in: a question in the one form, or the context
+/// prose of the file.
+fn subject_of(q: Option<&Entry>) -> String {
+    q.map_or_else(|| "\"context\"".to_string(), Entry::inline)
+}
+
 /// One provenance/code-state/date/loaded-heading tell (per "Does the tool
 /// stop loaded phrases in a question?").
 pub fn tell(
     rel: &str,
     line: usize,
-    label: &str,
+    q: Option<&Entry>,
     phrase: &str,
     kind: crate::tells::TellKind,
 ) -> Said {
     use crate::tells::TellKind;
-    let at = format!("{}:{}: \"{}\": ", rel, line + 1, label);
+    let at = format!("{}:{}: {}: ", rel, line + 1, subject_of(q));
     let (r, found, mv) = match kind {
         TellKind::Provenance => (
             &rule::TELL_NAMES_SPEAKER,
@@ -133,7 +141,7 @@ pub fn tell(
 pub fn too_long(
     rel: &str,
     line: usize,
-    label: &str,
+    q: &Entry,
     kind: crate::tells::LengthKind,
     words: usize,
 ) -> Said {
@@ -162,10 +170,10 @@ pub fn too_long(
     said(
         r,
         format!(
-            "{}:{}: \"{}\": the {} has {} words, the most is {}",
+            "{}:{}: {}: the {} has {} words, the most is {}",
             rel,
             line + 1,
-            label,
+            q.inline(),
             thing,
             words,
             most
@@ -174,39 +182,21 @@ pub fn too_long(
     )
 }
 
-pub fn no_depends_line(rel: &str, heading: &str) -> Said {
+pub fn no_depends_line(q: &Entry) -> Said {
     said(
         &rule::QUESTION_HAS_DEPENDS_LINE,
-        format!("{}: \"{}\" has no depends line", rel, heading),
-        Next::agent(Act::Writes(Part::LineUnder(
-            LineKind::Depends,
-            heading.to_string(),
-        ))),
+        format!("{} has no depends line", q.inline()),
+        Next::agent(Act::Writes(Part::LineUnder(LineKind::Depends, q.clone()))),
     )
 }
 
-/// Same as `no_depends_line`, without naming the file: `approve`'s own
-/// defensive fallback in `insert_missing_ids`, unreachable in practice
-/// since `record_refusals` already refuses on this first.
-pub fn no_depends_line_bare(heading: &str) -> Said {
-    said(
-        &rule::QUESTION_HAS_DEPENDS_LINE,
-        format!("\"{}\" has no depends line", heading),
-        Next::agent(Act::Writes(Part::LineUnder(
-            LineKind::Depends,
-            heading.to_string(),
-        ))),
-    )
-}
-
-pub fn dep_not_current_decision(rel: &str, heading: &str, id: &str, name: Option<&str>) -> Said {
+pub fn dep_not_current_decision(q: &Entry, id: &str, named: Option<&Entry>) -> Said {
     said(
         &rule::DEPENDS_ENTRY_RESOLVES,
         format!(
-            "{}: \"{}\" depends on {} which names no term and no question of this file",
-            rel,
-            heading,
-            named(id, name)
+            "{} depends on {} which names no term and no question of this file",
+            q.inline(),
+            entry_or_id(id, named)
         ),
         Next::agent(Act::Rewrites(Part::Entry)),
     )
@@ -214,82 +204,67 @@ pub fn dep_not_current_decision(rel: &str, heading: &str, id: &str, name: Option
 
 /// A live section's depends line names, by identifier, a term that is
 /// retired.
-pub fn dep_retired_term_id(rel: &str, heading: &str, id: &str, name: Option<&str>) -> Said {
+pub fn dep_retired_term_id(q: &Entry, id: &str, term: Option<&Entry>) -> Said {
     said(
         &rule::DEPENDS_TERM_IS_LIVE,
         format!(
-            "{}: \"{}\" depends on the term {}, which is retired",
-            rel,
-            heading,
-            name.map_or_else(|| id.to_string(), |n| format!("\"{}\"", n))
+            "{} depends on the term {}, which is retired",
+            q.inline(),
+            entry_or_id(id, term)
         ),
         Next::agent(Act::Rewrites(Part::Entry)),
     )
 }
 
-pub fn dep_no_term(rel: &str, heading: &str, text: &str) -> Said {
+pub fn dep_no_term(q: &Entry, text: &str) -> Said {
     said(
         &rule::DEPENDS_TERM_EXISTS,
-        format!(
-            "{}: \"{}\" depends on \"{}\" which is no term",
-            rel, heading, text
-        ),
+        format!("{} depends on \"{}\" which is no term", q.inline(), text),
         Next::agent(Act::Writes(Part::Term)),
     )
 }
 
 /// A `depends:` entry, on a question being judged, names a current decision
 /// of another topic file by its identifier.
-pub fn dep_names_decision_of_other_file(
-    rel: &str,
-    heading: &str,
-    id: &str,
-    name: Option<&str>,
-) -> Said {
-    dep_names_other_file(rel, heading, &named(id, name))
+pub fn dep_names_decision_of_other_file(q: &Entry, id: &str, named: Option<&Entry>) -> Said {
+    dep_names_other_file(q, &entry_or_id(id, named))
 }
 
 /// The same, written as the heading of that decision.
-pub fn dep_names_heading_of_other_file(rel: &str, heading: &str, text: &str) -> Said {
-    dep_names_other_file(rel, heading, &format!("\"{}\"", text))
+pub fn dep_names_heading_of_other_file(q: &Entry, text: &str) -> Said {
+    dep_names_other_file(q, &format!("\"{}\"", text))
 }
 
-fn dep_names_other_file(rel: &str, heading: &str, target: &str) -> Said {
+fn dep_names_other_file(q: &Entry, target: &str) -> Said {
     said(
         &rule::DEPENDS_ENTRY_NAMES_TERM_OR_FILE_QUESTION,
         format!(
-            "{}: \"{}\" depends on {}, a decision of another topic file",
-            rel, heading, target
+            "{} depends on {}, a decision of another topic file",
+            q.inline(),
+            target
         ),
-        Next::agent(Act::Rewrites(Part::LineUnder(
-            LineKind::Depends,
-            heading.to_string(),
-        ))),
+        Next::agent(Act::Rewrites(Part::LineUnder(LineKind::Depends, q.clone()))),
     )
 }
 
 /// The depends line of a question being judged names more questions than the
 /// cap: `names` are the questions its entries name, in line order.
-pub fn depends_line_over_limit(rel: &str, heading: &str, names: &[String], cap: usize) -> Said {
+pub fn depends_line_over_limit(q: &Entry, names: &[Entry], cap: usize) -> Said {
     let list = names
         .iter()
-        .map(|n| format!("\"{}\"", n))
+        .map(Entry::inline)
         .collect::<Vec<_>>()
         .join(", ");
     said(
         &rule::DEPENDS_LINE_QUESTION_LIMIT,
         format!(
-            "{}: \"{}\" depends on {} questions, the most is {}: {}",
-            rel,
-            heading,
+            "{} depends on {} questions, the most is {}: {}",
+            q.inline(),
             names.len(),
             cap,
             list
         ),
-        Next::agent(Act::Rewrites(Part::LineUnder(
-            LineKind::Depends,
-            heading.to_string(),
-        ))),
+        Next::agent(Act::Rewrites(Part::LineUnder(LineKind::Depends, q.clone()))),
     )
 }
 
@@ -315,20 +290,10 @@ pub fn approve_not_a_file_approve_takes(path: &str) -> String {
     )
 }
 
-pub fn show_not_a_file_approve_takes(rel: &str) -> String {
-    refuse(
-        format!("{} is not a file approve takes", rel),
-        Next::agent(Act::Rewrites(Part::Path)),
-    )
-}
-
-pub fn dep_retired_term(rel: &str, heading: &str, text: &str) -> Said {
+pub fn dep_retired_term(q: &Entry, text: &str) -> Said {
     said(
         &rule::DEPENDS_TERM_IS_LIVE,
-        format!(
-            "{}: \"{}\" names the retired term \"{}\"",
-            rel, heading, text
-        ),
+        format!("{} names the retired term \"{}\"", q.inline(), text),
         Next::agent(Act::Rewrites(Part::Entry)),
     )
 }
@@ -339,12 +304,14 @@ pub(super) fn ambiguous_heading_next() -> Next {
 
 /// A heading `depends:` entry's `=A|B` set names a letter its target
 /// doesn't have.
-pub fn bad_option_letter(rel: &str, dependent: &str, target: &str, letter: char) -> Said {
+pub fn bad_option_letter(dependent: &Entry, target: &Entry, letter: char) -> Said {
     said(
         &rule::ANSWER_SET_NAMES_TARGET_OPTIONS,
         format!(
-            "{}: \"{}\" depends on \"{}\" under an answer set naming option {}, which it does not have",
-            rel, dependent, target, letter
+            "{} depends on {} under an answer set naming option {}, which it does not have",
+            dependent.inline(),
+            target.inline(),
+            letter
         ),
         Next::agent(Act::Rewrites(Part::AnswerSet)),
     )
@@ -356,18 +323,18 @@ pub fn bad_option_letter(rel: &str, dependent: &str, target: &str, letter: char)
 /// place and are never moved.
 pub fn stand_cap_exceeded(
     rel: &str,
-    parent: Option<&str>,
-    open: &[String],
+    parent: Option<&Entry>,
+    open: &[Entry],
     answered: usize,
     cap: usize,
 ) -> Said {
     let names = open
         .iter()
-        .map(|h| format!("\"{}\"", h))
+        .map(Entry::inline)
         .collect::<Vec<_>>()
         .join(", ");
     let on = match parent {
-        Some(h) => format!("on \"{}\"", h),
+        Some(q) => format!("on {}", q.inline()),
         None => "on terms alone".to_string(),
     };
     let found = if answered == 0 {
@@ -400,13 +367,19 @@ pub fn stand_cap_exceeded(
 
 use crate::record::DeriveError;
 
-fn derive_what(rel: &str, e: &DeriveError) -> (&'static rule::Rule, String, Next) {
+fn derive_what(
+    rf: &RecordFile,
+    led: &Ledger,
+    e: &DeriveError,
+) -> (&'static rule::Rule, String, Next) {
+    let q = |h: &str| Entry::of_heading(led, rf, h).inline();
     match e {
         DeriveError::Dangling { section, entry } => (
             &rule::DEPENDS_ENTRY_RESOLVES,
             format!(
-                "{}: \"{}\" depends on \"{}\" which is no heading in this file",
-                rel, section, entry
+                "{} depends on \"{}\" which is no heading in this file",
+                q(section),
+                entry
             ),
             Next::agent(Act::Rewrites(Part::Entry)),
         ),
@@ -414,35 +387,28 @@ fn derive_what(rel: &str, e: &DeriveError) -> (&'static rule::Rule, String, Next
             &rule::DEPENDS_LINES_HAVE_NO_CYCLE,
             format!(
                 "{}: depends lines lead back to their own question: {}",
-                rel,
-                names
-                    .iter()
-                    .map(|n| format!("\"{}\"", n))
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                rf.rel,
+                names.iter().map(|n| q(n)).collect::<Vec<_>>().join(", ")
             ),
             Next::agent(Act::Rewrites(Part::LineOf(LineKind::Depends))),
         ),
         DeriveError::SelfDep(h) => (
             &rule::QUESTION_NOT_ON_ITSELF,
-            format!("{}: \"{}\" depends on itself", rel, h),
+            format!("{} depends on itself", q(h)),
             Next::agent(Act::Removes(Part::Entry)),
         ),
     }
 }
 
-pub fn derive_error(rel: &str, e: &DeriveError) -> Said {
-    let (r, found, next) = derive_what(rel, e);
+pub fn derive_error(rf: &RecordFile, led: &Ledger, e: &DeriveError) -> Said {
+    let (r, found, next) = derive_what(rf, led, e);
     said(r, found, next)
 }
 
-pub fn answered_id_missing(id: &str, heading: &str) -> Said {
+pub fn answered_id_missing(q: &Entry) -> Said {
     said(
         &crate::rule::ANSWERED_QUESTION_STAYS_IN_FILES,
-        format!(
-            "id {} (\"{}\") is answered and current but missing from every topic file",
-            id, heading
-        ),
+        format!("{} is missing from every topic file", q.inline()),
         Next::agent(Act::Restores(Part::Section)),
     )
 }
@@ -465,40 +431,45 @@ mod tests {
     #[test]
     fn a_second_blame_line_is_a_reference_line_given_twice() {
         assert_eq!(
-            section_shape_error("x.md", "Does X?", "blame: second blame line, line 6").text(),
-            "x.md: \"Does X?\": blame second line, line 6; agent rewrites the blame line"
+            section_shape_error(
+                &Entry::bare("Does X?", "x.md", crate::status::QuestionStatus::NotAsked),
+                "blame: second blame line, line 6"
+            )
+            .text(),
+            "\"Does X?\" x.md (not asked): blame second line, line 6; agent rewrites the blame line"
         );
     }
 
     #[test]
     fn a_tell_and_a_length_hit_pick_their_rule_from_their_kind() {
         use crate::tells::{LengthKind, TellKind};
+        let e = Entry::bare("H?", "x.md", crate::status::QuestionStatus::NotAsked);
         assert_eq!(
-            tell("x.md", 1, "H?", "said", TellKind::Provenance)
+            tell("x.md", 1, Some(&e), "said", TellKind::Provenance)
                 .rule
                 .name,
             rule::TELL_NAMES_SPEAKER.name
         );
         assert_eq!(
-            tell("x.md", 1, "H?", "and", TellKind::Join).rule.name,
+            tell("x.md", 1, Some(&e), "and", TellKind::Join).rule.name,
             rule::TELL_JOINS_TWO_QUESTIONS.name
         );
         assert_eq!(
-            too_long("x.md", 1, "H?", LengthKind::OneWordOption, 3)
+            too_long("x.md", 1, &e, LengthKind::OneWordOption, 3)
                 .rule
                 .name,
             rule::DOES_OPTION_IS_ONE_WORD.name
         );
         assert_eq!(
-            too_long("x.md", 1, "H?", LengthKind::Option, 30).rule.name,
+            too_long("x.md", 1, &e, LengthKind::Option, 30).rule.name,
             rule::OPTION_WORD_LIMIT.name
         );
         assert_eq!(
-            too_long("x.md", 1, "H?", LengthKind::Why, 30).rule.name,
+            too_long("x.md", 1, &e, LengthKind::Why, 30).rule.name,
             rule::WHY_WORD_LIMIT.name
         );
         assert_eq!(
-            too_long("x.md", 1, "H?", LengthKind::Costs, 30).rule.name,
+            too_long("x.md", 1, &e, LengthKind::Costs, 30).rule.name,
             rule::COSTS_WORD_LIMIT.name
         );
     }

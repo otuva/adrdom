@@ -1,6 +1,7 @@
 //! The rules on one topic file, section by section.
 use super::*;
 use crate::depends;
+use crate::entry::Entry;
 use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::{self, RecordFile};
@@ -20,7 +21,10 @@ fn length_found(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<(usize, msg::Sa
         }
         let (s, e) = record::hash_range(&rf.lines, sec);
         for (line, words, kind) in tells::length_tells(&rf.lines, s, e, &sec.heading_text) {
-            out.push((i, msg::too_long(rel, line, &sec.heading_text, kind, words)));
+            out.push((
+                i,
+                msg::too_long(rel, line, &Entry::of_section(led, rf, sec), kind, words),
+            ));
         }
     }
     out
@@ -42,14 +46,22 @@ fn body_tell_found(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<(usize, msg:
         }
         let (s, e) = record::hash_range(&rf.lines, sec);
         for (line, phrase, what) in tells::prose_tells_in(&rf.lines, s + 1, e) {
-            out.push((i, msg::tell(rel, line, &sec.heading_text, &phrase, what)));
+            out.push((
+                i,
+                msg::tell(
+                    rel,
+                    line,
+                    Some(&Entry::of_section(led, rf, sec)),
+                    &phrase,
+                    what,
+                ),
+            ));
         }
     }
     out
 }
 
 fn no_term_found(
-    rel: &str,
     rf: &RecordFile,
     terms_list: &[terms::Term],
     led: &Ledger,
@@ -61,7 +73,10 @@ fn no_term_found(
         }
         let text = state::section_text_excluding_terms_line(&rf.lines, sec);
         if terms::resolve(&text, terms_list).is_empty() {
-            out.push((i, msg::pairs_no_term(rel, &sec.heading_text)));
+            out.push((
+                i,
+                msg::pairs_no_term(&crate::entry::Entry::of_section(led, rf, sec)),
+            ));
         }
     }
     out
@@ -71,12 +86,7 @@ fn no_term_found(
 /// (`state::depends_line_judged`), or when its target has no letter answer
 /// yet: a target edited and asked again can lose the option an asked
 /// dependent's set names, which `approve` refuses.
-pub(super) fn letter_found(
-    root: &Path,
-    rel: &str,
-    rf: &RecordFile,
-    led: &Ledger,
-) -> Vec<(usize, msg::Said)> {
+pub(super) fn letter_found(root: &Path, rf: &RecordFile, led: &Ledger) -> Vec<(usize, msg::Said)> {
     let mut out = Vec::new();
     for (i, sec) in rf.sections.iter().enumerate() {
         let open = state::depends_line_judged(root, led, rf, sec);
@@ -100,9 +110,14 @@ pub(super) fn letter_found(
             };
             if let Some(ts) = target.filter(|ts| open || state::tier_unresolved(ts)) {
                 out.extend(
-                    depends::bad_letters(rel, &sec.heading_text, ts, letters)
-                        .into_iter()
-                        .map(|m| (i, m)),
+                    depends::bad_letters(
+                        &crate::entry::Entry::of_section(led, rf, sec),
+                        ts,
+                        &crate::entry::Entry::of_section(led, rf, ts),
+                        letters,
+                    )
+                    .into_iter()
+                    .map(|m| (i, m)),
                 );
             }
         }
@@ -122,44 +137,36 @@ pub(super) fn letter_found(
 /// `depends_line_changes`' finding, which approve takes (per "What does
 /// change the depends line of an answered question?"); `root` is the
 /// repository whose HEAD holds the text it changed from.
-pub fn closed_findings(root: &Path, rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<Finding> {
+pub fn closed_findings(root: &Path, rf: &RecordFile, led: &Ledger) -> Vec<Finding> {
     let mut out = Vec::new();
     for (si, sec) in rf.sections.iter().enumerate() {
         let Some(id) = &sec.id else { continue };
         let cur = record::section_hash(&rf.lines, sec);
+        let question = crate::entry::Entry::of_section(led, rf, sec);
         let mut push = |m: msg::Said| out.push(Finding::said(Class::Answers, m).in_section(si));
         // The file's own `**Answer:**` line shows one side only: two
         // standing rulings for different options are read off the ledger.
         if let Some((a, b)) = state::conflicting_rulings(led, id) {
-            push(msg::answer_conflict(
-                rel,
-                &sec.heading_text,
-                &a.label(),
-                &b.label(),
-            ));
+            push(msg::answer_conflict(&question, &a.label(), &b.label()));
         }
         let open_again = state::is_open_again(led, id);
         if sec.answer_line.is_some() && open_again {
             // Asked again and not ruled on since: no answer stands, so a
             // line in the file is hand-written.
-            push(msg::answer_without_row(rel, &sec.heading_text));
+            push(msg::answer_without_row(&question));
         } else if sec.answer_line.is_some() {
             match state::closed_match(root, led, rf, &cur, sec, id) {
                 state::ClosedMatch::Current | state::ClosedMatch::DependsLineChanged => {}
                 // A genuine row exists: the ruling is real and the
                 // question's text moved since.
                 state::ClosedMatch::Edited if sec.is_refused() => {
-                    push(msg::refused_text_changed(rel, &sec.heading_text))
+                    push(msg::refused_text_changed(&question))
                 }
-                state::ClosedMatch::Edited => {
-                    push(msg::answered_text_changed(rel, &sec.heading_text))
-                }
+                state::ClosedMatch::Edited => push(msg::answered_text_changed(&question)),
                 state::ClosedMatch::NotClosed if sec.is_refused() => {
-                    push(msg::refusal_without_row(rel, &sec.heading_text))
+                    push(msg::refusal_without_row(&question))
                 }
-                state::ClosedMatch::NotClosed => {
-                    push(msg::answer_without_row(rel, &sec.heading_text))
-                }
+                state::ClosedMatch::NotClosed => push(msg::answer_without_row(&question)),
             }
         } else if !open_again {
             if led
@@ -167,9 +174,9 @@ pub fn closed_findings(root: &Path, rel: &str, rf: &RecordFile, led: &Ledger) ->
                 .iter()
                 .any(|r| r.event == "answered" && &r.id == id)
             {
-                push(msg::answered_row_without_line(rel, &sec.heading_text));
+                push(msg::answered_row_without_line(&question));
             } else if led.rows.iter().any(|r| r.event == "refused" && &r.id == id) {
-                push(msg::refused_row_without_line(rel, &sec.heading_text));
+                push(msg::refused_row_without_line(&question));
             }
         }
     }
@@ -191,7 +198,7 @@ pub fn depends_line_changes(root: &Path, rel: &str, rf: &RecordFile, led: &Ledge
         .map(|(i, sec)| {
             Finding::said(
                 Class::Answers,
-                msg::depends_line_changed(rel, &sec.heading_text),
+                msg::depends_line_changed(&crate::entry::Entry::of_section(led, rf, sec)),
             )
             .about(Subject::TopicFile(rel.to_string()))
             .in_section(i)
@@ -223,9 +230,6 @@ pub fn depends_line_changes(root: &Path, rel: &str, rf: &RecordFile, led: &Ledge
 /// built once per command run) is read only by the `supersedes:` rules; a
 /// `depends:` entry is resolved against the file and the terms alone.
 ///
-/// `names` is every heading by its id, of any state and any topic file
-/// (`view::heading_texts`), built once per command run by the caller:
-/// a refusal that names an identifier names the question beside it.
 /// `all` is every topic file loaded: a heading-shaped entry that is the
 /// heading of a current decision of another topic file is refused as naming
 /// a decision of another file (`derive_finding`).
@@ -235,7 +239,7 @@ pub fn depends_line_changes(root: &Path, rel: &str, rf: &RecordFile, led: &Ledge
 /// 1: an option with no decision sentence or more than one, a duplicate id
 /// line, an answer naming a missing option). The one list every reader of
 /// the `parse` rule prints, in this order.
-pub fn parse_findings(rel: &str, rf: &RecordFile) -> Vec<Finding> {
+pub fn parse_findings(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<Finding> {
     let mut out: Vec<Finding> = rf
         .shape_errors
         .iter()
@@ -252,7 +256,7 @@ pub fn parse_findings(rel: &str, rf: &RecordFile) -> Vec<Finding> {
             out.push(
                 Finding::said(
                     Class::Parse,
-                    msg::section_shape_error(rel, &sec.heading_text, e),
+                    msg::section_shape_error(&crate::entry::Entry::of_section(led, rf, sec), e),
                 )
                 .in_section(si),
             );
@@ -263,7 +267,7 @@ pub fn parse_findings(rel: &str, rf: &RecordFile) -> Vec<Finding> {
             out.push(
                 Finding::said(
                     Class::Parse,
-                    msg::check_parse_error(rel, &sec.heading_text, e),
+                    msg::check_parse_error(&crate::entry::Entry::of_section(led, rf, sec), e),
                 )
                 .in_section(si),
             );
@@ -280,13 +284,13 @@ pub fn record_refusals(
     terms_list: &[terms::Term],
     phrase_lookup: &HashMap<String, String>,
     cross_file_headings: &HashMap<String, Vec<(String, String)>>,
-    names: &HashMap<String, String>,
     all: &[RecordFile],
     replaced: &std::collections::HashSet<String>,
     blame: &crate::blame::Index,
+    book: &crate::entry::Book,
     led: &Ledger,
 ) -> Vec<Finding> {
-    let mut out: Vec<Finding> = parse_findings(rel, rf);
+    let mut out: Vec<Finding> = parse_findings(rel, rf, led);
 
     // Per "Does the tool stop loaded phrases in a question?": a loaded
     // phrase refuses before any write -- a heading with any
@@ -304,7 +308,13 @@ pub fn record_refusals(
             out.push(
                 Finding::said(
                     Class::Tells,
-                    msg::tell(rel, line, &sec.heading_text, &phrase, what),
+                    msg::tell(
+                        rel,
+                        line,
+                        Some(&Entry::of_section(led, rf, sec)),
+                        &phrase,
+                        what,
+                    ),
                 )
                 .in_section(si),
             );
@@ -319,10 +329,10 @@ pub fn record_refusals(
     out.extend(in_sections(Class::Tells, body_tell_found(rel, rf, led)));
     out.extend(in_sections(
         Class::Tells,
-        no_term_found(rel, rf, terms_list, led),
+        no_term_found(rf, terms_list, led),
     ));
     // The three shapes of a depends entry approve stops, found the same way.
-    for said in depends_shape_refusals(root, rel, rf, terms_list, phrase_lookup, led) {
+    for said in depends_shape_refusals(root, rf, terms_list, phrase_lookup, book, led) {
         out.push(Finding::said(Class::Plan, said));
     }
     {
@@ -330,7 +340,7 @@ pub fn record_refusals(
         for (line, phrase, what) in tells::prose_tells_in(&rf.lines, cs, ce) {
             out.push(Finding::said(
                 Class::Tells,
-                msg::tell(rel, line, "context", &phrase, what),
+                msg::tell(rel, line, None, &phrase, what),
             ));
         }
     }
@@ -341,8 +351,11 @@ pub fn record_refusals(
     for (si, sec) in rf.sections.iter().enumerate() {
         if sec.depends.is_empty() {
             out.push(
-                Finding::said(Class::Plan, msg::no_depends_line(rel, &sec.heading_text))
-                    .in_section(si),
+                Finding::said(
+                    Class::Plan,
+                    msg::no_depends_line(&crate::entry::Entry::of_section(led, rf, sec)),
+                )
+                .in_section(si),
             );
         }
     }
@@ -380,20 +393,20 @@ pub fn record_refusals(
                 // What the identifier names, for the refusal only: a term
                 // (a retired one too), else the heading of a question in
                 // any state.
-                let name = match &e {
+                let named = match &e {
                     depends::DepError::NotCurrentDecision(id)
                     | depends::DepError::OtherFile(id)
-                    | depends::DepError::RetiredTermId(id) => terms_list
-                        .iter()
-                        .find(|t| t.id.as_deref() == Some(id.as_str()))
-                        .map(|t| t.name.as_str())
-                        .or_else(|| names.get(id).map(String::as_str)),
+                    | depends::DepError::RetiredTermId(id) => book.of_id(id),
                     _ => None,
                 };
                 out.push(
                     Finding::said(
                         Class::Plan,
-                        depends::dep_refusal_text(rel, &sec.heading_text, &e, name),
+                        depends::dep_refusal_text(
+                            &crate::entry::Entry::of_section(led, rf, sec),
+                            &e,
+                            named.as_ref(),
+                        ),
                     )
                     .in_section(si),
                 );
@@ -403,13 +416,12 @@ pub fn record_refusals(
     // The rules on a question's answer or refusal (`closed_findings`):
     // category "answers", which `check` prints from `check_answers` and
     // forwards no line of from here, so it prints once.
-    out.extend(closed_findings(root, rel, rf, led));
+    out.extend(closed_findings(root, rf, led));
     out.extend(derive_finding(root, rel, rf, cross_file_headings, led));
     out.extend(cap_finding(rel, rf, replaced, led));
-    out.extend(depends_line_cap_findings(root, rel, rf, led));
+    out.extend(depends_line_cap_findings(root, rel, rf, book, led));
     out.extend(depends_line_kind_findings(
         root,
-        rel,
         rf,
         terms_list,
         phrase_lookup,
@@ -417,16 +429,15 @@ pub fn record_refusals(
     ));
 
     out.extend(supersedes_refusals(
-        rel,
         rf,
         cross_file_headings,
-        names,
         all,
+        book,
         led,
         None,
     ));
 
-    out.extend(blame_line_refusals(rel, rf, blame, led));
+    out.extend(blame_line_refusals(rf, blame, led));
 
     out
 }
@@ -445,7 +456,6 @@ pub fn record_refusals(
 /// question with a `supersedes:` line earns one finding for its blame line
 /// and none of these.
 pub fn blame_line_refusals(
-    rel: &str,
     rf: &RecordFile,
     blame: &crate::blame::Index,
     led: &Ledger,
@@ -455,7 +465,7 @@ pub fn blame_line_refusals(
         if sec.blame.is_empty() || !status::open_to_ask_text(led, rf, sec) {
             continue;
         }
-        let heading = sec.heading_text.as_str();
+        let question = crate::entry::Entry::of_section(led, rf, sec);
         // A question that supersedes a decision holds no blame line (per
         // "What does a question that supersedes a decision carry of a blame
         // file?"): one finding, and its entries are not judged.
@@ -463,7 +473,7 @@ pub fn blame_line_refusals(
             out.push(
                 Finding::said(
                     Class::Plan,
-                    msg::blame_line_on_superseding_question(rel, heading),
+                    msg::blame_line_on_superseding_question(&question),
                 )
                 .in_section(i),
             );
@@ -473,14 +483,13 @@ pub fn blame_line_refusals(
         for entry in &sec.blame {
             let written = entry.written();
             let faults: Vec<msg::Said> = if entry.ranges.is_empty() {
-                vec![msg::blame_entry_without_range(rel, heading, &written)]
+                vec![msg::blame_entry_without_range(&question, &written)]
             } else {
                 match blame.named(&entry.file) {
-                    None => vec![msg::blame_names_no_file(rel, heading, &entry.file)],
+                    None => vec![msg::blame_names_no_file(&question, &entry.file)],
                     Some(file) if file.status != status::FileStatus::Approved => {
                         vec![msg::blame_file_awaits_approval(
-                            rel,
-                            heading,
+                            &question,
                             file.rel(),
                             file.status,
                         )]
@@ -492,7 +501,7 @@ pub fn blame_line_refusals(
                             !file.rows().iter().any(|r| r.start == from && r.end == to)
                         })
                         .map(|&(from, to)| {
-                            msg::blame_range_of_no_row(rel, heading, file.rel(), from, to)
+                            msg::blame_range_of_no_row(&question, file.rel(), from, to)
                         })
                         .collect(),
                 }
@@ -519,13 +528,9 @@ pub fn blame_line_refusals(
 /// topic no name can carry, a name that is not the topic, and a heading
 /// text used twice in the file. `topic` is the file's `# ` title when it
 /// has one.
-pub fn own_name_and_heading_refusals(
-    rel: &str,
-    topic: Option<&str>,
-    sections: &[record::Section],
-) -> Vec<Finding> {
-    let mut out = own_name_refusals(rel, topic);
-    out.extend(duplicate_heading_refusals(rel, sections));
+pub fn own_name_and_heading_refusals(rf: &RecordFile, led: &Ledger) -> Vec<Finding> {
+    let mut out = own_name_refusals(&rf.rel, rf.topic.as_deref());
+    out.extend(duplicate_heading_refusals(rf, &rf.sections, led));
     out
 }
 
@@ -560,7 +565,11 @@ pub fn own_name_refusals(rel: &str, topic: Option<&str>) -> Vec<Finding> {
 }
 
 /// The in-file duplicate heading half of `own_name_and_heading_refusals`.
-pub fn duplicate_heading_refusals(rel: &str, sections: &[record::Section]) -> Vec<Finding> {
+pub fn duplicate_heading_refusals(
+    rf: &RecordFile,
+    sections: &[record::Section],
+    led: &Ledger,
+) -> Vec<Finding> {
     let mut out = Vec::new();
     let mut counts: HashMap<&str, usize> = HashMap::new();
     for sec in sections {
@@ -573,9 +582,14 @@ pub fn duplicate_heading_refusals(rel: &str, sections: &[record::Section]) -> Ve
         .collect();
     dups.sort();
     for h in dups {
+        let same: Vec<Entry> = sections
+            .iter()
+            .filter(|s| s.heading_text == h)
+            .map(|s| Entry::of_section(led, rf, s))
+            .collect();
         out.push(
-            Finding::said(Class::Plan, msg::duplicate_heading_in_file(h, rel))
-                .about(Subject::Directory(rel.to_string())),
+            Finding::said(Class::Plan, msg::duplicate_heading_in_file(&same))
+                .about(Subject::Directory(rf.rel.clone())),
         );
     }
     out
@@ -644,10 +658,19 @@ pub fn cross_file_heading_refusals(
         paths.push(rel);
         paths.sort();
         paths.dedup();
+        let entry_in = |path: &str| {
+            let of = all.iter().find(|o| o.rel == path).unwrap_or(rf);
+            let sec = of
+                .sections
+                .iter()
+                .find(|s| s.heading_text == h)
+                .expect("the file bears the heading");
+            Entry::of_section(led, of, sec)
+        };
         out.push(
             Finding::said(
                 Class::Plan,
-                msg::duplicate_heading_across_files(h, paths[0], paths[1]),
+                msg::duplicate_heading_across_files(&entry_in(paths[0]), &entry_in(paths[1])),
             )
             .about(Subject::Directory(rel.to_string())),
         );
@@ -686,6 +709,7 @@ pub fn missing_answered_refusals_except(
     }
 
     let state_ids = led.state_ids();
+    let book = crate::entry::Book::new(records, &[], &[], led);
 
     let mut out = Vec::new();
     for id in &state_ids {
@@ -694,13 +718,10 @@ pub fn missing_answered_refusals_except(
         }
         if let Some(r) = led.latest_state(id) {
             if r.event == "answered" {
-                let heading = led
-                    .latest_asked(id)
-                    .map(|a| a.detail.clone())
-                    .unwrap_or_else(|| id.clone());
+                let question = book.entry(id);
                 out.push(Finding::said(
                     Class::Ids,
-                    msg::answered_id_missing(id, &heading),
+                    msg::answered_id_missing(&question),
                 ));
             }
         }

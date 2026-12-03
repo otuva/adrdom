@@ -391,7 +391,8 @@ fn an_answer_with_no_depends_row_passes_check_and_its_line_still_moves() {
 
 const GATE_REL: &str = "adrdom/decisions/gate.md";
 const GATE_HEADING: &str = "Does the widget gate open?";
-const ID_LINE_REFUSAL: &str = "is answered and current but missing from every topic file";
+const ID_LINE_REFUSAL: &str =
+    "(answered A) is missing from every topic file; agent restores the section";
 
 /// An installed repository with the terms `widget` and `other` and the
 /// approved blame file `x`, and `GATE_REL` holding one question on `widget`
@@ -444,7 +445,8 @@ fn an_answered_question_edited_past_its_depends_line_is_refused() {
     // Each edit, with what check and approve say of it: a changed text,
     // but for the id line, whose answered id the file no longer holds.
     const CHANGED: &str = "text changed since being answered";
-    const MISSING: &str = "is answered and current but missing from every topic file";
+    const MISSING: &str =
+        "(answered A) is missing from every topic file; agent restores the section";
     let cases: Vec<(&str, String, &str, &str)> = vec![
         (
             "heading",
@@ -691,7 +693,7 @@ fn approve_refuses_a_line_moved_onto_a_question_with_no_decision() {
     write_record(&dir, REL, &content);
     approve_record(&dir, REL);
     let ids = extract_ids(&read(&dir));
-    let (t, m, r, d) = (&ids[0], &ids[1], &ids[3], &ids[4]);
+    let (t, m, o, r, d) = (&ids[0], &ids[1], &ids[2], &ids[3], &ids[4]);
     for id in [t, m, d] {
         answer(&dir, id, "A");
         write_test_comment(&dir, id);
@@ -708,11 +710,17 @@ fn approve_refuses_a_line_moved_onto_a_question_with_no_decision() {
         let out = approve(&dir);
         assert!(!out.status.success(), "approve should refuse {}", target);
         let err = stderr(&out);
+        let on = if target == O { o } else { r };
+        let head = format!(
+            "{} \"{}\" {} (x, a decision.) is closed and depends on {} \"{}\" {} (",
+            d, D, REL, on, target, REL
+        );
+        let tail = format!(
+            "), which has no decision; agent removes the entry, owner runs: adr approve {}",
+            REL
+        );
         assert!(
-            err.contains(&format!(
-                "\"{}\" is closed and depends on \"{}\", which has no decision",
-                D, target
-            )),
+            err.lines().any(|l| l.contains(&head) && l.ends_with(&tail)),
             "{}: {}",
             target,
             err
@@ -785,8 +793,8 @@ fn a_supersede_leaves_out_a_decision_whose_line_moved_off_its_target() {
     );
     assert!(
         stderr(&out).contains(&format!(
-            "supersedes a decision that current decisions stand on, and the line leaves out \"{}\"",
-            D
+            "supersedes a decision that current decisions stand on, and the line leaves out {} \"{}\" {} (x, a decision.);",
+            d, D, REL
         )),
         "the refusal names D as left out: {}",
         stderr(&out)
@@ -853,9 +861,11 @@ fn mixed_line() -> String {
 
 fn assert_found_by_check(dir: &Path, heading: &str) {
     let out = check(dir);
-    let line = format!("{}: \"{}\": {}", REL, heading, MIXED_FOUND);
+    let line = format!("\"{}\" {} (", heading, REL);
     assert!(
-        stdout(&out).lines().any(|l| l.starts_with(&line)),
+        stdout(&out)
+            .lines()
+            .any(|l| l.contains(&line) && l.contains(&format!("): {}", MIXED_FOUND))),
         "check lacks the finding for {:?}:\n{}",
         heading,
         both(&out)

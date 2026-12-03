@@ -95,6 +95,6 @@ fn a_second_blame_line_is_refused() {
     refused_everywhere(
         &dir,
         &record,
-        "adrdom/decisions/example.md: \"1.1 What is a decision?\": blame second line, line 6; agent rewrites the blame line",
+        "\"1.1 What is a decision?\" adrdom/decisions/example.md (changed since asked): blame second line, line 6; agent rewrites the blame line",
     );
 }

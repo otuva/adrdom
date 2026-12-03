@@ -1,65 +1,36 @@
 //! How the ledger and the terms file bear on each other: retired and removed terms, waiting entries, and
 //! the questions and decisions that depend on a term.
 use super::{is_current, terms_approved};
+use crate::entry::Entry;
 use crate::ledger::Ledger;
 use crate::record::{self, RecordFile};
 use crate::terms::{self, TermsFile};
 
-/// One current decision's, or one non-retired term's, declared use of a
-/// term: what to print (`label`, always the quoted form used everywhere a
-/// dependent is printed) and, for a decision, its own id -- named so a
-/// caller that must supersede it to clear a refusal has something to point
-/// at (a term has nothing to supersede, so `decision_id` is `None` for
-/// one).
+/// One current decision's, one non-retired term's, one asked question's or
+/// one approved heading's declared use of a term, by its entry (the one form
+/// a command prints of a thing in the records).
 pub enum DependentSource {
-    Decision {
-        rel: String,
-        heading: String,
-        id: String,
-    },
-    Term {
-        name: String,
-    },
+    Decision(Entry),
+    Term(Entry),
     /// An asked question (latest ledger state `asked`), by its terms line.
-    Asked {
-        rel: String,
-        heading: String,
-    },
+    Asked(Entry),
     /// A heading of an approved plan with an id and no ledger state yet,
     /// by its heading text.
-    PlanHeading {
-        rel: String,
-        heading: String,
-    },
+    PlanHeading(Entry),
 }
 
 impl DependentSource {
-    /// `"<rel>: \"<heading>\""` for a decision, `"term \"<name>\""` for a
-    /// term -- the one label format used everywhere a dependent is printed.
-    pub fn label(&self) -> String {
+    pub fn entry(&self) -> &Entry {
         match self {
-            DependentSource::Decision { rel, heading, .. } => format!("{}: \"{}\"", rel, heading),
-            DependentSource::Term { name } => format!("term \"{}\"", name),
-            DependentSource::Asked { rel, heading }
-            | DependentSource::PlanHeading { rel, heading } => {
-                format!("{}: \"{}\"", rel, heading)
-            }
+            DependentSource::Decision(e)
+            | DependentSource::Term(e)
+            | DependentSource::Asked(e)
+            | DependentSource::PlanHeading(e) => e,
         }
     }
 
-    /// The id and heading of a current decision dependent.
-    pub fn decision_ref(&self) -> Option<(&str, &str)> {
-        match self {
-            DependentSource::Decision { id, heading, .. } => Some((id, heading)),
-            _ => None,
-        }
-    }
-
-    pub fn decision_id(&self) -> Option<&str> {
-        match self {
-            DependentSource::Decision { id, .. } => Some(id),
-            _ => None,
-        }
+    pub fn is_decision(&self) -> bool {
+        matches!(self, DependentSource::Decision(_))
     }
 }
 
@@ -187,20 +158,14 @@ pub fn unsettled_entries(
                     let dep_pairs = depends_term_pairs(sec, tf, &pairs);
                     if !pairs.is_empty() {
                         out.push(DependentEntry {
-                            source: DependentSource::Asked {
-                                rel: rf.rel.clone(),
-                                heading: sec.heading_text.clone(),
-                            },
+                            source: DependentSource::Asked(Entry::of_section(led, rf, sec)),
                             pairs: pairs.clone(),
                             from_word: true,
                         });
                     }
                     for p in dep_pairs {
                         out.push(DependentEntry {
-                            source: DependentSource::Asked {
-                                rel: rf.rel.clone(),
-                                heading: sec.heading_text.clone(),
-                            },
+                            source: DependentSource::Asked(Entry::of_section(led, rf, sec)),
                             pairs: vec![p],
                             from_word: false,
                         });
@@ -216,20 +181,14 @@ pub fn unsettled_entries(
                     let dep_pairs = depends_term_pairs(sec, tf, &pairs);
                     if !pairs.is_empty() {
                         out.push(DependentEntry {
-                            source: DependentSource::PlanHeading {
-                                rel: rf.rel.clone(),
-                                heading: sec.heading_text.clone(),
-                            },
+                            source: DependentSource::PlanHeading(Entry::of_section(led, rf, sec)),
                             pairs,
                             from_word: true,
                         });
                     }
                     for p in dep_pairs {
                         out.push(DependentEntry {
-                            source: DependentSource::PlanHeading {
-                                rel: rf.rel.clone(),
-                                heading: sec.heading_text.clone(),
-                            },
+                            source: DependentSource::PlanHeading(Entry::of_section(led, rf, sec)),
                             pairs: vec![p],
                             from_word: false,
                         });
@@ -334,11 +293,7 @@ pub fn dependent_entries(
                 .unwrap_or_default();
             if !terms_line_pairs.is_empty() {
                 out.push(DependentEntry {
-                    source: DependentSource::Decision {
-                        rel: rf.rel.clone(),
-                        heading: sec.heading_text.clone(),
-                        id: id.clone(),
-                    },
+                    source: DependentSource::Decision(Entry::of_section(led, rf, sec)),
                     pairs: terms_line_pairs.clone(),
                     from_word: true,
                 });
@@ -359,11 +314,7 @@ pub fn dependent_entries(
                         continue;
                     }
                     out.push(DependentEntry {
-                        source: DependentSource::Decision {
-                            rel: rf.rel.clone(),
-                            heading: sec.heading_text.clone(),
-                            id: id.clone(),
-                        },
+                        source: DependentSource::Decision(Entry::of_section(led, rf, sec)),
                         pairs: vec![(dep_id.clone(), dep_id.clone())],
                         from_word: false,
                     });
@@ -385,9 +336,7 @@ pub fn dependent_entries(
                 continue;
             }
             out.push(DependentEntry {
-                source: DependentSource::Term {
-                    name: t.name.clone(),
-                },
+                source: DependentSource::Term(Entry::of_term(t)),
                 pairs,
                 from_word: true,
             });

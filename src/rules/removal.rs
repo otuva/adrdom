@@ -30,6 +30,19 @@ pub fn removal_awaiting(led: &Ledger, exists: &dyn Fn(&str) -> bool) -> Vec<Stri
         .collect()
 }
 
+/// The latest approved version of every topic file removed from the content
+/// judged (`removal_awaiting`), for what reads those files' questions.
+pub fn removed_versions(
+    root: &Path,
+    led: &Ledger,
+    exists: &dyn Fn(&str) -> bool,
+) -> Vec<std::sync::Arc<RecordFile>> {
+    removal_awaiting(led, exists)
+        .iter()
+        .filter_map(|rel| latest_approved_version(root, rel, led))
+        .collect()
+}
+
 /// What a removed topic file still holds that no live file does.
 pub struct RemovalHolds {
     /// Every id the file held with its heading, in file order.
@@ -83,7 +96,8 @@ pub fn removal_holds(
 ) -> RemovalHolds {
     let mut held: Vec<(String, String)> = Vec::new();
     let mut seen: BTreeSet<String> = BTreeSet::new();
-    if let Some(old) = latest_approved_version(root, rel, led) {
+    let version = latest_approved_version(root, rel, led);
+    if let Some(old) = &version {
         for sec in &old.sections {
             if let Some(id) = &sec.id {
                 if seen.insert(id.clone()) {
@@ -118,6 +132,7 @@ pub fn removal_holds(
     held.retain(|(id, _)| !present_ids.contains(id));
 
     let mut holds = Vec::new();
+    let book = crate::entry::Book::new(&[], version.as_slice(), &[], led);
     for (id, heading) in &held {
         // The status the closed list names (`status::question_status_of_id`):
         // a question never asked, asked, or a current decision holds the
@@ -127,11 +142,13 @@ pub fn removal_holds(
             Some(st @ (status::QuestionStatus::Asked | status::QuestionStatus::Answered)) => st,
             Some(_) => continue,
         };
-        holds.push(moves::RemovalHold {
-            id: id.clone(),
-            heading: heading.clone(),
-            status,
+        // A question never asked has no ledger row to read: its heading is
+        // the one the approved plan holds.
+        let entry = book.of_id(id).unwrap_or_else(|| crate::entry::Entry {
+            id: Some(id.clone()),
+            ..crate::entry::Entry::bare(heading, rel, status)
         });
+        holds.push(moves::RemovalHold { entry, status });
     }
     RemovalHolds { held, holds }
 }

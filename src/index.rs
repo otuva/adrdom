@@ -222,6 +222,30 @@ pub fn nearest_with_vectors(
     queries: &[String],
     n: usize,
 ) -> Result<NearestVectors, String> {
+    nearest_kept(root, led, queries, n, |_| true)
+}
+
+/// The `n` current decisions nearest to `query`, nearest first: no term is
+/// offered (per "What does show print when words match nothing in the
+/// records?", ca2ec4d5 A).
+pub fn nearest_decisions(
+    root: &Path,
+    led: &Ledger,
+    query: &str,
+    n: usize,
+) -> Result<Vec<Neighbour>, String> {
+    let (mut near, _) = nearest_kept(root, led, &[query.to_string()], n, |r| r.kind == "decision")?;
+    Ok(near.pop().unwrap_or_default())
+}
+
+/// `nearest_with_vectors` over the records of the pool `keep` accepts.
+fn nearest_kept(
+    root: &Path,
+    led: &Ledger,
+    queries: &[String],
+    n: usize,
+    keep: impl Fn(&Rec) -> bool,
+) -> Result<NearestVectors, String> {
     let files = record::load_all(root);
     let terms = state::load_terms(root).map(|t| t.terms).unwrap_or_default();
     let recs = pool(&files, led, &terms);
@@ -230,7 +254,7 @@ pub fn nearest_with_vectors(
     let near = qv
         .iter()
         .map(|q| {
-            rank(q, &vecs, |_| true, n)
+            rank(q, &vecs, |i| keep(&recs[i]), n)
                 .into_iter()
                 .map(|(i, score)| Neighbour {
                     kind: recs[i].kind,

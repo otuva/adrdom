@@ -22,6 +22,22 @@ const H1: &str = "Does the first thing glow?";
 const H2: &str = "Does the second thing glow?";
 const PAINT_ID: &str = "99999991-9999-9999-9999-999999999999";
 const WIDGET_ID: &str = "99999990-9999-9999-9999-999999999999";
+const WIDGET_E: &str =
+    "99999990-9999-9999-9999-999999999999 \"widget\" adrdom/terms.md (A fixture term for tests.)";
+const PAINT_E: &str =
+    "99999991-9999-9999-9999-999999999999 \"paint\" adrdom/terms.md (A fixture term for tests.)";
+
+/// A question of the plan as a line names it: its entry, a question with no
+/// identifier yet.
+fn ent(heading: &str, status: &str) -> String {
+    format!("\"{}\" {} ({})", heading, REL, status)
+}
+
+/// The base decision as a line names it: its entry.
+fn base_e(dir: &Path) -> String {
+    let id = extract_ids(&std::fs::read_to_string(dir.join(BASE)).unwrap())[0].clone();
+    format!("{} \"{}\" {} (Yes.)", id, BASE_Q, BASE)
+}
 
 fn body(n: &str) -> String {
     format!(
@@ -171,19 +187,26 @@ fn the_steps_in_order_from_headings_to_approval() {
     assert_eq!(neighbour_rows(&dir).len() - held_n, 6, "{}", out);
     assert_eq!(rows(&dir).len(), before, "{}", out);
     assert!(has_line(&out, &format!("[new] Topic ({})", REL)), "{}", out);
-    assert!(has_line(&out, &format!("\"{}\": heading", H1)), "{}", out);
     assert!(
-        out.contains(&format!("  decision \"{}\": heading; no line", BASE_Q)),
+        has_line(&out, &format!("{}: heading", ent(H1, "no body"))),
         "{}",
         out
     );
     assert!(
-        out.contains("  term \"widget\": heading; on the depends line"),
+        out.contains(&format!("  decision {}: heading; no line", base_e(&dir))),
         "{}",
         out
     );
     assert!(
-        out.contains("  term \"paint\": heading; no line"),
+        out.contains(&format!(
+            "  term {}: heading; on the depends line",
+            WIDGET_E
+        )),
+        "{}",
+        out
+    );
+    assert!(
+        out.contains(&format!("  term {}: heading; no line", PAINT_E)),
         "{}",
         out
     );
@@ -204,7 +227,7 @@ fn the_steps_in_order_from_headings_to_approval() {
     // Approve refuses what is still missing, and names the move.
     let err = refused(&approve(&dir));
     assert!(
-        err.contains(&format!("agent writes the body of \"{}\"", H1)),
+        err.contains(&format!("agent writes the body of {}", ent(H1, "no body"))),
         "{}",
         err
     );
@@ -213,7 +236,10 @@ fn the_steps_in_order_from_headings_to_approval() {
     let out = ok(&plan(&dir));
     for h in [H1, H2] {
         assert!(
-            names_move(&out, &format!("agent writes the body of \"{}\"", h)),
+            names_move(
+                &out,
+                &format!("agent writes the body of {}", ent(h, "no body"))
+            ),
             "{}",
             out
         );
@@ -224,11 +250,18 @@ fn the_steps_in_order_from_headings_to_approval() {
     rewrite(&dir, &[(H1, body("one")), (H2, String::new())]);
     let out = ok(&plan(&dir));
     assert!(
-        names_move(&out, &format!("agent writes the body of \"{}\"", H2)),
+        names_move(
+            &out,
+            &format!("agent writes the body of {}", ent(H2, "no body"))
+        ),
         "{}",
         out
     );
-    assert!(out.contains(&format!("\"{}\" is [no body]", H2)), "{}", out);
+    assert!(
+        has_line_starting(&out, &format!("{}; ", ent(H2, "no body"))),
+        "{}",
+        out
+    );
     assert!(!out.contains("heading with its body"), "{}", out);
 
     // Step 4: the other body. Step 5: heading and body against the pool and
@@ -238,12 +271,18 @@ fn the_steps_in_order_from_headings_to_approval() {
     let out = ok(&plan(&dir));
     assert_eq!(rows(&dir).len() - before, 8, "{}", out);
     assert!(
-        has_line(&out, &format!("\"{}\": heading with its body", H1)),
+        has_line(
+            &out,
+            &format!("{}: heading with its body", ent(H1, "not asked"))
+        ),
         "{}",
         out
     );
     assert!(
-        out.contains(&format!("  question \"{}\": body unrelated; no line", H2)),
+        out.contains(&format!(
+            "  question {}: body unrelated; no line",
+            ent(H2, "not asked")
+        )),
         "{}",
         out
     );
@@ -281,15 +320,22 @@ fn the_heading_step_reads_no_neighbour_and_the_body_step_reads_those_of_the_head
     // The neighbours are on record and printed with no word.
     assert_eq!(neighbour_rows(&dir).len() - held_n, 6, "{}", out);
     for h in [H1, H2] {
-        assert!(has_line(&out, &format!("\"{}\": heading", h)), "{}", out);
+        assert!(
+            has_line(&out, &format!("{}: heading", ent(h, "no body"))),
+            "{}",
+            out
+        );
     }
     assert!(
-        out.contains(&format!("  decision \"{}\": heading; no line", BASE_Q)),
+        out.contains(&format!("  decision {}: heading; no line", base_e(&dir))),
         "{}",
         out
     );
     assert!(
-        out.contains("  term \"widget\": heading; on the depends line"),
+        out.contains(&format!(
+            "  term {}: heading; on the depends line",
+            WIDGET_E
+        )),
         "{}",
         out
     );
@@ -418,9 +464,16 @@ fn rows_from_another_prompt_or_model_are_read_again() {
     let before = rows(&dir).len();
     let out = ok(&plan(&dir));
     assert_eq!(rows(&dir).len() - before, 8, "{}", out);
-    assert!(!has_line(&out, &format!("\"{}\": heading", H1)), "{}", out);
     assert!(
-        has_line(&out, &format!("\"{}\": heading with its body", H2)),
+        !has_line(&out, &format!("{}: heading", ent(H1, "not asked"))),
+        "{}",
+        out
+    );
+    assert!(
+        has_line(
+            &out,
+            &format!("{}: heading with its body", ent(H2, "not asked"))
+        ),
         "{}",
         out
     );
@@ -446,8 +499,8 @@ fn rows_from_another_prompt_or_model_are_read_again() {
         .iter()
         .all(|r| r.prompt_hash == plan_hash && r.neighbour.starts_with("text:")));
     assert!(
-        !has_line(&out, &format!("\"{}\": heading", H1))
-            && !has_line(&out, &format!("\"{}\": heading", H2)),
+        !has_line(&out, &format!("{}: heading", ent(H1, "not asked")))
+            && !has_line(&out, &format!("{}: heading", ent(H2, "not asked"))),
         "{}",
         out
     );
@@ -486,8 +539,8 @@ fn a_step_needs_the_record_of_the_step_before() {
     let err = refused(&approve(&dir));
     assert!(
         err.contains(&format!(
-            "\"{}\" has no neighbours on record for its heading; agent runs: adr plan",
-            H1
+            "{} has no neighbours on record for its heading; agent runs: adr plan",
+            ent(H1, "not asked")
         )),
         "{}",
         err
@@ -495,8 +548,8 @@ fn a_step_needs_the_record_of_the_step_before() {
     // The steps run in order: the body rows wait on the heading's neighbours.
     assert!(
         err.contains(&format!(
-            "\"{}\" has no neighbours on record for its heading; agent runs: adr plan",
-            H2
+            "{} has no neighbours on record for its heading; agent runs: adr plan",
+            ent(H2, "not asked")
         )),
         "{}",
         err
@@ -519,7 +572,10 @@ fn a_step_needs_the_record_of_the_step_before() {
     let out = ok(&plan(&dir));
     assert_eq!(neighbour_rows(&dir).len() - held_n, 6, "{}", out);
     assert!(
-        has_line_starting(&out, &format!("\"{}\": heading with its body", H1)),
+        has_line_starting(
+            &out,
+            &format!("{}: heading with its body", ent(H1, "not asked"))
+        ),
         "{}",
         out
     );
@@ -562,15 +618,26 @@ fn a_heading_added_after_the_bodies_gets_its_neighbours_first() {
         out
     );
     assert_eq!(rows(&dir).len(), settled, "no body was read: {}", out);
-    assert!(has_line(&out, &format!("\"{}\": heading", h3)), "{}", out);
-    assert!(!has_line(&out, &format!("\"{}\": heading", H1)), "{}", out);
+    assert!(
+        has_line(&out, &format!("{}: heading", ent(h3, "no body"))),
+        "{}",
+        out
+    );
+    assert!(
+        !has_line(&out, &format!("{}: heading", ent(H1, "not asked"))),
+        "{}",
+        out
+    );
     // Approve refuses it too.
     assert!(refused(&approve(&dir)).contains(h3));
 
     // Then the move for the missing body.
     let out = ok(&plan(&dir));
     assert!(
-        names_move(&out, &format!("agent writes the body of \"{}\"", h3)),
+        names_move(
+            &out,
+            &format!("agent writes the body of {}", ent(h3, "no body"))
+        ),
         "{}",
         out
     );
@@ -584,12 +651,18 @@ fn a_heading_added_after_the_bodies_gets_its_neighbours_first() {
     let settled = rows(&dir).len();
     let out = ok(&plan(&dir));
     assert!(
-        has_line(&out, &format!("\"{}\": heading with its body", h3)),
+        has_line(
+            &out,
+            &format!("{}: heading with its body", ent(h3, "not asked"))
+        ),
         "{}",
         out
     );
     assert!(
-        !has_line(&out, &format!("\"{}\": heading with its body", H1)),
+        !has_line(
+            &out,
+            &format!("{}: heading with its body", ent(H1, "not asked"))
+        ),
         "{}",
         out
     );
@@ -628,7 +701,10 @@ fn the_plans_own_questions_are_neighbours_of_each_other_at_the_body_step() {
     );
     let out = ok(&plan(&dir));
     assert!(
-        out.contains(&format!("  question \"{}\": body same; no line", H2)),
+        out.contains(&format!(
+            "  question {}: body same; no line",
+            ent(H2, "not asked")
+        )),
         "{}",
         out
     );
@@ -670,12 +746,18 @@ fn the_plans_own_questions_are_neighbours_of_each_other_at_the_body_step() {
     );
     let out = ok(&plan(&dir));
     assert!(
-        has_line(&out, &format!("\"{}\": heading with its body", H2)),
+        has_line(
+            &out,
+            &format!("{}: heading with its body", ent(H2, "not asked"))
+        ),
         "{}",
         out
     );
     assert!(
-        !has_line(&out, &format!("\"{}\": heading with its body", h1)),
+        !has_line(
+            &out,
+            &format!("{}: heading with its body", ent(&h1, "not asked"))
+        ),
         "{}",
         out
     );
@@ -757,7 +839,7 @@ fn the_readers_word_never_stops_a_command() {
     write(&dir, &format!("# Topic\n{}", section(H1, &b1)));
     let out = ok(&plan(&dir));
     assert!(
-        out.contains(&format!("decision \"{}\": heading; no line", BASE_Q)),
+        out.contains(&format!("decision {}: heading; no line", base_e(&dir))),
         "{}",
         out
     );
@@ -794,8 +876,9 @@ fn a_pair_the_reader_gives_no_word_for_is_a_finding_and_the_other_questions_are_
     let out = ok(&plan(&dir));
     assert!(
         out.contains(&format!(
-            "{}: \"{}\": the reader gave no word for the neighbour {}: ",
-            REL, H1, PAINT_ID
+            "{}: the reader gave no word for the neighbour {}: ",
+            ent(H1, "not asked"),
+            PAINT_E
         )),
         "{}",
         out
@@ -806,12 +889,18 @@ fn a_pair_the_reader_gives_no_word_for_is_a_finding_and_the_other_questions_are_
         out
     );
     assert!(
-        has_line_starting(&out, &format!("\"{}\": heading with its body", H2)),
+        has_line_starting(
+            &out,
+            &format!("{}: heading with its body", ent(H2, "not asked"))
+        ),
         "{}",
         out
     );
     assert!(
-        !has_line_starting(&out, &format!("\"{}\": heading with its body", H1)),
+        !has_line_starting(
+            &out,
+            &format!("{}: heading with its body", ent(H1, "not asked"))
+        ),
         "{}",
         out
     );
@@ -828,7 +917,10 @@ fn a_pair_the_reader_gives_no_word_for_is_a_finding_and_the_other_questions_are_
     let out = ok(&plan(&dir));
     assert!(!out.contains("gave no word"), "{}", out);
     assert!(
-        has_line_starting(&out, &format!("\"{}\": heading with its body", H1)),
+        has_line_starting(
+            &out,
+            &format!("{}: heading with its body", ent(H1, "not asked"))
+        ),
         "{}",
         out
     );
@@ -964,7 +1056,7 @@ fn the_body_step_records_closes_and_a_letter_and_finds_no_word_outside_the_set()
     write(&dir, &format!("# Topic\n{}", section(H1, &b)));
     let out = ok(&plan(&dir));
     assert!(
-        out.contains(&format!("  decision \"{}\": body closes B; ", BASE_Q)),
+        out.contains(&format!("  decision {}: body closes B; ", base_e(&dir))),
         "{}",
         out
     );
@@ -1048,8 +1140,8 @@ fn the_neighbours_file_deleted_brings_back_the_heading_step_only_where_a_body_is
     let shown = stdout(&shown);
     assert!(
         shown.lines().any(|l| l.contains(&format!(
-            "\"{}\" has no neighbours on record for its heading",
-            h3
+            "{} has no neighbours on record for its heading",
+            ent(h3, "no body")
         )) && l.ends_with(&format!("agent runs: adr plan {}", REL))),
         "{}",
         shown
@@ -1115,7 +1207,10 @@ fn a_neighbour_of_the_heading_outside_the_bodys_ten_is_read_once_at_the_body_ste
     assert_eq!(at_body.len(), 10 + 1, "{:?}", at_body);
     assert_eq!(
         out.lines()
-            .filter(|l| l.starts_with("  term \"zebra\": body "))
+            .filter(|l| l.starts_with(&format!(
+                "  term {} \"zebra\" adrdom/terms.md (zebra): body ",
+                ZEBRA_ID
+            )))
             .count(),
         1,
         "{}",
@@ -1177,8 +1272,8 @@ fn a_question_lacking_the_row_of_a_heading_neighbour_has_rows_missing_and_plan_r
     let out = shown(&dir);
     assert!(
         out.contains(&format!(
-            "{}: \"{}\" has no reader rows for its heading with its body",
-            REL, HZ
+            "{} has no reader rows for its heading with its body",
+            ent(HZ, "not asked")
         )),
         "{}",
         out

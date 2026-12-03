@@ -8,13 +8,24 @@ use crate::moves::Move;
 pub fn text(line: &Line) -> String {
     visible(&match line {
         Line::Record { depth, text } => format!("{}{}", INDENT.repeat(*depth), text),
-        Line::Topic { text } => text.clone(),
         Line::Status {
             subject,
             status,
             mark,
         } => format!("{}[{}] {}", mark_of(*mark), status.name(), subject),
-        Line::Word { word, name } => format!("{}[{}] {}", INDENT, word, name),
+        Line::Word { word, entry } => format!("{}[{}] {}", INDENT, word, entry.inline()),
+        Line::Entry {
+            depth,
+            entry,
+            mark,
+            set,
+        } => format!(
+            "{}{}{}{}",
+            INDENT.repeat(*depth),
+            mark_of(*mark),
+            entry.inline(),
+            set.as_ref().map(|s| format!(" {}", s)).unwrap_or_default()
+        ),
         Line::Finding(f) => f.text(),
         Line::Stop { command, text } => format!("{}: {}", command, text),
         Line::Move(m) => m.text(),
@@ -58,7 +69,6 @@ pub fn html(line: &Line) -> String {
         Line::Record { depth, text } => {
             format!("<p class=\"record depth-{}\">{}</p>", depth, esc(text))
         }
-        Line::Topic { text } => format!("<p class=\"record depth-0\">{}</p>", esc(text)),
         Line::Status {
             subject,
             status,
@@ -70,7 +80,7 @@ pub fn html(line: &Line) -> String {
             esc(&status.name()),
             esc(subject)
         ),
-        Line::Word { word, name } => {
+        Line::Word { word, entry } => {
             let class: String = word_class(word)
                 .chars()
                 .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
@@ -79,7 +89,49 @@ pub fn html(line: &Line) -> String {
                 "<p class=\"word word-{}\"><span class=\"word-name\">[{}]</span> {}</p>",
                 class,
                 esc(word),
-                esc(name)
+                esc(&entry.inline())
+            )
+        }
+        Line::Entry {
+            depth,
+            entry,
+            mark,
+            set,
+        } => {
+            let id = entry
+                .id
+                .as_ref()
+                .map(|id| format!("<span class=\"id\">{}</span>", esc(id)))
+                .unwrap_or_default();
+            let set = set
+                .as_ref()
+                .map(|s| format!(" <span class=\"set\">{}</span>", esc(s)))
+                .unwrap_or_default();
+            // A thing the records hold nothing of is its identifier alone.
+            let rest = if entry.is_unheld() {
+                set
+            } else {
+                let file = if entry.file.is_empty() {
+                    String::new()
+                } else {
+                    format!(" <span class=\"file\">{}</span>", esc(&entry.file))
+                };
+                format!(
+                    "{}<span class=\"name\">{}</span>{} <span class=\"tail s-{}\">{}</span>{}",
+                    if id.is_empty() { "" } else { " " },
+                    esc(&format!("\"{}\"", entry.name)),
+                    file,
+                    tail_class(&entry.tail),
+                    esc(&entry.tail_text()),
+                    set
+                )
+            };
+            format!(
+                "<p class=\"entry depth-{}\">{}{}{}</p>",
+                depth,
+                esc(mark_of(*mark)),
+                id,
+                rest
             )
         }
         Line::Finding(f) => format!("<p class=\"finding\">{}</p>", esc(&f.text())),
@@ -124,6 +176,17 @@ fn status_class(status: &Status) -> String {
         .chars()
         .filter(|c| c.is_ascii_alphanumeric())
         .collect()
+}
+
+/// The page class of an entry's tail: the first word of its status, or
+/// `option` or `definition`.
+fn tail_class(tail: &crate::entry::Tail) -> String {
+    match tail {
+        crate::entry::Tail::Option(_) => "option".to_string(),
+        crate::entry::Tail::Definition(_) => "definition".to_string(),
+        crate::entry::Tail::Status(st) => status_class(st),
+        crate::entry::Tail::Unheld => "unheld".to_string(),
+    }
 }
 
 /// The mark a status line leads with: `+ ` or `- `, the marks of the change
@@ -191,7 +254,7 @@ mod tests {
             },
             Line::Word {
                 word: "inconsistent".to_string(),
-                name: "Does <it>?".to_string(),
+                entry: crate::entry::Entry::bare("Does <it>?", "x.md", QuestionStatus::NotAsked),
             },
             Line::Finding(Finding::new(
                 &crate::rule::TOPIC_FILE_SHAPE,

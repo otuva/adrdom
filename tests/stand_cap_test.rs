@@ -82,6 +82,16 @@ fn said_cap(out: &std::process::Output) -> String {
     format!("{}{}", stdout(out), stderr(out))
 }
 
+/// Whether a line of `all` says `count` questions stand on the question
+/// `heading` of a.md, named by its entry, then `rest`.
+fn stands_on(all: &str, count: &str, heading: &str, rest: &str) -> bool {
+    all.lines().any(|l| {
+        l.contains(&format!("{} questions stand on ", count))
+            && l.contains(&format!("\"{}\" adrdom/decisions/a.md (", heading))
+            && l.contains(rest)
+    })
+}
+
 fn refused_with(out: &std::process::Output, parts: &[&str]) {
     assert!(!out.status.success(), "should refuse: {}", stdout(out));
     let all = said_cap(out);
@@ -107,13 +117,11 @@ fn approve_refuses_five_questions_standing_on_one_question() {
     let out = approve(&dir, "a");
     let first = format!("\"{}\"", h(1));
     let fifth = format!("\"{}\"", h(5));
-    refused_with(
-        &out,
-        &[
-            &format!("5 questions stand on \"{}\", the most is 4", P),
-            &first,
-            &fifth,
-        ],
+    refused_with(&out, &[&first, &fifth]);
+    assert!(
+        stands_on(&said_cap(&out), "5", P, "), the most is 4"),
+        "{}",
+        said_cap(&out)
     );
     assert!(!said_cap(&out).contains("answered"), "{}", said_cap(&out));
 }
@@ -201,12 +209,11 @@ fn approve_stops_a_fifth_question_standing_on_terms_alone() {
 #[test]
 fn approve_stops_a_fifth_question_standing_on_one_question() {
     let out = approve_side(true);
-    refused_with(
-        &out,
-        &[&format!(
-            "5 questions stand on \"{}\", 4 answered, the most is 4",
-            P
-        )],
+    refused_with(&out, &[]);
+    assert!(
+        stands_on(&said_cap(&out), "5", P, "), 4 answered, the most is 4"),
+        "{}",
+        said_cap(&out)
     );
 }
 
@@ -241,12 +248,15 @@ fn a_question_naming_two_questions_counts_under_each() {
     c.push_str(&sec(&h(5), &format!("{}=*, {}=*", P, Q), None));
     write_record(&dir, &rel("a"), &c);
     let out = approve(&dir, "a");
-    refused_with(
-        &out,
-        &[&format!("5 questions stand on \"{}\", the most is 4", P)],
+    refused_with(&out, &[]);
+    assert!(
+        stands_on(&said_cap(&out), "5", P, "), the most is 4"),
+        "{}",
+        said_cap(&out)
     );
     assert!(
-        !said_cap(&out).contains(&format!("stand on \"{}\"", Q)),
+        !said_cap(&out).contains(&format!("stand on \"{}\"", Q))
+            && !stands_on(&said_cap(&out), "5", Q, ""),
         "{}",
         said_cap(&out)
     );
@@ -263,12 +273,14 @@ fn a_question_naming_two_questions_counts_under_the_second_too() {
     c.push_str(&sec(&h(5), &format!("{}=*, {}=*", P, Q), None));
     write_record(&dir, &rel("a"), &c);
     let out = approve(&dir, "a");
-    refused_with(
-        &out,
-        &[&format!("5 questions stand on \"{}\", the most is 4", Q)],
+    refused_with(&out, &[]);
+    assert!(
+        stands_on(&said_cap(&out), "5", Q, "), the most is 4"),
+        "{}",
+        said_cap(&out)
     );
     assert!(
-        !said_cap(&out).contains(&format!("stand on \"{}\"", P)),
+        !stands_on(&said_cap(&out), "5", P, ""),
         "{}",
         said_cap(&out)
     );
@@ -284,9 +296,11 @@ fn a_child_of_a_refused_question_counts_under_it() {
     assert!(out.status.success(), "refuse failed: {}", stderr(&out));
     append(&a, &sec(&h(5), &id_of(&a, P), None));
     let out = approve(&dir, "a");
-    refused_with(
-        &out,
-        &[&format!("5 questions stand on \"{}\", the most is 4", P)],
+    refused_with(&out, &[]);
+    assert!(
+        stands_on(&said_cap(&out), "5", P, "), the most is 4"),
+        "{}",
+        said_cap(&out)
     );
 }
 
@@ -387,7 +401,7 @@ fn an_open_question_joining_an_answered_group_is_judged_and_named_alone() {
     refused_with(
         &out,
         &[
-            "6 questions stand on terms alone, 5 answered, the most is 4: \"Is widget sixth chosen?\"",
+            "6 questions stand on terms alone, 5 answered, the most is 4: \"Is widget sixth chosen?\" adrdom/decisions/a.md (",
         ],
     );
     assert!(

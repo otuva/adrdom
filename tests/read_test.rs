@@ -17,7 +17,15 @@ const REASON: &str = "The fake reader's reason.";
 struct Dec {
     heading: String,
     id: String,
+    file: String,
     marker: String,
+}
+
+impl Dec {
+    /// The decision as a line of `adr read` names it: its entry.
+    fn inline(&self) -> String {
+        format!("{} \"{}\" {} (Yes.)", self.id, self.heading, self.file)
+    }
 }
 
 fn body(n: &str) -> String {
@@ -62,6 +70,7 @@ fn repo_with(markers: &[&str]) -> (PathBuf, Vec<Dec>) {
             out.push(Dec {
                 heading: h,
                 id: id.clone(),
+                file: rel.clone(),
                 marker: m,
             });
         }
@@ -138,8 +147,11 @@ fn ordered<'a>(a: &'a Dec, b: &'a Dec) -> (&'a Dec, &'a Dec) {
 
 fn line_of(word: &str, first: &Dec, second: &Dec) -> String {
     format!(
-        "{}: \"{}\" and \"{}\": {}; agent writes the question",
-        word, first.heading, second.heading, REASON
+        "{}: {} and {}: {}; agent writes the question",
+        word,
+        first.inline(),
+        second.inline(),
+        REASON
     )
 }
 
@@ -164,7 +176,7 @@ fn every_pair_of_current_decisions_is_read_once() {
     let out = read_ok(&dir);
     let n = pairs(&decs);
     assert_eq!(n, 6);
-    // Nothing marked: nothing printed, no count (1af76f91 A).
+    // Nothing marked: nothing printed, no count (f699dd2d A).
     assert_eq!(out, "", "a reading that marks nothing prints nothing");
     let all = rows(&dir);
     assert_eq!(all.len(), before + n);
@@ -326,7 +338,7 @@ fn marked_pairs_print_their_lines_in_the_order_of_the_words() {
                 expected.push((w.clone(), line_of(&w, f, s)));
             } else {
                 assert!(
-                    !out.contains(&format!("\"{}\" and \"{}\"", f.heading, s.heading)),
+                    !out.contains(&format!("{} and {}", f.inline(), s.inline())),
                     "{} pair printed: {}",
                     w,
                     out
@@ -342,7 +354,7 @@ fn marked_pairs_print_their_lines_in_the_order_of_the_words() {
     // The consistent pair prints nothing.
     let (f, s) = ordered(&decs[4], &decs[5]);
     assert!(
-        !out.contains(&format!("\"{}\" and \"{}\"", f.heading, s.heading)),
+        !out.contains(&format!("{} and {}", f.inline(), s.inline())),
         "{}",
         out
     );
@@ -388,7 +400,7 @@ fn marked_pairs_print_their_lines_in_the_order_of_the_words() {
     );
 
     // The pairs, then the move they call for, and nothing else: no count
-    // (1af76f91 A).
+    // (f699dd2d A).
     assert_eq!(lines.last().unwrap(), &SUPERSEDE_MOVE, "{}", out);
     assert_eq!(lines.len(), marked + 1, "{}", out);
     // Every pair of a decision with every other is read and kept as a row.
@@ -550,7 +562,7 @@ fn a_decision_is_read_against_ten_neighbours_not_every_other() {
     }
 }
 
-// adr: 1af76f91-5644-42ef-97ea-8f70f934c26c
+// adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
 // adr: a116a1c5-d6ea-4123-be25-3a222ac661e0
 #[test]
 fn a_pair_with_no_word_is_a_finding_and_the_rest_of_the_reading_is_kept() {
@@ -590,10 +602,15 @@ fn a_pair_with_no_word_is_a_finding_and_the_rest_of_the_reading_is_kept() {
     // the reply, and the move; no count, no line of another kind.
     for l in &lines {
         assert!(
-            l.starts_with("\"Does the widget n")
-                && l.contains("\": the reader gave no word for the neighbour \"Does the widget n")
-                && l.contains("\"maybe\"")
-                && l.ends_with("; agent runs the same adr command again"),
+            decs.iter().any(|a| decs.iter().any(|b| {
+                a.id < b.id
+                    && **l
+                        == format!(
+                            "{}: the reader gave no word for the neighbour {}: the last line is not one of same, consistent, inconsistent, unrelated: \"maybe\"; agent runs the same adr command again",
+                            a.inline(),
+                            b.inline()
+                        )
+            })),
             "{}",
             l
         );

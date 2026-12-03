@@ -5,16 +5,13 @@ use super::*;
 // --- check notes ------------------------------------------------------------
 
 /// An untested current decision, a note and never a failure (per "What does
-/// check do with an untested current decision?"), with its move (per "Does
-/// check print a line with no move on it?", bd83aa22 A): `mv` is the move's
-/// text, `moves::of_untested`.
-pub fn untested(rel: &str, heading: &str, mv: Next) -> Said {
+/// check do with an untested current decision?"), with its move (per "What
+/// does a command print of what it reads in the records?", f699dd2d A): `mv` is the move's
+/// text, `moves::of_untested`, which names the decision.
+pub fn untested(mv: Next) -> Said {
     said(
         &crate::rule::DECISION_HAS_TEST_TIE,
-        format!(
-            "{}: {} is answered and no tracked file holds its tie",
-            rel, heading
-        ),
+        "no tracked file holds the tie of an answered decision".to_string(),
         mv,
     )
 }
@@ -143,11 +140,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn untested_names_the_decision_its_place_and_its_move() {
-        let line = untested("x.md", "heading", Next::agent(Act::Builds(Part::Pending))).text();
+    fn untested_names_what_is_missing_and_its_move() {
+        let line = untested(Next::agent(Act::Builds(Part::Pending))).text();
         assert_eq!(
             line,
-            "x.md: heading is answered and no tracked file holds its tie; agent builds it"
+            "no tracked file holds the tie of an answered decision; agent builds it"
         );
     }
 }

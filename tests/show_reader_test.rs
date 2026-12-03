@@ -111,14 +111,22 @@ fn show(dir: &Path, args: &[&str]) -> String {
 fn under(shown: &str, heading: &str) -> Vec<String> {
     shown
         .lines()
-        .skip_while(|l| !l.ends_with(&format!("] {}", heading)))
+        .skip_while(|l| l.starts_with(' ') || !l.contains(&format!("\"{}\" ", heading)))
         .skip(1)
         .take_while(|l| l.starts_with("  "))
         .map(str::to_string)
         .collect()
 }
 
-// adr: 6e72f34e-d484-4c63-8332-d284857176fc
+/// Whether `lines` holds the reader's `word` on the neighbour `name`, named by
+/// its entry.
+fn has_word(lines: &[String], word: &str, name: &str) -> bool {
+    lines
+        .iter()
+        .any(|l| l.starts_with(&format!("  [{}] ", word)) && l.contains(&format!("\"{}\" ", name)))
+}
+
+// adr: 4e2c1edd-abb0-48a2-a396-6facfcaf2de5
 //
 // Plain show: [inconsistent], [same] and [closes B] under a question not yet
 // answered, after its reference lines, nothing for the other words.
@@ -127,12 +135,8 @@ fn plain_show_prints_inconsistent_same_and_closes_under_a_question_not_answered(
     let dir = repo();
     let shown = show(&dir, &[]);
     let lines = under(&shown, H1);
-    assert!(
-        lines.contains(&format!("  [closes B] {}", BASE_Q)),
-        "{}",
-        shown
-    );
-    assert!(lines.contains(&format!("  [same] {}", H2)), "{}", shown);
+    assert!(has_word(&lines, "closes B", BASE_Q), "{}", shown);
+    assert!(has_word(&lines, "same", H2), "{}", shown);
     let marks: Vec<&String> = lines.iter().filter(|l| l.starts_with("  [")).collect();
     assert_eq!(marks.len(), 3, "{}", shown);
     assert_eq!(
@@ -159,7 +163,7 @@ fn plain_show_prints_inconsistent_same_and_closes_under_a_question_not_answered(
     );
 }
 
-// adr: 6e72f34e-d484-4c63-8332-d284857176fc
+// adr: 4e2c1edd-abb0-48a2-a396-6facfcaf2de5
 //
 // A supersedes line that names the neighbour leaves its line out, a closes
 // line too.
@@ -190,10 +194,10 @@ fn a_supersedes_line_that_names_the_neighbour_leaves_its_word_out() {
         "{}",
         shown
     );
-    assert!(lines.contains(&format!("  [same] {}", H2)), "{}", shown);
+    assert!(has_word(&lines, "same", H2), "{}", shown);
 }
 
-// adr: 6e72f34e-d484-4c63-8332-d284857176fc
+// adr: 4e2c1edd-abb0-48a2-a396-6facfcaf2de5
 //
 // An answered question prints no word in the plain listing; --reader prints
 // every word on it, the reason a line under, and the plain lines once.
@@ -209,9 +213,9 @@ fn reader_prints_every_word_with_its_reason_and_an_answered_question_none_plain(
         .collect();
     assert_eq!(term_words.len(), 2, "{}", all);
     for (word, name) in [("closes B", BASE_Q), ("same", H2)] {
-        let at = lines
-            .iter()
-            .position(|l| *l == format!("  [{}] {}", word, name));
+        let at = lines.iter().position(|l| {
+            l.starts_with(&format!("  [{}] ", word)) && l.contains(&format!("\"{}\" ", name))
+        });
         let at = at.unwrap_or_else(|| panic!("{} {}: {}", word, name, all));
         assert_eq!(
             lines[at + 1],
@@ -221,8 +225,13 @@ fn reader_prints_every_word_with_its_reason_and_an_answered_question_none_plain(
         );
     }
     for w in &term_words {
-        let name = w.rsplit(' ').next().unwrap();
-        assert!(["paint", "widget"].contains(&name), "{}", all);
+        assert!(
+            ["\"paint\" ", "\"widget\" "]
+                .iter()
+                .any(|name| w.contains(name)),
+            "{}",
+            all
+        );
     }
     assert_eq!(
         lines
@@ -239,7 +248,11 @@ fn reader_prints_every_word_with_its_reason_and_an_answered_question_none_plain(
     let id = extract_ids(&std::fs::read_to_string(dir.join(REL)).unwrap())[0].clone();
     assert!(adr_answer(&dir, &id, "A").status.success());
     let plain = show(&dir, &[]);
-    assert!(plain.contains(&format!("[answered A] {}", H1)), "{}", plain);
+    assert!(
+        plain.contains(&format!("\"{}\" {} (Yes.)\n", H1, REL)),
+        "{}",
+        plain
+    );
     assert!(
         !plain.contains("[inconsistent]")
             && !plain.contains("[same]")
@@ -248,15 +261,10 @@ fn reader_prints_every_word_with_its_reason_and_an_answered_question_none_plain(
         plain
     );
     let all = show(&dir, &["--reader"]);
-    assert!(
-        all.contains(&format!(
-            "  [closes B] {}\n    Reason for closes B.\n",
-            BASE_Q
-        )),
-        "{}",
-        all
-    );
-
-    // A flag that needs a file.
-    assert!(!adr(&dir, &["show", "--reader"], &[], "").status.success());
+    let all_lines: Vec<String> = all.lines().map(str::to_string).collect();
+    let at = all_lines
+        .iter()
+        .position(|l| l.starts_with("  [closes B] ") && l.contains(&format!("\"{}\" ", BASE_Q)))
+        .unwrap_or_else(|| panic!("{}", all));
+    assert_eq!(all_lines[at + 1], "    Reason for closes B.", "{}", all);
 }

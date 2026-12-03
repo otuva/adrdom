@@ -325,18 +325,22 @@ fn a_finding_in_an_asked_question_stays_a_failure_in_a_draft_file() {
     write_record(&dir, REL, &format!("# Gate\n\n{}\n{}", beta_section, gamma));
     let failed = failures(&dir);
     assert!(
-        failed.contains("\"Does the widget stay?\" depends on"),
+        failed.lines().any(|l| l.starts_with(&format!(
+            "{} \"Does the widget stay?\" adrdom/decisions/gate.md (asked @",
+            beta
+        )) && l.contains(") depends on")),
         "{}",
         failed
     );
     assert!(
-        !failed.contains("\"Does the widget fall?\" depends on"),
+        !failed
+            .contains("\"Does the widget fall?\" adrdom/decisions/gate.md (not asked) depends on"),
         "{}",
         failed
     );
     let all = stdout(&adr(&dir, &["check"], &[], ""));
     assert!(
-        all.contains("\"Does the widget fall?\" depends on"),
+        all.contains("\"Does the widget fall?\" adrdom/decisions/gate.md (not asked) depends on"),
         "{}",
         all
     );

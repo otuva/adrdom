@@ -53,6 +53,7 @@ pub(super) fn check_ledger(
     out.extend(check_dropped(led, records, root));
     out.extend(check_superseded_struck(led, records));
 
+    let book = crate::entry::Book::new(records, &[], &[], led);
     for row in &led.rows {
         if row.event == "answered" {
             let has_match = led
@@ -62,10 +63,7 @@ pub(super) fn check_ledger(
             if !has_match {
                 out.push(Failure::said(
                     Class::Ledger,
-                    msg::ledger_answered_without_asked(
-                        &row.id,
-                        led.latest_asked(&row.id).map(|r| r.detail.as_str()),
-                    ),
+                    msg::ledger_answered_without_asked(&row.id, book.of_id(&row.id).as_ref()),
                 ));
             }
         }
@@ -88,7 +86,9 @@ fn check_superseded_struck(led: &Ledger, records: &[RecordFile]) -> Vec<Failure>
             {
                 out.push(Failure::said(
                     Class::Ledger,
-                    msg::ledger_superseded_still_in_file(&sec.heading_text, &rf.rel),
+                    msg::ledger_superseded_still_in_file(&crate::entry::Entry::of_section(
+                        led, rf, sec,
+                    )),
                 ));
             }
         }

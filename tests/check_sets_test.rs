@@ -49,9 +49,10 @@ fn check_fails_when_a_dependents_answer_set_changed_after_ask() {
     assert!(!out.status.success());
     let text = stdout(&out);
     assert!(
-        text.contains(
-            "adrdom/decisions/colors.md: 1.2 Depends on color? answer set on 1.1 Which color? changed after ask; agent restores the answer set"
-        ),
+        text.contains(&format!(
+            "{} \"1.2 Depends on color?\" adrdom/decisions/colors.md (no body): answer set on {} \"1.1 Which color?\" adrdom/decisions/colors.md (changed since asked) changed after ask; agent restores the answer set",
+            DEPENDENT_ID, TARGET_ID
+        )),
         "{}",
         text
     );

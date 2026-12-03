@@ -808,7 +808,7 @@ pub fn mirror_section_hash(section_text: &str) -> String {
 #[allow(dead_code)]
 pub fn check_failures(dir: &Path) -> String {
     use adr::commands::check;
-    let tests = check::test_index(dir, &adr::repo::Source::WorkingTree);
+    let tests = adr::ties::all(dir, &adr::repo::Source::WorkingTree);
     check::collect_with_tests(dir, &tests)
         .failures
         .into_iter()
@@ -1136,9 +1136,16 @@ pub fn two_answered_decisions() -> (PathBuf, String, Vec<String>) {
 }
 
 /// The line `adr show` prints for "Is B do a thing?" of
-/// `two_answered_decisions` once its depends line left "Is A do a thing?"
-/// and the plan supersedes that question.
-pub const STAYS_LINE: &str = "stays current, off \"Is A do a thing?\": \"Is B do a thing?\"";
+/// `two_answered_decisions` (its identifiers `ids`) once its depends line
+/// left "Is A do a thing?" and the plan supersedes that question.
+pub fn stays_line(ids: &[String]) -> String {
+    format!(
+        "stays current, off {} \"Is A do a thing?\" {rel} (x, a decision.): {} \"Is B do a thing?\" {rel} (x, a decision.)",
+        ids[0],
+        ids[1],
+        rel = STAYS_REL
+    )
+}
 
 /// `STAYS_REL` of `two_answered_decisions` (its committed `text` and `ids`)
 /// with the depends line of "Is B do a thing?" turned by `line`, given that

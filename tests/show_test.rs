@@ -33,11 +33,10 @@ Standard: clear yes or no.
   Costs: other costs.
 "#;
 
-/// Every question is listed now (`show` prints every derived
-/// tier's questions with their state), not only the current, answered
-/// ones — the old (pre-tier) `show` filtered down to just those. Both
-/// headings here are root (no `depends:` heading entry, only the fixture
-/// term `reasons`), so both land in tier 1.
+/// The file form of a topic file lists every question as its entry with its
+/// state, not only the current, answered ones. Both headings here are root
+/// (no `depends:` heading entry, only the fixture term `reasons`).
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 #[test]
 fn show_lists_every_question_with_its_state_and_tier() {
     let dir = init_repo();
@@ -58,7 +57,7 @@ fn show_lists_every_question_with_its_state_and_tier() {
         stderr(&answer_out)
     );
 
-    let out = adr(&dir, &["show", "--all"], &[], "");
+    let out = adr(&dir, &["show", "adrdom/decisions/example.md"], &[], "");
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let shown = stdout(&out);
 
@@ -68,22 +67,19 @@ fn show_lists_every_question_with_its_state_and_tier() {
         shown
     );
     assert!(!shown.contains("tier 1"), "{}", shown);
+    // An answered question is its entry with the option picked in the tail;
+    // its body is not printed.
     assert!(
-        shown.contains("[answered A] 1.1 Is this current?"),
-        "{}",
-        shown
-    );
-    // An answered question carries its status and, on the line under, the
-    // option picked, as the listing with no file named prints it; its body
-    // is not printed.
-    assert!(
-        shown.contains("[answered A] 1.1 Is this current?\n  Yes it is current.\n"),
+        shown.contains(&format!(
+            "\n{} \"1.1 Is this current?\" adrdom/decisions/example.md (Yes it is current.)\n",
+            answered_id
+        )),
         "{}",
         shown
     );
     assert!(!shown.contains("- A) Yes it is current."), "{}", shown);
-    // The second question is still open (asked, not answered): it is now
-    // listed too, with its state, rather than left out.
+    // The second question is still open (asked, not answered): it is listed
+    // too, with its state.
     //
     // adr: 11be073c-ce91-44d8-833a-ef0b5e0b1672
     //
@@ -92,7 +88,10 @@ fn show_lists_every_question_with_its_state_and_tier() {
     // text the owner is reading right now.
     let version = current_version(&dir, &ids[1]);
     assert!(
-        shown.contains(&format!("[asked @{}] 1.2 Is this only asked?", version)),
+        shown.contains(&format!(
+            "\n{} \"1.2 Is this only asked?\" adrdom/decisions/example.md (asked @{})\n",
+            ids[1], version
+        )),
         "{}",
         shown
     );
@@ -138,10 +137,10 @@ Standard: s4.\n\n\
 //
 // "show prints no decision" for a refused question: the refused one carries
 // `**Answer:** refused`, and the expected output below lists it as
-// `[refused] 2.2 Also depends?` and nothing else: the reference lines of an answered question are hidden.
+// the entry of 2.2 with `(refused)` and nothing else: the reference lines of an answered question are hidden.
 //
 // adr: b782664f-7465-4e1e-99e0-13f6dd2de774
-// adr: d1d6fed2-4e1a-44bd-b9cb-22f779a00bce
+// adr: 852f2fcc-e9d5-422c-aa2c-b962f926281d
 #[test]
 fn show_prints_each_status_and_the_lines_each_question_carries() {
     let dir = init_repo();
@@ -226,11 +225,10 @@ fn show_prints_each_status_and_the_lines_each_question_carries() {
     // question alone.
     let expected = "\
 [approved] Tiered Topic (adrdom/decisions/tiered-topic.md)
-[answered A] 1.1 Root?
-  First choice.
-[not asked] 1.2 Unasked root?
-[no body] 1.3 Skeleton?
-[asked @{V}] 2.1 Depends on root?
+aaaaaaaa-0000-4000-8000-000000000001 \"1.1 Root?\" adrdom/decisions/tiered-topic.md (First choice.)
+\"1.2 Unasked root?\" adrdom/decisions/tiered-topic.md (not asked)
+\"1.3 Skeleton?\" adrdom/decisions/tiered-topic.md (no body)
+aaaaaaaa-0000-4000-8000-000000000002 \"2.1 Depends on root?\" adrdom/decisions/tiered-topic.md (asked @{V})
   depends: 1.1 Root?=A
   Problem: p3.
   Standard: s3.
@@ -240,14 +238,14 @@ fn show_prints_each_status_and_the_lines_each_question_carries() {
   - B) y.
     Why: w.
     Costs: c.
-[refused] 2.2 Also depends?
-adrdom/decisions/tiered-topic.md: \"1.1 Root?\" has no depends line; agent writes the depends line of \"1.1 Root?\"
-adrdom/decisions/tiered-topic.md: \"1.2 Unasked root?\" has no depends line; agent writes the depends line of \"1.2 Unasked root?\"
-adrdom/decisions/tiered-topic.md: \"1.3 Skeleton?\" has no depends line; agent writes the depends line of \"1.3 Skeleton?\"
+aaaaaaaa-0000-4000-8000-000000000003 \"2.2 Also depends?\" adrdom/decisions/tiered-topic.md (refused)
+aaaaaaaa-0000-4000-8000-000000000001 \"1.1 Root?\" adrdom/decisions/tiered-topic.md (First choice.) has no depends line; agent writes the depends line of aaaaaaaa-0000-4000-8000-000000000001 \"1.1 Root?\" adrdom/decisions/tiered-topic.md (First choice.)
+\"1.2 Unasked root?\" adrdom/decisions/tiered-topic.md (not asked) has no depends line; agent writes the depends line of \"1.2 Unasked root?\" adrdom/decisions/tiered-topic.md (not asked)
+\"1.3 Skeleton?\" adrdom/decisions/tiered-topic.md (no body) has no depends line; agent writes the depends line of \"1.3 Skeleton?\" adrdom/decisions/tiered-topic.md (no body)
 agent runs: adr plan adrdom/decisions/tiered-topic.md
-owner runs: adr answer aaaaaaaa-0000-4000-8000-000000000002@{V} <letter>  # \"2.1 Depends on root?\"
+owner runs: adr answer aaaaaaaa-0000-4000-8000-000000000002@{V} <letter>  # \"2.1 Depends on root?\" adrdom/decisions/tiered-topic.md
 agent rewrites the plan
-not yet: \"1.1 Root?\" is answered and is built once \"1.2 Unasked root?\" is answered
+not yet: aaaaaaaa-0000-4000-8000-000000000001 \"1.1 Root?\" adrdom/decisions/tiered-topic.md (First choice.) is built once \"1.2 Unasked root?\" adrdom/decisions/tiered-topic.md (not asked) is answered
 ";
     let expected = expected.replace("{V}", &version);
     assert_eq!(shown, expected, "full output: {}", shown);
@@ -347,7 +345,7 @@ fn show_names_a_heading_of_another_file_in_the_depends_line_of_an_unapproved_fil
     let b_content = "# Topic B\n\n### 1.1 Is B stand on A?\ndepends: 1.1 Is A do a thing?\n\nProblem: p2.\n\nStandard: s2.\n\n- A) x.\n  Why: w.\n  Costs: c.\n- B) y.\n  Why: w.\n  Costs: c.\n";
     write_record(&dir, "adrdom/decisions/topic-b.md", b_content);
 
-    let out = adr(&dir, &["show", "--all"], &[], "");
+    let out = adr(&dir, &["show", "adrdom/decisions/topic-b.md"], &[], "");
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let shown = stdout(&out);
 
@@ -357,12 +355,12 @@ fn show_names_a_heading_of_another_file_in_the_depends_line_of_an_unapproved_fil
         shown
     );
     assert!(
-        shown.contains("[not asked] 1.1 Is B stand on A?\n  + depends: 1.1 Is A do a thing?"),
+        shown.contains("\n+ \"1.1 Is B stand on A?\" adrdom/decisions/topic-b.md (not asked)\n  + depends: 1.1 Is A do a thing?\n"),
         "B's only question should be listed as unasked, its new lines marked: {}",
         shown
     );
     assert!(
-        shown.contains("\"1.1 Is B stand on A?\" depends on \"1.1 Is A do a thing?\", a decision of another topic file; agent rewrites the depends line"),
+        shown.lines().any(|l| l == "\"1.1 Is B stand on A?\" adrdom/decisions/topic-b.md (not asked) depends on \"1.1 Is A do a thing?\", a decision of another topic file; agent rewrites the depends line of \"1.1 Is B stand on A?\" adrdom/decisions/topic-b.md (not asked)"),
         "{}",
         shown
     );
@@ -419,27 +417,21 @@ fn show_prints_no_guess_for_a_heading_naming_decisions_of_two_other_files() {
     let b_content = "# Topic B\n\n### 1.1 Does B stand on the shared heading?\ndepends: 1.1 Shared heading?\n\nProblem: p2 of the decision.\n\nStandard: s2.\n\n- A) x.\n  Why: w.\n  Costs: c.\n- B) y.\n  Why: w.\n  Costs: c.\n";
     write_record(&dir, "adrdom/decisions/topic-b.md", b_content);
 
-    let out = adr(&dir, &["show", "--all"], &[], "");
+    let out = adr(&dir, &["show", "adrdom/decisions/topic-b.md"], &[], "");
     assert!(out.status.success(), "stderr: {}", stderr(&out));
     let shown = stdout(&out);
 
-    // Everything `show` prints for file B, from its status line to the next
-    // file's: its question as written, marked new, and the finding whose
-    // move is the agent naming the decision by id -- never a guess at which
-    // of the two decisions the heading means.
-    let b_start = shown.find("[new] Topic B").expect("topic B status line");
-    let b_end = shown
-        .find("Topic C (")
-        .map(|i| shown[..i].rfind('\n').unwrap())
-        .unwrap_or(shown.len());
-    let b_block = shown[b_start..b_end].trim_end();
+    // Everything `show` prints for file B: its question as written, marked
+    // new, and the finding whose move is the agent rewriting the depends
+    // line -- never a guess at which of the two decisions the heading means.
+    assert!(shown.starts_with("[new] Topic B"), "{}", shown);
     assert!(
-        b_block.contains("  + depends: 1.1 Shared heading?"),
+        shown.contains("  + depends: 1.1 Shared heading?\n"),
         "{}",
         shown
     );
     assert!(
-        b_block.contains("adrdom/decisions/topic-b.md: \"1.1 Does B stand on the shared heading?\" depends on \"1.1 Shared heading?\", a decision of another topic file; agent rewrites the depends line of"),
+        shown.lines().any(|l| l == "\"1.1 Does B stand on the shared heading?\" adrdom/decisions/topic-b.md (not asked) depends on \"1.1 Shared heading?\", a decision of another topic file; agent rewrites the depends line of \"1.1 Does B stand on the shared heading?\" adrdom/decisions/topic-b.md (not asked)"),
         "an ambiguous cross-file dependency names the agent's move and no guess: {}",
         shown
     );
@@ -464,15 +456,23 @@ fn show_after_line_change(
 // question it left and the decision.
 #[test]
 fn show_prints_a_decision_that_stays_current_off_a_superseded_question_apart() {
-    let lines = show_after_line_change(off_first, true);
+    let (dir, text, ids) = two_answered_decisions();
+    change_second_line(&dir, &text, &ids, off_first, true);
+    let lines: Vec<String> = stdout(&adr(&dir, &["show", STAYS_REL], &[], ""))
+        .lines()
+        .map(str::to_string)
+        .collect();
+    let stays = stays_line(&ids);
     let at = lines
         .iter()
-        .position(|l| l == STAYS_LINE)
+        .position(|l| *l == stays)
         .unwrap_or_else(|| panic!("the line is printed: {:#?}", lines));
-    assert_eq!(lines.iter().filter(|l| *l == STAYS_LINE).count(), 1);
+    assert_eq!(lines.iter().filter(|l| **l == stays).count(), 1);
     let last_question = lines
         .iter()
-        .rposition(|l| l.contains("[not asked] Is A do another thing?"))
+        .rposition(|l| {
+            l.starts_with("+ \"Is A do another thing?\" adrdom/decisions/topic-a.md (not asked)")
+        })
         .unwrap();
     let last_change = lines.iter().rposition(|l| l.starts_with("  ")).unwrap();
     assert!(

@@ -150,21 +150,46 @@ fn a_terminal_gets_colour_and_groups_and_a_pipe_gets_plain_lines() {
         );
 
         // Without the blank lines and headers the terminal's lines are the
-        // piped lines.
-        let stripped: Vec<&str> = no_colour
+        // piped lines, an entry's two lines joined.
+        // An entry is two lines on a terminal, its status in brackets on the
+        // second; the one piped line holds it in parentheses.
+        let mut stripped: Vec<String> = Vec::new();
+        for l in no_colour
             .lines()
             .filter(|l| !l.is_empty() && *l != "Findings" && *l != "Moves")
-            .collect();
-        assert_eq!(stripped, plain.lines().collect::<Vec<_>>(), "{:?}", args);
+        {
+            let status = l
+                .strip_prefix("  [")
+                .and_then(|r| r.strip_suffix(']'))
+                .filter(|_| !stripped.is_empty());
+            match status {
+                Some(status) => {
+                    let last = stripped.last_mut().unwrap();
+                    last.push_str(&format!(" ({})", status));
+                }
+                None => stripped.push(l.to_string()),
+            }
+        }
+        assert_eq!(
+            stripped,
+            plain.lines().map(str::to_string).collect::<Vec<_>>(),
+            "{:?}",
+            args
+        );
     }
     let check = on_terminal(&dir, &["check"], &[("NO_COLOR", "1")]);
     assert_eq!(check.lines().next(), Some("Findings"), "{:?}", check);
     let show = on_terminal(&dir, &["show"], &[("NO_COLOR", "1")]);
     assert!(show.lines().any(|l| l == "Moves"), "{:?}", show);
-    // A refusal on standard error is shaped like any findings group.
+    // A refusal is shaped like any findings group.
+    std::fs::write(
+        dir.join("adrdom/decisions/bad.md"),
+        [0x23u8, 0x20, 0xff, 0xfe, 0x0a],
+    )
+    .unwrap();
     let refusal = on_terminal(
         &dir,
-        &["show", "adrdom/decisions/nosuch.md"],
+        &["show", "adrdom/decisions/bad.md"],
         &[("NO_COLOR", "1")],
     );
     assert_eq!(refusal.lines().next(), Some("Findings"), "{:?}", refusal);

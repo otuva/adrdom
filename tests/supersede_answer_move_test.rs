@@ -95,19 +95,6 @@ fn with_q1(dir: &Path) -> PathBuf {
     p
 }
 
-fn assert_refused_naming(out: &std::process::Output, names: &[&str]) {
-    assert!(
-        !out.status.success(),
-        "should have refused: {}{}",
-        stdout(out),
-        stderr(out)
-    );
-    let err = stderr(out);
-    for n in names {
-        assert!(err.contains(n), "stderr should name {:?}: {}", n, err);
-    }
-}
-
 /// An answered question of file `name` that stands on `target` (an id) by
 /// identifier: the record of a question that names a decision of another
 /// file, which approve no longer writes. Built from an answered ledger state,
@@ -152,15 +139,20 @@ fn the_move_printed_by_a_refused_answer_leads_to_a_successful_answer() {
     let id1 = id_of(&a, Q1);
     let id4 = id_of(&a, Q4);
     let out = adr_owner(&dir, &["answer", &id_at_version(&dir, &id4), "A"], "");
-    assert_refused_naming(
-        &out,
-        &[
-            Q7,
-            "c.md",
-            "agent rewrites the supersedes line of",
-            "leaves out adrdom/decisions/c.md",
-            "owner runs: adr approve adrdom/decisions/a.md",
-        ],
+    assert!(!out.status.success(), "{}", stdout(&out));
+    let q4 = format!(
+        "{} \"{}\" adrdom/decisions/a.md (asked @{})",
+        id4,
+        Q4,
+        current_version(&dir, &id4)
+    );
+    assert_eq!(
+        stderr(&out).trim_end(),
+        format!(
+            "{q4}: supersedes a decision that current decisions stand on, and the line leaves out 77777777-7777-7777-7777-777777777777 \"{q7}\" adrdom/decisions/c.md (x.); agent rewrites the supersedes line of {q4}, owner runs: adr approve adrdom/decisions/a.md",
+            q4 = q4,
+            q7 = Q7
+        )
     );
 
     let c = std::fs::read_to_string(&a).unwrap();

@@ -1,75 +1,16 @@
+use crate::entry::{Book, Entry};
 use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::RecordFile;
-use crate::repo::{self, Source};
+use crate::repo::Source;
 use crate::rules::Class;
 use crate::rules::{Finding, Subject};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-/// Every id that appears after `adr: ` in a tracked, non-`adrdom/` file, as
-/// a full uuid token, mapped to every `path:line` location it was found at
-/// (what `check`'s untested findings and the build moves read). Which files are
-/// tracked always comes from `git ls-files` (the index), in both `source`s
-/// alike -- a tracked-only scan, per "What ties a test to a decision?"
-/// ("every tracked file outside adrdom"), so this never walks a
-/// gitignored build directory; only each file's *content* is read through
-/// `source`, so a staged edit to a tie is judged, not whatever is left on
-/// disk (per "Does check at a commit read the staged files?").
-pub fn test_index(root: &Path, source: &Source) -> HashMap<String, Vec<String>> {
-    let mut test_ids: HashMap<String, Vec<String>> = HashMap::new();
-    scan(root, source, "", &mut test_ids);
-    // Per "Does check in the primary count a tie in a satellite?": the primary
-    // also reads each satellite of its list that has a checkout, from its
-    // working tree. One that is missing is not scanned, never cloned.
-    // Each row from the primary's main working tree, as `satellite::row_at`.
-    let base = crate::repo::main_root(root);
-    for row in crate::satellite::rows(root) {
-        let dir = base.join(&row.path);
-        if !dir.join(".git").exists() {
-            continue;
-        }
-        scan(
-            &dir,
-            &Source::WorkingTree,
-            &format!("{}/", row.path),
-            &mut test_ids,
-        );
-    }
-    test_ids
-}
-
 /// The note for a satellite with no checkout at its path.
 pub(crate) fn satellite_missing_finding(row: &crate::satellite::Row) -> Finding {
     Finding::said(Class::Untested, msg::satellite_missing(&row.path, &row.url))
-}
-
-/// Adds every tie of the tracked files of the repository at `root` to
-/// `test_ids`, each location led by `prefix`.
-fn scan(root: &Path, source: &Source, prefix: &str, test_ids: &mut HashMap<String, Vec<String>>) {
-    let adrdom_prefix = format!("{}/", repo::ADRDOM_DIR);
-    if let Some(list) = repo::git_paths(root, &["ls-files"]) {
-        for path in &list {
-            if path.starts_with(&adrdom_prefix) {
-                continue;
-            }
-            let Some(content) = source.read(root, path) else {
-                continue;
-            };
-            for (i, line) in content.lines().enumerate() {
-                if let Some(pos) = line.find("adr: ") {
-                    let rest = &line[pos + 5..];
-                    let id_tok: String = rest.chars().take_while(|c| !c.is_whitespace()).collect();
-                    if crate::record::is_uuid(&id_tok) {
-                        test_ids
-                            .entry(id_tok)
-                            .or_default()
-                            .push(msg::location(&format!("{}{}", prefix, path), i + 1));
-                    }
-                }
-            }
-        }
-    }
 }
 
 pub(super) fn check_tests(
@@ -93,7 +34,7 @@ pub(super) fn check_tests(
     let test_ids: &HashMap<String, Vec<String>> = match tests {
         Some(t) => t,
         None => {
-            owned = test_index(root, source);
+            owned = crate::ties::all(root, source);
             &owned
         }
     };
@@ -132,7 +73,8 @@ pub(super) fn check_tests(
     for id in untested {
         // Per "What does check do with an untested current decision?": a
         // note on every run, never a failure, with the move that builds it
-        // (per "Does check print a line with no move on it?", bd83aa22 A).
+        // (per "What does a command print of what it reads in the records?",
+        // f699dd2d A).
         let Some(&(rf, i)) = place.get(id.as_str()) else {
             continue;
         };
@@ -146,51 +88,43 @@ pub(super) fn check_tests(
         // the untested line says so.
         let mv = if rf.tiers.is_none() {
             crate::moves::Move::new(crate::moves::MoveKind::BuildWaitsTiers {
-                heading: rf.sections[i].heading_text.clone(),
+                entry: Entry::of_section(led, rf, &rf.sections[i]),
             })
         } else {
-            crate::moves::of_untested(rf, i, id, role)
+            crate::moves::of_untested(led, rf, i, role)
         };
         notes.push(
-            Finding::said(
-                Class::Untested,
-                msg::untested(&rf.rel, &rf.sections[i].heading_text, mv.clause()),
-            )
-            .about(Subject::TopicFile(rf.rel.clone()))
-            .in_section(i),
+            Finding::said(Class::Untested, msg::untested(mv.clause()))
+                .about(Subject::TopicFile(rf.rel.clone()))
+                .in_section(i),
         );
     }
 
+    let removed = crate::rules::removed_versions(root, led, &|rel| source.exists(root, rel));
+    let book = Book::new(records, &removed, &[], led);
     let mut stale: Vec<(&String, &Vec<String>)> = test_ids
         .iter()
         .filter(|(id, _)| !current.contains(*id))
         .collect();
     stale.sort();
     for (id, locations) in stale {
-        // A superseded question no file holds is named by the heading its
-        // `asked` row carries (adr-code: b5ca161f-c88c-4f02-a9d9-1d406cf3a252).
-        let heading = place
-            .get(id.as_str())
-            .map(|&(rf, i)| rf.sections[i].heading_text.as_str())
-            .or_else(|| {
-                led.latest_asked(id)
-                    .map(|r| r.detail.as_str())
-                    .filter(|d| !d.is_empty())
-            });
+        // A superseded question no file holds is named by what its `asked`
+        // and `approved` rows carry (adr-code: b5ca161f-c88c-4f02-a9d9-1d406cf3a252).
+        let decision = book.of_id(id);
         // The tie moves to the current decisions that took the decision's
         // place, or goes when none did (2381d759): a note, never a failure.
-        let to: Vec<(String, String)> = crate::state::current_successors(led, id)
+        let to: Vec<Entry> = crate::state::current_successors(led, id)
             .into_iter()
             .filter_map(|n| {
                 place
                     .get(n.as_str())
-                    .map(|&(rf, i)| (rf.sections[i].heading_text.clone(), n.clone()))
+                    .map(|&(rf, i)| Entry::of_section(led, rf, &rf.sections[i]))
             })
             .collect();
         let mv = crate::moves::Move::new(crate::moves::MoveKind::Retie { to }).in_session(role);
         notes.push(Finding::said(
             Class::Tested,
-            msg::stale_test(id, heading, locations, mv.clause()),
+            msg::stale_test(id, decision.as_ref(), locations, mv.clause()),
         ));
     }
 

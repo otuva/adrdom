@@ -105,7 +105,7 @@ fn answer_letter_after_refused_refuses() {
     );
     assert_eq!(
         stderr(&out).trim_end(),
-        "answer: \"1.1 What color is the widget?\" is already refused; show prints every question that waits for an answer; owner runs: adr show"
+        format!("answer: {} \"1.1 What color is the widget?\" adrdom/decisions/example.md (refused) is already refused; show prints every question that waits for an answer; owner runs: adr show", id)
     );
 
     // Nothing changed: still exactly one Answer line, unmodified.
@@ -133,7 +133,7 @@ fn answer_refuse_twice_gives_the_already_refused_message() {
     );
     assert_eq!(
         stderr(&out).trim_end(),
-        "answer: \"1.1 What color is the widget?\" is already refused; show prints every question that waits for an answer; owner runs: adr show"
+        format!("answer: {} \"1.1 What color is the widget?\" adrdom/decisions/example.md (refused) is already refused; show prints every question that waits for an answer; owner runs: adr show", id)
     );
 
     // Nothing changed: still exactly one Answer line, unmodified, and no

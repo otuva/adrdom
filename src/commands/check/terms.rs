@@ -1,11 +1,12 @@
 use super::Failure;
+use crate::entry::Entry;
 use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::{self, RecordFile};
 use crate::repo::{self, Source};
 use crate::rules;
 use crate::rules::Class;
-use crate::state::{self, rel_path};
+use crate::state;
 use crate::terms;
 use std::path::Path;
 
@@ -146,7 +147,6 @@ pub(super) fn check_terms(
     // it must name a term that exists and is not retired. No
     // re-resolution of the section text against today's terms.
     for rf in records {
-        let rel = rel_path(root, &rf.path);
         for sec in &rf.sections {
             let Some(id) = &sec.id else { continue };
             let st = led.latest_state(id).map(|r| r.event.as_str());
@@ -161,14 +161,14 @@ pub(super) fn check_terms(
             let Some(tl) = sec.terms_line else {
                 out.push(Failure::said(
                     Class::Terms,
-                    msg::section_no_terms_line(&rel, &sec.heading_text, answered),
+                    msg::section_no_terms_line(&Entry::of_section(led, rf, sec), answered),
                 ));
                 continue;
             };
             match terms::validate_pairs(rf.lines[tl].trim_end(), &tf) {
                 Err(_) => out.push(Failure::said(
                     Class::Terms,
-                    msg::section_terms_line_malformed(&rel, &sec.heading_text, answered),
+                    msg::section_terms_line_malformed(&Entry::of_section(led, rf, sec), answered),
                 )),
                 Ok(problems) => {
                     for p in problems {
@@ -176,16 +176,26 @@ pub(super) fn check_terms(
                             terms::ProblemKind::Gone => out.push(Failure::said(
                                 Class::Terms,
                                 msg::section_term_not_found(
-                                    &rel,
-                                    &sec.heading_text,
+                                    &Entry::of_section(led, rf, sec),
                                     &p.word,
                                     answered,
                                 ),
                             )),
-                            terms::ProblemKind::Retired(name) => out.push(Failure::said(
-                                Class::Terms,
-                                msg::section_term_retired(&rel, &sec.heading_text, &name, answered),
-                            )),
+                            terms::ProblemKind::Retired(_) => {
+                                let term = tf
+                                    .terms
+                                    .iter()
+                                    .find(|t| t.id.as_deref() == Some(p.uuid.as_str()))
+                                    .expect("a retired term is in the terms file");
+                                out.push(Failure::said(
+                                    Class::Terms,
+                                    msg::section_term_retired(
+                                        &Entry::of_section(led, rf, sec),
+                                        &Entry::of_term(term),
+                                        answered,
+                                    ),
+                                ));
+                            }
                         }
                     }
                 }

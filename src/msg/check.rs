@@ -4,14 +4,14 @@ use super::*;
 
 // --- check/*.rs --------------------------------------------------------
 
-pub fn check_parse_error(rel: &str, heading: &str, e: &str) -> Said {
-    let found = format!("{}: {}: {}", rel, heading, e);
+pub fn check_parse_error(q: &Entry, e: &str) -> Said {
+    let found = format!("{}: {}", q.inline(), e);
     if e == "duplicate id line" || e.starts_with("id line holds") {
         said(
             &rule::ID_ASSIGNED_BY_TOOL,
             found,
             Next::agent(Act::Removes(Part::LineOf(LineKind::Id)))
-                .and_owner_runs(command(&["approve", rel])),
+                .and_owner_runs(command(&["approve", &q.file])),
         )
     } else if e.starts_with("answer names missing option") {
         said(
@@ -28,71 +28,61 @@ pub fn check_parse_error(rel: &str, heading: &str, e: &str) -> Said {
     }
 }
 
-pub fn duplicate_id(id: &str, prev: &str, rel: &str, heading: &str) -> Said {
+pub fn duplicate_id(first: &Entry, second: &Entry) -> Said {
     said(
         &crate::rule::ID_NAMES_ONE_QUESTION,
-        format!("duplicate id {} in {} and {}:{}", id, prev, rel, heading),
+        format!("duplicate id in {} and {}", first.inline(), second.inline()),
         Next::agent(Act::Removes(Part::OneOf(Many::IdLines)))
-            .and_owner_runs(command(&["approve", rel])),
+            .and_owner_runs(command(&["approve", &second.file])),
     )
 }
 
 /// An asked/refused id missing from every current topic file, struck from
 /// the plan of `rel`, the file awaiting approval it was approved in: the
 /// owner's approve of that file writes its withdrawn row.
-pub fn removed_from_plan(id: &str, heading: &str, event: &str, rel: &str) -> Said {
+pub fn removed_from_plan(q: &Entry, rel: &str) -> Said {
     said(
         &crate::rule::ASKED_QUESTION_LEAVES_BY_APPROVAL,
-        format!(
-            "{} (\"{}\", {}) was removed from the plan",
-            id, heading, event
-        ),
+        format!("{} was removed from the plan", q.inline()),
         Next::owner_runs(command(&["approve", rel])),
     )
 }
 
 /// An asked/refused id whose file is removed, its removal awaiting approval:
 /// `next` is the move `moves::removal_next` names for that file.
-pub fn removed_with_file(id: &str, heading: &str, event: &str, next: Next) -> Said {
+pub fn removed_with_file(q: &Entry, next: Next) -> Said {
     said(
         &crate::rule::FILE_LEAVES_WITH_NO_LIVE_QUESTION,
-        format!(
-            "{} (\"{}\", {}) was removed with its file",
-            id, heading, event
-        ),
+        format!("{} was removed with its file", q.inline()),
         next,
     )
 }
 
-/// `heading` is the heading the ledger holds for the question, from the
-/// row written when it was asked.
-pub fn ledger_id_not_found(id: &str, heading: Option<&str>) -> Said {
+/// `q` is what the records hold of the question, from the rows written when
+/// it was asked.
+pub fn ledger_id_not_found(id: &str, q: Option<&Entry>) -> Said {
     said(
         &crate::rule::LEDGER_IDENTIFIER_IN_A_FILE,
         format!(
             "ledger id {} not found in any topic file",
-            named(id, heading)
+            entry_or_id(id, q)
         ),
         Next::agent(Act::Restores(Part::Section)),
     )
 }
 
-pub fn withdrawn_id_present(id: &str, heading: &str, rel: &str) -> Said {
+pub fn withdrawn_id_present(q: &Entry) -> Said {
     said(
         &crate::rule::WITHDRAWN_ID_STAYS_OUT,
-        format!(
-            "withdrawn id {} still present in {}",
-            named(id, Some(heading)),
-            rel
-        ),
+        q.inline(),
         Next::agent(Act::Removes(Part::Section)),
     )
 }
 
-pub fn refusal_without_row(rel: &str, heading: &str) -> Said {
+pub fn refusal_without_row(q: &Entry) -> Said {
     said(
         &crate::rule::REFUSAL_LINE_HAS_ROW,
-        format!("{}: {}: refusal line without ledger row", rel, heading),
+        format!("{}: refusal line without ledger row", q.inline()),
         Next::agent(Act::Removes(Part::LineOf(LineKind::Answer))),
     )
 }
@@ -102,10 +92,10 @@ pub fn refusal_without_row(rel: &str, heading: &str) -> Said {
 /// whose answer line *is* backed by a real row at that same letter, but the
 /// question's own text moved since. Removing the line is only the right fix
 /// here, where nothing genuine is being thrown away.
-pub fn answer_without_row(rel: &str, heading: &str) -> Said {
+pub fn answer_without_row(q: &Entry) -> Said {
     said(
         &crate::rule::ANSWER_LINE_HAS_ROW,
-        format!("{}: {}: answer line without ledger row", rel, heading),
+        format!("{}: answer line without ledger row", q.inline()),
         Next::agent(Act::Removes(Part::LineOf(LineKind::Answer))),
     )
 }
@@ -120,11 +110,11 @@ pub fn answer_without_row(rel: &str, heading: &str) -> Said {
 /// decision change after it is answered?"), so the fix is to restore the
 /// text as it was answered, from git, or to write a new question that
 /// supersedes it when the change is meant.
-pub fn answered_text_changed(rel: &str, heading: &str) -> Said {
+pub fn answered_text_changed(q: &Entry) -> Said {
     said(
         &crate::rule::ANSWERED_TEXT_FROZEN,
-        format!("{}: {}: text changed since being answered", rel, heading),
-        Next::agent(Act::Restores(Part::File(rel.to_string()))),
+        format!("{}: text changed since being answered", q.inline()),
+        Next::agent(Act::Restores(Part::File(q.file.clone()))),
     )
 }
 
@@ -132,11 +122,11 @@ pub fn answered_text_changed(rel: &str, heading: &str) -> Said {
 /// text no longer hashes to that row: the refusal stands, the question's
 /// text moved since. The refused question leaves at the next plan change,
 /// so its text goes back to what was refused.
-pub fn refused_text_changed(rel: &str, heading: &str) -> Said {
+pub fn refused_text_changed(q: &Entry) -> Said {
     said(
         &crate::rule::REFUSED_TEXT_FROZEN,
-        format!("{}: {}: text changed since being refused", rel, heading),
-        Next::agent(Act::Restores(Part::File(rel.to_string()))),
+        format!("{}: text changed since being refused", q.inline()),
+        Next::agent(Act::Restores(Part::File(q.file.clone()))),
     )
 }
 
@@ -145,30 +135,27 @@ pub fn refused_text_changed(rel: &str, heading: &str) -> Said {
 /// change in a question?" and "What does change the depends line of an
 /// answered question?"): the decision stands, and the change of where it
 /// stands is the owner's to approve, which writes its `depends` row.
-pub fn depends_line_changed(rel: &str, heading: &str) -> Said {
+pub fn depends_line_changed(q: &Entry) -> Said {
     said(
         &crate::rule::CLOSED_DEPENDS_LINE_APPROVED,
-        format!(
-            "{}: {}: depends line changed since its approval",
-            rel, heading
-        ),
-        Next::owner_runs(command(&["approve", rel])),
+        format!("{}: depends line changed since its approval", q.inline()),
+        Next::owner_runs(command(&["approve", &q.file])),
     )
 }
 
-pub fn answered_row_without_line(rel: &str, heading: &str) -> Said {
+pub fn answered_row_without_line(q: &Entry) -> Said {
     said(
         &crate::rule::ANSWER_LINE_KEPT,
-        format!("{}: {}: answered row without answer line", rel, heading),
-        Next::agent(Act::Restores(Part::File(rel.to_string()))),
+        format!("{}: answered row without answer line", q.inline()),
+        Next::agent(Act::Restores(Part::File(q.file.clone()))),
     )
 }
 
-pub fn refused_row_without_line(rel: &str, heading: &str) -> Said {
+pub fn refused_row_without_line(q: &Entry) -> Said {
     said(
         &crate::rule::REFUSAL_LINE_KEPT,
-        format!("{}: {}: refused row without answer line", rel, heading),
-        Next::agent(Act::Restores(Part::File(rel.to_string()))),
+        format!("{}: refused row without answer line", q.inline()),
+        Next::agent(Act::Restores(Part::File(q.file.clone()))),
     )
 }
 
@@ -176,20 +163,21 @@ pub fn refused_row_without_line(rel: &str, heading: &str) -> Said {
 /// findings and moves of the question's file (`moves::of_unasked_question_in`), the ones
 /// `show` names for it (per "Does a command compute a move of its own?",
 /// aac5c313 A).
-pub fn edited_after_asking(rel: &str, heading: &str, report: &crate::moves::Report) -> Said {
+pub fn edited_after_asking(q: &Entry, report: &crate::moves::Report) -> Said {
     said(
         &crate::rule::ASKED_TEXT_FROZEN,
-        format!("{}: {}: changed since asked", rel, heading),
-        report.moves_tail(Next::agent(Act::Restores(Part::File(rel.to_string())))),
+        q.inline(),
+        report.moves_tail(Next::agent(Act::Restores(Part::File(q.file.clone())))),
     )
 }
 
-pub fn answer_set_changed(rel: &str, dep_heading: &str, heading: &str) -> Said {
+pub fn answer_set_changed(dependent: &Entry, target: &Entry) -> Said {
     said(
         &crate::rule::ANSWER_SET_FROZEN_AT_ASK,
         format!(
-            "{}: {} answer set on {} changed after ask",
-            rel, dep_heading, heading
+            "{}: answer set on {} changed after ask",
+            dependent.inline(),
+            target.inline()
         ),
         Next::agent(Act::Restores(Part::AnswerSet)),
     )
@@ -203,14 +191,11 @@ pub fn answer_set_changed(rel: &str, dep_heading: &str, heading: &str) -> Said {
 /// one side, so this is caught from the ledger directly, never from the
 /// file text. The move is always the same: the owner approves the file, which
 /// asks the question again; `adr show` then prints the answer to give.
-pub fn answer_conflict(rel: &str, heading: &str, a: &str, b: &str) -> Said {
+pub fn answer_conflict(q: &Entry, a: &str, b: &str) -> Said {
     said(
         &crate::rule::ONE_STANDING_ANSWER,
-        format!(
-            "{}: {}: two standing answers, {} and {}",
-            rel, heading, a, b
-        ),
-        Next::owner_runs(command(&["approve", rel])),
+        format!("{}: two standing answers, {} and {}", q.inline(), a, b),
+        Next::owner_runs(command(&["approve", &q.file])),
     )
 }
 
@@ -271,41 +256,41 @@ pub fn banned_unbanned_but_in_file(hash_prefix: &str) -> Said {
 /// only asked (`approve` will write the line the next time it runs), or
 /// restoring the edit from git / superseding once it's answered (per "Does
 /// check fail an answered question whose text changed?").
-pub fn section_no_terms_line(rel: &str, heading: &str, answered: bool) -> Said {
+pub fn section_no_terms_line(q: &Entry, answered: bool) -> Said {
     let next = if answered {
         Next::agent(Act::Restores(Part::LineOf(LineKind::Terms)))
     } else {
-        ask_again(rel)
+        ask_again(&q.file)
     };
     said(
         &crate::rule::ASKED_QUESTION_HAS_TERMS_LINE,
-        format!("{}: {}: no terms line", rel, heading),
+        format!("{}: no terms line", q.inline()),
         next,
     )
 }
 
 /// approve of the terms file found an asked question whose `terms:` line
 /// cannot be read, so it cannot tell which terms the question names.
-pub fn asked_terms_line_unreadable(rel: &str, heading: &str) -> Said {
+pub fn asked_terms_line_unreadable(q: &Entry) -> Said {
     said(
         &crate::rule::RETIRE_READS_ASKED_TERMS_LINES,
-        format!("{}: {}: terms line cannot be read", rel, heading),
-        Next::agent(Act::Restores(Part::File(rel.to_string()))),
+        format!("{}: terms line cannot be read", q.inline()),
+        Next::agent(Act::Restores(Part::File(q.file.clone()))),
     )
 }
 
 /// A section's `terms:` line is present but doesn't parse (per
 /// `terms::validate_pairs`'s `Malformed`). Same answered/asked split as
 /// `section_no_terms_line`.
-pub fn section_terms_line_malformed(rel: &str, heading: &str, answered: bool) -> Said {
+pub fn section_terms_line_malformed(q: &Entry, answered: bool) -> Said {
     let next = if answered {
         Next::agent(Act::Restores(Part::LineOf(LineKind::Terms)))
     } else {
-        ask_again(rel)
+        ask_again(&q.file)
     };
     said(
         &crate::rule::SECTION_TERMS_LINE_PARSES,
-        format!("{}: {}: malformed terms line", rel, heading),
+        format!("{}: malformed terms line", q.inline()),
         next,
     )
 }
@@ -315,15 +300,15 @@ pub fn section_terms_line_malformed(rel: &str, heading: &str, answered: bool) ->
 /// still be re-asked; an answered one is frozen, so the fix moves to
 /// restoring the term in `adrdom/terms.md` (mirrors `term_removed_but_carried`)
 /// or superseding the decision.
-pub fn section_term_not_found(rel: &str, heading: &str, word: &str, answered: bool) -> Said {
+pub fn section_term_not_found(q: &Entry, word: &str, answered: bool) -> Said {
     let next = if answered {
         Next::agent(Act::Restores(Part::Term))
     } else {
-        ask_again(rel)
+        ask_again(&q.file)
     };
     said(
         &crate::rule::ASKED_TERMS_LINE_TERM_EXISTS,
-        format!("{}: {}: term {} not found", rel, heading, word),
+        format!("{}: term {} not found", q.inline(), word),
         next,
     )
 }
@@ -331,15 +316,15 @@ pub fn section_term_not_found(rel: &str, heading: &str, word: &str, answered: bo
 /// A section's `terms:` line names a term that is now retired. Same split
 /// as `section_no_terms_line`/`section_term_not_found`; the answered fix
 /// mirrors `term_retired_but_carried`'s decision-dependent branch.
-pub fn section_term_retired(rel: &str, heading: &str, name: &str, answered: bool) -> Said {
+pub fn section_term_retired(q: &Entry, term: &Entry, answered: bool) -> Said {
     let next = if answered {
         Next::agent(Act::Rewrites(Part::Term))
     } else {
-        ask_again(rel)
+        ask_again(&q.file)
     };
     said(
         &crate::rule::ASKED_TERMS_LINE_TERM_IS_LIVE,
-        format!("{}: {}: uses the retired term {}", rel, heading, name),
+        format!("{}: uses the retired term {}", q.inline(), term.inline()),
         next,
     )
 }
@@ -591,12 +576,12 @@ pub fn ledger_merge_parents_unreadable() -> String {
     )
 }
 
-pub fn ledger_answered_without_asked(id: &str, heading: Option<&str>) -> Said {
+pub fn ledger_answered_without_asked(id: &str, q: Option<&Entry>) -> Said {
     said(
         &crate::rule::ANSWER_ROW_HAS_ASKED_ROW,
         format!(
             "answered row for {} matches no asked row",
-            named(id, heading)
+            entry_or_id(id, q)
         ),
         Next::owner(Act::Restores(Part::Ledger)),
     )
@@ -651,13 +636,10 @@ pub fn ledger_dropped_still_in_file(id: &str, rel: &str) -> Said {
 }
 
 /// A superseded question whose section is still in a topic file.
-pub fn ledger_superseded_still_in_file(heading: &str, rel: &str) -> Said {
+pub fn ledger_superseded_still_in_file(q: &Entry) -> Said {
     said(
         &crate::rule::SUPERSEDED_QUESTION_LEAVES_FILES,
-        format!(
-            "\"{}\" is superseded but its section is still in {}",
-            heading, rel
-        ),
+        format!("{} has its section still in its file", q.inline()),
         Next::agent(Act::Removes(Part::Question)),
     )
 }
@@ -766,7 +748,7 @@ pub fn ledger_same_time_competition(time: &str, subject: &str) -> Said {
 
 /// `locations` are the `path:line` places the tag was found at; `mv` is the
 /// retie move (`moves::MoveKind::Retie`) that clears it.
-pub fn stale_test(id: &str, heading: Option<&str>, locations: &[String], mv: Next) -> Said {
+pub fn stale_test(id: &str, q: Option<&Entry>, locations: &[String], mv: Next) -> Said {
     let at = if locations.is_empty() {
         String::new()
     } else {
@@ -776,7 +758,7 @@ pub fn stale_test(id: &str, heading: Option<&str>, locations: &[String], mv: Nex
         &crate::rule::TEST_TIE_NAMES_CURRENT_DECISION,
         format!(
             "{} tied to a test and not a current decision{}",
-            named(id, heading),
+            entry_or_id(id, q),
             at
         ),
         mv,
@@ -835,7 +817,7 @@ pub fn brief_comment_unknown(line: usize, token: &str, is_id: bool, mv: Next) ->
 pub fn brief_comment_stale(
     line: usize,
     id: &str,
-    name: Option<&str>,
+    named: Option<&Entry>,
     retired_term: bool,
     mv: Next,
 ) -> Said {
@@ -849,25 +831,36 @@ pub fn brief_comment_stale(
         format!(
             "{} names {} in its from-comment, {}",
             location(BRIEF_ASSET, line),
-            named(id, name),
+            entry_or_id(id, named),
             what
         ),
         mv,
     )
 }
 
-pub fn duplicate_heading_in_file(heading: &str, rel: &str) -> Said {
+/// `same` are the questions of one file that bear one heading, two or more.
+pub fn duplicate_heading_in_file(same: &[Entry]) -> Said {
+    let (first, rest) = same.split_first().expect("a heading used twice");
+    let rest: Vec<String> = rest.iter().map(Entry::inline).collect();
     said(
         &rule::HEADING_ONCE_IN_FILE,
-        format!("{}: the heading \"{}\" appears twice", rel, heading),
+        format!(
+            "{} appears twice, also as {}",
+            first.inline(),
+            rest.join(" and ")
+        ),
         Next::agent(Act::Rewrites(Part::OneOf(Many::Headings))),
     )
 }
 
-pub fn duplicate_heading_across_files(heading: &str, rel1: &str, rel2: &str) -> Said {
+pub fn duplicate_heading_across_files(first: &Entry, second: &Entry) -> Said {
     said(
         &crate::rule::HEADING_IN_ONE_FILE,
-        format!("duplicate heading \"{}\" in {} and {}", heading, rel1, rel2),
+        format!(
+            "duplicate heading: {} and {}",
+            first.inline(),
+            second.inline()
+        ),
         Next::agent(Act::Rewrites(Part::OneOf(Many::Sections))),
     )
 }
@@ -944,7 +937,12 @@ mod tests {
     // (live), or write a question that supersedes the decision.
     #[test]
     fn section_term_not_found_answered_never_suggests_restoring_as_retired() {
-        let out = section_term_not_found("x.md", "heading", "word", true).text();
+        let out = section_term_not_found(
+            &Entry::bare("heading", "x.md", crate::status::QuestionStatus::Asked),
+            "word",
+            true,
+        )
+        .text();
         assert!(!out.contains("retired"), "{}", out);
         assert!(out.contains("agent restores the term"), "{}", out);
     }

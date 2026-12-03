@@ -17,7 +17,6 @@ mod tests;
 pub(crate) use banned::collect_targets;
 pub(crate) use satellite::report as satellite_report;
 pub(crate) use tests::satellite_missing_finding;
-pub use tests::test_index;
 
 use crate::depends;
 use crate::ledger::Ledger;
@@ -70,7 +69,7 @@ pub(crate) fn collect_from(
         false,
         None,
         None,
-        Some(&held.tests),
+        Some(held.ties()),
         Some((held, judged)),
     )
 }
@@ -164,7 +163,6 @@ fn build(
         .map(|rf| rf.rel.clone())
         .collect();
 
-    let names = crate::view::heading_names(&records, led);
     // Which plans are approved comes from `raw_hashes`, computed once and shared with
     // `check_terms`. The replaced-id set is built once and extended per file with that file's own
     // `supersedes:` lines.
@@ -198,7 +196,7 @@ fn build(
     let (blame_index, blame_unreadable): (&crate::blame::Index, Vec<String>) = match held {
         Some((h, _)) => (
             &h.index().blame,
-            h.unreadable_blame_files
+            h.unreadable_blame_files()
                 .iter()
                 .map(|(rel, _)| rel.clone())
                 .collect(),
@@ -208,6 +206,10 @@ fn build(
             (&read_blame.0, read_blame.1)
         }
     };
+    // Every question and term of the records in the one form, built once for
+    // the whole run: the rules judging each file and the categories below name
+    // things by it.
+    let book = crate::entry::Book::new(&records, &[], &terms_list, led);
     let per_record_findings: Vec<Vec<rules::Finding>> = match held {
         Some((_, judged)) if judged.len() == records.len() => judged
             .iter()
@@ -230,9 +232,9 @@ fn build(
                     terms_list: &terms_list,
                     phrase_lookup: &phrase_lookup,
                     cross_file_headings: &cross_file_headings,
-                    names: &names,
                     replaced,
                     blame: blame_index,
+                    book: &book,
                     led,
                     planning: awaiting.contains(&rf.rel),
                     shared,
@@ -246,6 +248,7 @@ fn build(
         .into_iter()
         .map(str::to_string)
         .collect();
+    let removed_versions = rules::removed_versions(root, led, &|rel| source.exists(root, rel));
     let removed_files: Vec<(String, Vec<crate::moves::RemovalHold>)> =
         rules::removal_awaiting(led, &|rel| source.exists(root, rel))
             .into_iter()
@@ -292,6 +295,7 @@ fn build(
             &missing_answered,
             &raw_hashes,
             &removed_files,
+            &removed_versions,
         ),
     );
     push_failures(
@@ -410,8 +414,8 @@ fn check_args(staged: bool, message: Option<&Path>, since: Option<&str>) -> Vec<
 /// adding its one extra ledger comparison on top.
 ///
 /// Every line is a finding with its move, the failures first, then the
-/// notes; a pass prints nothing, by hand or in a hook (per "Does check print a
-/// line with no move on it?", bd83aa22 A).
+/// notes; a pass prints nothing, by hand or in a hook (per "What does a command print of what it reads in the
+/// records?", f699dd2d A).
 pub fn run(staged: bool, message: Option<PathBuf>, since: Option<String>, push: bool) -> i32 {
     let place = match crate::satellite::locate() {
         Located::NotARepo => {

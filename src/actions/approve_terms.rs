@@ -71,9 +71,16 @@ pub(super) fn do_approve_terms(
     // asked questions' terms lines; one that only adds or rewords does not.
     if state::approve_retires_or_removes(led, &tf) {
         for (rel, heading) in state::unreadable_asked_terms_lines(&records, led) {
+            let question = records
+                .iter()
+                .filter(|rf| rf.rel == rel)
+                .flat_map(|rf| rf.sections.iter().map(move |sec| (rf, sec)))
+                .find(|(_, sec)| sec.heading_text == heading)
+                .map(|(rf, sec)| crate::entry::Entry::of_section(led, rf, sec))
+                .expect("an asked question with a terms line is in its file");
             refusals.push(Finding::said(
                 Class::Terms,
-                msg::asked_terms_line_unreadable(&rel, &heading),
+                msg::asked_terms_line_unreadable(&question),
             ));
         }
     }

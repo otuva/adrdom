@@ -59,9 +59,14 @@ fn asked() -> (PathBuf, PathBuf) {
 }
 
 /// Whether `line` is one of the kinds `show` prints: a topic file's line, a
-/// status line, a line under either (what it read), or a move.
+/// status line, an entry, a line under either (what it read), or a move.
 fn is_a_kind_show_prints(line: &str) -> bool {
-    line.starts_with("# ")
+    let is_entry = line.starts_with('"')
+        || line
+            .split_once(' ')
+            .is_some_and(|(id, rest)| id.len() == 36 && rest.starts_with('"'));
+    is_entry
+        || line.starts_with("# ")
         || line.starts_with('[')
         || line.starts_with("  ")
         || line.starts_with("agent ")
@@ -69,98 +74,98 @@ fn is_a_kind_show_prints(line: &str) -> bool {
         || line.starts_with("not yet: ")
 }
 
-// adr: c5e10ae8-258d-4f29-b9fe-13cb7ad2a550
+/// The body an asked question prints under its entry, indented by `by`.
+fn asked_body(by: &str) -> String {
+    [
+        "Problem: the widget breaks.",
+        "Standard: plain words.",
+        "- A) Yes the widget holds.",
+        "  Why: reasons.",
+        "  Costs: costs.",
+        "- B) No the widget does not hold.",
+        "  Why: other reasons.",
+        "  Costs: other costs.",
+    ]
+    .iter()
+    .map(|l| format!("{}{}\n", by, l))
+    .collect()
+}
+
+// adr: 0b065754-5de8-45ee-8831-7e73629d830f
 //
-// With no file named, every decision of every file comes first and the
-// findings and moves of all files follow, once.
+// With no argument, show prints what has a move: the entries the moves read,
+// then the moves of every file, each once.
 #[test]
 fn show_with_no_file_prints_all_moves_after_all_decisions() {
-    let (dir, _) = asked();
+    let (dir, path) = asked();
     let rel2 = "adrdom/decisions/door.md";
     let three = "Is the widget door open?";
     let path2 = write_record(&dir, rel2, &format!("# Door\n\n{}", q(three)));
     approve_record(&dir, rel2);
-    assert!(adr_answer(&dir, &id_of(&path2, three), "A")
-        .status
-        .success());
+    let (one_id, two_id, three_id) = (id_of(&path, ONE), id_of(&path, TWO), id_of(&path2, three));
+    assert!(adr_answer(&dir, &three_id, "A").status.success());
     commit_all(&dir, "the door, asked");
-    let text = show(&dir, &[]);
-    let lines: Vec<&str> = text.lines().collect();
-    let last_decision = lines
-        .iter()
-        .enumerate()
-        .rposition(|(i, l)| {
-            // an option line: four spaces, under a two-space heading line
-            l.starts_with("    ")
-                && i > 0
-                && lines[i - 1].starts_with("  ")
-                && !lines[i - 1].starts_with("   ")
-        })
-        .unwrap();
-    let first_move = lines
-        .iter()
-        .position(|l| {
-            l.starts_with("agent ") || l.starts_with("owner runs: ") || l.starts_with("not yet: ")
-        })
-        .unwrap();
-    assert!(last_decision < first_move, "{}", text);
-    assert!(lines.iter().any(|l| l.starts_with("# Door")), "{}", text);
-    assert!(text.contains("owner runs: adr answer"), "{}", text);
-    assert!(
-        lines.iter().any(|l| l.starts_with("agent builds")),
-        "{}",
-        text
-    );
-}
-
-// adr: c5e10ae8-258d-4f29-b9fe-13cb7ad2a550
-//
-// With no file named: every current decision as its heading and the option
-// picked, and every move; nothing about a question that is no decision.
-#[test]
-fn show_with_no_file_prints_every_current_decision_and_every_move() {
-    let (dir, path) = asked();
-    let two = id_of(&path, TWO);
-    let version = current_version(&dir, &two);
+    let version = current_version(&dir, &two_id);
     assert_eq!(
         show(&dir, &[]),
         format!(
-            "# Gate ({rel})\n  {one}\n    Yes the widget holds.\n\
-owner runs: adr answer {two_id}@{version} <letter>  # \"{two}\"\n\
-not yet: \"{one}\" is answered and is built once \"{two}\" is answered\n",
-            rel = REL,
+            "{two_id} \"{two}\" {rel} (asked @{version})\n{body}\
+agent builds {three_id} \"{three}\" {rel2} (Yes the widget holds.)\n\
+owner runs: adr answer {two_id}@{version} <letter>  # \"{two}\" {rel}\n\
+not yet: {one_id} \"{one}\" {rel} (Yes the widget holds.) is built once {two_id} \"{two}\" {rel} (asked @{version}) is answered\n",
+            body = asked_body("  "),
             one = ONE,
             two = TWO,
-            two_id = two,
-            version = version
+            rel = REL,
         )
     );
 }
 
+// adr: 0b065754-5de8-45ee-8831-7e73629d830f
 //
-// With a file named: every question with its status and the lines it
-// carries; the body of the asked one alone; then the moves of that file.
+// With no argument: the asked question a move reads, as its entry and body,
+// and every move; an answered decision with no move of its own is left out.
+#[test]
+fn show_with_no_file_prints_every_current_decision_and_every_move() {
+    let (dir, path) = asked();
+    let (one_id, two_id) = (id_of(&path, ONE), id_of(&path, TWO));
+    let version = current_version(&dir, &two_id);
+    assert_eq!(
+        show(&dir, &[]),
+        format!(
+            "{two_id} \"{two}\" {rel} (asked @{version})\n{body}\
+owner runs: adr answer {two_id}@{version} <letter>  # \"{two}\" {rel}\n\
+not yet: {one_id} \"{one}\" {rel} (Yes the widget holds.) is built once {two_id} \"{two}\" {rel} (asked @{version}) is answered\n",
+            body = asked_body("  "),
+            one = ONE,
+            two = TWO,
+            rel = REL,
+        )
+    );
+}
+
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
+//
+// With a file named: the status line, every question as its entry, the body
+// of the asked one alone, then the moves of that file.
 #[test]
 fn show_with_a_file_prints_each_question_its_lines_and_an_asked_body() {
     let (dir, path) = asked();
-    let two = id_of(&path, TWO);
-    let version = current_version(&dir, &two);
+    let (one_id, two_id) = (id_of(&path, ONE), id_of(&path, TWO));
+    let version = current_version(&dir, &two_id);
     let shown = show(&dir, &[REL]);
     assert_eq!(
         shown,
         format!(
             "[approved] Gate ({rel})\n\
-[answered A] {one}\n  Yes the widget holds.\n\
-[asked @{version}] {two}\n  depends: widget\n  Problem: the widget breaks.\n  Standard: plain words.\n  \
-- A) Yes the widget holds.\n    Why: reasons.\n    Costs: costs.\n  \
-- B) No the widget does not hold.\n    Why: other reasons.\n    Costs: other costs.\n\
-owner runs: adr answer {two_id}@{version} <letter>  # \"{two}\"\n\
-not yet: \"{one}\" is answered and is built once \"{two}\" is answered\n",
+{one_id} \"{one}\" {rel} (Yes the widget holds.)\n\
+{two_id} \"{two}\" {rel} (asked @{version})\n  depends: widget\n{body}\
+owner runs: adr answer {two_id}@{version} <letter>  # \"{two}\" {rel}\n\
+not yet: {one_id} \"{one}\" {rel} (Yes the widget holds.) is built once {two_id} \"{two}\" {rel} (asked @{version}) is answered\n",
+            body = asked_body("  "),
             rel = REL,
             one = ONE,
             two = TWO,
-            two_id = two,
-            version = version
         )
     );
 }
@@ -169,7 +174,7 @@ not yet: \"{one}\" is answered and is built once \"{two}\" is answered\n",
 //
 // An `unrelated:` line of an earlier record form under an answered question
 // is left where it stands: check passes, the question stays answered as it
-// is, and show prints the line under no flag.
+// is, and show prints the line in no form.
 #[test]
 fn an_old_unrelated_line_under_an_answered_question_stays_and_is_never_printed() {
     let (dir, path) = asked();
@@ -234,20 +239,27 @@ fn an_old_unrelated_line_under_an_answered_question_stays_and_is_never_printed()
     );
     let plain = show(&dir, &[REL]);
     assert!(
-        plain.contains(&format!("[answered A] {}\n", ONE)),
+        plain.contains(&format!(
+            "{} \"{}\" {} (Yes the widget holds.)\n",
+            one, ONE, REL
+        )),
         "{}",
         plain
     );
     assert!(!plain.contains("unrelated"), "{}", plain);
-    let flagged = show(&dir, &[REL, "--dependents"]);
-    assert!(flagged.contains("  depends: widget\n"), "{}", flagged);
-    assert!(!flagged.contains("unrelated"), "{}", flagged);
+    let whole = show(&dir, &[&one]);
+    assert!(
+        whole.contains("stands on:\n  99999999-9999-9999-9999-999999999999 \"widget\" adrdom/terms.md (A fixture term for tests.)\n"),
+        "{}",
+        whole
+    );
+    assert!(!whole.contains("unrelated"), "{}", whole);
     assert!(!show(&dir, &[]).contains("unrelated"));
     assert_eq!(std::fs::read_to_string(&path).unwrap(), edited);
 }
 
 //
-// adr: 91f9652a-f053-4b32-9534-c9c39e7639a4
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 //
 // Before approve the owner reads, in show, what approve would sign: a new
 // file whole, marked; on a plan change, the question changed with the lines
@@ -275,8 +287,8 @@ fn show_marks_what_a_file_holds_beyond_its_latest_approval() {
     );
     assert!(
         shown.contains(&format!(
-            "+ [not asked] {}\n  + depends: widget\n  + Problem: the widget breaks.\n",
-            ONE
+            "+ \"{}\" {} (not asked)\n  + depends: widget\n  + Problem: the widget breaks.\n",
+            ONE, REL
         )),
         "{}",
         shown
@@ -304,17 +316,20 @@ fn show_marks_what_a_file_holds_beyond_its_latest_approval() {
     );
     assert!(
         shown.contains(&format!(
-            "[changed since asked] {}\n    depends: widget\n    id: {}\n  - Problem: the widget breaks.\n  + Problem: the widget breaks in use.\n    Standard: plain words.\n",
-            ONE, id_one
+            "{id} \"{h}\" {f} (changed since asked)\n    depends: widget\n    id: {id}\n  - Problem: the widget breaks.\n  + Problem: the widget breaks in use.\n    Standard: plain words.\n",
+            id = id_one,
+            h = ONE,
+            f = REL
         )),
         "{}",
         shown
     );
     assert!(
         shown.contains(&format!(
-            "- [removed] {}\n  - depends: widget\n  - id: {}\n  - Problem: the widget breaks.\n",
+            "- {id} \"{}\" {} (removed)\n  - depends: widget\n  - id: {id}\n  - Problem: the widget breaks.\n",
             TWO,
-            extract_ids(&text[at..])[0]
+            REL,
+            id = extract_ids(&text[at..])[0]
         )),
         "{}",
         shown
@@ -340,12 +355,13 @@ fn show_marks_what_a_file_holds_beyond_its_latest_approval() {
     .unwrap();
     let shown = show(&dir, &["adrdom/terms.md"]);
     assert!(
-        shown.starts_with("[changed] adrdom/terms.md\n[changed] widget\n"),
+        shown.starts_with("[changed] adrdom/terms.md\n99999999-9999-9999-9999-999999999999 \"widget\" adrdom/terms.md (A moving part of a gate.)\n"),
         "{}",
         shown
     );
     assert!(
-        shown.contains("  - definition: A part of a gate.\n  + definition: A moving part of a gate.\n    aliases:\n[approved] gate\n  definition: A way through a wall.\n"),
+        shown.contains("  - definition: A part of a gate.\n  + definition: A moving part of a gate.\n    aliases:\n")
+            && shown.contains(" \"gate\" adrdom/terms.md (A way through a wall.)\n"),
         "{}",
         shown
     );
@@ -373,18 +389,19 @@ fn show_marks_what_a_file_holds_beyond_its_latest_approval() {
     assert!(shown.contains("  + 1-1\tdetail\n"), "{}", shown);
 }
 
-// adr: cdc905a2-5b58-4c38-beff-4a8bd3b6f42e
+// adr: 297c6a8f-227d-4e31-9132-7cd6ff7ac3ad
 //
-// The neighbours with the reader's word, what stands on a question and what
-// replaced it are computed from the records: the plain listing has none of
-// them, each comes under its flag, and a flag needs a file or --all.
+// The neighbours with the reader's word and what stands on a question are
+// computed from the records: the plain listing has none of them, the
+// neighbours come under their flag, what stands on a question comes in the
+// form of the question asked for whole.
 #[test]
 fn a_view_computed_from_the_records_comes_under_its_flag() {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");
     let three = "Is the widget gate lock once it closes?";
-    write_record(
+    let path = write_record(
         &dir,
         REL,
         &format!(
@@ -397,20 +414,22 @@ fn a_view_computed_from_the_records_comes_under_its_flag() {
         ),
     );
     approve_record(&dir, REL);
+    let (one_id, three_id) = (id_of(&path, ONE), id_of(&path, three));
 
     let plain = show(&dir, &[REL]);
-    for word in ["neighbour", "dependents:", "replaced by"] {
+    for word in ["neighbour", "stands on it:", "replaced by"] {
         assert!(!plain.contains(word), "{}: {}", word, plain);
     }
-    let all = show(&dir, &["--all"]);
+    assert!(!plain.contains(": heading"), "{}", plain);
+    let bare = show(&dir, &[]);
     assert!(
-        !all.contains("neighbour") && !all.contains("dependents:"),
+        !bare.contains("neighbour") && !bare.contains(": heading"),
         "{}",
-        all
+        bare
     );
-    // The one carve-out (per "What does show print of a reader's word on a
-    // question?", 6e72f34e A): a reader's word line, inconsistent, same or
-    // closes with its letter.
+    // The one carve-out (per "What does show print of the word a reader gave
+    // on a question?", 4e2c1edd A): a reader's word line, inconsistent, same
+    // or closes with its letter.
     for l in plain
         .lines()
         .filter(|l| l.trim_start().starts_with('[') && l.starts_with(' '))
@@ -426,29 +445,27 @@ fn a_view_computed_from_the_records_comes_under_its_flag() {
 
     let neighbours = show(&dir, &[REL, "--neighbours"]);
     assert!(
-        neighbours.contains("  term \"widget\": heading"),
+        neighbours.contains(
+            "  term 99999999-9999-9999-9999-999999999999 \"widget\" adrdom/terms.md (A fixture term for tests.): heading; on the depends line\n"
+        ),
         "{}",
         neighbours
     );
-    assert!(!plain.contains("  term \"widget\": heading"), "{}", plain);
-    let dependents = show(&dir, &[REL, "--dependents"]);
-    assert!(
-        dependents.contains(&format!("  dependents: {}\n", three)),
-        "{}",
-        dependents
-    );
-    assert!(
-        !dependents.contains("  term \"widget\": heading"),
-        "{}",
-        dependents
-    );
-    assert!(!dependents.contains("replaced by"), "{}", dependents);
 
-    let out = adr(&dir, &["show", "--neighbours"], &[], "");
-    assert!(!out.status.success(), "{}", stdout(&out));
+    let whole = show(&dir, &[&one_id]);
+    assert!(
+        whole.contains(&format!(
+            "stands on it:\n  {} \"{}\" {} (asked @",
+            three_id, three, REL
+        )),
+        "{}",
+        whole
+    );
+    assert!(!whole.contains(": heading"), "{}", whole);
+    assert!(!whole.contains("replaced by"), "{}", whole);
 }
 
-// adr: 1af76f91-5644-42ef-97ea-8f70f934c26c
+// adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
 //
 // Show writes nothing, so it prints what it read, statuses, findings and
 // moves: no count, no tier heading, no line on how to read the rest.
@@ -502,8 +519,8 @@ fn show_prints_no_count_tier_or_hint_line() {
 #[test]
 fn a_removed_topic_file_shows_each_question_with_its_own_status() {
     let (dir, path) = asked();
-    let two = id_of(&path, TWO);
-    let version = current_version(&dir, &two);
+    let (one_id, two_id) = (id_of(&path, ONE), id_of(&path, TWO));
+    let version = current_version(&dir, &two_id);
     std::fs::remove_file(&path).unwrap();
     let shown = show(&dir, &[REL]);
     assert!(
@@ -512,26 +529,33 @@ fn a_removed_topic_file_shows_each_question_with_its_own_status() {
         shown
     );
     assert!(
-        shown.contains(&format!("[answered A] {}\n", ONE)),
+        shown.contains(&format!(
+            "{} \"{}\" {} (Yes the widget holds.)\n",
+            one_id, ONE, REL
+        )),
         "{}",
         shown
     );
     assert!(
-        shown.contains(&format!("[asked @{}] {}\n", version, TWO)),
+        shown.contains(&format!(
+            "{} \"{}\" {} (asked @{})\n",
+            two_id, TWO, REL, version
+        )),
         "{}",
         shown
     );
-    assert!(!shown.contains(&format!("[removed] {}", ONE)), "{}", shown);
+    assert!(!shown.contains("(removed)"), "{}", shown);
 }
 
-// adr: b0acc95b-3dd5-4158-ac5c-65a2159972a9
+// adr: 91c63162-ddba-43de-a5fd-f595b0170209
+// adr: 414b7128-b4ca-4875-89ee-876ccc5753bb
 //
-// A removed topic file is listed as a live one is: the option picked under
-// a current decision, read by the letter the status line names even when
+// A removed topic file is listed as a live one is: the option picked in the
+// entry of a current decision, read by the letter the ledger names even when
 // the committed text predates the answer line; a superseded question left
-// out until --superseded, which prints what replaced it.
+// out of it and found by its full id, which prints what replaced it.
 #[test]
-fn a_removed_topic_file_prints_the_option_picked_and_superseded_under_its_flag() {
+fn a_removed_topic_file_prints_the_option_picked_and_superseded_by_its_full_id() {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");
@@ -553,7 +577,8 @@ fn a_removed_topic_file_prints_the_option_picked_and_superseded_under_its_flag()
     // Committed before the answer: the approved text git holds has no
     // answer line under the replacement, the ledger has its answer.
     commit_all(&dir, "the gate, replaced");
-    assert!(adr_answer(&dir, &id_of(&path, d), "A").status.success());
+    let d_id = id_of(&path, d);
+    assert!(adr_answer(&dir, &d_id, "A").status.success());
     std::fs::remove_file(&path).unwrap();
 
     let plain = show(&dir, &[REL]);
@@ -563,32 +588,38 @@ fn a_removed_topic_file_prints_the_option_picked_and_superseded_under_its_flag()
         plain
     );
     assert!(
-        plain.contains(&format!("[answered A] {}\n  Yes the widget holds.\n", d)),
+        plain.contains(&format!(
+            "{} \"{}\" {} (Yes the widget holds.)\n",
+            d_id, d, REL
+        )),
         "{}",
         plain
     );
-    assert!(!plain.contains(&format!("[superseded] {}", c)), "{}", plain);
+    assert!(!plain.contains(&format!("\"{}\"", c)), "{}", plain);
     assert!(!plain.contains("replaced by"), "{}", plain);
-    let both = show(&dir, &[REL, "--dependents", "--superseded"]);
+    // The finding that keeps the file from its removal names the decision
+    // by its entry, the option picked.
+    let all = show(&dir, &[]);
     assert!(
-        both.contains(&format!(
-            "[superseded] {}\n  depends: widget\n  replaced by: {}\n",
-            c, d
+        all.contains(&format!(
+            "{} cannot be removed: {} \"{}\" {} (Yes the widget holds.) is a current decision",
+            REL, d_id, d, REL
         )),
         "{}",
-        both
+        all
     );
+    let whole = show(&dir, &[&c_id]);
     assert!(
-        both.contains(&format!(
-            "[answered A] {}\n  Yes the widget holds.\n  depends: widget\n  supersedes: {}\n",
-            d, c
+        whole.contains(&format!(
+            "replaced by:\n  {} \"{}\" {} (Yes the widget holds.)\n",
+            d_id, d, REL
         )),
         "{}",
-        both
+        whole
     );
 }
 
-// adr: 91f9652a-f053-4b32-9534-c9c39e7639a4
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 //
 // Approved (by rows alone, so nothing was asked) and not yet committed, then
 // a question struck: no committed text holds the approved plan, and the
@@ -615,16 +646,6 @@ fn a_question_struck_from_an_uncommitted_approval_still_shows() {
     std::fs::write(&path, &text[..at]).unwrap();
     let shown = show(&dir, &[REL]);
     assert!(shown.contains(&format!("[removed] {}\n", two)), "{}", shown);
-}
-
-// `show <file> --all` names two forms at once: clap refuses it rather than
-// print one of them.
-#[test]
-fn show_refuses_a_file_and_all_together() {
-    let (dir, _) = asked();
-    let out = adr(&dir, &["show", REL, "--all"], &[], "");
-    assert!(!out.status.success());
-    assert!(stdout(&out).is_empty(), "{}", stdout(&out));
 }
 
 // adr: b0e865b4-9204-4c55-9f5b-dcb755b3a03b
@@ -655,7 +676,7 @@ fn show_into_a_full_device_does_not_pass() {
     assert!(err.contains("runs: adr show --all"), "{}", err);
 }
 
-// adr: 91f9652a-f053-4b32-9534-c9c39e7639a4
+// adr: a99d89df-824d-46aa-8966-63301dfc429f
 //
 // A question new since the latest approval is marked as a whole, its
 // heading line too, at every stage: a heading alone, its lines written, its
@@ -667,21 +688,27 @@ fn a_question_new_since_approval_marks_its_heading_at_every_stage() {
     approve_minimal_terms(&dir, "widget");
     let path = write_record(&dir, REL, &format!("# Gate\n\n### {}\n", ONE));
     assert!(
-        show(&dir, &[REL]).contains(&format!("\n+ [no body] {}\n", ONE)),
+        show(&dir, &[REL]).contains(&format!("\n+ \"{}\" {} (no body)\n", ONE, REL)),
         "headings only: {}",
         show(&dir, &[REL])
     );
     std::fs::write(&path, format!("# Gate\n\n### {}\ndepends: widget\n", ONE)).unwrap();
     let shown = show(&dir, &[REL]);
     assert!(
-        shown.contains(&format!("\n+ [no body] {}\n  + depends: widget\n", ONE)),
+        shown.contains(&format!(
+            "\n+ \"{}\" {} (no body)\n  + depends: widget\n",
+            ONE, REL
+        )),
         "lines written: {}",
         shown
     );
     std::fs::write(&path, format!("# Gate\n\n{}", q(ONE))).unwrap();
     let shown = show(&dir, &[REL]);
     assert!(
-        shown.contains(&format!("\n+ [not asked] {}\n  + depends: widget\n", ONE)),
+        shown.contains(&format!(
+            "\n+ \"{}\" {} (not asked)\n  + depends: widget\n",
+            ONE, REL
+        )),
         "body written: {}",
         shown
     );
@@ -700,51 +727,52 @@ fn a_question_new_since_approval_marks_its_heading_at_every_stage() {
     std::fs::write(&path, format!("{}\n### {}\ndepends: widget\n", text, TWO)).unwrap();
     let shown = show(&dir, &[REL]);
     assert!(
-        shown.contains(&format!("\n+ [no body] {}\n  + depends: widget\n", TWO)),
+        shown.contains(&format!(
+            "\n+ \"{}\" {} (no body)\n  + depends: widget\n",
+            TWO, REL
+        )),
         "plan change: {}",
         shown
     );
     assert!(
         shown
             .lines()
-            .any(|l| l.starts_with("[asked @") && l.ends_with(&format!("] {}", ONE))),
+            .any(|l| l.contains(&format!(" \"{}\" {} (asked @", ONE, REL)) && !l.starts_with("+ ")),
         "the approved question is not marked: {}",
         shown
     );
 }
 
-// adr: cdc905a2-5b58-4c38-beff-4a8bd3b6f42e
+// adr: 297c6a8f-227d-4e31-9132-7cd6ff7ac3ad
 //
-// What stands on a term entry is computed from the records: the current
-// decisions whose terms line or depends line names the term come under
-// `--dependents`, and the plain form of the terms file has none of them.
+// What stands on a term entry is computed from the records: the questions
+// whose terms line or depends line names the term come in the whole form of
+// the term, and the file form of the terms file has none of them.
 #[test]
-fn the_decisions_standing_on_a_term_come_under_the_dependents_flag() {
-    let (dir, _) = asked();
+fn the_decisions_standing_on_a_term_come_in_the_whole_form_of_the_term() {
+    let (dir, path) = asked();
+    let (one_id, two_id) = (id_of(&path, ONE), id_of(&path, TWO));
     let plain = show(&dir, &["adrdom/terms.md"]);
-    assert!(!plain.contains("dependents:"), "{}", plain);
-    let dependents = show(&dir, &["adrdom/terms.md", "--dependents"]);
-    let at = dependents
-        .find("] widget\n")
-        .unwrap_or_else(|| panic!("{}", dependents));
-    let entry = &dependents[at..];
-    let entry = &entry[..entry[1..].find("\n[").map(|i| i + 1).unwrap_or(entry.len())];
+    assert!(!plain.contains("stands on it:"), "{}", plain);
+    let whole = show(&dir, &["widget"]);
     // ONE is answered, a current decision; TWO is asked, not yet one.
-    assert!(
-        entry.contains(&format!("  dependents: {} ({})\n", ONE, REL)),
-        "{}",
-        dependents
+    assert_eq!(
+        whole,
+        format!(
+            "99999999-9999-9999-9999-999999999999 \"widget\" adrdom/terms.md (A fixture term for tests.)\nstands on it:\n  {} \"{}\" {} (Yes the widget holds.)\n",
+            one_id, ONE, REL
+        )
     );
-    assert!(!entry.contains(TWO), "{}", dependents);
+    assert!(!whole.contains(&two_id), "{}", whole);
 }
 
-// adr: d1d6fed2-4e1a-44bd-b9cb-22f779a00bce
+// adr: 852f2fcc-e9d5-422c-aa2c-b962f926281d
 //
 // The reference lines of an answered question (picked, refused or
-// superseded) stay out of show's listing of a file; --dependents prints
-// them; a question not answered keeps them.
+// superseded) stay out of show's listing of a file; the question asked for
+// whole prints them; a question not answered keeps them.
 #[test]
-fn show_prints_no_reference_lines_of_an_answered_question_unless_dependents() {
+fn show_prints_no_reference_lines_of_an_answered_question_unless_asked_for_whole() {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");
@@ -776,69 +804,81 @@ fn show_prints_no_reference_lines_of_an_answered_question_unless_dependents() {
     commit_all(&dir, "the replacement, asked");
     assert!(adr_answer(&dir, &id_of(&path, d), "A").status.success());
 
-    let first_line_after = |shown: &str, heading: &str| -> String {
+    let ids = [
+        id_of(&path, a),
+        id_of(&path, b),
+        c_id.clone(),
+        id_of(&path, d),
+        id_of(&path, e),
+    ];
+    // The lines under the entry of `heading`, up to the next line that is
+    // not indented.
+    let under = |shown: &str, heading: &str| -> Vec<String> {
         shown
             .lines()
-            .skip_while(|l| !l.ends_with(&format!("] {}", heading)))
-            .nth(1)
-            .unwrap_or("")
-            .to_string()
-    };
-    // The line under an answered question is the option picked, so the
-    // reference lines are judged from the line after it.
-    let depends_line_of = |shown: &str, heading: &str| -> String {
-        shown
-            .lines()
-            .skip_while(|l| !l.ends_with(&format!("] {}", heading)))
+            .skip_while(|l| l.starts_with(' ') || !l.contains(&format!("\"{}\" ", heading)))
             .skip(1)
             .take_while(|l| l.starts_with(' '))
-            .find(|l| l.starts_with("  depends:") || l.starts_with("  supersedes:"))
-            .unwrap_or("")
-            .to_string()
+            .map(str::to_string)
+            .collect()
     };
     let plain = show(&dir, &[REL]);
     for h in [a, b, d] {
-        assert_eq!(depends_line_of(&plain, h), "", "{}: {}", h, plain);
+        assert_eq!(under(&plain, h), Vec::<String>::new(), "{}: {}", h, plain);
     }
-    assert!(plain.contains(&format!("[refused] {}", b)), "{}", plain);
+    assert!(
+        plain.contains(&format!("{} \"{}\" {} (refused)\n", ids[1], b, REL)),
+        "{}",
+        plain
+    );
     assert!(!plain.contains("supersedes:"), "{}", plain);
     assert_eq!(
-        first_line_after(&plain, e),
-        "  depends: widget",
+        under(&plain, e).first().map(String::as_str),
+        Some("  depends: widget"),
         "{}",
         plain
     );
 
-    let shown = show(&dir, &[REL, "--dependents", "--superseded"]);
-    for h in [a, b, c, d] {
+    // Whole, the reference lines of an answered question print.
+    let term = "  99999999-9999-9999-9999-999999999999 \"widget\" adrdom/terms.md (A fixture term for tests.)\n";
+    for id in [&ids[0], &ids[1], &ids[2], &ids[3]] {
+        let whole = show(&dir, &[id]);
         assert!(
-            depends_line_of(&shown, h).starts_with("  depends:"),
+            whole.contains(&format!("stands on:\n{}", term)),
             "{}: {}",
-            h,
-            shown
+            id,
+            whole
         );
     }
+    let whole = show(&dir, &[&ids[3]]);
     assert!(
-        shown.contains(&format!("  supersedes: {}\n", c)),
+        whole.contains(&format!(
+            "supersedes:\n  {} \"{}\" {} (superseded)\n",
+            ids[2], c, REL
+        )),
         "{}",
-        shown
+        whole
     );
+    let whole = show(&dir, &[&ids[2]]);
     assert!(
-        shown.contains(&format!("  replaced by: {}\n", d)),
+        whole.contains(&format!(
+            "replaced by:\n  {} \"{}\" {} (Yes the widget holds.)\n",
+            ids[3], d, REL
+        )),
         "{}",
-        shown
+        whole
     );
 }
 
-// adr: b0acc95b-3dd5-4158-ac5c-65a2159972a9
+// adr: 91c63162-ddba-43de-a5fd-f595b0170209
+// adr: 414b7128-b4ca-4875-89ee-876ccc5753bb
 //
-// The plain listing of a topic file holds what the next move reads: under
-// an answered question the option the owner picked, as the listing with no
-// file named prints it; a superseded question, which no move reads, is left
-// out and comes under --superseded with what replaced it, and with
-// --dependents too its reference lines.
+// The listing of a topic file holds what the next move reads: the entry of
+// an answered question names the option the owner picked; a superseded
+// question, which no move reads, is left out of every listing and is found
+// by its full id, which prints what replaced it.
 #[test]
-fn show_of_a_file_prints_the_option_picked_and_superseded_under_its_flag() {
+fn show_of_a_file_prints_the_option_picked_and_superseded_by_its_full_id() {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");
@@ -862,61 +902,42 @@ fn show_of_a_file_prints_the_option_picked_and_superseded_under_its_flag() {
     commit_all(&dir, "the replacement, asked");
     assert!(adr_answer(&dir, &id_of(&path, d), "A").status.success());
 
-    // The option picked, on the line under the current decision, the same
-    // sentence the listing with no file named prints under its heading.
-    let summary = show(&dir, &[]);
-    let sentence = summary
-        .lines()
-        .skip_while(|l| l.trim() != d)
-        .nth(1)
-        .unwrap_or_else(|| panic!("{}", summary))
-        .trim()
-        .to_string();
-    assert!(
-        sentence.starts_with("Yes") || sentence.starts_with("No"),
-        "{}",
-        summary
-    );
+    let d_id = id_of(&path, d);
+    let sentence = "Yes the widget holds.";
     let plain = show(&dir, &[REL]);
     assert!(
-        plain.contains(&format!("[answered A] {}\n  {}\n", d, sentence)),
+        plain.contains(&format!("{} \"{}\" {} ({})\n", d_id, d, REL, sentence)),
         "{}",
         plain
     );
-    assert!(!plain.contains(&format!("[superseded] {}", c)), "{}", plain);
+    assert!(!plain.contains(&format!("\"{}\"", c)), "{}", plain);
     assert!(!plain.contains("replaced by"), "{}", plain);
-    let all = show(&dir, &["--all"]);
-    assert!(!all.contains(&format!("[superseded] {}", c)), "{}", all);
+    assert!(!show(&dir, &[]).contains(&format!("\"{}\"", c)));
+    assert!(!show(&dir, &["--all"]).contains(&format!("\"{}\"", c)));
 
-    let superseded = show(&dir, &[REL, "--superseded"]);
+    let superseded = show(&dir, &[&c_id]);
     assert!(
-        superseded.contains(&format!("[superseded] {}\n  replaced by: {}\n", c, d)),
+        superseded.starts_with(&format!("{} \"{}\" {} (superseded)\n", c_id, c, REL)),
+        "{}",
+        superseded
+    );
+    assert!(
+        superseded.contains(&format!(
+            "stands on:\n  99999999-9999-9999-9999-999999999999 \"widget\" adrdom/terms.md (A fixture term for tests.)\nreplaced by:\n  {} \"{}\" {} ({})\n",
+            d_id, d, REL, sentence
+        )),
         "{}",
         superseded
     );
     assert!(!superseded.contains("supersedes:"), "{}", superseded);
-    let dependents = show(&dir, &[REL, "--dependents"]);
+    let whole = show(&dir, &[&d_id]);
     assert!(
-        !dependents.contains(&format!("[superseded] {}", c)),
-        "{}",
-        dependents
-    );
-    let both = show(&dir, &[REL, "--dependents", "--superseded"]);
-    assert!(
-        both.contains(&format!(
-            "[superseded] {}\n  depends: widget\n  replaced by: {}\n",
-            c, d
+        whole.contains(&format!(
+            "stands on:\n  99999999-9999-9999-9999-999999999999 \"widget\" adrdom/terms.md (A fixture term for tests.)\nsupersedes:\n  {} \"{}\" {} (superseded)\n",
+            c_id, c, REL
         )),
         "{}",
-        both
-    );
-    assert!(
-        both.contains(&format!(
-            "[answered A] {}\n  {}\n  depends: widget\n  supersedes: {}\n",
-            d, sentence, c
-        )),
-        "{}",
-        both
+        whole
     );
 }
 
@@ -959,8 +980,8 @@ fn an_unrelated_line_under_a_new_question_is_a_stray_line_and_the_flag_is_refuse
 }
 
 // The terms file waits for approval and two topic files carry findings with
-// agent moves: the terms file's move is the first move after the decisions.
-// adr: c5e10ae8-258d-4f29-b9fe-13cb7ad2a550
+// agent moves: the terms file's move is the first move line.
+// adr: 0b065754-5de8-45ee-8831-7e73629d830f
 #[test]
 fn show_prints_the_terms_move_before_the_topic_files_moves() {
     let dir = init_repo();
@@ -981,21 +1002,37 @@ fn show_prints_the_terms_move_before_the_topic_files_moves() {
         "# B\n\nprose\n\n### Is the widget glossy?\n",
     );
     let shown = show(&dir, &[]);
-    let terms = shown
-        .find("owner runs: adr approve adrdom/terms.md")
+    let lines: Vec<&str> = shown.lines().collect();
+    // The terms file's entry, then the findings of the topic files with
+    // their moves, then the moves; the first of those is the terms approval.
+    assert_eq!(
+        lines[0], "\"widget\" adrdom/terms.md (A part of a gate.)",
+        "{}",
+        shown
+    );
+    let first_move = lines
+        .iter()
+        .position(|l| {
+            l.starts_with("agent ") || l.starts_with("owner runs: ") || l.starts_with("not yet: ")
+        })
         .expect(&shown);
-    let first_agent = shown.find("agent ").expect(&shown);
-    assert!(terms < first_agent, "{}", shown);
+    assert_eq!(
+        lines[first_move], "owner runs: adr approve adrdom/terms.md widget",
+        "{}",
+        shown
+    );
     assert!(
-        shown.find("[new] adrdom/terms.md").unwrap() < terms,
+        lines[1..first_move]
+            .iter()
+            .all(|l| l.contains(" adrdom/decisions/") && l.contains("; agent ")),
         "{}",
         shown
     );
 }
 
-// The refusal of a file that cannot be read carries a move: it stands after
-// the decisions, in the end block.
-// adr: c5e10ae8-258d-4f29-b9fe-13cb7ad2a550
+// The refusal of a file that cannot be read carries a move: it is printed
+// with the findings of the files that can be read.
+// adr: 0b065754-5de8-45ee-8831-7e73629d830f
 #[test]
 fn show_prints_the_refusal_of_an_unreadable_file_after_the_decisions() {
     let dir = init_repo();
@@ -1017,9 +1054,22 @@ fn show_prints_the_refusal_of_an_unreadable_file_after_the_decisions() {
     )
     .unwrap();
     let shown = show(&dir, &[]);
-    let topic = shown.find("# Z (adrdom/decisions/z.md)").expect(&shown);
-    let bad = shown
-        .find("adrdom/decisions/a-bad.md: cannot be read")
-        .expect(&shown);
-    assert!(topic < bad, "{}", shown);
+    assert!(
+        shown.lines().any(|l| l
+            == "show: adrdom/decisions/a-bad.md: cannot be read as text (e.g. its encoding): it holds no text the tool can read; agent rewrites adrdom/decisions/a-bad.md"),
+        "{}",
+        shown
+    );
+    assert!(
+        shown.lines().any(|l| l
+            == "show: adrdom/blame/bad.md: cannot be read as text (e.g. its encoding); agent rewrites adrdom/blame/bad.md"),
+        "{}",
+        shown
+    );
+    assert!(
+        shown.lines().any(|l| l
+            .starts_with("\"Is the widget red?\" adrdom/decisions/z.md (no body); agent writes")),
+        "{}",
+        shown
+    );
 }

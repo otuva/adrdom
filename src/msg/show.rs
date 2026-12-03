@@ -6,6 +6,7 @@
 // nothing to ask.
 
 // --- show: the lines of its listing ----------------------------------------
+use crate::entry::Entry;
 // Labels and layout, no refusal among them: a note carries no `Next`.
 
 /// The header of a group of findings on a terminal (per "What does the tool
@@ -19,16 +20,60 @@ pub fn group_moves() -> String {
     "Moves".to_string()
 }
 
-pub fn show_topic(topic: &str, rel: &str) -> String {
-    if topic.is_empty() {
-        return format!("# ({})", rel);
-    }
-    format!("# {} ({})", topic, rel)
+/// Under a question asked for whole: the things it stands on, as entries.
+pub fn show_stands_on() -> String {
+    "stands on:".to_string()
 }
 
-/// A question of another topic file, as `show --dependents` names it.
-pub fn show_question_of(heading: &str, rel: &str) -> String {
-    format!("{} ({})", heading, rel)
+/// Under a question asked for whole: the questions it supersedes.
+pub fn show_supersedes() -> String {
+    "supersedes:".to_string()
+}
+
+/// Under a question or a term asked for whole: the current or open
+/// questions whose depends line names it, as entries.
+pub fn show_stands_on_it() -> String {
+    "stands on it:".to_string()
+}
+
+/// Under a superseded question asked for whole: what replaced it, as
+/// entries.
+pub fn show_replaced_by() -> String {
+    "replaced by:".to_string()
+}
+
+/// Under a term asked for whole: its aliases.
+pub fn show_aliases(aliases: &[String]) -> String {
+    format!("aliases: {}", aliases.join(", "))
+}
+
+/// With no finding and no move to print (per "What does show print of the
+/// records?", 0b065754 A, a bare run prints what has a move).
+pub fn show_nothing_has_a_move() -> String {
+    "nothing has a move".to_string()
+}
+
+/// When the words given to show match no question (per "What does show print
+/// when words match nothing in the records?", ca2ec4d5 A).
+pub fn show_no_match(words: &[String]) -> String {
+    format!("no question holds {}", words.join(" or "))
+}
+
+/// Above the questions nearest by embedding to words that match nothing: the
+/// mark that they are near, not matches.
+pub fn show_near() -> String {
+    "near by embedding, none holds the words:".to_string()
+}
+
+/// The line that closes a list cut at ten (per "What bounds the questions
+/// show prints?", 7ed5147d A): how many of the total were printed, the count
+/// per file, the command for the rest.
+pub fn show_cut(printed: usize, total: usize, per_file: &[(String, usize)], rest: &str) -> String {
+    let files: Vec<String> = per_file
+        .iter()
+        .map(|(file, n)| format!("{} {}", file, n))
+        .collect();
+    format!("{} of {}; {}; {}", printed, total, files.join(", "), rest)
 }
 
 /// Under a question not yet asked: no neighbour of its heading and no word of
@@ -66,9 +111,13 @@ pub fn show_struck_unsure() -> String {
 /// every other change of the plan (per "What does the owner see of a
 /// decision that stays current through a changed depends line?"): the
 /// headings of the superseded questions its line left, then its own.
-pub fn show_stays_current(off: &[String], decision: &str) -> String {
-    let off: Vec<String> = off.iter().map(|h| format!("\"{}\"", h)).collect();
-    format!("stays current, off {}: \"{}\"", off.join(", "), decision)
+pub fn show_stays_current(off: &[Entry], decision: &Entry) -> String {
+    let off: Vec<String> = off.iter().map(Entry::inline).collect();
+    format!(
+        "stays current, off {}: {}",
+        off.join(", "),
+        decision.inline()
+    )
 }
 
 #[cfg(test)]

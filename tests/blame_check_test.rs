@@ -543,10 +543,10 @@ fn check_is_silent_on_a_decision_row_no_question_names() {
 //
 // A draft blame file with no fault (its origin still present) never fails
 // `check`, and its status is no line of check's: its move is in `adr show`
-// (bd83aa22).
+// (f699dd2d).
 #[test]
 fn check_passes_an_unapproved_blame_file_and_prints_nothing_of_it() {
-    // adr: bd83aa22-94fc-49ac-b215-a82990ff8c65
+    // adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
     let dir = blame_setup();
     let blob = write_origin(&dir, "docs/x.md", "one\ntwo\n");
     let rows = "1-1\tdetail\n2-2\tdetail\n";

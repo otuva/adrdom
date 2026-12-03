@@ -1,6 +1,7 @@
 //! The rules on the depends and supersedes lines of a question.
 use super::*;
 use crate::depends::{self, DepTarget};
+use crate::entry::{Book, Entry};
 use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::{self, RecordFile};
@@ -24,10 +25,10 @@ use std::path::Path;
 /// before approval in text that can still change.
 pub fn depends_shape_refusals(
     root: &Path,
-    rel: &str,
     rf: &RecordFile,
     terms_list: &[terms::Term],
     phrase_lookup: &HashMap<String, String>,
+    book: &Book,
     led: &Ledger,
 ) -> Vec<msg::Said> {
     let mut out = Vec::new();
@@ -59,7 +60,10 @@ pub fn depends_shape_refusals(
                     record::Dep::Id { id, .. } => id.as_str(),
                     record::Dep::Text { text, .. } => text.as_str(),
                 };
-                out.push(msg::depends_names_twice(rel, &sec.heading_text, written));
+                out.push(msg::depends_names_twice(
+                    &Entry::of_section(led, rf, sec),
+                    written,
+                ));
                 continue;
             }
             seen.push(key);
@@ -71,7 +75,7 @@ pub fn depends_shape_refusals(
             // no options (per "Does a depends entry on a question in its file
             // carry an answer set?").
             if matches!(target, DepTarget::Term(_)) && d.set().is_some() {
-                out.push(msg::set_on_term(rel, &sec.heading_text));
+                out.push(msg::set_on_term(&Entry::of_section(led, rf, sec)));
                 continue;
             }
             // A question struck from the file is answered and was a question of
@@ -84,11 +88,10 @@ pub fn depends_shape_refusals(
                     .as_deref()
                     .is_some_and(|sid| set_frozen_ids(led, sid, tid, set))
                 {
-                    let name = led
-                        .latest_for_id("asked", tid)
-                        .map(|r| r.detail.clone())
-                        .unwrap_or_else(|| tid.clone());
-                    out.push(msg::set_on_answered_question(rel, &sec.heading_text, &name));
+                    out.push(msg::set_on_answered_question(
+                        &Entry::of_section(led, rf, sec),
+                        &book.entry(tid),
+                    ));
                 }
                 continue;
             }
@@ -97,17 +100,15 @@ pub fn depends_shape_refusals(
             // never a question open, asked or refused.
             if changed && ts.answer_letter().is_none() {
                 out.push(msg::closed_on_undecided_question(
-                    rel,
-                    &sec.heading_text,
-                    &ts.heading_text,
+                    &Entry::of_section(led, rf, sec),
+                    &Entry::of_section(led, rf, ts),
                 ));
                 continue;
             }
             match d.set() {
                 None if ts.answer_letter().is_none() => out.push(msg::missing_answer_set(
-                    rel,
-                    &sec.heading_text,
-                    &ts.heading_text,
+                    &Entry::of_section(led, rf, sec),
+                    &Entry::of_section(led, rf, ts),
                 )),
                 // A set approved before its target was answered stays (per
                 // "Does a depends entry on a question in its file carry an
@@ -116,9 +117,8 @@ pub fn depends_shape_refusals(
                 // refused.
                 Some(_) if ts.answer_letter().is_some() && !set_frozen_at_ask(led, sec, d, ts) => {
                     out.push(msg::set_on_answered_question(
-                        rel,
-                        &sec.heading_text,
-                        &ts.heading_text,
+                        &Entry::of_section(led, rf, sec),
+                        &Entry::of_section(led, rf, ts),
                     ))
                 }
                 _ => {}
@@ -142,14 +142,14 @@ pub fn depends_shape_refusals(
 /// leaves out no decision standing on a target; the section does not stand on
 /// a target; no other live, unanswered section of the file stands on a target.
 pub fn supersedes_refusals(
-    rel: &str,
     rf: &RecordFile,
     cross_file_headings: &HashMap<String, Vec<(String, String)>>,
-    names: &HashMap<String, String>,
     all: &[RecordFile],
+    book: &Book,
     led: &Ledger,
     only: Option<usize>,
 ) -> Vec<Finding> {
+    let question = |i: usize| Entry::of_section(led, rf, &rf.sections[i]);
     let refuse = |index: usize, said: msg::Said| Finding::said(Class::Plan, said).in_section(index);
     let mut out: Vec<Finding> = Vec::new();
     // (section index, asked, target ids) of each judged section.
@@ -169,16 +169,13 @@ pub fn supersedes_refusals(
                 // One decision named twice (by heading and by identifier, or
                 // twice alike): found before approval, never written twice.
                 Ok(id) if ids.contains(&id) => {
-                    out.push(refuse(
-                        i,
-                        msg::supersedes_names_twice(rel, &sec.heading_text, old),
-                    ));
+                    out.push(refuse(i, msg::supersedes_names_twice(&question(i), old)));
                 }
                 Ok(id) => ids.push(id),
                 Err(depends::SupersedesError::Ambiguous(files)) => {
                     out.push(refuse(
                         i,
-                        msg::ask_supersedes_ambiguous(rel, &sec.heading_text, old, &files),
+                        msg::ask_supersedes_ambiguous(&question(i), old, &files),
                     ));
                 }
                 Err(depends::SupersedesError::NotCurrent) => {
@@ -196,10 +193,11 @@ pub fn supersedes_refusals(
                         out.push(refuse(
                             i,
                             msg::ask_supersedes_not_current(
-                                rel,
-                                &sec.heading_text,
+                                &question(i),
                                 old,
-                                names.get(old).map(String::as_str),
+                                book.of_id(old)
+                                    .or_else(|| heading_entry(all, led, old))
+                                    .as_ref(),
                             ),
                         ));
                     }
@@ -221,7 +219,10 @@ pub fn supersedes_refusals(
     };
     for (i, asked, ids) in &judged {
         let sec = &rf.sections[*i];
-        let missing = depends::left_out_of_supersedes(all, led, ids);
+        let missing: Vec<Entry> = depends::left_out_of_supersedes(all, led, ids)
+            .into_iter()
+            .map(|(_, _, id)| book.entry(&id))
+            .collect();
         if !missing.is_empty() {
             let moment = if *asked {
                 msg::SupersedesMoment::Asked
@@ -230,15 +231,15 @@ pub fn supersedes_refusals(
             };
             out.push(refuse(
                 *i,
-                msg::supersedes_leaves_out(rel, &sec.heading_text, &missing, moment),
+                msg::supersedes_leaves_out(&question(*i), &missing, moment),
             ));
         }
         for target in ids {
-            let target_name = names.get(target).map(String::as_str).unwrap_or("");
+            let target_entry = book.entry(target);
             if sec.depends.iter().any(|d| stands_on(d, target)) {
                 out.push(refuse(
                     *i,
-                    msg::stands_on_what_it_supersedes(rel, &sec.heading_text, target_name),
+                    msg::stands_on_what_it_supersedes(&question(*i), &target_entry),
                 ));
             }
             for (j, other) in rf.sections.iter().enumerate() {
@@ -251,10 +252,9 @@ pub fn supersedes_refusals(
                     out.push(refuse(
                         j,
                         msg::stands_on_what_the_plan_supersedes(
-                            rel,
-                            &other.heading_text,
-                            target_name,
-                            &sec.heading_text,
+                            &question(j),
+                            &target_entry,
+                            &question(*i),
                         ),
                     ));
                 }
@@ -308,10 +308,13 @@ pub fn derive_finding(
             .find(|s| s.heading_text.trim() == section.trim())
             .filter(|s| state::depends_line_judged(root, led, rf, s))
             .filter(|_| names_decision_of_other_file(rel, entry, cross_file_headings))
-            .map(|_| {
+            .map(|s| {
                 Finding::said(
                     Class::Plan,
-                    msg::dep_names_heading_of_other_file(rel, section, entry.trim()),
+                    msg::dep_names_heading_of_other_file(
+                        &Entry::of_section(led, rf, s),
+                        entry.trim(),
+                    ),
                 )
             }),
         _ => None,
@@ -331,7 +334,8 @@ pub fn derive_finding(
         .filter(|(_, s)| named.contains(&s.heading_text.as_str()))
         .map(|(i, _)| i)
         .collect();
-    let f = other_file.unwrap_or_else(|| Finding::said(Class::Plan, msg::derive_error(rel, err)));
+    let f =
+        other_file.unwrap_or_else(|| Finding::said(Class::Plan, msg::derive_error(rf, led, err)));
     Some(f.in_sections(at))
 }
 
@@ -356,6 +360,7 @@ pub fn depends_line_cap_findings(
     root: &Path,
     rel: &str,
     rf: &RecordFile,
+    book: &Book,
     led: &Ledger,
 ) -> Vec<Finding> {
     let mut out = Vec::new();
@@ -364,19 +369,15 @@ pub fn depends_line_cap_findings(
             continue;
         }
         // A question struck from the file still counts as one it names.
-        let mut targets: Vec<(String, String)> = Vec::new();
+        let mut targets: Vec<(String, Entry)> = Vec::new();
         for d in &sec.depends {
             let named = match (rf.dep_target(d), d) {
                 (Some(idx), _) => Some((
                     format!("#{}", idx),
-                    rf.sections[idx].heading_text.trim().to_string(),
+                    Entry::of_section(led, rf, &rf.sections[idx]),
                 )),
                 (None, record::Dep::Id { id, .. }) if state::is_struck_from(led, id, rel) => {
-                    let name = led
-                        .latest_for_id("asked", id)
-                        .map(|r| r.detail.clone())
-                        .unwrap_or_else(|| id.clone());
-                    Some((id.clone(), name))
+                    Some((id.clone(), book.entry(id)))
                 }
                 _ => None,
             };
@@ -387,13 +388,12 @@ pub fn depends_line_cap_findings(
             }
         }
         if targets.len() > record::DEPENDS_LINE_CAP {
-            let names: Vec<String> = targets.into_iter().map(|t| t.1).collect();
+            let names: Vec<Entry> = targets.into_iter().map(|t| t.1).collect();
             out.push(
                 Finding::said(
                     Class::Plan,
                     msg::depends_line_over_limit(
-                        rel,
-                        &sec.heading_text,
+                        &Entry::of_section(led, rf, sec),
                         &names,
                         record::DEPENDS_LINE_CAP,
                     ),
@@ -412,7 +412,6 @@ pub fn depends_line_cap_findings(
 /// sections are judged too.
 pub fn depends_line_kind_findings(
     root: &Path,
-    rel: &str,
     rf: &RecordFile,
     terms_list: &[terms::Term],
     phrase_lookup: &HashMap<String, String>,
@@ -436,7 +435,7 @@ pub fn depends_line_kind_findings(
             out.push(
                 Finding::said(
                     Class::Plan,
-                    msg::depends_line_two_kinds(rel, &sec.heading_text),
+                    msg::depends_line_two_kinds(&Entry::of_section(led, rf, sec)),
                 )
                 .in_section(si),
             );
@@ -460,6 +459,30 @@ pub fn cap_finding(
     let (parent, open, answered) = state::over_cap_headings(led, rf, replaced)?;
     Some(Finding::said(
         Class::Plan,
-        msg::stand_cap_exceeded(rel, parent.as_deref(), &open, answered, record::STAND_CAP),
+        msg::stand_cap_exceeded(
+            rel,
+            parent
+                .as_deref()
+                .map(|h| Entry::of_heading(led, rf, h))
+                .as_ref(),
+            &open
+                .iter()
+                .map(|h| Entry::of_heading(led, rf, h))
+                .collect::<Vec<_>>(),
+            answered,
+            record::STAND_CAP,
+        ),
     ))
+}
+
+/// The question of `all` that bears `heading`, in the one form: what a line
+/// that names a question by its heading names.
+fn heading_entry(all: &[RecordFile], led: &Ledger, heading: &str) -> Option<Entry> {
+    let heading = heading.trim();
+    all.iter().find_map(|rf| {
+        rf.sections
+            .iter()
+            .find(|s| s.heading_text.trim() == heading)
+            .map(|s| Entry::of_section(led, rf, s))
+    })
 }
