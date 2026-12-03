@@ -808,7 +808,7 @@ pub fn mirror_section_hash(section_text: &str) -> String {
 #[allow(dead_code)]
 pub fn check_failures(dir: &Path) -> String {
     use adr::commands::check;
-    let tests = check::test_index(dir, &adr::repo::Source::WorkingTree);
+    let tests = adr::ties::all(dir, &adr::repo::Source::WorkingTree);
     check::collect_with_tests(dir, &tests)
         .failures
         .into_iter()

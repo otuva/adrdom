@@ -47,13 +47,13 @@ pub(super) fn render_decisions(r: &Records, last: &[Line]) -> String {
             let sec = &rf.sections[i];
             let line = Line::Status {
                 subject: sec.heading_text.clone(),
-                status: crate::commands::show::question_status_of(&r.led, rf, sec),
+                status: crate::entry::question_status_of(&r.led, rf, sec),
                 mark: None,
             };
             let tests = sec
                 .id
                 .as_ref()
-                .and_then(|id| r.tests.get(id))
+                .and_then(|id| r.ties().get(id))
                 .map(|v| v.len())
                 .unwrap_or(0);
             let tests = match tests {
@@ -70,7 +70,7 @@ pub(super) fn render_decisions(r: &Records, last: &[Line]) -> String {
                 let names: Vec<String> = sec
                     .supersedes
                     .iter()
-                    .map(|id| r.names.get(id).cloned().unwrap_or_else(|| id.clone()))
+                    .map(|id| r.names().get(id).cloned().unwrap_or_else(|| id.clone()))
                     .collect();
                 body.push_str(&format!(", supersedes {}", esc(&names.join(", "))));
             }

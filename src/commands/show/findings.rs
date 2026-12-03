@@ -24,7 +24,7 @@ pub(crate) fn topic_file_report_judged(r: &Records, rf: &RecordFile) -> (Report,
         &r.topic_files,
         &r.terms_list,
         &r.led,
-        &r.tests,
+        r.ties(),
         r.index(),
         r.builds(),
     );
@@ -59,5 +59,5 @@ pub(crate) fn terms_report(r: &Records, tf: &TermsFile) -> (FileStatus, Report) 
 
 /// The findings and moves of a blame file (`moves::of_blame_file`).
 pub(super) fn blame_report(r: &Records, e: &blame::Entry) -> Report {
-    moves::of_blame_file(&r.root, e, &r.blame, Command::Show)
+    moves::of_blame_file(&r.root, e, r.blame(), Command::Show)
 }

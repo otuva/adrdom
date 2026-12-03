@@ -115,7 +115,7 @@ pub(super) fn files(r: &Records, once: bool) -> Vec<File<'_>> {
                     status: status::question_status_in(&r.led, rf, sec),
                     line: Line::Status {
                         subject: sec.heading_text.clone(),
-                        status: show::question_status_of(&r.led, rf, sec),
+                        status: crate::entry::question_status_of(&r.led, rf, sec),
                         mark: None,
                     },
                     moves: report

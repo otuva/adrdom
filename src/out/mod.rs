@@ -53,6 +53,14 @@ pub enum Line {
         word: String,
         name: String,
     },
+    /// A thing in the records in the one form every command prints it in
+    /// (per "What does the tool print of a thing in the records it names?",
+    /// d9e7a3fc A): `<id> "<name>" <file>: <tail>`, on a terminal the tail on
+    /// a line of its own under it.
+    Entry {
+        depth: usize,
+        entry: crate::entry::Entry,
+    },
     /// A rule one thing in the records breaks: found and the move.
     Finding(Finding),
     /// What stopped a command on its own input, files, environment or gate:

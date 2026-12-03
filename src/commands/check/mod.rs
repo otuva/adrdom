@@ -17,7 +17,6 @@ mod tests;
 pub(crate) use banned::collect_targets;
 pub(crate) use satellite::report as satellite_report;
 pub(crate) use tests::satellite_missing_finding;
-pub use tests::test_index;
 
 use crate::depends;
 use crate::ledger::Ledger;
@@ -70,7 +69,7 @@ pub(crate) fn collect_from(
         false,
         None,
         None,
-        Some(&held.tests),
+        Some(held.ties()),
         Some((held, judged)),
     )
 }
@@ -198,7 +197,7 @@ fn build(
     let (blame_index, blame_unreadable): (&crate::blame::Index, Vec<String>) = match held {
         Some((h, _)) => (
             &h.index().blame,
-            h.unreadable_blame_files
+            h.unreadable_blame_files()
                 .iter()
                 .map(|(rel, _)| rel.clone())
                 .collect(),

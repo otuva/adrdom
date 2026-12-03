@@ -155,7 +155,7 @@ pub fn git(root: &Path, args: &[&str]) -> Option<String> {
 
 /// What git prints, as bytes: `None` on a failure to run it or a non-zero
 /// exit.
-fn git_bytes(root: &Path, args: &[&str]) -> Option<Vec<u8>> {
+pub fn git_bytes(root: &Path, args: &[&str]) -> Option<Vec<u8>> {
     let mut cmd = Command::new("git");
     cmd.current_dir(root).args(args);
     // A hook in a linked worktree gets GIT_DIR and an absolute

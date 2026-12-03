@@ -1,75 +1,15 @@
 use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::RecordFile;
-use crate::repo::{self, Source};
+use crate::repo::Source;
 use crate::rules::Class;
 use crate::rules::{Finding, Subject};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-/// Every id that appears after `adr: ` in a tracked, non-`adrdom/` file, as
-/// a full uuid token, mapped to every `path:line` location it was found at
-/// (what `check`'s untested findings and the build moves read). Which files are
-/// tracked always comes from `git ls-files` (the index), in both `source`s
-/// alike -- a tracked-only scan, per "What ties a test to a decision?"
-/// ("every tracked file outside adrdom"), so this never walks a
-/// gitignored build directory; only each file's *content* is read through
-/// `source`, so a staged edit to a tie is judged, not whatever is left on
-/// disk (per "Does check at a commit read the staged files?").
-pub fn test_index(root: &Path, source: &Source) -> HashMap<String, Vec<String>> {
-    let mut test_ids: HashMap<String, Vec<String>> = HashMap::new();
-    scan(root, source, "", &mut test_ids);
-    // Per "Does check in the primary count a tie in a satellite?": the primary
-    // also reads each satellite of its list that has a checkout, from its
-    // working tree. One that is missing is not scanned, never cloned.
-    // Each row from the primary's main working tree, as `satellite::row_at`.
-    let base = crate::repo::main_root(root);
-    for row in crate::satellite::rows(root) {
-        let dir = base.join(&row.path);
-        if !dir.join(".git").exists() {
-            continue;
-        }
-        scan(
-            &dir,
-            &Source::WorkingTree,
-            &format!("{}/", row.path),
-            &mut test_ids,
-        );
-    }
-    test_ids
-}
-
 /// The note for a satellite with no checkout at its path.
 pub(crate) fn satellite_missing_finding(row: &crate::satellite::Row) -> Finding {
     Finding::said(Class::Untested, msg::satellite_missing(&row.path, &row.url))
-}
-
-/// Adds every tie of the tracked files of the repository at `root` to
-/// `test_ids`, each location led by `prefix`.
-fn scan(root: &Path, source: &Source, prefix: &str, test_ids: &mut HashMap<String, Vec<String>>) {
-    let adrdom_prefix = format!("{}/", repo::ADRDOM_DIR);
-    if let Some(list) = repo::git_paths(root, &["ls-files"]) {
-        for path in &list {
-            if path.starts_with(&adrdom_prefix) {
-                continue;
-            }
-            let Some(content) = source.read(root, path) else {
-                continue;
-            };
-            for (i, line) in content.lines().enumerate() {
-                if let Some(pos) = line.find("adr: ") {
-                    let rest = &line[pos + 5..];
-                    let id_tok: String = rest.chars().take_while(|c| !c.is_whitespace()).collect();
-                    if crate::record::is_uuid(&id_tok) {
-                        test_ids
-                            .entry(id_tok)
-                            .or_default()
-                            .push(msg::location(&format!("{}{}", prefix, path), i + 1));
-                    }
-                }
-            }
-        }
-    }
 }
 
 pub(super) fn check_tests(
@@ -93,7 +33,7 @@ pub(super) fn check_tests(
     let test_ids: &HashMap<String, Vec<String>> = match tests {
         Some(t) => t,
         None => {
-            owned = test_index(root, source);
+            owned = crate::ties::all(root, source);
             &owned
         }
     };

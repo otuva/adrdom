@@ -2,8 +2,8 @@
 use super::findings::{blame_report, removed_report, terms_report};
 use super::listing::unreadable_blame_lines;
 use super::topic::{
-    chosen_line, is_answered, question_status_of, reference_and_body_lines, replaced_by_lines,
-    term_dependents, topic_file, topic_file_lines,
+    chosen_line, is_answered, reference_and_body_lines, replaced_by_lines, term_dependents,
+    topic_file, topic_file_lines,
 };
 use super::{Records, Views};
 use crate::approval::{self, Change, Side};
@@ -42,7 +42,7 @@ pub(super) fn whole(r: &Records, views: Views) -> Vec<Line> {
     if let Some(tf) = &r.terms_file {
         lines.extend(terms_file(r, tf, views));
     }
-    for e in r.blame.entries() {
+    for e in r.blame().entries() {
         lines.extend(blame_file(r, e, views));
     }
     lines.extend(unreadable_blame_lines(r));
@@ -66,14 +66,14 @@ pub(crate) fn file_form(r: &Records, rel: &str, views: Views) -> Result<Vec<Line
     if let Some(rf) = r.topic_files.iter().find(|rf| rf.rel == rel) {
         return Ok(topic_file(r, rf, views));
     }
-    if let Some(e) = r.blame.entries().iter().find(|e| e.rel() == rel) {
+    if let Some(e) = r.blame().entries().iter().find(|e| e.rel() == rel) {
         return Ok(blame_file(r, e, views));
     }
     // The finding `show` and `check` print for it, word for word.
     if let Some((_, e)) = r.unreadable_topic_files.iter().find(|(f, _)| f == rel) {
         return Err(msg::topic_file_unreadable(rel, e));
     }
-    if r.unreadable_blame_files.iter().any(|(f, _)| f == rel) {
+    if r.unreadable_blame_files().iter().any(|(f, _)| f == rel) {
         return Err(msg::blame_file_unreadable(rel));
     }
     if r.removed_topic_files().iter().any(|f| f == rel) {
@@ -235,14 +235,14 @@ fn removed_topic_file(r: &Records, rel: &str, views: Views) -> Vec<Line> {
             }
             lines.push(Line::Status {
                 subject: sec.heading_text.clone(),
-                status: question_status_of(&r.led, &old, sec),
+                status: crate::entry::question_status_of(&r.led, &old, sec),
                 mark: None,
             });
             lines.extend(chosen_line(&r.led, sec, st, 1));
             lines.extend(reference_and_body_lines(
                 &record::question_lines(&old, sec),
                 st,
-                &r.names,
+                r.names(),
                 views.dependents || !is_answered(st),
             ));
             if views.superseded && st == QuestionStatus::Superseded {
@@ -268,7 +268,7 @@ fn terms_file_lines(r: &Records, tf: &TermsFile, views: Views, st: FileStatus) -
     let mut lines = vec![file_status(repo::TERMS_PATH, st)];
     let changes = approval::terms_file(&r.root, tf, &r.led);
     if let Some(whole) = &changes.whole {
-        lines.extend(change_lines(whole, None, &r.names));
+        lines.extend(change_lines(whole, None, r.names()));
     }
     for (t, change) in tf.terms.iter().zip(&changes.entries) {
         lines.push(change_status(
@@ -280,12 +280,12 @@ fn terms_file_lines(r: &Records, tf: &TermsFile, views: Views, st: FileStatus) -
             Some(change) => lines.extend(change_lines(
                 change,
                 Some(&format!("## {}", t.name)),
-                &r.names,
+                r.names(),
             )),
             None => lines.extend(approval::entry_lines(tf, t).into_iter().skip(1).map(|l| {
                 Line::Record {
                     depth: 1,
-                    text: named(&l, &r.names),
+                    text: named(&l, r.names()),
                 }
             })),
         }
@@ -308,7 +308,7 @@ fn terms_file_lines(r: &Records, tf: &TermsFile, views: Views, st: FileStatus) -
         lines.extend(change_lines(
             change,
             Some(&format!("## {}", name)),
-            &r.names,
+            r.names(),
         ));
     }
     lines
@@ -334,7 +334,7 @@ fn blame_file(r: &Records, e: &blame::Entry, views: Views) -> Vec<Line> {
         }
     }
     if views.questions {
-        let rows = blame::decision_rows(e, &r.blame, &r.topic_files);
+        let rows = blame::decision_rows(e, r.blame(), &r.topic_files);
         let with = rows.iter().filter(|&&(_, named)| named).count();
         lines.push(Line::Record {
             depth: 1,

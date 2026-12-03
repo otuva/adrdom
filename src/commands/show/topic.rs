@@ -57,7 +57,7 @@ pub(crate) fn topic_file_parts(r: &Records, rf: &RecordFile, views: Views) -> To
             Status::File(prose.status),
             Some(prose),
         ));
-        lines.extend(change_lines(prose, None, &r.names));
+        lines.extend(change_lines(prose, None, r.names()));
     }
     let shown = (views.neighbours)
         .then(|| plan::load_shown_with(rf, &r.terms_list, led, &r.index().planning));
@@ -78,7 +78,7 @@ pub(crate) fn topic_file_parts(r: &Records, rf: &RecordFile, views: Views) -> To
         }
         lines.push(change_status(
             &sec.heading_text,
-            question_status_of(led, rf, sec),
+            crate::entry::question_status_of(led, rf, sec),
             change,
         ));
         if views.ids {
@@ -89,12 +89,12 @@ pub(crate) fn topic_file_parts(r: &Records, rf: &RecordFile, views: Views) -> To
             Some(change) => lines.extend(change_lines(
                 change,
                 Some(&format!("### {}", sec.heading_text)),
-                &r.names,
+                r.names(),
             )),
             None => lines.extend(reference_and_body_lines(
                 &record::question_lines(rf, sec),
                 st,
-                &r.names,
+                r.names(),
                 views.dependents || !is_answered(st),
             )),
         }
@@ -139,7 +139,7 @@ pub(crate) fn topic_file_parts(r: &Records, rf: &RecordFile, views: Views) -> To
     for (heading, change) in &changes.struck {
         // An identifier stands for a struck question whose approved text no
         // commit holds: turned back into the heading its asked row carries.
-        let subject = names_of(heading, &r.names);
+        let subject = names_of(heading, r.names());
         lines.push(change_status(
             &subject,
             Status::File(change.status),
@@ -148,14 +148,14 @@ pub(crate) fn topic_file_parts(r: &Records, rf: &RecordFile, views: Views) -> To
         lines.extend(change_lines(
             change,
             Some(&format!("### {}", heading)),
-            &r.names,
+            r.names(),
         ));
     }
     let stays_current = changes
         .stays_current
         .iter()
         .map(|d| {
-            let off: Vec<String> = d.off.iter().map(|id| names_of(id, &r.names)).collect();
+            let off: Vec<String> = d.off.iter().map(|id| names_of(id, r.names())).collect();
             Line::Record {
                 depth: 0,
                 text: msg::show_stays_current(&off, &d.heading),
@@ -166,34 +166,6 @@ pub(crate) fn topic_file_parts(r: &Records, rf: &RecordFile, views: Views) -> To
         listing: lines,
         stays_current,
     }
-}
-
-/// The status of a question as a status line names it: its status, the
-/// letter of an answer, the version of an asked question whose text stands
-/// as asked, or `changed since asked` for one edited since.
-pub(crate) fn question_status_of(led: &Ledger, rf: &RecordFile, sec: &Section) -> Status {
-    let st = status::question_status_in(led, rf, sec);
-    let version = (st == QuestionStatus::Asked).then(|| record::version_of(&rf.lines, sec));
-    Status::Question {
-        status: st,
-        letter: answer_letter(led, sec),
-        version,
-    }
-}
-
-/// The letter of a question's standing answer: its `**Answer:**` line, or
-/// the ledger's latest `answered` row when the line is not written yet (an
-/// answer not yet committed, read from a committed version).
-fn answer_letter(led: &Ledger, sec: &Section) -> Option<char> {
-    sec.answer_letter().or_else(|| {
-        let id = sec.id.as_deref()?;
-        (status::question_status(led, sec) == QuestionStatus::Answered)
-            .then(|| {
-                led.latest_for_id("answered", id)
-                    .and_then(|r| r.detail.chars().next())
-            })
-            .flatten()
-    })
 }
 
 /// A question's reference lines with identifiers turned back into words,
@@ -301,12 +273,7 @@ pub(super) fn chosen_line(
     if st != QuestionStatus::Answered {
         return None;
     }
-    let letter = answer_letter(led, sec)?;
-    let sentence = sec
-        .options
-        .iter()
-        .find(|o| o.letter == letter)
-        .and_then(|o| o.sentence.as_deref())?;
+    let sentence = crate::entry::chosen_sentence(led, sec)?;
     Some(Line::Record {
         depth,
         text: sentence.to_string(),
@@ -377,7 +344,7 @@ fn struck_superseded_lines(r: &Records, rf: &RecordFile, views: Views) -> Vec<Li
                 lines.extend(reference_and_body_lines(
                     &record::question_lines(old, sec),
                     QuestionStatus::Superseded,
-                    &r.names,
+                    r.names(),
                     true,
                 ));
             }
@@ -411,7 +378,7 @@ fn replaced_by_lines_of(r: &Records, id: &str) -> Vec<Line> {
         if b.is_empty() {
             continue;
         }
-        let name = r.names.get(b).cloned().unwrap_or_else(|| b.to_string());
+        let name = r.names().get(b).cloned().unwrap_or_else(|| b.to_string());
         if !by.contains(&name) {
             by.push(name);
         }

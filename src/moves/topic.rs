@@ -22,7 +22,7 @@ pub fn of_removed_topic_file(rel: &str, findings: Vec<Finding>) -> Report {
 /// Every move of the topic file `rf`, in the order they are taken: what is
 /// answered is built before anything new is written, then the findings of
 /// its plan, the planning or ask moves, the owner's answers, and what waits.
-/// `plan_ok` is read by the caller off the file as loaded. `tests` is `check::test_index`: an
+/// `plan_ok` is read by the caller off the file as loaded. `tests` is `ties::all`: an
 /// answered decision with a test tied to it is built. `planning` is
 /// `plan::load` of the file: a plan that waits for its approval, or holds a
 /// heading with no body, follows the planning steps from it ("What does the
@@ -191,7 +191,7 @@ pub fn of_unasked_question_in(j: &Judging, rf: &RecordFile, unwritten: bool) -> 
 /// then every finding `approve` refuses on (`rules::judge_topic_file_in`)
 /// that is no planning step, each cleared by its own move; the planning
 /// steps come from the planning records (`of_planning`). `all` is every
-/// topic file as loaded and `tests` is `check::test_index`. The one move a
+/// topic file as loaded and `tests` is `ties::all`. The one move a
 /// command that names one file prints (per "Does a command compute a move
 /// of its own?", aac5c313 A).
 pub fn of_topic_file_in(

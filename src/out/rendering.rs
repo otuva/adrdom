@@ -15,6 +15,7 @@ pub fn text(line: &Line) -> String {
             mark,
         } => format!("{}[{}] {}", mark_of(*mark), status.name(), subject),
         Line::Word { word, name } => format!("{}[{}] {}", INDENT, word, name),
+        Line::Entry { depth, entry } => format!("{}{}", INDENT.repeat(*depth), entry.inline()),
         Line::Finding(f) => f.text(),
         Line::Stop { command, text } => format!("{}: {}", command, text),
         Line::Move(m) => m.text(),
@@ -82,6 +83,19 @@ pub fn html(line: &Line) -> String {
                 esc(name)
             )
         }
+        Line::Entry { depth, entry } => format!(
+            "<p class=\"entry depth-{}\">{}<span class=\"name\">{}</span> <span class=\"file\">{}</span> <span class=\"tail s-{}\">{}</span></p>",
+            depth,
+            entry
+                .id
+                .as_ref()
+                .map(|id| format!("<span class=\"id\">{}</span> ", esc(id)))
+                .unwrap_or_default(),
+            esc(&format!("\"{}\"", entry.name)),
+            esc(&entry.file),
+            tail_class(&entry.tail),
+            esc(&entry.tail_text())
+        ),
         Line::Finding(f) => format!("<p class=\"finding\">{}</p>", esc(&f.text())),
         Line::Stop { command, text } => {
             format!(
@@ -124,6 +138,16 @@ fn status_class(status: &Status) -> String {
         .chars()
         .filter(|c| c.is_ascii_alphanumeric())
         .collect()
+}
+
+/// The page class of an entry's tail: the first word of its status, or
+/// `option` or `definition`.
+fn tail_class(tail: &crate::entry::Tail) -> String {
+    match tail {
+        crate::entry::Tail::Option(_) => "option".to_string(),
+        crate::entry::Tail::Definition(_) => "definition".to_string(),
+        crate::entry::Tail::Status(st) => status_class(st),
+    }
 }
 
 /// The mark a status line leads with: `+ ` or `- `, the marks of the change

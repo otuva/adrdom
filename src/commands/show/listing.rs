@@ -60,7 +60,7 @@ pub(crate) fn summary(r: &Records, ids: bool) -> Vec<Line> {
     lines.extend(out::report(&merged));
     // A satellite the list names and the disk lacks: a note, as check prints it.
     lines.extend(
-        r.missing
+        r.missing()
             .iter()
             .map(|row| Line::Finding(crate::commands::check::satellite_missing_finding(row))),
     );
@@ -87,7 +87,7 @@ fn satellite_summary(r: &Records, place: &crate::satellite::Place, ids: bool) ->
             lines.extend(decision_lines(&old, &r.led, ids));
         }
     }
-    let report = crate::commands::check::satellite_report(place, false, None, Some(&r.tests));
+    let report = crate::commands::check::satellite_report(place, false, None, Some(r.ties()));
     lines.extend(
         report
             .stops
@@ -106,7 +106,7 @@ fn satellite_summary(r: &Records, place: &crate::satellite::Place, ids: bool) ->
 
 /// The findings of the blame files that cannot be read.
 pub(super) fn unreadable_blame_lines(r: &Records) -> Vec<Line> {
-    r.unreadable_blame_files
+    r.unreadable_blame_files()
         .iter()
         .map(|(rel, _)| out::refusal(Command::Show, &msg::blame_file_unreadable(rel)))
         .collect()
@@ -230,7 +230,7 @@ fn rest_into(
             None => lines.extend(out::report(&removed_report(r, &rel))),
         }
     }
-    for e in r.blame.entries() {
+    for e in r.blame().entries() {
         let report = blame_report(r, e);
         if !out::report(&report).is_empty() {
             let status = file_status(e.rel(), e.status);

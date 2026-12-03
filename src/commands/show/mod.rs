@@ -34,7 +34,7 @@ pub(crate) use findings::{terms_report, topic_file_report_judged};
 pub(crate) use listing::{
     decision_lines, listed_report_judged, rest, summary, unreadable_topic_lines,
 };
-pub(crate) use topic::{question_status_of, term_dependents, topic_file_parts};
+pub(crate) use topic::{term_dependents, topic_file_parts};
 
 use file::whole;
 
@@ -88,19 +88,25 @@ pub(crate) struct Records {
     pub(crate) terms_list: Vec<Term>,
     pub(crate) topic_files: Vec<RecordFile>,
     pub(crate) unreadable_topic_files: Vec<(String, String)>,
-    blame: blame::Index,
-    pub(crate) unreadable_blame_files: Vec<(String, String)>,
-    pub(crate) tests: HashMap<String, Vec<String>>,
+    /// The blame files and the ones that cannot be read, read the first time
+    /// a form prints something of them (per "Does a command read the records
+    /// for what it does not print?", 39745cad A).
+    blame: std::cell::OnceCell<(blame::Index, Vec<(String, String)>)>,
+    /// The test ties, read the first time a form prints one.
+    tests: std::cell::OnceCell<HashMap<String, Vec<String>>>,
     /// Where `show` runs when that is a satellite: `root` is then the
     /// primary's.
     pub(crate) satellite: Option<Place>,
     /// The satellites the record's list names that have no checkout, read
-    /// once.
-    pub(crate) missing: Vec<crate::satellite::Row>,
+    /// the first time a form prints one.
+    missing: std::cell::OnceCell<Vec<crate::satellite::Row>>,
     /// Every question's heading, every term's name and every blame file's
     /// name by its identifier: what turns an identifier on a line back into
     /// words.
-    pub(crate) names: HashMap<String, String>,
+    names: std::cell::OnceCell<HashMap<String, String>>,
+    /// Every thing with an identifier in the form `entry` prints.
+    #[allow(dead_code)] // read by the forms that print entries, converted next
+    book: std::cell::OnceCell<crate::entry::Book>,
     /// What the judgement of every topic file reads of the whole
     /// repository, read the first time a file is judged and kept for the
     /// rest (`rules::RepoIndex`).
@@ -146,38 +152,6 @@ impl Records {
             .into_iter()
             .map(|(f, e)| (state::rel_path(&root, &f), e.to_string()))
             .collect();
-        let (blame_files, unreadable_blame_files) = blame::load_all_with_errors(&root);
-        let blame = blame::Index::of(blame_files, &led);
-        let missing = crate::satellite::missing(&root);
-        let code_root = satellite.as_ref().map_or(&root, |p| &p.code);
-        let tests = crate::commands::check::test_index(code_root, &repo::Source::WorkingTree);
-        let mut names: HashMap<String, String> = terms_list
-            .iter()
-            .filter_map(|t| Some((t.id.clone()?, t.name.clone())))
-            .collect();
-        // A question no topic file holds any more (struck, or its file
-        // removed) by the heading its latest `asked` row carries; one a
-        // topic file holds by its heading there.
-        for row in led
-            .rows
-            .iter()
-            .filter(|r| r.event == "asked" && !r.detail.is_empty())
-        {
-            names.insert(row.id.clone(), row.detail.clone());
-        }
-        names.extend(view::heading_texts(&topic_files));
-        // A blame file by the name its path gives, under the identifier its
-        // id line holds: what turns the identifier of a `blame:` line back
-        // into the name approve turned (a copy of a file's id names nothing,
-        // and no blame file's name replaces a question's or a term's).
-        for e in blame.entries() {
-            let Some(id) = e.id() else { continue };
-            if blame.keeper_of(id).is_some_and(|k| k.rel() == e.rel()) {
-                names
-                    .entry(id.to_ascii_lowercase())
-                    .or_insert_with(|| e.name.clone());
-            }
-        }
         Records {
             root,
             led,
@@ -186,12 +160,12 @@ impl Records {
             terms_list,
             topic_files,
             unreadable_topic_files,
-            blame,
-            unreadable_blame_files,
-            tests,
+            blame: std::cell::OnceCell::new(),
+            tests: std::cell::OnceCell::new(),
             satellite,
-            missing,
-            names,
+            missing: std::cell::OnceCell::new(),
+            names: std::cell::OnceCell::new(),
+            book: std::cell::OnceCell::new(),
             index: std::cell::OnceCell::new(),
             minted_terms: std::cell::OnceCell::from(minted),
             notes: std::cell::OnceCell::new(),
@@ -216,7 +190,83 @@ impl Records {
     /// Whether a decision with no test has a build move
     /// (`satellite::builds`).
     pub(crate) fn builds(&self) -> bool {
-        crate::satellite::builds(self.satellite.is_some(), &self.missing)
+        crate::satellite::builds(self.satellite.is_some(), self.missing())
+    }
+
+    /// The satellites of the record's list with no checkout.
+    pub(crate) fn missing(&self) -> &[crate::satellite::Row] {
+        self.missing
+            .get_or_init(|| crate::satellite::missing(&self.root))
+    }
+
+    /// The root the test ties are read from: the checkout `show` runs in.
+    fn code_root(&self) -> &std::path::Path {
+        self.satellite.as_ref().map_or(&self.root, |p| &p.code)
+    }
+
+    /// Every test tie (`ties::all`).
+    pub(crate) fn ties(&self) -> &HashMap<String, Vec<String>> {
+        self.tests
+            .get_or_init(|| crate::ties::all(self.code_root(), &repo::Source::WorkingTree))
+    }
+
+    fn blame_read(&self) -> &(blame::Index, Vec<(String, String)>) {
+        self.blame.get_or_init(|| {
+            let (files, unreadable) = blame::load_all_with_errors(&self.root);
+            (blame::Index::of(files, &self.led), unreadable)
+        })
+    }
+
+    pub(crate) fn blame(&self) -> &blame::Index {
+        &self.blame_read().0
+    }
+
+    pub(crate) fn unreadable_blame_files(&self) -> &[(String, String)] {
+        &self.blame_read().1
+    }
+
+    pub(crate) fn names(&self) -> &HashMap<String, String> {
+        self.names.get_or_init(|| {
+            let mut names: HashMap<String, String> = self
+                .terms_list
+                .iter()
+                .filter_map(|t| Some((t.id.clone()?, t.name.clone())))
+                .collect();
+            // A question no topic file holds any more (struck, or its file
+            // removed) by the heading its latest `asked` row carries; one a
+            // topic file holds by its heading there.
+            for row in self
+                .led
+                .rows
+                .iter()
+                .filter(|r| r.event == "asked" && !r.detail.is_empty())
+            {
+                names.insert(row.id.clone(), row.detail.clone());
+            }
+            names.extend(view::heading_texts(&self.topic_files));
+            // A blame file by the name its path gives, under the identifier
+            // its id line holds: what turns the identifier of a `blame:` line
+            // back into the name approve turned (a copy of a file's id names
+            // nothing, and no blame file's name replaces a question's or a
+            // term's).
+            let blame = self.blame();
+            for e in blame.entries() {
+                let Some(id) = e.id() else { continue };
+                if blame.keeper_of(id).is_some_and(|k| k.rel() == e.rel()) {
+                    names
+                        .entry(id.to_ascii_lowercase())
+                        .or_insert_with(|| e.name.clone());
+                }
+            }
+            names
+        })
+    }
+
+    /// Every thing with an identifier, for the form `entry` prints.
+    #[allow(dead_code)] // read by the forms that print entries, converted next
+    pub(crate) fn book(&self) -> &crate::entry::Book {
+        self.book
+            .get_or_init(|| crate::entry::Book::new(&self.topic_files, &self.terms_list, &self.led))
     }
 
     pub(crate) fn index(&self) -> &rules::RepoIndex {
@@ -227,7 +277,7 @@ impl Records {
                 &self.terms_list,
                 &self.led,
                 &repo::Source::WorkingTree,
-                self.blame.clone(),
+                self.blame().clone(),
             )
         })
     }

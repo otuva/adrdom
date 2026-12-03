@@ -225,7 +225,7 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
     // run prints those at once, and the rows wait on them. The finding of
     // the planning itself (a step without its record) is what the step
     // clears, never what stops it.
-    let tests = crate::commands::check::test_index(root, &repo::Source::WorkingTree);
+    let tests = crate::ties::all(root, &repo::Source::WorkingTree);
     let index = crate::rules::RepoIndex::new(root, &e.all, &e.terms, &led);
     let todo: Vec<usize> = pl.missing_body().iter().map(|q| q.idx).collect();
     let mut no_word: Vec<Finding> = Vec::new();
