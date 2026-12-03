@@ -142,6 +142,10 @@ pub struct Finding {
     /// `check` reads it to tell a finding in text that can still change from
     /// one in an asked or answered question.
     pub sections: Vec<usize>,
+    /// The path of each planner note for its move, as `show` prints it
+    /// ("What does show print of a planner note?", 123402f4 A): set by
+    /// `moves::with_notes`, empty under every other command.
+    pub notes: Vec<String>,
 }
 
 impl Finding {
@@ -154,6 +158,7 @@ impl Finding {
             found,
             next,
             sections: Vec::new(),
+            notes: Vec::new(),
         }
     }
     /// A finding of `class` from what a message function said.
@@ -185,9 +190,11 @@ impl Finding {
         self.sections = indexes;
         self
     }
-    /// The finding as one line: what was found and the move that clears it. The one rendering every command prints.
+    /// The finding as one line: what was found and the move that clears it,
+    /// with the planner notes for that move. The one rendering every command
+    /// prints.
     pub fn text(&self) -> String {
-        msg::finding_line(&self.found, &self.next)
+        msg::noted(msg::finding_line(&self.found, &self.next), &self.notes)
     }
 }
 

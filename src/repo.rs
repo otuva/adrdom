@@ -66,13 +66,20 @@ pub const GITATTRIBUTES_PATH: &str = "adrdom/.gitattributes";
 /// Where `adr install` writes the rule that keeps the embedding index out
 /// of git (the model is outside the repository, in the user cache directory:
 /// "Does install put the embedding model outside the repository?", 459c1b77 A;
-/// "Does git track a file the tool can get again without the owner?")
-/// and the roles file too (1cec44fc).
+/// "Does git track a file the tool can get again without the owner?"),
+/// the roles file too (1cec44fc), and the planner notes ("What does keep the
+/// planner notes of a repository?", 640f10f8 A).
 /// Its content is `commands::install::GITIGNORE_CONTENT`; `check`'s `install`
 /// check reads this path the same way it reads `GITATTRIBUTES_PATH`.
 pub const GITIGNORE_PATH: &str = "adrdom/.gitignore";
 /// The directory under adrdom that holds the embedding index.
 pub const CACHE_DIR: &str = "adrdom/cache";
+/// The directory beside the record that holds the planner notes, untracked
+/// ("What does name the directory that keeps planner notes?", c95e9dbe A):
+/// the handoffs under `handoff/`, every other planner note under
+/// `research/<topic>/`. Read through `notes_dir`, never at a checkout's own
+/// root.
+pub const NOTES_DIR: &str = "adrdom/notes";
 
 /// Where `adr install` writes the pre-commit hook, relative to the repo
 /// root. Its content is `commands::install::PRE_COMMIT_HOOK`; `check`'s
@@ -129,6 +136,14 @@ pub fn main_root(dir: &Path) -> PathBuf {
         })
         .or_else(|| std::fs::canonicalize(dir).ok())
         .unwrap_or_else(|| dir.to_path_buf())
+}
+
+/// The planner notes of the record at `record_root`: `NOTES_DIR` of its main
+/// working tree, one directory for every worktree and satellite ("What does
+/// keep the planner notes of a repository?", 640f10f8 A). A satellite's
+/// record root is its primary's, so it reads the primary's.
+pub fn notes_dir(record_root: &Path) -> PathBuf {
+    main_root(record_root).join(NOTES_DIR)
 }
 
 /// Runs `git <args>` in `root`, returning stdout on success and None on

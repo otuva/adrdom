@@ -136,9 +136,12 @@ pub(crate) const GITATTRIBUTES_CONTENT: &str =
 /// `adrdom/cache` stays out of git ("Does git track a file the tool can get
 /// again without the owner?"; the model lives in the user cache directory,
 /// not here), and so does the roles file, which is
-/// untracked (1cec44fc), and the neighbours file, which `adr plan` brings
-/// again from the headings.
-pub(crate) const GITIGNORE_CONTENT: &str = "cache/\nstate/roles.tsv\nstate/neighbours.tsv\n";
+/// untracked (1cec44fc), the neighbours file, which `adr plan` brings
+/// again from the headings, and the planner notes, which stay out of git
+/// ("What does keep the planner notes of a repository?", 640f10f8 A).
+/// Install writes no directory for them.
+pub(crate) const GITIGNORE_CONTENT: &str =
+    "cache/\nstate/roles.tsv\nstate/neighbours.tsv\n/notes/\n";
 
 /// `.codex/rules/adrdom.rules`'s content: one `prefix_rule` block per
 /// `OWNER_COMMANDS` entry (`commands::OWNER_COMMANDS`), `decision =

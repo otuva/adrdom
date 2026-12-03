@@ -2593,3 +2593,26 @@ fn overview_shows_a_decision_that_stays_current_apart_in_the_approve_block() {
     let form = resp.body.find("action=\"/approve\"").unwrap();
     assert!(block < form, "above the approve form: {}", resp.body);
 }
+
+// adr: 123402f4-314a-4b16-9cb9-47444db8f4b2
+#[test]
+fn overview_shows_a_planner_notes_path_on_its_move_as_show_prints_it() {
+    let (dir, _, ids) = two_answered_decisions();
+    let note = dir.join("adrdom/notes/handoff/build-a.md");
+    std::fs::create_dir_all(note.parent().unwrap()).unwrap();
+    std::fs::write(&note, format!("decisions: {}\n", ids[0])).unwrap();
+    let line = "agent builds \"Is A do a thing?\", with adrdom/notes/handoff/build-a.md";
+    let shown = cli_lines(&dir, &["show"]);
+    assert!(shown.iter().any(|l| l == line), "{:#?}", shown);
+
+    let mut child = spawn_owner(&dir, &["serve", "--port", "0"]);
+    let (port, token) = read_open_line(&mut child);
+    let resp = get(port, "/", Some(&format!("adr_t={}", token)));
+    assert_eq!(resp.status, 200, "body: {}", resp.body);
+    assert!(
+        page_lines(&resp.body).contains(&page_words(line)),
+        "{:#?}",
+        page_lines(&resp.body)
+    );
+    assert_on_page(&shown, &resp.body);
+}

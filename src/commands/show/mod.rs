@@ -109,6 +109,9 @@ pub(crate) struct Records {
     /// (`terms::minted_copy`), minted the first time it is needed: the one
     /// list the terms judgement reads, as in `check`.
     minted_terms: std::cell::OnceCell<Option<TermsFile>>,
+    /// The planner notes beside the record and what each names
+    /// (`notes::Notes`), read the first time a topic file's moves are.
+    notes: std::cell::OnceCell<crate::notes::Notes>,
 }
 
 impl Records {
@@ -191,6 +194,7 @@ impl Records {
             names,
             index: std::cell::OnceCell::new(),
             minted_terms: std::cell::OnceCell::from(minted),
+            notes: std::cell::OnceCell::new(),
         }
     }
 
@@ -225,6 +229,15 @@ impl Records {
                 &repo::Source::WorkingTree,
                 self.blame.clone(),
             )
+        })
+    }
+
+    /// The planner notes of the record, each path as printed in the
+    /// checkout `show` runs in: a satellite's, or the record's own.
+    pub(crate) fn notes(&self) -> &crate::notes::Notes {
+        self.notes.get_or_init(|| {
+            let here = self.satellite.as_ref().map_or(&self.root, |p| &p.code);
+            crate::notes::Notes::load(&self.root, here)
         })
     }
 
