@@ -230,7 +230,7 @@ fn section_of<'a>(r: &'a Records, id: &str) -> Option<(&'a RecordFile, usize)> {
 /// `depends::left_out_of_supersedes` reads). Under any other question the
 /// line is the record of what was replaced, printed as the whole form
 /// prints it.
-fn superseded(r: &Records, sec: &Section) -> Vec<Line> {
+pub(crate) fn superseded(r: &Records, sec: &Section) -> Vec<Line> {
     if sec.supersedes.is_empty() {
         return Vec::new();
     }

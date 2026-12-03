@@ -49,7 +49,7 @@ pub(crate) use file::{
 pub(crate) use findings::{terms_report, topic_file_report_judged};
 pub(crate) use listing::{listed_report_judged, rest, unreadable_topic_lines};
 pub(crate) use topic::{term_dependents, topic_file_parts};
-pub(crate) use tree::file_lines as tree_file_lines;
+pub(crate) use tree::{file_lines as tree_file_lines, superseded as tree_superseded};
 
 use crate::blame;
 use crate::ledger::{self, Ledger};

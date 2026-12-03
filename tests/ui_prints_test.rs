@@ -685,3 +685,72 @@ fn the_tree_page_nests_the_nodes_show_prints_under_the_flag() {
     let page = Page::start(&dir);
     assert_eq!(page_tree(&page, "/tree"), printed, "{}", shown);
 }
+
+// adr: a9e9e370-7768-4a79-b67b-7fe0926b5670
+// adr: 796a2544-43e5-43db-b5d3-8a4e737ec9c6
+//
+// Under a question of a plan that is not answered and has a supersedes
+// line, the overview draws the tree `adr show <question> --tree` prints for
+// the line: the decision it names and under it the current decision
+// standing on it, which the line leaves out and the page says so.
+#[test]
+fn the_overview_draws_what_an_open_question_takes_out_of_force() {
+    let dir = draft();
+    approve_record(&dir, REL);
+    let path = dir.join(REL);
+    let ids = extract_ids(&std::fs::read_to_string(&path).unwrap());
+    for id in &ids[..2] {
+        assert!(adr_answer(&dir, id, "A").status.success());
+    }
+    let mut text = std::fs::read_to_string(&path).unwrap();
+    text.push_str(
+        "\n### 1.3 What is the third unit called?\ndepends: example\nsupersedes: 1.1 What is the unit of authority called?\n\nProblem: naming the third unit of a decision.\n\nStandard: plain words.\n\n- A) The third thing is a cog.\n  Why: reasons.\n  Costs: costs.\n- B) The third thing is a pin.\n  Why: other reasons.\n  Costs: other costs.\n",
+    );
+    std::fs::write(&path, text).unwrap();
+    let shown = stdout(&adr(
+        &dir,
+        &["show", "1.3 What is the third unit called?", "--tree"],
+        &[],
+        "",
+    ));
+    let printed: Vec<(usize, String)> = shown
+        .lines()
+        .skip_while(|l| *l != "supersedes:")
+        .skip(1)
+        .take_while(|l| l.starts_with(' '))
+        .map(|l| {
+            (
+                (l.len() - l.trim_start().len()) / 2 - 1,
+                l.split_whitespace().next().unwrap().to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        printed,
+        vec![(0, ids[0].clone()), (1, ids[1].clone())],
+        "{}",
+        shown
+    );
+    let page = Page::start(&dir);
+    let (status, _, body) = page.request("GET / HTTP/1.1", "");
+    assert_eq!(status, 200, "{}", body);
+    let at = body.find("<div class=\"falls\">").expect(&body);
+    let block = &body[at..at + body[at..].find("</div>\n</div>").unwrap_or(body.len() - at)];
+    let mut drawn = Vec::new();
+    let mut depth = 0usize;
+    let mut rest = block;
+    while let Some(i) = rest.find('<') {
+        rest = &rest[i..];
+        if rest.starts_with("<ul class=\"tree\">") {
+            depth += 1;
+        } else if rest.starts_with("</ul>") && depth > 0 {
+            depth -= 1;
+        } else if depth > 0 && rest.starts_with("<span class=\"id\">") {
+            let id = &rest["<span class=\"id\">".len()..];
+            drawn.push((depth - 1, id[..id.find('<').unwrap()].to_string()));
+        }
+        rest = &rest[1..];
+    }
+    assert_eq!(drawn, printed, "{}", block);
+    assert_eq!(block.matches("not on the line").count(), 1, "{}", block);
+}

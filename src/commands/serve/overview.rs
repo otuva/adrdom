@@ -171,6 +171,8 @@ fn topic_card(r: &Records, f: &File, token: &str, shown: &mut Vec<String>) -> St
         }
     }
 
+    s.push_str(&falls(r, rf));
+
     // The findings and moves of the file that no question below carries.
     let open_like = |q: &Q| q.listed();
     let placed = |q: &Q| open_like(q) || q.status == QuestionStatus::Refused;
@@ -279,6 +281,56 @@ fn topic_card(r: &Records, f: &File, token: &str, shown: &mut Vec<String>) -> St
         s.push_str("</details>\n");
     }
     s.push_str("</article>\n");
+    s
+}
+
+/// What the questions of `rf` not yet answered take out of force: under
+/// each that has a supersedes line, the tree `adr show <question> --tree`
+/// prints for the line, the decisions it names and under each every current
+/// decision standing on it.
+fn falls(r: &Records, rf: &RecordFile) -> String {
+    let mut s = String::new();
+    for sec in &rf.sections {
+        let st = crate::status::question_status(&r.led, sec);
+        if sec.supersedes.is_empty() || st.is_dead() || st == QuestionStatus::Answered {
+            continue;
+        }
+        let tree: Vec<Line> = show::tree_superseded(r, sec);
+        let nodes: Vec<&Line> = tree
+            .iter()
+            .filter(|l| matches!(l, Line::Entry { tree: true, .. }))
+            .collect();
+        if nodes.is_empty() {
+            continue;
+        }
+        // What the line leaves out, as approve names it.
+        let headings = crate::depends::cross_file_heading_index(&r.topic_files, &r.led);
+        let named: Vec<String> =
+            crate::depends::supersedes_entries(&sec.supersedes, &headings, &r.led)
+                .iter()
+                .filter_map(|e| crate::depends::resolve_supersedes(e, &headings, &r.led).ok())
+                .collect();
+        let left_out: Vec<String> =
+            crate::depends::left_out_of_supersedes(&r.topic_files, &r.led, &named)
+                .into_iter()
+                .map(|(_, _, id)| id)
+                .collect();
+        s.push_str(&format!(
+            "<div class=\"falls\"><div class=\"falls-by\"><span class=\"name\">{}</span> <span class=\"word\">{}</span> <span class=\"n\">{}</span></div>\n{}</div>\n",
+            esc(sec.heading_text.trim()),
+            esc(&crate::msg::show_supersedes()),
+            plural(nodes.len(), "decision", "decisions"),
+            super::html::tree(
+                &nodes,
+                &super::html::Tree {
+                    home: Some(&rf.rel),
+                    open: true,
+                    tagged: &left_out,
+                    tag: "not on the line",
+                }
+            )
+        ));
+    }
     s
 }
 
