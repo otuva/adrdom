@@ -281,3 +281,15 @@ fn a_linked_worktree_reads_the_main_working_trees_planner_notes() {
         &["worktree", "remove", "--force", wt.to_str().unwrap()],
     );
 }
+
+// adr: 4ba98e6d-0dd7-47fd-9c8e-185517e7d4c0
+// adr: f839c27f-822b-4ed4-8f88-92e05a691bf4
+#[test]
+fn the_brief_says_what_a_planner_note_holds() {
+    // The brief alone holds a planner note to its form, so the option
+    // sentence is in the brief every repository installs.
+    let brief = include_str!("../assets/brief.md");
+    assert!(brief.contains("what its planner saw, with the path, and what it measured"));
+    assert!(brief.contains("each against a decision or a question, and the decisions beside those"));
+    assert!(brief.contains("nothing of what no decision covers"));
+}
