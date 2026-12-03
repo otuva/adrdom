@@ -40,43 +40,224 @@ pub(super) fn lines(lines: &[Line]) -> String {
     s
 }
 
-/// The lines of one group, each through `out::html`. A run of nodes of a
-/// tree (an entry with `tree` set) is nested lists, a node's deeper nodes in a list
-/// inside its item: the page draws the branches a terminal draws, from the
-/// same lines and their depths.
+/// The lines of one group, each through `out::html`; a run of nodes of a
+/// tree (an entry with `tree` set) as `tree` draws it.
 fn nested(run: &[&Line]) -> String {
     let mut s = String::new();
-    // The depth of each list open, outermost first.
-    let mut open: Vec<usize> = Vec::new();
-    let close = |s: &mut String, open: &mut Vec<usize>, to: Option<usize>| {
-        while open.last().is_some_and(|&top| to.is_none_or(|d| top > d)) {
-            s.push_str("</li>\n</ul>\n");
-            open.pop();
-        }
-    };
-    for l in run {
-        match l {
-            Line::Entry {
-                depth, tree: true, ..
-            } => {
-                close(&mut s, &mut open, Some(*depth));
-                if open.last() == Some(depth) {
-                    s.push_str("</li>\n<li>");
-                } else {
-                    s.push_str("<ul class=\"tree\">\n<li>");
-                    open.push(*depth);
-                }
-                s.push_str(&out::html(l));
-                s.push('\n');
-            }
-            _ => {
-                close(&mut s, &mut open, None);
-                s.push_str(&format!("{}\n", out::html(l)));
-            }
+    let mut i = 0;
+    while i < run.len() {
+        let end = (i..run.len())
+            .find(|&j| !matches!(run[j], Line::Entry { tree: true, .. }))
+            .unwrap_or(run.len());
+        if end > i {
+            s.push_str(&tree(&run[i..end], &Tree::default()));
+            i = end;
+        } else {
+            s.push_str(&format!("{}\n", out::html(run[i])));
+            i += 1;
         }
     }
-    close(&mut s, &mut open, None);
     s
+}
+
+/// The lines as `lines` renders them, for a page that shows the tree of the
+/// file `home`: a node of another file says which.
+pub(super) fn lines_of(all: &[Line], home: &str) -> String {
+    let shown = out::present(all);
+    let mut s = String::new();
+    let mut i = 0;
+    while i < shown.len() {
+        let end = (i..shown.len())
+            .find(|&j| !matches!(shown[j], Line::Entry { tree: true, .. }))
+            .unwrap_or(shown.len());
+        if end > i {
+            s.push_str(&tree(
+                &shown[i..end],
+                &Tree {
+                    home: Some(home),
+                    ..Tree::default()
+                },
+            ));
+            i = end;
+        } else {
+            s.push_str(&lines(std::slice::from_ref(shown[i])));
+            i += 1;
+        }
+    }
+    s
+}
+
+/// How `tree` draws a run of nodes.
+#[derive(Default)]
+pub(super) struct Tree<'a> {
+    /// The file whose tree this is: a node of another file says which.
+    pub(super) home: Option<&'a str>,
+    /// Every node open, not the roots alone.
+    pub(super) open: bool,
+    /// The identifiers of the nodes drawn apart, with the class `apart`:
+    /// under a supersedes line, the decisions the line leaves out.
+    pub(super) apart: &'a [String],
+}
+
+/// A run of nodes of a tree as the page draws it: nested lists, a node's
+/// deeper nodes in a list inside it, the same nodes at the same depths a
+/// terminal draws with branches. Each node is the words of its entry laid
+/// out for reading: the heading or name, the status of a question not
+/// answered, the answer set its reference carries, how many nodes hang under
+/// it, the file it is in when that is not `home`, then the option picked or
+/// the definition, and its identifier. A node with nodes under it opens and
+/// closes; a root starts open and every node under it closed. A question
+/// that stands on two questions is a node under each: the page draws what
+/// hangs under it once, and at each later place a link to the first.
+pub(super) fn tree(run: &[&Line], how: &Tree) -> String {
+    let depth_of = |l: &Line| match l {
+        Line::Entry { depth, .. } => *depth,
+        _ => 0,
+    };
+    let id_of = |l: &Line| match l {
+        Line::Entry { entry, .. } => entry.id.clone(),
+        _ => None,
+    };
+    let home = how.home;
+    let anchor = |id: &str| format!("n-{}-{}", home.map(file_word).unwrap_or(""), id);
+    let base = run.iter().map(|l| depth_of(l)).min().unwrap_or(0);
+    let mut s = String::new();
+    // The depth of each list open, outermost first, and whether its
+    // current item holds a `<details>` to close.
+    let mut open: Vec<(usize, bool)> = Vec::new();
+    let end_item = |s: &mut String, folds: bool| {
+        s.push_str(if folds {
+            "</details></li>\n"
+        } else {
+            "</li>\n"
+        });
+    };
+    let mut drawn: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < run.len() {
+        let l = run[i];
+        let d = depth_of(l);
+        while open.last().is_some_and(|&(top, _)| top > d) {
+            let (_, folds) = open.pop().unwrap();
+            end_item(&mut s, folds);
+            s.push_str("</ul>\n");
+        }
+        match open.last().copied() {
+            Some((top, folds)) if top == d => {
+                end_item(&mut s, folds);
+                open.pop();
+            }
+            _ => s.push_str("<ul class=\"tree\">\n"),
+        }
+        let under = run[i + 1..].iter().take_while(|n| depth_of(n) > d).count();
+        let id = id_of(l);
+        let again = under > 0 && id.as_ref().is_some_and(|id| drawn.contains(id));
+        let folds = under > 0 && !again;
+        let words = node(l, home, if again { 0 } else { under });
+        let class = if id.as_ref().is_some_and(|id| how.apart.contains(id)) {
+            format!("{} apart", node_class(l, home))
+        } else {
+            node_class(l, home).to_string()
+        };
+        if again {
+            let first = anchor(id.as_deref().unwrap_or(""));
+            s.push_str(&format!(
+                "<li class=\"{} again\"><div class=\"leaf\">{}<a class=\"first\" href=\"#{}\">{} under it, shown above</a></div>",
+                class,
+                words,
+                esc(&first),
+                under
+            ));
+            i += under;
+        } else if folds {
+            let here = id.as_deref().map(&anchor).unwrap_or_default();
+            s.push_str(&format!(
+                "<li class=\"{}\" id=\"{}\"><details{}><summary>{}</summary>\n",
+                class,
+                esc(&here),
+                if d == base || how.open { " open" } else { "" },
+                words
+            ));
+            drawn.extend(id);
+        } else {
+            s.push_str(&format!(
+                "<li class=\"{}\"><div class=\"leaf\">{}</div>",
+                class, words
+            ));
+        }
+        open.push((d, folds));
+        i += 1;
+    }
+    while let Some((_, folds)) = open.pop() {
+        end_item(&mut s, folds);
+        s.push_str("</ul>\n");
+    }
+    s
+}
+
+/// The topic file a path names, as a node of another file says it: the
+/// file's name without its directory and `.md`.
+fn file_word(file: &str) -> &str {
+    let name = file.rsplit('/').next().unwrap_or(file);
+    name.strip_suffix(".md").unwrap_or(name)
+}
+
+fn node_class(line: &Line, home: Option<&str>) -> &'static str {
+    match line {
+        Line::Entry { entry, .. } => match &entry.tail {
+            crate::entry::Tail::Definition(_) => "node term",
+            _ if home.is_some_and(|h| h != entry.file) => "node elsewhere",
+            _ => "node",
+        },
+        _ => "node",
+    }
+}
+
+/// The words of one node: see `tree`.
+fn node(line: &Line, home: Option<&str>, under: usize) -> String {
+    let Line::Entry { entry, set, .. } = line else {
+        return out::html(line);
+    };
+    let id = entry
+        .id
+        .as_ref()
+        .map(|id| format!("<span class=\"id\">{}</span>", esc(id)))
+        .unwrap_or_default();
+    if entry.is_unheld() {
+        return format!("<span class=\"what\">{}</span>", id);
+    }
+    let mut what = format!("<span class=\"name\">{}</span>", esc(&entry.name));
+    if let crate::entry::Tail::Status(status) = &entry.tail {
+        let name = status.name();
+        let name = name.split_once(" @").map_or(name.as_str(), |(n, _)| n);
+        what.push_str(&format!(
+            " <span class=\"badge b-{}\">{}</span>",
+            esc(name.split(' ').next().unwrap_or("")),
+            esc(name)
+        ));
+    }
+    if let Some(set) = set {
+        what.push_str(&format!(" <span class=\"set\">{}</span>", esc(set)));
+    }
+    if under > 0 {
+        what.push_str(&format!(" <span class=\"under\">{}</span>", under));
+    }
+    if matches!(entry.tail, crate::entry::Tail::Definition(_)) {
+        what.push_str(" <span class=\"from\">term</span>");
+    } else if home.is_some_and(|h| h != entry.file) || home.is_none() {
+        what.push_str(&format!(
+            " <span class=\"from\" title=\"{}\">{}</span>",
+            esc(&entry.file),
+            esc(file_word(&entry.file))
+        ));
+    }
+    let tail = match &entry.tail {
+        crate::entry::Tail::Option(t) | crate::entry::Tail::Definition(t) => {
+            format!("<span class=\"tail\">{}</span>", esc(t))
+        }
+        _ => String::new(),
+    };
+    format!("<span class=\"what\">{}</span>{}{}", what, tail, id)
 }
 
 /// A status line as small badges: the status name (the version of an asked
