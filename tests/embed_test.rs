@@ -157,7 +157,7 @@ fn install_writes_the_ignore_file_and_check_holds_it() {
     assert!(adr(&dir, &["install"], &[], "").status.success());
     assert_eq!(
         std::fs::read_to_string(dir.join(IGNORE_PATH)).unwrap(),
-        "cache/\nstate/roles.tsv\nstate/neighbours.tsv\n"
+        "cache/\nstate/roles.tsv\nstate/neighbours.tsv\nnotes/\n"
     );
     // A second install leaves it as it is.
     let again = adr(&dir, &["install"], &[], "");
@@ -194,7 +194,7 @@ fn install_writes_the_ignore_file_and_check_holds_it() {
     assert!(adr(&dir, &["install"], &[], "").status.success());
     assert_eq!(
         std::fs::read_to_string(dir.join(IGNORE_PATH)).unwrap(),
-        "cache/\nstate/roles.tsv\nstate/neighbours.tsv\n"
+        "cache/\nstate/roles.tsv\nstate/neighbours.tsv\nnotes/\n"
     );
     assert!(adr(&dir, &["check"], &[], "").status.success());
 
