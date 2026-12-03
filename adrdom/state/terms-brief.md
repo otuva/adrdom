@@ -45,3 +45,5 @@
 - record (records): The files under adrdom that hold the decisions, the terms and the ledger of one owner.
 - satellite (satellites): A repository whose record is in another repository.
 - primary (primaries): The repository that holds a satellite's record.
+- handoff (handoffs): A planner's file for the builder of one build.
+- planner note (planner notes): A planner's file for the session that makes a move.
