@@ -15,7 +15,8 @@ The owner's commands are `adr approve`, `adr answer`, `adr unban`, `adr serve` a
 
 ### Moves
 
-`adr show` prints every current decision, then the findings and the moves; a clean repository prints decisions only.
+Ask the tool for a thing in the records instead of searching the files for it: `adr show <what>` takes an identifier or its opening, a heading, a term, a topic, a file, or words, and prints what they name; with no argument it prints what has a move.
+Before a question, code or a reply on a subject, look the subject up by its words. When no question holds them, show prints the three nearest: read them before calling the subject uncovered, it may be written in other words.
 A finding is what the tool found and the one move that clears it. A move opens with who makes it:
 - `agent`: make it, in the order printed.
 - `builder`: another session's; leave it.
@@ -31,7 +32,7 @@ Behaviour no current decision covers is a question for the owner before it is bu
 
 Build a decision when a move names it, and not before; never one whose question this session wrote.
 A builder that finds a gap names the decisions it read and why none settles it; the planner weighs the gap and writes a question only when the record does not settle it, saying in chat what it found settled and by which decision.
-A decision's id is on the `id:` line under its heading; `adr show --ids` prints it.
+A decision's id is on the `id:` line under its heading, and opens every line the tool prints of it.
 A decision is built once a test outside `adrdom/` carries the comment `adr: <id>` and shows the code follows it; write the test if none exists. One test may carry several `adr:` comments.
 `adr check` reports each untested current decision until a test names it. A test whose `adr: <id>` names a decision that is not current is reported and fails nothing: change its `adr:` comment to the decision that took its place, or remove the comment.
 Code that follows a decision may carry the comment `adr-code: <id>`, found by search; it counts as no test and no rule judges it.
@@ -75,7 +76,7 @@ Under the heading sit its lines, `depends:`, `supersedes:` and `blame:`, entries
 
 ```
 ### Does the pre-commit hook run check?
-depends: check, Does check read staged files only?=A
+depends: Does check read staged files only?=A
 
 Problem: what breaks, in one line.
 Standard: the named practice for this, stated flat.
@@ -100,7 +101,7 @@ An origin or another system is read for the problem it solved, not for its mecha
 4. Run plan again: it brings the neighbours of each body, and those brought for its heading, with the reader's word, `same`, `consistent`, `inconsistent`, `unrelated` or `closes <letter>`, and a reason. The reader's word is not a ruling; the agent's line is. Run plan until the move it prints is the owner's.
 5. Say the plan is ready, post `owner runs: adr approve <file>` and stop.
 
-A question stands on what it loses its meaning without or gains its meaning from: a term, or a question of the same file; a depends line names at most two questions. Before approval an entry on any line is the term's name or the heading of the question or decision; approve turns them into ids. An entry on an open question carries its answer set, `=A`, `=A|B` or `=*`: the letters under which the question still makes sense.
+A question stands on what it loses its meaning without or gains its meaning from. Its depends line says where it stands in its file: on one or two questions of the file, or, when it stands on none, on terms alone, which opens a tree. A term never sits beside a question on the line: approve writes a question's terms on its `terms:` line. Before approval an entry on any line is the term's name or the heading of the question or decision; approve turns them into ids. An entry on an open question carries its answer set, `=A`, `=A|B` or `=*`: the letters under which the question still makes sense.
 A question that replaces a current decision names it on `supersedes:`, with every current decision standing on it and those standing on them; each leaves force once the question is answered.
 `closes <letter>` says the record leaves only that option of the question standing: the question is decided, strike the heading. Write the neighbour on `supersedes:` instead only when the question is there to change that decision, and name every decision standing on it too. Under `inconsistent`, write it on `supersedes:` or reword the question so the two agree. A line kept against the reader's word is said in chat, with why.
 At most four questions, answered or not, stand on one question, and at most four of a file stand on terms alone; a question that stands on a question of its file sits a tier above it. The question these stand on is the one each of them loses its meaning without or gains its meaning from.
@@ -116,7 +117,6 @@ The owner reads the whole plan at each approval; a plan changes as a whole, not 
 `adr approve <file>` asks every unanswered question of the file at once and prints one line per ledger row it writes; or it prints everything that stops it, each with its move. A question carries no lean; the agent's lean goes in chat.
 After approve: commit, post the lean for each question, post the `owner runs: adr answer ...` lines `adr show` prints, and stop. The owner answers with a letter or `refuse`.
 An answer outside a question's answer set removes that question and every question standing on it from the file. An answer strikes the section of every superseded question; the next commit carries those files.
-`adr show <file>` prints each question with its status: `[no body]`, `[not asked]`, `[asked @<version>]`, `[changed since asked]`, `[answered A]`, `[refused]`, `[superseded]`, `[withdrawn]`.
 
 ### Blame
 
@@ -133,4 +133,4 @@ blob: <git hash-object docs/adr/old-file.md>
 
 A row is a line range, a tab, and one word: `decision` marks a range the owner settles by picking an option, `detail` every other range. A single line is the range `3-3`. The ranges reach every line of the origin, counted as an editor shows them; a range may appear in more than one row. Whether a decision is in the records, or contradicts one, is found in planning, not in the row.
 Approve writes an `id:` line under `blob:`. While the origin is in the repository, check compares it with `blob:`: when the origin changes, write the rows and `blob:` again, keep `id:`, and the owner approves again. Once approved, the owner may delete the origin.
-Then write the headings from the decision rows, each in the topic file of its subject, with a blame line under the heading: `blame: old-file 10-14 23-30, other 3-9`: the name without `.md`, then the range of each row the question came from; a second blame file after a comma. A row that planning merges into another heading, or drops as a copy, needs no heading; `adr show --questions <blame file>` prints how many rows each question names and how many none does. From there the plan goes its steps.
+Then write the headings from the decision rows, each in the topic file of its subject, with a blame line under the heading: `blame: old-file 10-14 23-30, other 3-9`: the name without `.md`, then the range of each row the question came from; a second blame file after a comma. A blame line says the question was written from the origin. A question that supersedes a decision was written in its place and holds none: never carry over the blame line of the question it replaces. A row that planning merges into another heading, or drops as a copy, needs no heading; `adr show --questions <blame file>` prints how many rows each question names and how many none does. From there the plan goes its steps.
