@@ -1,6 +1,6 @@
 //! What the ledger says about a question: current, frozen, dead, open again, the tier and cap walks, and what
 //! holds an answer back.
-use crate::ledger::{Ledger, Row};
+use crate::ledger::Ledger;
 use crate::record::{self, RecordFile, Section};
 use std::path::Path;
 
@@ -295,8 +295,8 @@ pub enum ClosedMatch {
 
 /// `sec`'s `ClosedMatch`, from `id`'s ledger rows and `cur_hash` (the
 /// caller's already-computed `record::section_hash(&rf.lines, sec)`). The
-/// letter of an answered section is one an `answered` row of its id holds;
-/// its text is held to the in-force hash (`in_force_hash`). HEAD's copy of
+/// answer line names the ruling in force, the latest `answered` or
+/// `refused` row of its id (its letter, for an answer); its text is held to the in-force hash (`in_force_hash`). HEAD's copy of
 /// the file under `root` is read only when the text is not the in-force
 /// one.
 pub fn closed_match(
@@ -314,18 +314,23 @@ pub fn closed_match(
     } else {
         return ClosedMatch::NotClosed;
     };
-    let rows_for_id: Vec<&Row> = led
-        .rows
-        .iter()
-        .filter(|r| r.event == event && r.id == id)
-        .collect();
-    if rows_for_id.is_empty() {
+    if !led.rows.iter().any(|r| r.event == event && r.id == id) {
         return ClosedMatch::NotClosed;
     }
-    let ruled = sec.is_refused()
-        || sec
-            .answer_letter()
-            .is_some_and(|l| rows_for_id.iter().any(|r| r.detail == l.to_string()));
+    // The ruling in force is the latest `answered` or `refused` row of the
+    // id: the file's answer line names that ruling, or the text it closed is
+    // not the one in force.
+    let ruling = led
+        .rows
+        .iter()
+        .rfind(|r| r.id == id && (r.event == "answered" || r.event == "refused"));
+    let ruled = ruling.is_some_and(|r| {
+        r.event == event
+            && (sec.is_refused()
+                || sec
+                    .answer_letter()
+                    .is_some_and(|l| r.detail == l.to_string()))
+    });
     if !ruled {
         return ClosedMatch::Edited;
     }
@@ -411,6 +416,50 @@ pub fn section_text_excluding_terms_line(lines: &[String], sec: &Section) -> Str
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    // adr: 9d443eeb-dcb9-4f67-b975-ebc70a48d187
+    //
+    // The answer line names the ruling in force: a letter an earlier answer
+    // held does not stand once a later answer of the same text ruled
+    // otherwise.
+    #[test]
+    fn an_answer_line_naming_an_earlier_ruling_is_edited() {
+        let content = "# T\n\n### Does the widget hold?\ndepends: widget\nid: 11111111-1111-4111-8111-111111111111\n\nProblem: p.\n\nStandard: s.\n\n- A) Yes.\n  Why: w.\n  Costs: c.\n- B) No.\n  Why: w.\n  Costs: c.\n\n**Answer:** A\n";
+        let rf = record::build(
+            PathBuf::from("t.md"),
+            "t.md".to_string(),
+            record::split_lines(content),
+        );
+        let sec = &rf.sections[0];
+        let id = sec.id.clone().unwrap();
+        let cur = record::section_hash(&rf.lines, sec);
+        let row = |t: &str, event: &str, hash: &str, detail: &str| {
+            format!(
+                "2026-01-01T00:00:0{}Z\t{}\t{}\t{}\t{}\t0.0.0\n",
+                t, event, id, hash, detail
+            )
+        };
+        let root = std::env::temp_dir();
+        let answered_a_then_b = crate::ledger::parse(&format!(
+            "{}{}{}",
+            row("1", "answered", "old", "A"),
+            row("2", "asked", &cur, "Does the widget hold?"),
+            row("3", "answered", &cur, "B"),
+        ));
+        assert_eq!(
+            closed_match(&root, &answered_a_then_b, &rf, &cur, sec, &id),
+            ClosedMatch::Edited
+        );
+        let answered_a = crate::ledger::parse(&format!(
+            "{}{}",
+            row("2", "asked", &cur, "Does the widget hold?"),
+            row("3", "answered", &cur, "A"),
+        ));
+        assert_eq!(
+            closed_match(&root, &answered_a, &rf, &cur, sec, &id),
+            ClosedMatch::Current
+        );
+    }
 
     // adr: 69708a07-469c-406b-9e25-63da1605b432
     //
