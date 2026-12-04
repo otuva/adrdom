@@ -105,7 +105,7 @@ depends: apple
 ### Does the customer pick the number of slices?
 depends: Does the kitchen cut an apple?=A
 
-### What does bound the number a customer picks?
+### What does bound the slices a customer picks?
 depends: Does the customer pick the number of slices?=A
 
 ### Does a slice keep its peel?
@@ -113,7 +113,7 @@ depends: Does the kitchen cut an apple?=A
 ```
 
 What an apple is, its term says; a tree opens with the first thing the owner picks of it. <!-- from: 7c306235-6243-4d79-b9aa-08ed19662779, b5be5e03-1a5b-4147-9909-b9296f7d3a05, 9afe335c-2a7a-4625-b115-f74d3f091cac, 010901e0-c02d-49eb-98bc-d584756d7f51, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 946263aa-519a-47aa-b743-5cdcf52f5d35, 9d634996-475e-4ddc-8113-05c404ad9d5c -->
-The planner came to ask what bounds the number a customer picks. That question is written last: first what it stands on, down to the question that opens the tree. <!-- from: b5be5e03-1a5b-4147-9909-b9296f7d3a05, 9afe335c-2a7a-4625-b115-f74d3f091cac, 010901e0-c02d-49eb-98bc-d584756d7f51, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 946263aa-519a-47aa-b743-5cdcf52f5d35, 9d634996-475e-4ddc-8113-05c404ad9d5c -->
+The planner came to ask what bounds the slices a customer picks. That question is written last: first what it stands on, down to the question that opens the tree. <!-- from: b5be5e03-1a5b-4147-9909-b9296f7d3a05, 9afe335c-2a7a-4625-b115-f74d3f091cac, 010901e0-c02d-49eb-98bc-d584756d7f51, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 946263aa-519a-47aa-b743-5cdcf52f5d35, 9d634996-475e-4ddc-8113-05c404ad9d5c -->
 The peel of a slice and the customer's pick both stand on the cut, and neither on the other: a question stands on the question above both, never on one beside it whose answer it would survive. <!-- from: b5be5e03-1a5b-4147-9909-b9296f7d3a05, 9afe335c-2a7a-4625-b115-f74d3f091cac, 010901e0-c02d-49eb-98bc-d584756d7f51, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 946263aa-519a-47aa-b743-5cdcf52f5d35, 9d634996-475e-4ddc-8113-05c404ad9d5c -->
 A question that stands on a question of its file sits a tier above it. Tiers have no bound; a tree grows in height. In width it holds four at most: four questions on one question, four of a file on terms alone. Four is a bound, not places to fill. <!-- from: b30c29aa-f2b4-4792-9c9f-acc645a29d4e, f1b4c4cc-97bd-446f-87b4-df5f1b6f4da2, f4819229-0bf1-4ca0-a2a7-bd2f318fbe8c, 9afe335c-2a7a-4625-b115-f74d3f091cac, aef1b384-2b33-47a2-92a8-ec7f8fb258ef -->
 When a fifth comes to a question that holds four, test each of the five: does it lose its meaning without that question? One that does not moves to what it does stand on. When all five belong, write the question some of them stand on, between, and move those to it. <!-- from: b30c29aa-f2b4-4792-9c9f-acc645a29d4e, f1b4c4cc-97bd-446f-87b4-df5f1b6f4da2, f4819229-0bf1-4ca0-a2a7-bd2f318fbe8c, 9afe335c-2a7a-4625-b115-f74d3f091cac, aef1b384-2b33-47a2-92a8-ec7f8fb258ef -->
