@@ -92,6 +92,41 @@ A decision binds by its option sentence; Why and Costs explain it, and on a clas
 A question holds nothing of the day it was written: no word on what the code does now ("already", "currently", "as built", "unchanged"), who said what ("agreed", "decided", "in chat", an agent's name), or a date. <!-- from: 149c9a73-16eb-46aa-9806-2950423ee1a2 -->
 An origin or another system is read for the problem it solved, not for its mechanism; the question asks whether this repository has that problem. <!-- from: a469ecb9-a4f1-4a2a-89c5-7378cc1138b4 -->
 
+### Where a question stands
+
+A question stands on what it loses its meaning without or gains its meaning from. Its depends line says where it stands in its file: on one or two questions of the file, or, when it stands on none, on terms alone, which opens a tree. A term never sits beside a question on the line: approve writes a question's terms on its `terms:` line. <!-- from: b5be5e03-1a5b-4147-9909-b9296f7d3a05, 9afe335c-2a7a-4625-b115-f74d3f091cac, 010901e0-c02d-49eb-98bc-d584756d7f51, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 946263aa-519a-47aa-b743-5cdcf52f5d35, 9d634996-475e-4ddc-8113-05c404ad9d5c -->
+
+```
+# Apple
+
+### Does the kitchen cut an apple?
+depends: apple
+
+### Does the customer pick the number of slices?
+depends: Does the kitchen cut an apple?=A
+
+### What does bound the number a customer picks?
+depends: Does the customer pick the number of slices?=A
+
+### Does a slice keep its peel?
+depends: Does the kitchen cut an apple?=A
+```
+
+What an apple is, its term says; a tree opens with the first thing the owner picks of it. <!-- from: 7c306235-6243-4d79-b9aa-08ed19662779, b5be5e03-1a5b-4147-9909-b9296f7d3a05, 9afe335c-2a7a-4625-b115-f74d3f091cac, 010901e0-c02d-49eb-98bc-d584756d7f51, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 946263aa-519a-47aa-b743-5cdcf52f5d35, 9d634996-475e-4ddc-8113-05c404ad9d5c -->
+The planner came to ask what bounds the number a customer picks. That question is written last: first what it stands on, down to the question that opens the tree. <!-- from: b5be5e03-1a5b-4147-9909-b9296f7d3a05, 9afe335c-2a7a-4625-b115-f74d3f091cac, 010901e0-c02d-49eb-98bc-d584756d7f51, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 946263aa-519a-47aa-b743-5cdcf52f5d35, 9d634996-475e-4ddc-8113-05c404ad9d5c -->
+The peel of a slice and the customer's pick both stand on the cut, and neither on the other: a question stands on the question above both, never on one beside it whose answer it would survive. <!-- from: b5be5e03-1a5b-4147-9909-b9296f7d3a05, 9afe335c-2a7a-4625-b115-f74d3f091cac, 010901e0-c02d-49eb-98bc-d584756d7f51, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 946263aa-519a-47aa-b743-5cdcf52f5d35, 9d634996-475e-4ddc-8113-05c404ad9d5c -->
+A question that stands on a question of its file sits a tier above it. Tiers have no bound; a tree grows in height. In width it holds four at most: four questions on one question, four of a file on terms alone. Four is a bound, not places to fill. <!-- from: b30c29aa-f2b4-4792-9c9f-acc645a29d4e, f1b4c4cc-97bd-446f-87b4-df5f1b6f4da2, f4819229-0bf1-4ca0-a2a7-bd2f318fbe8c, 9afe335c-2a7a-4625-b115-f74d3f091cac, aef1b384-2b33-47a2-92a8-ec7f8fb258ef -->
+When a fifth comes to a question that holds four, test each of the five: does it lose its meaning without that question? One that does not moves to what it does stand on. When all five belong, write the question some of them stand on, between, and move those to it. <!-- from: b30c29aa-f2b4-4792-9c9f-acc645a29d4e, f1b4c4cc-97bd-446f-87b4-df5f1b6f4da2, f4819229-0bf1-4ca0-a2a7-bd2f318fbe8c, 9afe335c-2a7a-4625-b115-f74d3f091cac, aef1b384-2b33-47a2-92a8-ec7f8fb258ef -->
+
+Before approval an entry on any line is the term's name or the heading of the question or decision; approve turns them into ids. An entry on an open question carries its answer set, `=A`, `=A|B` or `=*`: the letters under which the question still makes sense. <!-- from: b5be5e03-1a5b-4147-9909-b9296f7d3a05, 9afe335c-2a7a-4625-b115-f74d3f091cac, 010901e0-c02d-49eb-98bc-d584756d7f51, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 946263aa-519a-47aa-b743-5cdcf52f5d35, 9d634996-475e-4ddc-8113-05c404ad9d5c -->
+A question that replaces a current decision names it on `supersedes:`, with every current decision standing on it and those standing on them; each leaves force once the question is answered. <!-- from: 796a2544-43e5-43db-b5d3-8a4e737ec9c6, f4f667ad-8714-4e65-897b-c7002e423c28, 2bae531b-c4df-48a0-89a0-3d52726741ea -->
+
+An answer fixes what the owner picked, not where the question stands. Putting the record in order is a planner's work, and it is cheap: only what is designed anew is asked. <!-- from: 9d443eeb-dcb9-4f67-b975-ebc70a48d187, 1ae15839-2d24-49bd-9d32-ff7204b068f6, 3aedf314-f25f-49cb-b7b3-d2302e4543ca -->
+- Questions of a topic file that stand in the wrong place move their depends lines, by the same test. <!-- from: 9d443eeb-dcb9-4f67-b975-ebc70a48d187, b30c29aa-f2b4-4792-9c9f-acc645a29d4e -->
+- A subject scattered over several topic files: write it as a topic of its own, whose questions supersede the scattered decisions. A question that stood on one of them and keeps its meaning without it moves its depends line first and stays current. <!-- from: 5a9d5075-6e44-48ac-8c86-f5e4d7280f74, 9d443eeb-dcb9-4f67-b975-ebc70a48d187 -->
+
+Never bend a question to fit a place, and never leave one in the wrong place because it is answered. The owner approves each change. <!-- from: 9d443eeb-dcb9-4f67-b975-ebc70a48d187, 1ae15839-2d24-49bd-9d32-ff7204b068f6 -->
+
 ### Plan
 
 `adr plan <file>` does the step the file is at and prints the next move, until the move is `owner runs: adr approve <file>`. The steps: <!-- from: 46fc51ff-66b9-4841-a953-ae0d4c2fc424, d3be71e4-ce7b-43b0-86a8-e86868521f99 -->
@@ -101,15 +136,7 @@ An origin or another system is read for the problem it solved, not for its mecha
 4. Run plan again: it brings the neighbours of each body, and those brought for its heading, with the reader's word, `same`, `consistent`, `inconsistent`, `unrelated` or `closes <letter>`, and a reason. The reader's word is not a ruling; the agent's line is. Run plan until the move it prints is the owner's. <!-- from: 46fc51ff-66b9-4841-a953-ae0d4c2fc424, d10dab89-1d42-4764-9d72-22d6fd6a9260, 55a6a2d8-03af-4db9-a4c7-e2790e38357e, e1cbe055-5638-41ea-853e-13991b945ae1, aae3f502-1395-4812-96ef-71510a1df4db, a065dced-a3b3-467c-b299-17bb70742046, e78b8297-fd89-4e09-9c3e-9eeb0fd0f654, be0d6f5c-ae1b-4753-8ec7-0f4b03d84641 -->
 5. Say the plan is ready, post `owner runs: adr approve <file>` and stop. <!-- from: 46fc51ff-66b9-4841-a953-ae0d4c2fc424, 23d53545-c238-48cc-ae5e-21a2c7aab83e, aa275fac-def5-42a2-8a61-660142acad8e -->
 
-A question stands on what it loses its meaning without or gains its meaning from. Its depends line says where it stands in its file: on one or two questions of the file, or, when it stands on none, on terms alone, which opens a tree. A term never sits beside a question on the line: approve writes a question's terms on its `terms:` line. Before approval an entry on any line is the term's name or the heading of the question or decision; approve turns them into ids. An entry on an open question carries its answer set, `=A`, `=A|B` or `=*`: the letters under which the question still makes sense. <!-- from: b5be5e03-1a5b-4147-9909-b9296f7d3a05, 9afe335c-2a7a-4625-b115-f74d3f091cac, 010901e0-c02d-49eb-98bc-d584756d7f51, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 946263aa-519a-47aa-b743-5cdcf52f5d35, 9d634996-475e-4ddc-8113-05c404ad9d5c -->
-A question that replaces a current decision names it on `supersedes:`, with every current decision standing on it and those standing on them; each leaves force once the question is answered. <!-- from: 796a2544-43e5-43db-b5d3-8a4e737ec9c6, f4f667ad-8714-4e65-897b-c7002e423c28, 2bae531b-c4df-48a0-89a0-3d52726741ea -->
 `closes <letter>` says the record leaves only that option of the question standing: the question is decided, strike the heading. Write the neighbour on `supersedes:` instead only when the question is there to change that decision, and name every decision standing on it too. Under `inconsistent`, write it on `supersedes:` or reword the question so the two agree. A line kept against the reader's word is said in chat, with why. <!-- from: d10dab89-1d42-4764-9d72-22d6fd6a9260, f4f667ad-8714-4e65-897b-c7002e423c28, 21ae8ae0-6884-4d3c-8464-024a8a5aae2d, 0a742360-83c2-479d-b858-4bea646c9b36 -->
-At most four questions, answered or not, stand on one question, and at most four of a file stand on terms alone; a question that stands on a question of its file sits a tier above it. The question these stand on is the one each of them loses its meaning without or gains its meaning from. <!-- from: b30c29aa-f2b4-4792-9c9f-acc645a29d4e, f1b4c4cc-97bd-446f-87b4-df5f1b6f4da2, f4819229-0bf1-4ca0-a2a7-bd2f318fbe8c, 9afe335c-2a7a-4625-b115-f74d3f091cac, aef1b384-2b33-47a2-92a8-ec7f8fb258ef -->
-An answer fixes what the owner picked, not where the question stands. Putting the record in order is a planner's work, and it is cheap: only what is designed anew is asked. <!-- from: 9d443eeb-dcb9-4f67-b975-ebc70a48d187, 1ae15839-2d24-49bd-9d32-ff7204b068f6, 3aedf314-f25f-49cb-b7b3-d2302e4543ca -->
-- Questions of a topic file that stand in the wrong place: write the question they stand on and move their depends lines to it. <!-- from: 9d443eeb-dcb9-4f67-b975-ebc70a48d187, b30c29aa-f2b4-4792-9c9f-acc645a29d4e -->
-- A subject scattered over several topic files: write it as a topic of its own, whose questions supersede the scattered decisions. A question that stood on one of them and keeps its meaning without it moves its depends line first and stays current. <!-- from: 5a9d5075-6e44-48ac-8c86-f5e4d7280f74, 9d443eeb-dcb9-4f67-b975-ebc70a48d187 -->
-
-Never bend a question to fit a place, and never leave one in the wrong place because it is answered. The owner approves each change. <!-- from: 9d443eeb-dcb9-4f67-b975-ebc70a48d187, 1ae15839-2d24-49bd-9d32-ff7204b068f6 -->
 The owner reads the whole plan at each approval; a plan changes as a whole, not line by line: when one heading is wrong, check every heading of the file for the same flaw and propose the changes together, once. To change an approved plan, edit the file, run plan to the owner's move, and say in chat what changed and why. <!-- from: 796a2544-43e5-43db-b5d3-8a4e737ec9c6, f5eeaacf-1c9f-478b-8a97-2df1aaf39458, 23d53545-c238-48cc-ae5e-21a2c7aab83e, e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd -->
 
 ### Ask and answer
