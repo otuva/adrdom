@@ -156,10 +156,20 @@ pub(super) fn do_approve_record(
         }
         // A target that names no decision (or several) is `record_refusals`'
         // refusal above; only the ones that resolve are turned.
+        // An answer set stays on the entry it was written on (per "What does
+        // keep current a decision a supersedes line names for standing on its
+        // target?", 76d61368 A).
         let ids: Vec<String> =
             depends::supersedes_entries(&sec.supersedes, &cross_file_headings, led)
                 .iter()
-                .filter_map(|old| depends::resolve_supersedes(old, &cross_file_headings, led).ok())
+                .filter_map(|old| {
+                    let id = depends::resolve_supersedes(old, &cross_file_headings, led).ok()?;
+                    Some(format!(
+                        "{}{}",
+                        id,
+                        record::set_suffix(&depends::supersedes_set(old))
+                    ))
+                })
                 .collect();
         supersedes_ids.insert(i, ids);
     }

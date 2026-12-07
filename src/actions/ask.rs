@@ -3,6 +3,7 @@
 //! the file gets its `terms:` line and an `asked` row, and every dependent
 //! with a set an `assumes` row.
 use super::{finding, stop, Outcome, Stops};
+use crate::depends;
 use crate::ledger::{self, Ledger};
 use crate::msg;
 use crate::record::{self, RecordFile};
@@ -105,23 +106,33 @@ fn asked_row(rf: &RecordFile, idx: usize, id: &str, write_time: &str) -> ledger:
 }
 
 /// One `assumes` row per dependent of section `idx` that carries a set (per
-/// "Does a depends entry carry the answers it holds under?"): the set it
+/// "Does a depends entry carry the answers it holds under?"), and one per
+/// decision its `supersedes:` line carries under a set (per "What does keep
+/// current a decision a supersedes line names for standing on its target?",
+/// 76d61368 A: the entry it becomes is a depends entry on `idx`): the set it
 /// declares, frozen at ask so check catches it moving. A dependent keys on
-/// its own identifier, which approve has given it.
+/// its own identifier, which approve has given it, a carried decision on its
+/// own, which the line holds by then.
 fn assumes_rows(rf: &RecordFile, idx: usize, id: &str, write_time: &str) -> Vec<ledger::Row> {
-    rf.dependents_of(idx)
+    let depending = rf
+        .dependents_of(idx)
         .into_iter()
-        .filter_map(|(di, set)| {
-            let set = set?;
-            let dep_id = rf.sections[di].id.clone()?;
-            Some(ledger::Row {
-                time: write_time.to_string(),
-                event: "assumes".to_string(),
-                id: id.to_string(),
-                hash: record::assumes_hash(&dep_id, set),
-                detail: dep_id,
-                version: crate::version::VERSION.to_string(),
-            })
+        .filter_map(|(di, set)| Some((rf.sections[di].id.clone()?, set?.clone())));
+    let carried = rf.sections[idx].supersedes.iter().filter_map(|entry| {
+        Some((
+            depends::supersedes_name(entry).to_string(),
+            depends::supersedes_set(entry)?,
+        ))
+    });
+    depending
+        .chain(carried)
+        .map(|(dep_id, set)| ledger::Row {
+            time: write_time.to_string(),
+            event: "assumes".to_string(),
+            id: id.to_string(),
+            hash: record::assumes_hash(&dep_id, &set),
+            detail: dep_id,
+            version: crate::version::VERSION.to_string(),
         })
         .collect()
 }

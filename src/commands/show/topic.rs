@@ -173,7 +173,15 @@ pub(super) fn parts_of(
             let off: Vec<Entry> = d.off.iter().filter_map(|id| r.book().of_id(id)).collect();
             Line::Record {
                 depth: 0,
-                text: msg::show_stays_current(&off, &Entry::of_heading(led, rf, &d.heading)),
+                text: msg::show_stays_current(
+                    &off,
+                    &Entry::of_heading(led, rf, &d.heading),
+                    d.carried
+                        .as_ref()
+                        .map(|c| (Entry::of_heading(led, rf, &c.by), &c.set))
+                        .as_ref()
+                        .map(|(by, set)| (by, *set)),
+                ),
             }
         })
         .collect();

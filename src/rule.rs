@@ -153,6 +153,20 @@ pub const SUPERSEDES_NAMES_DEPENDENTS: Rule = Rule {
     decisions: &["796a2544-43e5-43db-b5d3-8a4e737ec9c6"],
 };
 
+/// Decisions: What does keep current a decision a supersedes line names for
+/// standing on its target? What does a depends entry name? What bounds the
+/// questions a depends line names? What bounds the questions standing on one
+/// question?
+pub const SUPERSEDES_CARRY_JUDGED_AS_DEPENDS_ENTRY: Rule = Rule {
+    name: "supersedes_carry_judged_as_depends_entry",
+    decisions: &[
+        "76d61368-2837-486a-9e62-5448b5a32b11",
+        "9afe335c-2a7a-4625-b115-f74d3f091cac",
+        "010901e0-c02d-49eb-98bc-d584756d7f51",
+        "b30c29aa-f2b4-4792-9c9f-acc645a29d4e",
+    ],
+};
+
 /// Decision: What does a reference in a topic file carry?
 pub const SUPERSEDES_ENTRY_NAMES_ONE_DECISION: Rule = Rule {
     name: "supersedes_entry_names_one_decision",
@@ -1086,6 +1100,7 @@ pub const ALL: &[&Rule] = &[
     &QUESTION_HAS_BODY,
     &SUPERSEDES_TARGET_IS_CURRENT,
     &SUPERSEDES_NAMES_DEPENDENTS,
+    &SUPERSEDES_CARRY_JUDGED_AS_DEPENDS_ENTRY,
     &SUPERSEDES_ENTRY_NAMES_ONE_DECISION,
     &BLAME_LINE_NAMES_APPROVED_FILE,
     &BLAME_LINE_NAMES_ROW_RANGES,

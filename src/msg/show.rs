@@ -110,11 +110,27 @@ pub fn show_struck_unsure() -> String {
 /// A decision that stays current through a changed depends line, apart from
 /// every other change of the plan (per "What does the owner see of a
 /// decision that stays current through a changed depends line?"): the
-/// headings of the superseded questions its line left, then its own.
-pub fn show_stays_current(off: &[Entry], decision: &Entry) -> String {
+/// headings of the superseded questions its line left, then its own. A
+/// decision a `supersedes:` entry carries under an answer set (`carried`:
+/// the question superseding and the set, per "What does keep current a
+/// decision a supersedes line names for standing on its target?", 76d61368 A)
+/// names them before the headings.
+pub fn show_stays_current(
+    off: &[Entry],
+    decision: &Entry,
+    carried: Option<(&Entry, &crate::record::AnswerSet)>,
+) -> String {
     let off: Vec<String> = off.iter().map(Entry::inline).collect();
+    let carry = carried.map_or(String::new(), |(by, set)| {
+        format!(
+            ", carried at an answer in {} of {}",
+            crate::record::canonical_set(set),
+            by.inline()
+        )
+    });
     format!(
-        "stays current, off {}: {}",
+        "stays current{}, off {}: {}",
+        carry,
         off.join(", "),
         decision.inline()
     )

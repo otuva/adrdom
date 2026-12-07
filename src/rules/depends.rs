@@ -154,6 +154,8 @@ pub fn supersedes_refusals(
     let mut out: Vec<Finding> = Vec::new();
     // (section index, asked, target ids) of each judged section.
     let mut judged: Vec<(usize, bool, Vec<String>)> = Vec::new();
+    // The decisions each judged section carries under an answer set.
+    let mut carried: Vec<(usize, Vec<(String, record::AnswerSet)>)> = Vec::new();
     for (i, sec) in rf.sections.iter().enumerate() {
         if sec.supersedes.is_empty()
             || only.is_some_and(|o| o != i)
@@ -165,7 +167,8 @@ pub fn supersedes_refusals(
         }
         let asked = crate::view::asked_text_stands(led, rf, sec);
         let mut ids = Vec::new();
-        for old in &depends::supersedes_entries(&sec.supersedes, cross_file_headings, led) {
+        for entry in &depends::supersedes_entries(&sec.supersedes, cross_file_headings, led) {
+            let old = depends::supersedes_name(entry);
             match depends::resolve_supersedes(old, cross_file_headings, led) {
                 // One decision named twice (by heading and by identifier, or
                 // twice alike): found before approval, never written twice.
@@ -206,6 +209,10 @@ pub fn supersedes_refusals(
             }
         }
         judged.push((i, asked, ids));
+        carried.push((
+            i,
+            depends::supersedes_carries(&sec.supersedes, cross_file_headings, led),
+        ));
     }
 
     // Only sections of this file: an open question of another file that
@@ -262,6 +269,118 @@ pub fn supersedes_refusals(
                 }
             }
         }
+    }
+    for ((i, _, ids), (_, carries)) in judged.iter().zip(&carried) {
+        out.extend(carry_refusals(rf, *i, ids, carries, book, led));
+    }
+    out
+}
+
+/// What the answer sets on the entries of one `supersedes:` line earn (per
+/// "What does keep current a decision a supersedes line names for standing
+/// on its target?", 76d61368 A: the entry is judged at the approval as the
+/// depends entry it becomes): the decision carried stands on another entry of
+/// the line, is a question of the file of the superseding question `q`
+/// (9afe335c), holds letters of `q`'s options only, and has a depends line,
+/// once its entries on what the line supersedes are one entry on `q`, of
+/// `DEPENDS_LINE_CAP` questions at most (010901e0); `q` bears `STAND_CAP`
+/// questions at most with the carried ones counted (b30c29aa).
+///
+/// The entries the carry turns are every entry naming a decision of the
+/// line, carried or not.
+fn carry_refusals(
+    rf: &RecordFile,
+    q: usize,
+    ids: &[String],
+    carries: &[(String, record::AnswerSet)],
+    book: &Book,
+    led: &Ledger,
+) -> Vec<Finding> {
+    let question = Entry::of_section(led, rf, &rf.sections[q]);
+    let refuse = |said: msg::Said| Finding::said(Class::Plan, said).in_section(q);
+    let mut out = Vec::new();
+    let mut standing_on_q: Vec<usize> = Vec::new();
+    for (c, sec) in rf.sections.iter().enumerate() {
+        if sec.depends.iter().any(|d| rf.dep_target(d) == Some(q))
+            && !state::is_dead(led, sec)
+            && !standing_on_q.contains(&c)
+        {
+            standing_on_q.push(c);
+        }
+    }
+    for (cid, set) in carries {
+        let carried = book.entry(cid);
+        let Some(c) = rf
+            .sections
+            .iter()
+            .position(|s| s.id.as_deref() == Some(cid))
+        else {
+            out.push(refuse(msg::carry_in_another_file(&question, &carried)));
+            continue;
+        };
+        // What C's entries name: the decisions of the line, other than C
+        // itself, and the questions of the file.
+        let names = |d: &record::Dep, id: &str| {
+            let at = rf
+                .sections
+                .iter()
+                .find(|s| s.id.as_deref() == Some(id))
+                .map(|s| (rf.rel.as_str(), s.heading_text.trim()));
+            depends::entry_names_target(d, &rf.rel, id, at)
+        };
+        let on_line = |d: &record::Dep| ids.iter().any(|t| t != cid && names(d, t));
+        if !rf.sections[c].depends.iter().any(on_line) {
+            out.push(refuse(msg::carry_stands_on_nothing_of_the_line(
+                &question, &carried,
+            )));
+        }
+        if let record::AnswerSet::Letters(letters) = set {
+            let options = &rf.sections[q].options;
+            for l in letters
+                .iter()
+                .filter(|l| !options.is_empty() && !options.iter().any(|o| o.letter == **l))
+            {
+                out.push(refuse(msg::carry_names_a_missing_option(
+                    &question, &carried, *l,
+                )));
+            }
+        }
+        // The line once turned: what it names beside the line's decisions,
+        // and the question.
+        let mut kept: Vec<usize> = Vec::new();
+        for d in &rf.sections[c].depends {
+            let stays = !ids.iter().any(|t| names(d, t));
+            if let (true, Some(t)) = (stays, rf.dep_target(d)) {
+                if !kept.contains(&t) {
+                    kept.push(t);
+                }
+            }
+        }
+        if kept.len() + 1 > record::DEPENDS_LINE_CAP {
+            out.push(refuse(msg::carry_line_over_limit(
+                &question,
+                &carried,
+                kept.len() + 1,
+                record::DEPENDS_LINE_CAP,
+            )));
+        }
+    }
+    let bears = standing_on_q.len()
+        + carries
+            .iter()
+            .filter_map(|(cid, _)| {
+                rf.sections
+                    .iter()
+                    .position(|s| s.id.as_deref() == Some(cid))
+            })
+            .filter(|c| !standing_on_q.contains(c))
+            .count();
+    if !carries.is_empty() && bears > record::STAND_CAP {
+        out.push(refuse(msg::carry_over_stand_limit(
+            &question,
+            bears,
+            record::STAND_CAP,
+        )));
     }
     out
 }

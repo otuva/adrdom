@@ -85,36 +85,38 @@ fn parse_depends_entry(raw: &str) -> Result<Dep, String> {
     if raw.is_empty() {
         return Err("empty entry".to_string());
     }
+    let (base, set) = split_set(raw)?;
+    Ok(if is_uuid(base) {
+        Dep::Id {
+            id: base.to_string(),
+            set,
+        }
+    } else {
+        Dep::Text {
+            text: base.to_string(),
+            set,
+        }
+    })
+}
+
+/// Cuts the answer set off an entry of a `depends:` or `supersedes:` line
+/// (per "What does keep current a decision a supersedes line names for
+/// standing on its target?", 76d61368 A: a supersedes entry carries its set
+/// as a depends entry does, read by this one parser): the name, and the set
+/// when the entry is an identifier or a heading ending in `?` followed by
+/// `=` and the set. Any other entry is its own name with no set. `Err` when
+/// the text after `=` is no set.
+pub fn split_set(raw: &str) -> Result<(&str, Option<AnswerSet>), String> {
     if let Some(eq_idx) = raw.rfind('=') {
         let base = raw[..eq_idx].trim_end();
         if is_uuid(base) || base.ends_with('?') {
-            let set_str = &raw[eq_idx + 1..];
-            return match parse_answer_set(set_str) {
-                Some(set) => Ok(if is_uuid(base) {
-                    Dep::Id {
-                        id: base.to_string(),
-                        set: Some(set),
-                    }
-                } else {
-                    Dep::Text {
-                        text: base.to_string(),
-                        set: Some(set),
-                    }
-                }),
+            return match parse_answer_set(&raw[eq_idx + 1..]) {
+                Some(set) => Ok((base, Some(set))),
                 None => Err("bad set syntax".to_string()),
             };
         }
     }
-    if is_uuid(raw) {
-        return Ok(Dep::Id {
-            id: raw.to_string(),
-            set: None,
-        });
-    }
-    Ok(Dep::Text {
-        text: raw.to_string(),
-        set: None,
-    })
+    Ok((raw, None))
 }
 
 /// Whether two successfully-parsed deps name the same target (ignoring any
@@ -363,5 +365,23 @@ mod tests {
                 set: Some(AnswerSet::Letters(vec!['A']))
             }
         );
+    }
+
+    // adr: 76d61368-2837-486a-9e62-5448b5a32b11
+    // "An answer set on its entry": a supersedes entry is cut at its set by
+    // the parser a depends entry goes through.
+    #[test]
+    fn a_supersedes_entry_is_cut_at_its_answer_set_by_the_depends_parser() {
+        let id = "76d61368-2837-486a-9e62-5448b5a32b11";
+        assert_eq!(
+            split_set(&format!("{id}=A|B")).unwrap(),
+            (id, Some(AnswerSet::Letters(vec!['A', 'B'])))
+        );
+        assert_eq!(
+            split_set("Does X?=*").unwrap(),
+            ("Does X?", Some(AnswerSet::Any))
+        );
+        assert_eq!(split_set("Does X?").unwrap(), ("Does X?", None));
+        assert!(split_set("Does X?=a").is_err());
     }
 }

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 mod body;
 mod depends;
-pub use depends::{depends_entries_text, depends_line_at};
+pub use depends::{depends_entries_text, depends_line_at, split_set};
 mod hash;
 mod parse;
 mod tiers;
@@ -38,6 +38,16 @@ pub enum AnswerSet {
     Letters(Vec<char>),
 }
 
+impl AnswerSet {
+    /// Whether an answer `letter` is one of the answers the set holds.
+    pub fn holds(&self, letter: char) -> bool {
+        match self {
+            AnswerSet::Any => true,
+            AnswerSet::Letters(letters) => letters.contains(&letter),
+        }
+    }
+}
+
 /// One `depends:` line, classified only by whether it is a uuid or still
 /// words (per "What does a reference in a topic file carry?"): `Id` is a uuid already written to
 /// the file, resolved by lookup (a heading id in this file, a term id, or a decision id) rather
@@ -62,6 +72,14 @@ pub enum Dep {
 }
 
 impl Dep {
+    /// The entry as a `depends:` line writes it: its name and its set.
+    pub fn written(&self) -> String {
+        match self {
+            Dep::Id { id, set } => format!("{}{}", id, set_suffix(set)),
+            Dep::Text { text, set } => format!("{}{}", text, set_suffix(set)),
+        }
+    }
+
     /// The answer-set suffix carried by this entry, if any, regardless of
     /// whether it is still words or already an id.
     pub fn set(&self) -> Option<&AnswerSet> {
