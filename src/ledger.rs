@@ -288,10 +288,11 @@ impl Ledger {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use uuid::Uuid;
 
-    fn temp_path() -> std::path::PathBuf {
-        std::env::temp_dir().join(format!("adrdom-ledger-test-{}.tsv", Uuid::new_v4()))
+    fn temp_path() -> (crate::test_support::TempDir, std::path::PathBuf) {
+        let dir = crate::test_support::TempDir::new("ledger");
+        let path = dir.join("ledger.tsv");
+        (dir, path)
     }
 
     fn row(event: &str, id: &str, hash: &str, detail: &str, version: &str) -> Row {
@@ -307,7 +308,7 @@ mod tests {
 
     #[test]
     fn read_accepts_5_field_rows_with_empty_version() {
-        let path = temp_path();
+        let (_dir, path) = temp_path();
         fs::write(
             &path,
             "2024-01-01T00:00:00Z\tasked\tid-1\thash-1\theading\n",
@@ -322,7 +323,7 @@ mod tests {
 
     #[test]
     fn read_accepts_6_field_rows_with_version() {
-        let path = temp_path();
+        let (_dir, path) = temp_path();
         fs::write(
             &path,
             "2024-01-01T00:00:00Z\tasked\tid-1\thash-1\theading\t0.1.0\n",
@@ -337,7 +338,7 @@ mod tests {
 
     #[test]
     fn a_row_with_the_wrong_field_count_is_malformed() {
-        let path = temp_path();
+        let (_dir, path) = temp_path();
         fs::write(
             &path,
             "2024-01-01T00:00:00Z\tasked\tid-1\thash-1\theading\t0.1.0\textra\n",
@@ -366,7 +367,7 @@ mod tests {
         assert!(EVENTS.contains(&"refused"));
         assert!(EVENTS.contains(&"assumes"));
 
-        let path = temp_path();
+        let (_dir, path) = temp_path();
         fs::write(
             &path,
             "2024-01-01T00:00:00Z\trefused\tid-1\thash-1\theading\t0.1.0\n\

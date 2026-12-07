@@ -30,20 +30,9 @@ pub fn asked_row_count(dir: &Path) -> usize {
 /// Creates a fresh temp dir, `git init -q`s it, configures a test user,
 /// and makes an initial commit so `git show HEAD:...` has something to
 /// compare against later.
-pub fn init_repo() -> PathBuf {
+pub fn init_repo() -> TestRepo {
     SWEEP.call_once(sweep_dead_test_repos);
-    let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-    let dir = std::env::temp_dir().join(format!(
-        "adr-test-{}-{}-{}",
-        std::process::id(),
-        n,
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-
+    let dir = TestRepo::empty("");
     run_git(&dir, &["init", "-q"]);
     run_git(&dir, &["config", "user.email", "test@example.com"]);
     run_git(&dir, &["config", "user.name", "Test User"]);
@@ -53,6 +42,70 @@ pub fn init_repo() -> PathBuf {
     run_git(&dir, &["commit", "-q", "-m", "initial"]);
 
     dir
+}
+
+/// A directory a test made, removed when the guard drops: at the end of the
+/// test, whether it passed or panicked. The guard owns a parent directory
+/// `adr-test-<tag>-<pid>-<n>-<nanos>` in the temp dir and the repository is
+/// `<parent>/repo`, so a sibling a test puts beside the repository
+/// (`repo-wt`, `repo-moved`, ...) lands inside the parent and goes with it.
+/// It reads as a `&Path` to the repository.
+#[derive(Debug)]
+pub struct TestRepo {
+    parent: PathBuf,
+    repo: PathBuf,
+}
+
+impl TestRepo {
+    /// A fresh parent directory with the repository path under it, which is
+    /// not created: a test makes it, or leaves it for `git clone`.
+    pub fn fresh(tag: &str) -> TestRepo {
+        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+        let tag = if tag.is_empty() {
+            String::new()
+        } else {
+            format!("{}-", tag)
+        };
+        let parent = std::env::temp_dir().join(format!(
+            "adr-test-{}{}-{}-{}",
+            tag,
+            std::process::id(),
+            n,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&parent).unwrap();
+        let repo = parent.join("repo");
+        TestRepo { parent, repo }
+    }
+
+    /// A fresh created, empty directory.
+    pub fn empty(tag: &str) -> TestRepo {
+        let dir = TestRepo::fresh(tag);
+        std::fs::create_dir_all(&dir.repo).unwrap();
+        dir
+    }
+}
+
+impl std::ops::Deref for TestRepo {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        &self.repo
+    }
+}
+
+impl AsRef<Path> for TestRepo {
+    fn as_ref(&self) -> &Path {
+        &self.repo
+    }
+}
+
+impl Drop for TestRepo {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.parent);
+    }
 }
 
 /// A directory no git repository holds, removed when dropped: the first of
@@ -94,9 +147,10 @@ impl Drop for OutsideDir {
 static SWEEP: std::sync::Once = std::sync::Once::new();
 
 /// Removes the `adr-test-<pid>-*` repos `init_repo` made in runs whose
-/// process is gone. A test binary has no hook at exit to remove its own
-/// repos, so each run clears the ones its predecessors left; a run still
-/// going keeps its repos, since its pid is still in /proc.
+/// process is gone. A `TestRepo` guard removes its repo at the end of its
+/// test; this sweep only clears what a run killed by a signal left, where no
+/// Drop ran. A run still going keeps its repos, since its pid is still in
+/// /proc.
 fn sweep_dead_test_repos() {
     if !Path::new("/proc/self").exists() {
         return;
@@ -114,6 +168,7 @@ fn sweep_dead_test_repos() {
         let rest = rest
             .strip_prefix("bare-")
             .or_else(|| rest.strip_prefix("shallow-"))
+            .or_else(|| rest.strip_prefix("cache-"))
             .unwrap_or(rest);
         let Some(pid) = rest.split('-').next().filter(|p| p.parse::<u32>().is_ok()) else {
             continue;
@@ -375,7 +430,7 @@ pub fn gate_question(heading: &str, problem: &str) -> String {
 }
 
 /// An installed repository with the term `widget` approved.
-pub fn widget_repo() -> PathBuf {
+pub fn widget_repo() -> TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["widget"]);
@@ -481,7 +536,7 @@ Standard: clear yes or no.
 /// A repo with the term `pass` approved, and `BLAME_TOPIC` approved with both
 /// headings minted an id: "Is this pass?" answered A (current), "Is this also
 /// pass?" only asked (not current). Returns the repository.
-pub fn blame_setup() -> PathBuf {
+pub fn blame_setup() -> TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_via_ledger(&dir, BLAME_TERMS);
@@ -1043,7 +1098,7 @@ pub fn relative_between(from: &Path, to: &Path) -> String {
 /// A primary with a term and one answered decision, a second repository
 /// made its satellite by `adr install --satellite`, both committed. Returns
 /// (primary, satellite, the decision's id).
-pub fn satellite_pair() -> (PathBuf, PathBuf, String) {
+pub fn satellite_pair() -> (TestRepo, TestRepo, String) {
     let primary = init_repo();
     assert!(adr(&primary, &["install"], &[], "").status.success());
     approve_minimal_terms(&primary, "authority");
@@ -1111,7 +1166,7 @@ pub fn numbered_body(n: &str) -> String {
 /// answered A and committed: "Is A do a thing?" on the term `decision`, and
 /// "Is B do a thing?" on the first. Returns the
 /// repository, the file's text and the two identifiers in file order.
-pub fn two_answered_decisions() -> (PathBuf, String, Vec<String>) {
+pub fn two_answered_decisions() -> (TestRepo, String, Vec<String>) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["decision", "other"]);

@@ -9,7 +9,7 @@ mod common;
 
 use adr::record;
 use common::*;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Output;
 
 fn git_ok(dir: &Path, args: &[&str]) -> Output {
@@ -57,7 +57,7 @@ fn commit_all(dir: &Path, msg: &str) {
 /// the pre-commit hook -- these tests drive `adr check`/`adr check
 /// --staged` directly instead, at exactly the point in the merge each case
 /// wants to look at.
-fn new_repo() -> PathBuf {
+fn new_repo() -> common::TestRepo {
     let dir = init_repo();
     git_ok(&dir, &["config", "merge.conflictStyle", "merge"]);
     assert!(adr(&dir, &["install"], &[], "").status.success());
@@ -285,15 +285,8 @@ fn c_committed_merge_that_dropped_a_branchs_row_fails_plain_check() {
 /// A fresh, otherwise-empty directory to clone into: its own path, never a
 /// git repo of its own, so `git clone`'s destination argument can sit
 /// beside it without colliding with any other test's temp directory.
-fn fresh_clone_dir() -> PathBuf {
-    std::env::temp_dir().join(format!(
-        "adr-test-shallow-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ))
+fn fresh_clone_dir() -> TestRepo {
+    TestRepo::fresh("shallow")
 }
 
 // adr: 1c27f2d6-ab62-4c5a-91b2-1488722f3c48

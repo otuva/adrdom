@@ -132,11 +132,8 @@ fn mark_planner_as(root: &Path, id: &str) -> std::io::Result<()> {
 mod tests {
     use super::*;
 
-    fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("adr-session-{}-{}", name, std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
+    fn scratch(name: &str) -> crate::test_support::TempDir {
+        crate::test_support::TempDir::new(name)
     }
 
     #[test]

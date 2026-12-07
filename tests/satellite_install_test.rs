@@ -35,7 +35,7 @@ fn satellites_tsv(primary: &Path) -> String {
 }
 
 /// A primary holding a record and a second repository with no record.
-fn primary_and_plain() -> (PathBuf, PathBuf) {
+fn primary_and_plain() -> (common::TestRepo, common::TestRepo) {
     let primary = init_repo();
     assert!(adr(&primary, &["install"], &[], "").status.success());
     (primary, init_repo())
@@ -71,7 +71,7 @@ fn one_install_satellite_writes_both_sides() {
 
 #[test]
 fn install_satellite_refuses_a_path_that_is_not_a_repository() {
-    let (primary, _) = primary_and_plain();
+    let (primary, _repo1) = primary_and_plain();
     let out = adr(
         &primary,
         &["install", "--satellite", "../no-such-dir"],
@@ -90,7 +90,7 @@ fn install_satellite_refuses_a_path_that_is_not_a_repository() {
 
 #[test]
 fn install_satellite_refuses_a_repository_with_a_record_and_this_one() {
-    let (primary, _) = primary_and_plain();
+    let (primary, _repo1) = primary_and_plain();
     let other = init_repo();
     assert!(adr(&other, &["install"], &[], "").status.success());
     let r = rel(&primary, &other);
@@ -266,7 +266,7 @@ fn a_writing_command_in_a_satellite_refuses_and_writes_nothing() {
 // adr: 0e16fbf3-1401-4538-bd12-25303994af10
 #[test]
 fn check_show_install_and_uninstall_are_not_refused_by_the_writing_gate() {
-    let (_, sat, _) = satellite_pair();
+    let (_repo0, sat, _) = satellite_pair();
     for args in [vec!["check"], vec!["show"], vec!["install"]] {
         let out = adr(&sat, &args, &[], "");
         assert!(
@@ -360,7 +360,7 @@ fn install_in_a_satellite_rewrites_a_stale_copy_and_no_row() {
 // adr: a8280dd1-4bfa-4eeb-9656-1cd06381590a
 #[test]
 fn install_with_a_flag_in_a_satellite_refuses_and_writes_nothing() {
-    let (_, sat, _) = satellite_pair();
+    let (_repo0, sat, _) = satellite_pair();
     let before = status(&sat);
     for flag in ["--claude", "--codex", "--planning"] {
         let out = adr(&sat, &["install", flag], &[], "");
@@ -575,7 +575,7 @@ fn install_satellite_from_a_linked_worktree_of_the_primary_writes_paths_between_
 
 /// A satellite installed under a first primary, and a second primary with a
 /// record.
-fn held_satellite() -> (PathBuf, PathBuf, PathBuf) {
+fn held_satellite() -> (common::TestRepo, common::TestRepo, common::TestRepo) {
     let (p1, sat) = primary_and_plain();
     let out = adr(&p1, &["install", "--satellite", &rel(&p1, &sat)], &[], "");
     assert!(out.status.success(), "{}", stderr(&out));
@@ -616,7 +616,7 @@ fn install_satellite_refuses_a_satellite_held_by_another_primary_and_writes_noth
 // adr: 490cdbb6-0482-41ba-8f57-36a6136b166f
 #[test]
 fn install_satellite_takes_a_satellite_after_uninstall_in_it() {
-    let (_, p2, sat) = held_satellite();
+    let (_repo0, p2, sat) = held_satellite();
     assert!(adr_owner(&sat, &["uninstall"], "").status.success());
     let out = adr(&p2, &["install", "--satellite", &rel(&p2, &sat)], &[], "");
     assert!(out.status.success(), "{}", stderr(&out));
@@ -643,14 +643,14 @@ fn install_satellite_takes_a_satellite_whose_primary_is_gone() {
 // adr: 490cdbb6-0482-41ba-8f57-36a6136b166f
 #[test]
 fn install_satellite_again_from_the_same_primary_is_not_refused() {
-    let (p1, _, sat) = held_satellite();
+    let (p1, _repo1, sat) = held_satellite();
     let out = adr(&p1, &["install", "--satellite", &rel(&p1, &sat)], &[], "");
     assert!(out.status.success(), "{}", stderr(&out));
 }
 
 /// The primary of a pair with its satellite moved to a sibling name, and the
 /// path the primary lists for the satellite.
-fn moved_satellite() -> (PathBuf, PathBuf, String) {
+fn moved_satellite() -> (common::TestRepo, PathBuf, String) {
     let (primary, sat, _) = satellite_pair();
     let listed = rel(&primary, &sat);
     let gone = sat.with_file_name(format!(
@@ -706,7 +706,7 @@ fn uninstall_satellite_drops_the_row_of_a_moved_satellite_and_nothing_else() {
 // adr: 59e73422-5d55-4b4c-9793-25f78f5f9586
 #[test]
 fn uninstall_satellite_refuses_a_satellite_still_at_its_path() {
-    let (primary, _, _) = satellite_pair();
+    let (primary, _repo1, _) = satellite_pair();
     let listed = rel(&primary, &sat_of(&primary));
     let before = primary_files(&primary);
     let out = adr_owner(&primary, &["uninstall", "--satellite", &listed], "");

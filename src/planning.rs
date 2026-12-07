@@ -327,10 +327,8 @@ fn extract(arc: &Archive, archive: &Path, to: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    fn temp_dir() -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!("adr-sweep-{}", uuid::Uuid::new_v4()));
-        fs::create_dir_all(&d).unwrap();
-        d
+    fn temp_dir() -> crate::test_support::TempDir {
+        crate::test_support::TempDir::new("sweep")
     }
 
     fn age(path: &Path, secs: u64) {

@@ -96,7 +96,7 @@ mod tests {
     // Two sessions that record at once keep each other's rows.
     #[test]
     fn records_made_at_once_all_stay() {
-        let root = std::env::temp_dir().join(format!("adr-neighbours-{}", uuid::Uuid::new_v4()));
+        let root = crate::test_support::TempDir::new("neighbours");
         std::fs::create_dir_all(root.join("adrdom/decisions")).unwrap();
         std::fs::create_dir_all(root.join("adrdom/state")).unwrap();
         let mut topic = String::from("# Topic\n\nProse.\n");

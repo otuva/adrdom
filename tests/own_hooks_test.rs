@@ -51,7 +51,7 @@ fn install_ok(dir: &Path) -> String {
 
 /// An installed repository whose state is committed, so a later commit runs
 /// the hooks on a passing check.
-fn ready() -> PathBuf {
+fn ready() -> common::TestRepo {
     let dir = init_repo();
     install_ok(&dir);
     approve_empty_terms(&dir);
@@ -95,16 +95,8 @@ fn top_level(dir: &Path) -> Vec<String> {
     v
 }
 
-fn bare_remote() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "adr-test-bare-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
+fn bare_remote() -> TestRepo {
+    let dir = TestRepo::empty("bare");
     assert!(run_git(&dir, &["init", "-q", "--bare"]).status.success());
     dir
 }
@@ -824,7 +816,7 @@ fn check_in_a_linked_worktree_takes_the_main_working_trees_directory() {
     let absolute = dir.join(".githooks").display().to_string();
     for value in [".githooks", absolute.as_str()] {
         run_git(&dir, &["config", "core.hooksPath", value]);
-        for at in [&dir, &wt] {
+        for at in [&*dir, &*wt] {
             let out = adr(at, &["check"], &[], "");
             assert!(
                 out.status.success(),

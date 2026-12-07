@@ -308,7 +308,7 @@ fn assert_on_page(lines: &[String], body: &str) {
 
 /// Sets up a repo with `adr install`, the fixture record approved (which
 /// asks it, so 1.1 is Open), and returns the repo dir.
-fn setup_repo_with_open_question() -> std::path::PathBuf {
+fn setup_repo_with_open_question() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["decision", "example"]);
@@ -2057,7 +2057,7 @@ Standard: plain words.
   Costs: other costs.
 "#;
 
-fn two_asked() -> std::path::PathBuf {
+fn two_asked() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["decision", "example"]);
@@ -2344,7 +2344,7 @@ Standard: plain words.
   Costs: other costs.
 "#;
 
-fn three_asked() -> (std::path::PathBuf, Vec<String>) {
+fn three_asked() -> (common::TestRepo, Vec<String>) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["decision", "example"]);

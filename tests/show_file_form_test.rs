@@ -9,7 +9,7 @@ mod common;
 use adr::reader;
 use adr::record;
 use common::*;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const REL: &str = "adrdom/decisions/topic.md";
 const BASE: &str = "adrdom/decisions/base.md";
@@ -32,7 +32,7 @@ fn section(heading: &str, body: &str) -> String {
 /// A repository with two terms, one current decision, and the topic file
 /// planned, its reader rows set: the base decision `closes B`, the other
 /// question `same`, one term `inconsistent`, the other term `consistent`.
-fn repo() -> PathBuf {
+fn repo() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["widget", "paint"]);

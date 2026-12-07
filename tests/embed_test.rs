@@ -54,7 +54,7 @@ Standard: clear yes or no.
 
 /// A repo with twelve terms (one of them retired), and three questions of
 /// which two are answered A and one is only asked.
-fn pool_repo() -> std::path::PathBuf {
+fn pool_repo() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let words: Vec<String> = std::iter::once("reasons".to_string())

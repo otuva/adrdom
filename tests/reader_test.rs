@@ -33,7 +33,7 @@ fn current_branch(dir: &Path) -> String {
 
 /// An installed repo with the hook wiring switched off, so a plain commit
 /// is never gated and `adr check` is run exactly where each case wants it.
-fn new_repo() -> PathBuf {
+fn new_repo() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     run_git(&dir, &["config", "--unset", "core.hooksPath"]);
@@ -67,7 +67,7 @@ fn reader_path(dir: &Path) -> PathBuf {
     dir.join("adrdom/state/reader.tsv")
 }
 
-fn committed_repo_with_rows() -> PathBuf {
+fn committed_repo_with_rows() -> common::TestRepo {
     let dir = new_repo();
     reader::append(&dir, &[row("same", 1), row("depends", 2)]).unwrap();
     commit_all(&dir, "base: two reader rows");
@@ -343,7 +343,7 @@ fn pair(kind: Kind, new_text: &str, neighbour: &str) -> Pair {
 /// questions "Does X?" (id-1, a body that makes the fake reader say `same`),
 /// "Does Y?" (id-2), "Does W?" (id-3) and "Does Z?" (a body that makes it
 /// say `inconsistent`).
-fn repo_with_records() -> (PathBuf, adr::record::RecordFile) {
+fn repo_with_records() -> (common::TestRepo, adr::record::RecordFile) {
     let dir = new_repo();
     let body = |word: &str| {
         format!("\nProblem: p.\n\nStandard: s.\n\n- A) y [word:{}]\n  Why: w.\n  Costs: c.\n- B) n\n  Why: w.\n  Costs: c.\n", word)

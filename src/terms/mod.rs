@@ -195,8 +195,7 @@ aliases: \n"
 
     #[test]
     fn load_save_and_file_hash_round_trip() {
-        let dir = std::env::temp_dir().join(format!("adrdom-terms-test-{}", Uuid::new_v4()));
-        fs::create_dir_all(&dir).unwrap();
+        let dir = crate::test_support::TempDir::new("terms");
         let path = dir.join("terms.md");
         fs::write(&path, well_formed()).unwrap();
 
@@ -209,7 +208,6 @@ aliases: \n"
         let h2 = file_hash(&tf2);
         assert_eq!(h1, h2);
 
-        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

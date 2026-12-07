@@ -44,7 +44,7 @@ fn add_answered(dir: &Path, rel: &str, title: &str, sec: &str) -> String {
 /// alpha there, and then moves to b.md with its text unchanged: the record
 /// of a question that names a decision of another file, which a question
 /// written now cannot be.
-fn alpha_and_beta() -> (std::path::PathBuf, String) {
+fn alpha_and_beta() -> (common::TestRepo, String) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "authority");

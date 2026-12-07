@@ -12,7 +12,7 @@ use adr::reader::{self, Kind};
 use adr::record;
 use adr::repo;
 use common::*;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Output;
 
 const REL: &str = "adrdom/decisions/topic.md";
@@ -51,7 +51,7 @@ fn section(heading: &str, body: &str) -> String {
 }
 
 /// An installed repository with two terms and one current decision.
-fn repo() -> PathBuf {
+fn repo() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["widget", "paint"]);
@@ -1151,7 +1151,7 @@ fn the_neighbours_file_deleted_brings_back_the_heading_step_only_where_a_body_is
 /// A repository whose pool holds more than ten records: the term `zebra`,
 /// which only a heading with that word is near, and eleven terms that the
 /// words of any body are near.
-fn wide_repo() -> PathBuf {
+fn wide_repo() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let mut content = String::from(
@@ -1171,7 +1171,7 @@ const HZ: &str = "Does the zebra glow?";
 
 /// The wide repository with one planned question about the zebra, and the
 /// hash of its body.
-fn zebra_planned() -> (PathBuf, String) {
+fn zebra_planned() -> (common::TestRepo, String) {
     let dir = wide_repo();
     write(&dir, &format!("# Topic\n{}", section(HZ, &body("one"))));
     for _ in 0..3 {

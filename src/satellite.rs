@@ -333,11 +333,10 @@ mod tests {
         assert_eq!(rows[0].url, "");
         assert_eq!(rows[1].path, "../b");
         assert_eq!(rows[1].url, "https://h/o/r.git");
-        let dir = std::env::temp_dir().join(format!("adr-sat-crlf-{}", std::process::id()));
+        let dir = crate::test_support::TempDir::new("sat-crlf");
         fs::create_dir_all(dir.join("adrdom")).unwrap();
         fs::write(dir.join(repo::PRIMARY_PATH), "../primary\r\n").unwrap();
         assert_eq!(primary_of(&dir).as_deref(), Some("../primary"));
-        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -380,7 +379,7 @@ mod tests {
 
     #[test]
     fn rows_are_lenient_and_written_once_per_path() {
-        let dir = std::env::temp_dir().join(format!("adr-sat-unit-{}", std::process::id()));
+        let dir = crate::test_support::TempDir::new("sat-unit");
         fs::create_dir_all(dir.join("adrdom/state")).unwrap();
         fs::write(dir.join(repo::SATELLITES_PATH), "../a\n\n../b\tu\n").unwrap();
         assert_eq!(rows(&dir).len(), 2);
@@ -408,6 +407,5 @@ mod tests {
         drop_row(&dir, "../a").unwrap();
         assert_eq!(rows(&dir).len(), 1);
         assert_eq!(missing(&dir).len(), 1);
-        fs::remove_dir_all(&dir).unwrap();
     }
 }

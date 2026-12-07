@@ -222,7 +222,7 @@ fn assert_finding_shape(command: &str, line: &str, headings: &[String]) {
     }
 }
 
-fn ready_repo() -> PathBuf {
+fn ready_repo() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");

@@ -5,9 +5,9 @@ mod common;
 use adr::reader::{self, Kind, Pair, Program};
 use common::*;
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-fn installed(flags: &[&str]) -> PathBuf {
+fn installed(flags: &[&str]) -> TestRepo {
     let dir = init_repo();
     let mut args = vec!["install"];
     args.extend_from_slice(flags);
@@ -94,7 +94,7 @@ fn the_missing_program_named_is_the_installed_agents() {
 #[test]
 fn the_program_file_is_looked_up_with_each_suffix_in_order() {
     let dir = init_repo();
-    let path = std::env::join_paths([&dir]).unwrap();
+    let path = std::env::join_paths([&*dir]).unwrap();
     let file = |n: &str| {
         let f = dir.join(n);
         std::fs::write(&f, "").unwrap();
@@ -131,7 +131,7 @@ fn a_file_that_cannot_run_is_skipped() {
     let b = init_repo();
     std::fs::write(a.join("claude"), "").unwrap();
     std::fs::set_permissions(a.join("claude"), std::fs::Permissions::from_mode(0o644)).unwrap();
-    let path = std::env::join_paths([&a, &b]).unwrap();
+    let path = std::env::join_paths([&*a, &*b]).unwrap();
     assert_eq!(reader::find_program("claude", &path, &[""]), None);
     std::fs::write(b.join("claude"), "").unwrap();
     std::fs::set_permissions(b.join("claude"), std::fs::Permissions::from_mode(0o755)).unwrap();

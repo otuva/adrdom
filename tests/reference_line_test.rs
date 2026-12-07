@@ -10,7 +10,7 @@ const CLEAN: &str = "# Example\n\n### 1.1 What is a decision?\ndepends: decision
 /// Approves CLEAN, then rewrites the approved file's depends line (approve
 /// has turned its entries into ids) with `edit`, which gets that line and
 /// returns its replacement text; returns (repo, record path).
-fn approved_then_edited(edit: impl Fn(&str) -> String) -> (std::path::PathBuf, std::path::PathBuf) {
+fn approved_then_edited(edit: impl Fn(&str) -> String) -> (common::TestRepo, std::path::PathBuf) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "decision");

@@ -46,7 +46,7 @@ fn id_of(path: &Path, heading: &str) -> String {
 
 /// A repository with the terms approved and the two questions of `REL`
 /// approved and asked, the first answered; everything committed.
-fn asked() -> (PathBuf, PathBuf) {
+fn asked() -> (common::TestRepo, PathBuf) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");

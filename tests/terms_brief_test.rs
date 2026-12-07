@@ -24,7 +24,7 @@ retired: yes\n";
 const WANT: &str = "- keeper (keepers, holder): The person the repository belongs to.\n\
 - journal: The file with one row per event.\n";
 
-fn approved_repo() -> std::path::PathBuf {
+fn approved_repo() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let terms = write_record(&dir, "adrdom/terms.md", TERMS);

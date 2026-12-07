@@ -39,7 +39,7 @@ fn script_present() -> bool {
 
 /// A repository with one question planned and not yet approved and a draft with a finding: `show` and
 /// `check` print questions, findings and moves.
-fn draft() -> std::path::PathBuf {
+fn draft() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["decision", "example"]);

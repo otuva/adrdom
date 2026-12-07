@@ -130,28 +130,10 @@ mod tests {
         assert!(ok, "git {:?}", args);
     }
 
-    /// A temporary directory removed when it goes out of scope.
-    struct Dir(std::path::PathBuf);
-
-    impl Dir {
-        fn new() -> Dir {
-            let d = std::env::temp_dir().join(format!("adr-ties-test-{}", uuid::Uuid::new_v4()));
-            std::fs::create_dir_all(&d).unwrap();
-            Dir(d)
-        }
-        fn path(&self) -> &Path {
-            &self.0
-        }
-    }
-
-    impl Drop for Dir {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
+    use crate::test_support::TempDir as Dir;
 
     fn repo_with_ties() -> Dir {
-        let dir = Dir::new();
+        let dir = Dir::new("ties");
         let p = dir.path();
         git(p, &["init", "-q"]);
         std::fs::create_dir_all(p.join("adrdom")).unwrap();
@@ -226,7 +208,7 @@ mod tests {
     // adr: 39745cad-29da-4e1a-8d45-88d41511f2e0
     #[test]
     fn a_repository_with_no_tie_is_an_empty_map() {
-        let dir = Dir::new();
+        let dir = Dir::new("ties");
         git(dir.path(), &["init", "-q"]);
         assert!(all(dir.path(), &Source::WorkingTree).is_empty());
     }

@@ -48,7 +48,7 @@ fn shortened(content: &str) -> String {
 
 /// Approve takes the short version (approve refuses the long one), then the
 /// body lines are put back, so the second approve meets them.
-fn setup(content: &str) -> (PathBuf, PathBuf) {
+fn setup(content: &str) -> (common::TestRepo, PathBuf) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["decision"]);
@@ -91,7 +91,7 @@ fn setup(content: &str) -> (PathBuf, PathBuf) {
     (dir, rec)
 }
 
-fn unapproved(content: &str) -> (PathBuf, PathBuf) {
+fn unapproved(content: &str) -> (common::TestRepo, PathBuf) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["decision"]);

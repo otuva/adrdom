@@ -54,7 +54,7 @@ fn rows_of(dir: &Path, event: &str) -> Vec<String> {
         .collect()
 }
 
-fn setup() -> (PathBuf, PathBuf, PathBuf) {
+fn setup() -> (common::TestRepo, PathBuf, PathBuf) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let terms = write_record(&dir, "adrdom/terms.md", TERMS_TWO_ENTRIES);

@@ -73,7 +73,7 @@ fn finish_merge_commit(dir: &Path) {
 /// (`-c core.hooksPath=/dev/null`), so a fixture commit
 /// here is never gated by the pre-commit hook: these tests drive `adr
 /// check`/`adr check --staged` directly instead.
-fn new_repo() -> PathBuf {
+fn new_repo() -> common::TestRepo {
     let dir = init_repo();
     git_ok(&dir, &["config", "merge.conflictStyle", "merge"]);
     assert!(adr(&dir, &["install"], &[], "").status.success());
@@ -84,7 +84,7 @@ fn new_repo() -> PathBuf {
 /// id), the question already asked once on the shared base -- committed, so
 /// both branches diverge from a point that already has the `asked` row.
 /// Returns `(dir, id, record path)`.
-fn base_asked() -> (PathBuf, String, PathBuf) {
+fn base_asked() -> (common::TestRepo, String, PathBuf) {
     let dir = new_repo();
     approve_terms_with(&dir, &["decision", "example"]);
     let record = write_record(&dir, REL, EXAMPLE_RECORD);
@@ -99,7 +99,7 @@ fn base_asked() -> (PathBuf, String, PathBuf) {
 /// Same as `base_asked`, but the question is approved (id minted) with its
 /// `asked` row taken out of the ledger -- c2's shape, where each branch
 /// runs `adr approve` itself and so asks it.
-fn base_unasked() -> (PathBuf, PathBuf) {
+fn base_unasked() -> (common::TestRepo, PathBuf) {
     let dir = new_repo();
     approve_terms_with(&dir, &["decision", "example"]);
     let record = write_record(&dir, REL, EXAMPLE_RECORD);

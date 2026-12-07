@@ -73,7 +73,7 @@ fn ask_answer(dir: &Path, name: &str, heading: &str) {
     assert!(out.status.success(), "answer failed: {}", stderr(&out));
 }
 
-fn setup() -> PathBuf {
+fn setup() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");

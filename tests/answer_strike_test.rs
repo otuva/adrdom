@@ -71,7 +71,7 @@ fn put(dir: &Path, name: &str, heading: &str, sup: Option<&str>) -> PathBuf {
     p
 }
 
-fn setup() -> PathBuf {
+fn setup() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");
@@ -479,7 +479,7 @@ fn a_question_standing_on_a_struck_sibling_behaves_as_before_the_strike() {
 
 /// File a with Q1 asked, then answered and struck by Q4 in file b; returns
 /// Q1's id. `before` is written into a between Q1's ask and its answer.
-fn struck_q1(before: Option<&str>) -> (PathBuf, String, PathBuf) {
+fn struck_q1(before: Option<&str>) -> (common::TestRepo, String, PathBuf) {
     let dir = setup();
     let a = put(&dir, "a", Q1, None);
     let q1 = id_of(&a, Q1);

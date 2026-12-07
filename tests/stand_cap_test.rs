@@ -71,7 +71,7 @@ fn approve_ok(dir: &Path, name: &str) {
     );
 }
 
-fn setup() -> PathBuf {
+fn setup() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");

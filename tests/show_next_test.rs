@@ -37,7 +37,7 @@ fn commit_all(dir: &Path, message: &str) {
     assert!(out.status.success(), "commit failed: {}", stderr(&out));
 }
 
-fn setup() -> (PathBuf, PathBuf) {
+fn setup() -> (common::TestRepo, PathBuf) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");

@@ -7,7 +7,7 @@
 mod common;
 
 use common::*;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const REL: &str = "adrdom/decisions/topic-a.md";
 const T: &str = "Is T a thing?";
@@ -28,7 +28,7 @@ fn section(heading: &str, depends: &str, n: &str) -> String {
 }
 
 /// An installed repository with the terms `decision` and `other` approved.
-fn setup() -> PathBuf {
+fn setup() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["decision", "other"]);
@@ -398,7 +398,7 @@ const ID_LINE_REFUSAL: &str =
 /// approved blame file `x`, and `GATE_REL` holding one question on `widget`
 /// with a blame line, answered A, its decision named by a test comment, all
 /// committed. Returns the repository and the question's id.
-fn answered_gate() -> (PathBuf, String) {
+fn answered_gate() -> (common::TestRepo, String) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["widget", "other"]);

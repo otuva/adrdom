@@ -93,21 +93,9 @@ mod tests {
     use crate::{ledger, repo};
     use std::path::{Path, PathBuf};
     use std::process::Command;
-    use std::sync::atomic::{AtomicU64, Ordering};
 
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-
-    fn temp_repo() -> PathBuf {
-        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-        let dir = std::env::temp_dir().join(format!(
-            "adrdom-view-test-{}-{}-{}",
-            std::process::id(),
-            n,
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+    fn temp_repo() -> crate::test_support::TempDir {
+        let dir = crate::test_support::TempDir::new("view");
         std::fs::create_dir_all(dir.join(repo::DECISIONS_DIR)).unwrap();
         std::fs::create_dir_all(dir.join(repo::STATE_DIR)).unwrap();
         Command::new("git")

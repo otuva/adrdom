@@ -39,7 +39,7 @@ fn add_answered(
     id
 }
 
-fn repo_with_first() -> (PathBuf, PathBuf, String) {
+fn repo_with_first() -> (common::TestRepo, PathBuf, String) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "authority");

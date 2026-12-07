@@ -4,7 +4,7 @@ use adr::blame;
 use adr::record;
 use common::*;
 
-fn setup() -> std::path::PathBuf {
+fn setup() -> common::TestRepo {
     blame_setup()
 }
 
