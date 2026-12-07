@@ -519,3 +519,72 @@ fn the_approval_is_refused_while_a_closed_section_it_turns_has_an_edited_text() 
     assert_eq!(std::fs::read_to_string(&record).unwrap(), files_before);
     assert_eq!(ledger_rows(&dir), ledger_before);
 }
+
+/// A section the tool wrote beside a decision that a question not yet
+/// answered supersedes is not what the tool writes (the rule of the tool
+/// that writes nothing of a decision a question supersedes): the topic
+/// approval refuses on it, the agent removes it, and the answer of the
+/// question then supersedes the decision once and takes out the spent line.
+// adr: b23d52fe-5300-4097-a043-c8837cb32a0a
+// adr: e4a046f8-7dbd-4595-8dea-0b69706c0e91
+#[test]
+fn a_written_section_beside_a_decision_an_open_question_supersedes_is_refused() {
+    let (dir, record, terms) = setup("The choice is final.");
+    let first = id_of(&record, FIRST);
+    std::fs::write(&terms, terms_text("pick", "replaced: choice = pick\n", "")).unwrap();
+    assert!(adr(&dir, &["plan", REL], &[], "").status.success());
+    assert_eq!(written(&dir).len(), 1);
+    let qh = "1.9 What is an unrelated decision?";
+    let mut t = std::fs::read_to_string(&record).unwrap();
+    t.push_str(&format!(
+        "\n### {qh}\ndepends: decision\nsupersedes: {first}\n\nProblem: p.\n\nStandard: s.\n\n- A) x.\n  Why: w.\n  Costs: c.\n- B) y.\n  Why: w.\n  Costs: c.\n"
+    ));
+    std::fs::write(&record, &t).unwrap();
+    assert!(adr(&dir, &["plan", REL], &[], "").status.success());
+    // The approval of the entry and of the topic file both refuse, the
+    // move being the agent's: remove the section, then run plan.
+    for out in [
+        approve_entry(&dir, "decision"),
+        approve_topic(&dir, &record),
+    ] {
+        assert!(!out.status.success(), "{}", said(&out));
+        assert!(
+            said(&out).contains(
+                "agent removes the section, then runs: adr plan adrdom/decisions/example.md"
+            ),
+            "{}",
+            said(&out)
+        );
+    }
+
+    // The agent removes the section the tool wrote; plan writes nothing.
+    let rf = adr::record::load(&record).unwrap();
+    let (_, s) = written(&dir).remove(0);
+    let text = rf.lines[..s.start]
+        .iter()
+        .chain(&rf.lines[s.end..])
+        .cloned()
+        .collect::<Vec<_>>()
+        .join("\n");
+    std::fs::write(&record, text + "\n").unwrap();
+    assert!(adr(&dir, &["plan", REL], &[], "").status.success());
+    assert!(written(&dir).is_empty());
+    let out = approve_entry(&dir, "decision");
+    assert!(out.status.success(), "{}", said(&out));
+    let out = approve_topic(&dir, &record);
+    assert!(out.status.success(), "{}", said(&out));
+    let q = id_of(&record, qh);
+    assert!(rows_of(&dir, "superseded").is_empty());
+
+    // The answer supersedes the old decision once; the line is spent.
+    assert!(adr_answer(&dir, &q, "A").status.success());
+    let superseded = rows_of(&dir, "superseded");
+    assert_eq!(superseded.iter().filter(|r| r[2] == first).count(), 1);
+    assert!(superseded.iter().any(|r| r[2] == first && r[4] == q));
+    assert!(written(&dir).is_empty());
+    assert!(!std::fs::read_to_string(&terms)
+        .unwrap()
+        .contains("replaced:"));
+    let out = check(&dir);
+    assert!(out.status.success(), "{}", said(&out));
+}

@@ -157,14 +157,19 @@ pub fn reached<'a>(
                 .sections
                 .iter()
                 .position(|s| crate::status::written_by_tool(led, rf, s) == Some(section));
+            // A question not yet answered supersedes the decision (the
+            // written section itself counts for none, `replaced_base`): the
+            // tool writes nothing of it, so a section beside it is not what
+            // the tool writes (b23d52fe A, e4a046f8 A).
             let written_matches = written.is_some_and(|w| {
-                written_is_what_the_tool_writes(
-                    &rf.lines,
-                    sec,
-                    &rf.sections[w],
-                    &reaching,
-                    terms_list,
-                )
+                !open.contains(id)
+                    && written_is_what_the_tool_writes(
+                        &rf.lines,
+                        sec,
+                        &rf.sections[w],
+                        &reaching,
+                        terms_list,
+                    )
             });
             out.push(Reached {
                 file,
