@@ -5,6 +5,7 @@ mod approve;
 mod approve_record;
 mod approve_terms;
 mod ask;
+mod spent;
 
 pub use answer::{do_answer, do_refuse};
 pub use approve::do_approve;
@@ -160,6 +161,55 @@ pub fn require_terms(
             .collect());
     }
     Ok(tf)
+}
+
+/// A ledger row written by this binary at `time`.
+fn row(time: &str, event: &str, id: &str, hash: &str, detail: &str) -> ledger::Row {
+    ledger::Row {
+        time: time.to_string(),
+        event: event.to_string(),
+        id: id.to_string(),
+        hash: hash.to_string(),
+        detail: detail.to_string(),
+        version: crate::version::VERSION.to_string(),
+    }
+}
+
+/// The `answered` row of question `id`: its text's hash and the letter the
+/// owner picked. `answer` writes it for the owner's pick; `approve` writes
+/// it for a decision the tool wrote, with the letter of the one it
+/// supersedes (per "What does the decision written in another word keep of
+/// the one it supersedes?", e4a046f8 A).
+fn answered_row(time: &str, id: &str, hash: &str, letter: &str) -> ledger::Row {
+    row(time, "answered", id, hash, letter)
+}
+
+/// The `superseded` row of the decision `old`, replaced by the answered
+/// question `by`.
+fn superseded_row(time: &str, old: &str, by: &str) -> ledger::Row {
+    row(time, "superseded", old, "-", by)
+}
+
+/// The `depends` row an answer, a refusal or an approval writes beside its
+/// own (per "What does the ledger hold of the depends lines of an answered
+/// question?", 68982893 A): the depends line question `idx` of `rf` has
+/// then, its entries as written, under `hash` and the time of the row it
+/// goes with.
+fn depends_row(rf: &RecordFile, idx: usize, id: &str, hash: &str, time: &str) -> ledger::Row {
+    row(
+        time,
+        "depends",
+        id,
+        hash,
+        &record::depends_entries_text(&rf.lines, &rf.sections[idx]),
+    )
+}
+
+/// Puts back each file written as it was: its path, its text, its name.
+fn restore_files(files: &[(std::path::PathBuf, String, String)]) {
+    for (path, was, _) in files {
+        let _ = std::fs::write(path, was);
+    }
 }
 
 /// Exactly one ASCII uppercase character; anything else (empty, more than

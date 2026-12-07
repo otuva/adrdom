@@ -149,7 +149,10 @@ fn build(
         .map(|rf| {
             (
                 rf.rel.clone(),
-                (record::question_hashes(rf), record::context_hash(rf)),
+                (
+                    state::approved_question_hashes(led, rf, &rf.rel),
+                    record::context_hash(rf),
+                ),
             )
         })
         .collect();

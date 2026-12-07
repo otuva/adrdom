@@ -1022,9 +1022,15 @@ pub const ASKED_TEXT_FROZEN: Rule = Rule {
 };
 
 /// Decision: Does an answer carry the version of the question the owner read?
+/// Exempt: the `answered` row of a decision the tool wrote in another word,
+/// which carries the letter of the one it supersedes (e4a046f8, "What does
+/// the decision written in another word keep of the one it supersedes?").
 pub const ANSWER_ROW_HAS_ASKED_ROW: Rule = Rule {
     name: "answer_row_has_asked_row",
-    decisions: &["11be073c-ce91-44d8-833a-ef0b5e0b1672"],
+    decisions: &[
+        "11be073c-ce91-44d8-833a-ef0b5e0b1672",
+        "e4a046f8-7dbd-4595-8dea-0b69706c0e91",
+    ],
 };
 
 /// Decision: What does answer write for a removed question?

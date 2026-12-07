@@ -173,27 +173,12 @@ impl Reached<'_> {
     }
 
     /// Each neighbour the reader gave a word that does not pass, with that
-    /// word: the latest row of each current decision at the text of the
-    /// rewrite, written with the prompt and model that read a pair now. A
-    /// row whose neighbour is no current decision is no word on it.
+    /// word (`set_words`).
     pub fn unpassed(&self, rows: &[Row], model: &str, led: &Ledger) -> Vec<(String, String)> {
-        let hash = self.text_hash();
-        let prompt = Kind::Set.prompt_hash();
-        let mut order: Vec<&str> = Vec::new();
-        let mut last: BTreeMap<&str, &Row> = BTreeMap::new();
-        for r in rows
-            .iter()
-            .filter(|r| r.text_hash == hash && r.prompt_hash == prompt && r.model == model)
-            .filter(|r| state::is_current(led, &r.neighbour))
-        {
-            if last.insert(r.neighbour.as_str(), r).is_none() {
-                order.push(r.neighbour.as_str());
-            }
-        }
-        order
+        set_words(rows, &self.text_hash(), model, led)
             .into_iter()
-            .map(|n| (n.to_string(), last[n].word.clone()))
-            .filter(|(_, word)| !PASSING.contains(&word.as_str()))
+            .filter(|r| !PASSING.contains(&r.word.as_str()))
+            .map(|r| (r.neighbour.clone(), r.word.clone()))
             .collect()
     }
 
@@ -231,6 +216,28 @@ impl Reached<'_> {
         }
         Standing::Waiting
     }
+}
+
+/// The words of the reader on the text of a decision written in another
+/// word, by its hash (`Reached::text_hash`): the latest row of each current
+/// decision, in the order the neighbours first appear, written with the
+/// prompt and model that read a pair now. A row whose neighbour is no
+/// current decision is no word on it. The one selection the gate on the
+/// entry and the view of the written decision read.
+pub fn set_words<'a>(rows: &'a [Row], text_hash: &str, model: &str, led: &Ledger) -> Vec<&'a Row> {
+    let prompt = Kind::Set.prompt_hash();
+    let mut order: Vec<&str> = Vec::new();
+    let mut last: BTreeMap<&str, &Row> = BTreeMap::new();
+    for r in rows
+        .iter()
+        .filter(|r| r.text_hash == text_hash && r.prompt_hash == prompt && r.model == model)
+        .filter(|r| state::is_current(led, &r.neighbour))
+    {
+        if last.insert(r.neighbour.as_str(), r).is_none() {
+            order.push(r.neighbour.as_str());
+        }
+    }
+    order.into_iter().map(|n| last[n]).collect()
 }
 
 /// The identifiers (as `minted` holds them) of the terms whose entry has no

@@ -147,11 +147,65 @@ pub fn context_approved_hash(led: &Ledger, rel: &str, context_hash: &str) -> boo
     hash_matches_latest(led, "context", rel, context_hash)
 }
 
+/// The hash of each question of `rf` as its approval reads it, in file order:
+/// `record::question_hash`, except for a question whose depends line the tool
+/// turned (per "What does the decision written in another word keep of the
+/// one it supersedes?", e4a046f8 A: each decision standing on the old one
+/// stands on the new one from the approval of the file holding the new one,
+/// a file the owner approved as it stood). That question reads as the text
+/// its file's approval took when its latest `depends` row
+/// - is later than the file's latest `approved` row,
+/// - shares its time with no `approved` row of the file (the file's own
+///   approval took the line and wrote one),
+/// - holds the question's depends entries as they are now, and
+/// - holds the hash of the question's text as it is now,
+///
+/// so the file reads as approved while nothing but that line moved. The one
+/// reconstruction every reader of a file's plan hash goes through.
+pub fn approved_question_hashes(led: &Ledger, rf: &RecordFile, rel: &str) -> Vec<String> {
+    let file_row = led
+        .rows
+        .iter()
+        .rposition(|r| r.event == "approved" && r.id == "-" && r.detail == rel);
+    rf.sections
+        .iter()
+        .map(|sec| {
+            let own = record::question_hash(rf, sec);
+            let Some(id) = sec.id.as_deref() else {
+                return own;
+            };
+            let Some(at) = led
+                .rows
+                .iter()
+                .rposition(|r| r.event == "depends" && r.id == id)
+            else {
+                return own;
+            };
+            let row = &led.rows[at];
+            let turned = file_row.is_some_and(|f| at > f)
+                && !led
+                    .rows
+                    .iter()
+                    .any(|r| r.event == "approved" && r.detail == rel && r.time == row.time)
+                && row.detail == record::depends_entries_text(&rf.lines, sec)
+                && row.hash == record::section_hash(&rf.lines, sec);
+            let approved = led
+                .rows
+                .iter()
+                .rfind(|r| r.event == "approved" && r.id == id && r.detail == rel);
+            match approved {
+                Some(a) if turned => a.hash.clone(),
+                _ => own,
+            }
+        })
+        .collect()
+}
+
 /// True when the topic file's current questions match the latest `approved`
 /// ledger row for `rel` (the topic file's path relative to the repo root).
 /// `rf` is the file as written.
 pub fn plan_approved(led: &Ledger, rf: &RecordFile, rel: &str) -> bool {
-    plan_approved_hashes(led, rel, &record::question_hashes(rf))
+    plan_approved_hashes(led, rel, &approved_question_hashes(led, rf, rel))
 }
 
 /// True when the topic file's current context hash matches the latest

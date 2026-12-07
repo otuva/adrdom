@@ -466,6 +466,7 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
     let rel = rf.rel.as_str();
     let plan_ok = state::plan_approved(led, rf, rel);
     let stays_current = depends::stays_current_off_supersedes(root, rf, all, led);
+    let written = written_changes(rf, led);
     let prose = if state::context_approved(led, rf, rel) {
         None
     } else {
@@ -482,9 +483,13 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
         }
     };
     if plan_ok {
+        let mut questions = vec![None; rf.sections.len()];
+        for (i, change) in written {
+            questions[i] = Some(change);
+        }
         return TopicChanges {
             prose,
-            questions: vec![None; rf.sections.len()],
+            questions,
             struck: Vec::new(),
             struck_unsure: false,
             stays_current,
@@ -527,7 +532,11 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
                 }
             }
         })
-        .collect();
+        .collect::<Vec<_>>();
+    let mut questions = questions;
+    for (i, change) in written {
+        questions[i] = Some(change);
+    }
     let in_file = |id: &str| holds(rf, id);
     let (struck, struck_unsure) = match &plan {
         Some(old) => (
@@ -576,6 +585,28 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
         struck_unsure,
         stays_current,
     }
+}
+
+/// The change of each decision the tool wrote in another word, by its index
+/// in `rf`: its lines against the lines of the decision it supersedes (per
+/// "What does write the word a line of a term's entry names?", b23d52fe A:
+/// the owner sees each at the approval, and "What does the decision written
+/// in another word keep of the one it supersedes?", e4a046f8 A). Such a
+/// section is no new question: the owner answered the old one, and this is
+/// the same decision in another word.
+fn written_changes(rf: &RecordFile, led: &Ledger) -> Vec<(usize, Change)> {
+    rf.sections
+        .iter()
+        .enumerate()
+        .filter_map(|(i, sec)| {
+            let old = crate::status::written_by_tool(led, rf, sec)?;
+            let old_lines = record::question_lines(rf, &rf.sections[old]);
+            Some((
+                i,
+                Change::changed(Some(old_lines), &record::question_lines(rf, sec)),
+            ))
+        })
+        .collect()
 }
 
 /// The most identifiers `ledger_plan` tries in every combination.
@@ -715,7 +746,7 @@ struct LedgerPlan {
 fn latest_plan(root: &Path, rel: &str, led: &Ledger) -> Option<Arc<RecordFile>> {
     led.latest_for_path("approved", rel)?;
     approved_topic(root, rel, &|rf| {
-        state::plan_approved_hashes(led, rel, &record::question_hashes(rf))
+        state::plan_approved_hashes(led, rel, &state::approved_question_hashes(led, rf, rel))
     })
 }
 

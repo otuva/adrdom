@@ -323,6 +323,25 @@ pub fn join_lines(lines: &[String]) -> String {
     lines.join("\n")
 }
 
+/// `rf` without the sections of `ids`, each from its heading through the line
+/// before the next heading (per "What does strike a superseded question's
+/// section from its topic file?", eb8546f6 A, and "What does the decision
+/// written in another word keep of the one it supersedes?", e4a046f8 A).
+pub fn without_sections(rf: RecordFile, ids: &[String]) -> RecordFile {
+    let mut rebuilt = build(rf.path.clone(), rf.rel.clone(), rf.lines.clone());
+    let mut ranges: Vec<(usize, usize)> = rebuilt
+        .sections
+        .iter()
+        .filter(|s| s.id.as_ref().is_some_and(|i| ids.contains(i)))
+        .map(|s| (s.start, s.end))
+        .collect();
+    ranges.sort_unstable_by(|a, b| b.cmp(a));
+    for (start, end) in ranges {
+        rebuilt.lines.drain(start..end);
+    }
+    build(rebuilt.path.clone(), rebuilt.rel.clone(), rebuilt.lines)
+}
+
 pub fn load(path: &Path) -> std::io::Result<RecordFile> {
     let content = fs::read_to_string(path)?;
     let lines = split_lines(&content);

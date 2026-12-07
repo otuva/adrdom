@@ -2,6 +2,8 @@
 // helper here, which is expected.
 #![allow(dead_code)]
 
+pub mod term_word;
+
 use adr::{ledger, record, terms};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
