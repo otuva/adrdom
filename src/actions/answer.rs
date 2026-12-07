@@ -676,10 +676,8 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
     }
     // `locate_asked` loads only the one file it finds, so every topic file
     // is loaded again here for the repo-wide heading index.
-    let mut superseded_ids: Vec<String> = Vec::new();
-    let mut carried: Vec<(String, record::AnswerSet)> = Vec::new();
     let all = record::load_all(root);
-    {
+    let (superseded_ids, carried) = {
         let cross_file_headings = depends::cross_file_heading_index(&all, &led);
         let refusals = rules::supersedes_refusals(
             &rf,
@@ -697,18 +695,22 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
         // A decision carried under a set holding this letter stays current
         // (per "What does keep current a decision a supersedes line names for
         // standing on its target?", 76d61368 A); any other leaves force.
-        for old in depends::supersedes_entries(&supersedes_val, &cross_file_headings, &led) {
-            let carry = depends::supersedes_set(&old).filter(|set| set.holds(letter));
-            match (
-                depends::resolve_supersedes(&old, &cross_file_headings, &led),
-                carry,
-            ) {
-                (Ok(target), Some(set)) => carried.push((target, set)),
-                (Ok(target), None) => superseded_ids.push(target),
-                (Err(_), _) => superseded_ids.push(depends::supersedes_name(&old).to_string()),
-            }
-        }
-    }
+        let ids: Vec<String> =
+            depends::supersedes_entries(&supersedes_val, &cross_file_headings, &led)
+                .iter()
+                .map(|old| {
+                    depends::resolve_supersedes(old, &cross_file_headings, &led)
+                        .unwrap_or_else(|_| depends::supersedes_name(old).to_string())
+                })
+                .collect();
+        let carries = depends::supersedes_carries(&supersedes_val, &cross_file_headings, &led);
+        let superseded = depends::superseded_at(&ids, &carries, letter);
+        let carried: Vec<(String, record::AnswerSet)> = carries
+            .into_iter()
+            .filter(|(_, set)| set.holds(letter))
+            .collect();
+        (superseded, carried)
+    };
 
     let heading_for_print = rf.sections[idx].heading_text.clone();
     let sentence_for_print = rf.sections[idx]

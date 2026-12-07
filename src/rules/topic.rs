@@ -13,6 +13,27 @@ use crate::terms;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+/// The finding for a closed (answered or refused) section whose text is not
+/// the one its ruling closed (per "Does a decision change after it is
+/// answered?"): `None` when it is (`Current`), or when its depends line alone
+/// changed, which waits for an approval of its topic file. The one mapping
+/// check and the commands that turn a closed section's line read.
+pub fn closed_text_said(
+    m: &state::ClosedMatch,
+    sec: &record::Section,
+    q: &Entry,
+) -> Option<msg::Said> {
+    match m {
+        state::ClosedMatch::Current | state::ClosedMatch::DependsLineChanged => None,
+        // A genuine row exists: the ruling is real and the question's text
+        // moved since.
+        state::ClosedMatch::Edited if sec.is_refused() => Some(msg::refused_text_changed(q)),
+        state::ClosedMatch::Edited => Some(msg::answered_text_changed(q)),
+        state::ClosedMatch::NotClosed if sec.is_refused() => Some(msg::refusal_without_row(q)),
+        state::ClosedMatch::NotClosed => Some(msg::answer_without_row(q)),
+    }
+}
+
 fn length_found(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<(usize, msg::Said)> {
     let mut out = Vec::new();
     for (i, sec) in rf.sections.iter().enumerate() {
@@ -161,18 +182,13 @@ pub fn closed_findings(root: &Path, rf: &RecordFile, led: &Ledger) -> Vec<Findin
             // line in the file is hand-written.
             push(msg::answer_without_row(&question));
         } else if sec.answer_line.is_some() {
-            match state::closed_match(root, led, rf, &cur, sec, id) {
-                state::ClosedMatch::Current | state::ClosedMatch::DependsLineChanged => {}
-                // A genuine row exists: the ruling is real and the
-                // question's text moved since.
-                state::ClosedMatch::Edited if sec.is_refused() => {
-                    push(msg::refused_text_changed(&question))
-                }
-                state::ClosedMatch::Edited => push(msg::answered_text_changed(&question)),
-                state::ClosedMatch::NotClosed if sec.is_refused() => {
-                    push(msg::refusal_without_row(&question))
-                }
-                state::ClosedMatch::NotClosed => push(msg::answer_without_row(&question)),
+            // A depends line alone changed is judged by the depends rules.
+            if let Some(said) = closed_text_said(
+                &state::closed_match(root, led, rf, &cur, sec, id),
+                sec,
+                &question,
+            ) {
+                push(said);
             }
         } else if !open_again {
             if led

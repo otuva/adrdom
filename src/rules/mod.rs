@@ -28,10 +28,10 @@ pub(crate) use removal::latest_approved_version;
 pub use removal::{removal_awaiting, removal_holds, removed_versions, RemovalHolds};
 pub use terms_file::{entry_gates, terms_banned_hits, terms_refusals};
 pub use topic::{
-    blame_line_refusals, closed_findings, copying_sections, cross_file_heading_refusals,
-    depends_line_changes, duplicate_heading_refusals, has_force, missing_answered_refusals,
-    missing_answered_refusals_except, own_name_and_heading_refusals, own_name_refusals,
-    parse_findings, record_refusals, written_section_findings,
+    blame_line_refusals, closed_findings, closed_text_said, copying_sections,
+    cross_file_heading_refusals, depends_line_changes, duplicate_heading_refusals, has_force,
+    missing_answered_refusals, missing_answered_refusals_except, own_name_and_heading_refusals,
+    own_name_refusals, parse_findings, record_refusals, written_section_findings,
 };
 
 use crate::msg;

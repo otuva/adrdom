@@ -80,13 +80,10 @@ pub(super) fn closed_sections_current(
         let cur = record::section_hash(&rf.lines, sec);
         let q = crate::entry::Entry::of_section(led, rf, sec);
         let said = match state::closed_match(root, led, rf, &cur, sec, id) {
-            state::ClosedMatch::Current => continue,
-            state::ClosedMatch::DependsLineChanged => msg::depends_line_changed(&q),
-            state::ClosedMatch::Edited if sec.is_refused() => msg::refused_text_changed(&q),
-            state::ClosedMatch::Edited => msg::answered_text_changed(&q),
-            state::ClosedMatch::NotClosed if sec.is_refused() => msg::refusal_without_row(&q),
-            state::ClosedMatch::NotClosed => msg::answer_without_row(&q),
+            state::ClosedMatch::DependsLineChanged => Some(msg::depends_line_changed(&q)),
+            m => rules::closed_text_said(&m, sec, &q),
         };
+        let Some(said) = said else { continue };
         return Err(vec![Line::Finding(
             Finding::said(Class::Answers, said).in_section(si),
         )]);
