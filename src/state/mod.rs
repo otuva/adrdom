@@ -19,7 +19,7 @@ pub use files::{
 };
 pub use questions::{
     answer_waits, asked_text_stands, closed_match, depends_line_changed, depends_line_judged,
-    in_force_hash, is_current, is_dead, is_frozen, is_open_again, over_cap_headings,
+    in_force_hash, is_current, is_dead, is_frozen, is_open_again, moved, over_cap_headings,
     section_text_excluding_terms_line, tier_unresolved, unresolved_sibling, AnswerWaits,
     ClosedMatch,
 };

@@ -95,6 +95,16 @@ pub const DEPENDS_ENTRY_NAMES_TERM_OR_FILE_QUESTION: Rule = Rule {
     decisions: &["9afe335c-2a7a-4625-b115-f74d3f091cac"],
 };
 
+/// Decision: What does leave a topic file by a plan change?
+/// Decision: What does a depends entry name?
+pub const DEPENDS_ENTRY_NAMES_MOVED_DECISION: Rule = Rule {
+    name: "depends_entry_names_moved_decision",
+    decisions: &[
+        "6a85588b-7fb4-4a28-a94f-4498a8690966",
+        "9afe335c-2a7a-4625-b115-f74d3f091cac",
+    ],
+};
+
 /// Decision: What stops a depends entry that resolves to nothing?
 pub const DEPENDS_TERM_IS_LIVE: Rule = Rule {
     name: "depends_term_is_live",
@@ -1091,6 +1101,7 @@ pub const ALL: &[&Rule] = &[
     &QUESTION_HAS_DEPENDS_LINE,
     &DEPENDS_ENTRY_RESOLVES,
     &DEPENDS_ENTRY_NAMES_TERM_OR_FILE_QUESTION,
+    &DEPENDS_ENTRY_NAMES_MOVED_DECISION,
     &DEPENDS_TERM_IS_LIVE,
     &DEPENDS_TERM_EXISTS,
     &DEPENDS_ENTRY_HAS_ANSWER_SET,

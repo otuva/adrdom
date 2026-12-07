@@ -463,6 +463,7 @@ pub fn record_refusals(
                 let named = match &e {
                     depends::DepError::NotCurrentDecision(id)
                     | depends::DepError::OtherFile(id)
+                    | depends::DepError::MovedOut(id)
                     | depends::DepError::RetiredTermId(id) => book.of_id(id),
                     _ => None,
                 };

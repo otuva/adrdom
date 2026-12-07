@@ -49,6 +49,12 @@ pub enum DepError {
     /// on terms and questions of its own file, so the entry resolves to
     /// nothing.
     OtherFile(String),
+    /// An `Id` entry naming a current decision that left this topic file by
+    /// a plan change (per "What does leave a topic file by a plan change?"):
+    /// a per-question `approved` row names this file, and a section of
+    /// another file holds it now. The question stands on it in a file it is
+    /// no longer in, so it moves too or takes another depends line.
+    MovedOut(String),
 }
 
 /// Resolves one `depends:` entry, written by `sec`, against `rf` (for
@@ -125,6 +131,13 @@ pub fn resolve_dep(
                 if judged {
                     return Err(DepError::OtherFile(id.clone()));
                 }
+                if led
+                    .rows
+                    .iter()
+                    .any(|r| r.event == "approved" && r.id == *id && r.detail == rf.rel)
+                {
+                    return Err(DepError::MovedOut(id.clone()));
+                }
                 return Ok(Some(DepTarget::Decision(id.clone())));
             }
             Err(DepError::NotCurrentDecision(id.clone()))
@@ -164,6 +177,7 @@ pub fn dep_refusal_text(q: &Entry, err: &DepError, named: Option<&Entry>) -> msg
     match err {
         DepError::NotCurrentDecision(id) => msg::dep_not_current_decision(q, id, named),
         DepError::OtherFile(id) => msg::dep_names_decision_of_other_file(q, id, named),
+        DepError::MovedOut(id) => msg::dep_names_decision_moved_out(q, id, named),
         DepError::RetiredTermId(id) => msg::dep_retired_term_id(q, id, named),
         DepError::NoTerm(text) => msg::dep_no_term(q, text),
         DepError::RetiredTerm(text) => msg::dep_retired_term(q, text),

@@ -247,6 +247,21 @@ fn dep_names_other_file(q: &Entry, target: &str) -> Said {
     )
 }
 
+/// A `depends:` entry names a decision that left this topic file by a plan
+/// change (per "What does leave a topic file by a plan change?"): the
+/// question moves too, or takes another depends line.
+pub fn dep_names_decision_moved_out(q: &Entry, id: &str, named: Option<&Entry>) -> Said {
+    said(
+        &rule::DEPENDS_ENTRY_NAMES_MOVED_DECISION,
+        format!(
+            "{} depends on {}, a decision that moved to another topic file",
+            q.inline(),
+            entry_or_id(id, named)
+        ),
+        Next::agent(Act::Rewrites(Part::LineUnder(LineKind::Depends, q.clone()))),
+    )
+}
+
 /// The depends line of a question being judged names more questions than the
 /// cap: `names` are the questions its entries name, in line order.
 pub fn depends_line_over_limit(q: &Entry, names: &[Entry], cap: usize) -> Said {

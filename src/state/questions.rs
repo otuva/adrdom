@@ -242,6 +242,22 @@ pub fn in_force_hash<'a>(led: &'a Ledger, id: &str) -> Option<&'a str> {
         .map(|r| r.hash.as_str())
 }
 
+/// True when `sec` is a closed (answered or refused) section that stands in
+/// `rf` although its latest per-question `approved` row names another topic
+/// file: it moved here by a plan change (per "What does leave a topic file by
+/// a plan change?", 6a85588b A), and the approval of `rf` takes it. Keeps its
+/// identifier, text and tests (per "Does a question keep its identifier when
+/// its heading is reworded?").
+pub fn moved(led: &Ledger, rf: &RecordFile, sec: &Section) -> bool {
+    let Some(id) = sec.id.as_deref() else {
+        return false;
+    };
+    matches!(led.latest_state(id), Some(r) if r.event == "answered" || r.event == "refused")
+        && led
+            .latest_for_id("approved", id)
+            .is_some_and(|r| r.detail != rf.rel)
+}
+
 /// True when the closed section `sec` of `rf` differs from HEAD's copy of
 /// it in its depends line alone, and HEAD's copy is a text the ledger holds
 /// for it (the hash of an `answered`, `refused` or `depends` row of its
@@ -249,8 +265,9 @@ pub fn in_force_hash<'a>(led: &'a Ledger, id: &str) -> Option<&'a str> {
 /// answer leave free to change in a question?" and "What does change the
 /// depends line of an answered question?"). Any text the ledger held, not
 /// only the latest, so two approvals with no commit between them both
-/// take their change. `false` when HEAD holds no copy of the file or of
-/// the section.
+/// take their change. HEAD's copy is read in the file the section's latest
+/// per-question `approved` row names, the file it moved from (`moved`), else
+/// in `rf`'s own. `false` when HEAD holds no copy of the section.
 pub fn only_depends_line_changed(
     root: &Path,
     led: &Ledger,
@@ -260,12 +277,23 @@ pub fn only_depends_line_changed(
     let Some(id) = sec.id.as_deref() else {
         return false;
     };
-    let Some(head) = crate::approval::head_topic(root, &rf.rel) else {
+    let approved_in = led.latest_for_id("approved", id).map(|r| r.detail.as_str());
+    let Some((head, old)) = approved_in
+        .into_iter()
+        .chain([rf.rel.as_str()])
+        .filter_map(|rel| crate::approval::head_topic(root, rel))
+        .find_map(|head| {
+            let old = head
+                .sections
+                .iter()
+                .find(|s| s.id.as_deref() == Some(id))?
+                .clone();
+            Some((head, old))
+        })
+    else {
         return false;
     };
-    let Some(old) = head.sections.iter().find(|s| s.id.as_deref() == Some(id)) else {
-        return false;
-    };
+    let old = &old;
     let old_hash = record::section_hash(&head.lines, old);
     let held = led.rows.iter().any(|r| {
         r.id == id && CLOSED_TEXT_EVENTS.contains(&r.event.as_str()) && r.hash == old_hash
@@ -356,9 +384,15 @@ pub fn closed_match(
 /// is: the question is open to ask (`status::open_to_ask_text`), or it is
 /// answered or refused and its depends line alone changed
 /// (`depends_line_changed`, per "What does change the depends line of an
-/// answered question?"). The one test every rule on a depends line reads.
+/// answered question?"), or it moved here from another topic file (`moved`):
+/// an agent wrote its place (per "What does a bound on a count judge in the
+/// record?"), so its line is judged in its new file, which names questions of
+/// that file or terms (per "What does a depends entry name?"). The one test
+/// every rule on a depends line reads.
 pub fn depends_line_judged(root: &Path, led: &Ledger, rf: &RecordFile, sec: &Section) -> bool {
-    crate::status::open_to_ask_text(led, rf, sec) || depends_line_changed(root, led, rf, sec)
+    crate::status::open_to_ask_text(led, rf, sec)
+        || depends_line_changed(root, led, rf, sec)
+        || moved(led, rf, sec)
 }
 
 /// True when `sec` of `rf` is answered or refused and its depends line

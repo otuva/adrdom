@@ -246,7 +246,10 @@ pub(super) fn do_approve_record(
         .collect();
     let mut taken: std::collections::HashSet<String> = sections_snapshot
         .iter()
-        .filter(|sec| state::depends_line_changed(root, led, &work_rf, sec))
+        .filter(|sec| {
+            state::depends_line_changed(root, led, &work_rf, sec)
+                || state::moved(led, &work_rf, sec)
+        })
         .filter_map(|sec| sec.id.clone())
         .collect();
     for (sec, _) in sections_snapshot.iter().zip(&judged).filter(|(_, j)| **j) {
@@ -396,8 +399,9 @@ pub(super) fn do_approve_record(
             });
         }
     }
-    // An answered or refused question whose depends line alone changed
-    // (`taken`): this approval takes the line, and the ledger holds it as it
+    // An answered or refused question whose depends line alone changed, or
+    // that moved here from another topic file (`taken`; per "What does leave
+    // a topic file by a plan change?"): this approval takes the line, and the ledger holds it as it
     // stands now, after the rewrite (per "What does change the depends line
     // of an answered question?" and "What does the ledger hold of the
     // depends lines of an answered question?").

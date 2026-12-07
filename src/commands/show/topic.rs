@@ -160,6 +160,12 @@ pub(super) fn parts_of(
                 Some(change),
             )),
         }
+        if let Some(to) = &struck.moved_to {
+            lines.push(Line::Record {
+                depth: 1,
+                text: msg::show_moved_to(to),
+            });
+        }
         lines.extend(change_lines(
             change,
             Some(&format!("### {}", name.as_deref().unwrap_or(&struck.id))),

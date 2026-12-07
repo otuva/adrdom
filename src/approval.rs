@@ -424,13 +424,18 @@ fn approved_question(
     lines_in(&rf)
 }
 
-/// A question of the latest approved plan gone from the file.
+/// A question of the latest approved plan gone from the file: struck, or moved
+/// to another topic file (`moved_to`).
 #[derive(Debug, Clone)]
 pub struct Struck {
     pub id: String,
     /// Known only when a commit holds the approved plan.
     pub heading: Option<String>,
     pub change: Change,
+    /// The other topic file that holds the question now, when it moved there
+    /// by a plan change (per "What does leave a topic file by a plan
+    /// change?"): the question is not struck, it is in that file.
+    pub moved_to: Option<String>,
 }
 
 /// What a topic file holds beyond its latest approval.
@@ -556,8 +561,9 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
                         FileStatus::Removed,
                         removed(&record::question_lines(old, s)),
                     ),
+                    moved_to: None,
                 })
-                .collect(),
+                .collect::<Vec<_>>(),
             false,
         ),
         // No committed text holds the approved plan (approved and not yet
@@ -572,12 +578,23 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
                         id,
                         heading: None,
                         change: Change::new(FileStatus::Removed, Vec::new()),
+                        moved_to: None,
                     })
                     .collect(),
                 !lp.sure,
             )
         }
     };
+    let struck: Vec<Struck> = struck
+        .into_iter()
+        .map(|s| Struck {
+            moved_to: all
+                .iter()
+                .find(|o| o.rel != rel && holds(o, &s.id))
+                .map(|o| o.rel.clone()),
+            ..s
+        })
+        .collect();
     TopicChanges {
         prose,
         questions,
