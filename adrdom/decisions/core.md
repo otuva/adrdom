@@ -479,3 +479,22 @@ Standard: a node of a tree names its parent, and a root names none (a Git commit
   Costs: a term on the line hides whether the question opens the tree or stands on another.
 
 **Answer:** A
+
+### What does a bound on a count judge in the record?
+depends: b30c29aa-f2b4-4792-9c9f-acc645a29d4e, dad5273c-afe2-4ab1-a451-e2a5d4d9a26d
+supersedes: 4555583f-3499-4963-993b-34556fe519f7
+id: 45dde93e-9b20-4c87-a111-f41ece03a44a
+terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, answered=b36113a1-1384-4e4c-a798-8399f4181366, approval=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, approved=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, asked=3c8d4c9c-abca-4faa-b7c1-aae39951376c, asks=3c8d4c9c-abca-4faa-b7c1-aae39951376c, depends=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, moves=d904dc0d-231f-4e93-ac74-7babe888107d, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, plan=94677ed8-eaf6-46e2-bc71-7392fa0805bf, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, questions=277a8338-c57a-43cc-8b28-6b42e9347f6a, record=68536615-d17e-4399-ad6c-2a2cf8622b2b
+
+Problem: the cap on questions standing on one question, the cap on a depends line and the word limit each bound a count; one that asks whether a question is answered lets through what an agent moved, and one that reads everything stops on what stood before.
+Standard: a linter run on a change reports what the change touches, not every old line of the file.
+
+- A) Each place and text an agent wrote since its last approval; nothing the tool wrote, nothing that stood before.
+  Why: one rule for each cap and the word limit; no plan stops on what the owner approved.
+  Costs: what stood over a bound before stays over it until an agent writes it again.
+- B) Everything in the record at every run.
+  Why: one reading of the whole record, with nothing let through for its age.
+  Costs: a record that stood before a bound stops every plan until each old line is asked again.
+- C) What is unanswered alone; an answered question passes wherever it stands.
+  Why: no plan stops on questions the owner answered.
+  Costs: an agent moves any number of answered questions onto one question.

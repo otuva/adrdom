@@ -23,7 +23,7 @@ Standard: a shared vocabulary is put in front of every contributor before they w
 **Answer:** A
 
 ### What does the terms brief hold?
-depends: ec0b9293-916e-4ced-a3d7-3b862ab7b069=A, 7c306235-6243-4d79-b9aa-08ed19662779, 7d44030a-3589-4f29-aaa6-12fa09908ab8
+depends: ec0b9293-916e-4ced-a3d7-3b862ab7b069
 id: f1294391-48b0-4ba3-82b4-c1d6b1c2c884
 terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, alias=1929dc82-4128-4621-af0e-043ac181459f, aliases=1929dc82-4128-4621-af0e-043ac181459f, definition=607cb55f-c0fa-40af-b290-c17f3ba0f812, identifiers=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, retired=c584a68d-e54a-4ad2-8a6b-9d64ed098ae5, term=f590059d-b681-40ec-8a1c-c8916d71f6bb, terms=f590059d-b681-40ec-8a1c-c8916d71f6bb, terms brief=7d44030a-3589-4f29-aaa6-12fa09908ab8, terms file=528fe6f6-6d77-42d5-9086-017048d1448d
 
