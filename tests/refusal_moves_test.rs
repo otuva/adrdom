@@ -211,7 +211,7 @@ fn the_cap_refusal_names_only_the_questions_not_answered() {
     std::fs::write(&path, content).unwrap();
 
     let refusal = format!(
-        "{}: 5 questions stand on terms alone, 4 answered, the most is 4: \"Is the widget five hold?\" {} (no body); \
+        "{}: 5 questions stand on terms alone, 4 approved, the most is 4: \"Is the widget five hold?\" {} (no body); \
 agent writes the question",
         rel, rel
     );

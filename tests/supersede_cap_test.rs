@@ -188,6 +188,11 @@ fn approve_stops_a_group_that_a_refused_replacement_in_another_file_took_over_th
     approve_ok(&dir, "a");
     let out = adr_answer(&dir, &id_of(&b, &h(9)), "refuse");
     assert!(out.status.success(), "refuse failed: {}", stderr(&out));
+    // The refusal puts the fifth back in the count; what stood approved is
+    // left alone until an agent writes it again, here by rewording it.
+    let c = std::fs::read_to_string(&a).unwrap();
+    let at = c.rfind("- A) ").unwrap();
+    std::fs::write(&a, format!("{}- A) again {}", &c[..at], &c[at + 5..])).unwrap();
 
     let out = approve(&dir, "a");
     assert!(

@@ -110,8 +110,12 @@ pub fn stand_groups(
             }
         }
     }
+    // A carried decision is named on the `supersedes:` line that carries it,
+    // so `replaced` holds it; it stays current and stands on `q`.
     for &(q, c) in carried {
-        if live[c] && !groups[q + 1].contains(&c) {
+        let sec = &rf.sections[c];
+        let stays = !is_dead(led, sec) && crate::status::written_by_tool(led, rf, sec).is_none();
+        if stays && !groups[q + 1].contains(&c) {
             groups[q + 1].push(c);
         }
     }
