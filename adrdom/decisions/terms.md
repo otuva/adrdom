@@ -289,3 +289,20 @@ Standard: a bulk change passes review as one, and a reviewer's flag pulls a sing
   Costs: a decision that reads wrong under the other term stays current unless the owner catches it.
 
 **Answer:** A
+
+### What does a topic file wait for once the tool writes a word of a term into it?
+depends: b23d52fe-5300-4097-a043-c8837cb32a0a
+id: e109f056-2d70-4922-a848-9109221c8a11
+terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, approval=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, approved=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, current=e2533580-1486-4dc9-8697-e6c53605fe72, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, depends=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, stands on=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, term=f590059d-b681-40ec-8a1c-c8916d71f6bb, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6
+
+Problem: the tool writes a decision in another word into a topic file the owner approved, and only a file whose depends line changes with it waits for an approval.
+Standard: a rename applied across files is previewed file by file before it lands (a refactoring preview).
+
+- A) Its own approval, after the approval of the term's entry.
+  Why: one rule for every topic file, and the owner sees each written decision in its file.
+  Costs: one approval for each topic file a word reaches, on text no agent wrote.
+- B) Its own approval where a depends line in it changed; the approval of the term's entry takes every other.
+  Why: a topic file where nothing stands on a written decision costs no approval.
+  Costs: two paths for one act, and a written decision is current in one file before another.
+
+**Answer:** A
