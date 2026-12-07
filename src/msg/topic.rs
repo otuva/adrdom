@@ -247,6 +247,21 @@ fn dep_names_other_file(q: &Entry, target: &str) -> Said {
     )
 }
 
+/// A `depends:` entry names a decision that left this topic file by a plan
+/// change (per "What does leave a topic file by a plan change?"): the
+/// question moves too, or takes another depends line.
+pub fn dep_names_decision_moved_out(q: &Entry, id: &str, named: Option<&Entry>) -> Said {
+    said(
+        &rule::DEPENDS_ENTRY_NAMES_MOVED_DECISION,
+        format!(
+            "{} depends on {}, a decision that moved to another topic file",
+            q.inline(),
+            entry_or_id(id, named)
+        ),
+        Next::agent(Act::Rewrites(Part::LineUnder(LineKind::Depends, q.clone()))),
+    )
+}
+
 /// The depends line of a question being judged names more questions than the
 /// cap: `names` are the questions its entries name, in line order.
 pub fn depends_line_over_limit(q: &Entry, names: &[Entry], cap: usize) -> Said {
@@ -317,10 +332,75 @@ pub fn bad_option_letter(dependent: &Entry, target: &Entry, letter: char) -> Sai
     )
 }
 
+// --- the answer set on a supersedes entry -----------------------------------
+// A carried decision is judged at the approval of its topic file as the
+// depends entry it becomes (per "What does keep current a decision a
+// supersedes line names for standing on its target?", 76d61368 A), by
+// `rules::supersedes_refusals`.
+
+/// A carried decision whose depends line names nothing the line supersedes.
+pub fn carry_stands_on_nothing_of_the_line(q: &Entry, carried: &Entry) -> Said {
+    said(
+        &rule::SUPERSEDES_CARRY_JUDGED_AS_DEPENDS_ENTRY,
+        format!(
+            "{} carries {} under an answer set, which stands on nothing its supersedes line names",
+            q.inline(),
+            carried.inline()
+        ),
+        Next::agent(Act::Removes(Part::AnswerSet)),
+    )
+}
+
+/// A carried decision that is not a question of the superseding question's
+/// topic file.
+pub fn carry_in_another_file(q: &Entry, carried: &Entry) -> Said {
+    said(
+        &rule::SUPERSEDES_CARRY_JUDGED_AS_DEPENDS_ENTRY,
+        format!(
+            "{} carries {} under an answer set, which is in {}, not in its topic file",
+            q.inline(),
+            carried.inline(),
+            carried.file
+        ),
+        Next::agent(Act::Removes(Part::AnswerSet)),
+    )
+}
+
+/// An answer set on a supersedes entry that names a letter the superseding
+/// question has no option for.
+pub fn carry_names_a_missing_option(q: &Entry, carried: &Entry, letter: char) -> Said {
+    said(
+        &rule::SUPERSEDES_CARRY_JUDGED_AS_DEPENDS_ENTRY,
+        format!(
+            "{} carries {} under an answer set naming option {}, which it does not have",
+            q.inline(),
+            carried.inline(),
+            letter
+        ),
+        Next::agent(Act::Rewrites(Part::AnswerSet)),
+    )
+}
+
+/// A carried decision whose depends line, turned onto the superseding
+/// question, names more questions than a line may.
+pub fn carry_line_over_limit(q: &Entry, carried: &Entry, count: usize, cap: usize) -> Said {
+    said(
+        &rule::SUPERSEDES_CARRY_JUDGED_AS_DEPENDS_ENTRY,
+        format!(
+            "{} carries {} under an answer set, whose depends line would name {} questions, the most is {}",
+            q.inline(),
+            carried.inline(),
+            count,
+            cap
+        ),
+        Next::agent(Act::Removes(Part::AnswerSet)),
+    )
+}
+
 /// `parent` is the question the group stands on, `None` for terms alone.
-/// `open` are the questions of the group that are not answered yet, in file
-/// order; `answered` counts the ones the owner answered, which hold their
-/// place and are never moved.
+/// `open` are the questions of the group an agent wrote since its last
+/// approval (45dde93e A), in file order; `answered` counts the others, which
+/// stood approved before and hold their place.
 pub fn stand_cap_exceeded(
     rel: &str,
     parent: Option<&Entry>,
@@ -348,7 +428,7 @@ pub fn stand_cap_exceeded(
         )
     } else {
         format!(
-            "{}: {} questions stand {}, {} answered, the most is {}: {}",
+            "{}: {} questions stand {}, {} approved, the most is {}: {}",
             rel,
             open.len() + answered,
             on,

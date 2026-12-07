@@ -424,13 +424,18 @@ fn approved_question(
     lines_in(&rf)
 }
 
-/// A question of the latest approved plan gone from the file.
+/// A question of the latest approved plan gone from the file: struck, or moved
+/// to another topic file (`moved_to`).
 #[derive(Debug, Clone)]
 pub struct Struck {
     pub id: String,
     /// Known only when a commit holds the approved plan.
     pub heading: Option<String>,
     pub change: Change,
+    /// The other topic file that holds the question now, when it moved there
+    /// by a plan change (per "What does leave a topic file by a plan
+    /// change?"): the question is not struck, it is in that file.
+    pub moved_to: Option<String>,
 }
 
 /// What a topic file holds beyond its latest approval.
@@ -466,6 +471,7 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
     let rel = rf.rel.as_str();
     let plan_ok = state::plan_approved(led, rf, rel);
     let stays_current = depends::stays_current_off_supersedes(root, rf, all, led);
+    let written = written_changes(rf, led);
     let prose = if state::context_approved(led, rf, rel) {
         None
     } else {
@@ -482,9 +488,13 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
         }
     };
     if plan_ok {
+        let mut questions = vec![None; rf.sections.len()];
+        for (i, change) in written {
+            questions[i] = Some(change);
+        }
         return TopicChanges {
             prose,
-            questions: vec![None; rf.sections.len()],
+            questions,
             struck: Vec::new(),
             struck_unsure: false,
             stays_current,
@@ -527,7 +537,11 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
                 }
             }
         })
-        .collect();
+        .collect::<Vec<_>>();
+    let mut questions = questions;
+    for (i, change) in written {
+        questions[i] = Some(change);
+    }
     let in_file = |id: &str| holds(rf, id);
     let (struck, struck_unsure) = match &plan {
         Some(old) => (
@@ -547,8 +561,9 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
                         FileStatus::Removed,
                         removed(&record::question_lines(old, s)),
                     ),
+                    moved_to: None,
                 })
-                .collect(),
+                .collect::<Vec<_>>(),
             false,
         ),
         // No committed text holds the approved plan (approved and not yet
@@ -563,12 +578,23 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
                         id,
                         heading: None,
                         change: Change::new(FileStatus::Removed, Vec::new()),
+                        moved_to: None,
                     })
                     .collect(),
                 !lp.sure,
             )
         }
     };
+    let struck: Vec<Struck> = struck
+        .into_iter()
+        .map(|s| Struck {
+            moved_to: all
+                .iter()
+                .find(|o| o.rel != rel && holds(o, &s.id))
+                .map(|o| o.rel.clone()),
+            ..s
+        })
+        .collect();
     TopicChanges {
         prose,
         questions,
@@ -576,6 +602,28 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
         struck_unsure,
         stays_current,
     }
+}
+
+/// The change of each decision the tool wrote in another word, by its index
+/// in `rf`: its lines against the lines of the decision it supersedes (per
+/// "What does write the word a line of a term's entry names?", b23d52fe A:
+/// the owner sees each at the approval, and "What does the decision written
+/// in another word keep of the one it supersedes?", e4a046f8 A). Such a
+/// section is no new question: the owner answered the old one, and this is
+/// the same decision in another word.
+fn written_changes(rf: &RecordFile, led: &Ledger) -> Vec<(usize, Change)> {
+    rf.sections
+        .iter()
+        .enumerate()
+        .filter_map(|(i, sec)| {
+            let old = crate::status::written_by_tool(led, rf, sec)?;
+            let old_lines = record::question_lines(rf, &rf.sections[old]);
+            Some((
+                i,
+                Change::changed(Some(old_lines), &record::question_lines(rf, sec)),
+            ))
+        })
+        .collect()
 }
 
 /// The most identifiers `ledger_plan` tries in every combination.
@@ -715,7 +763,7 @@ struct LedgerPlan {
 fn latest_plan(root: &Path, rel: &str, led: &Ledger) -> Option<Arc<RecordFile>> {
     led.latest_for_path("approved", rel)?;
     approved_topic(root, rel, &|rf| {
-        state::plan_approved_hashes(led, rel, &record::question_hashes(rf))
+        state::plan_approved_hashes(led, rel, &state::approved_question_hashes(led, rf, rel))
     })
 }
 
@@ -737,18 +785,38 @@ pub fn entry_lines(tf: &TermsFile, t: &terms::Term) -> Vec<String> {
         .collect()
 }
 
-/// The approved lines of the entry `id`: the newest committed terms file
+/// What `read` takes from the entry `id` of the newest committed terms file
 /// whose entry of that id hashes to `hash`.
-fn approved_entry(root: &Path, id: &str, hash: &str) -> Option<Vec<String>> {
+fn approved_entry_with<T>(
+    root: &Path,
+    id: &str,
+    hash: &str,
+    read: impl Fn(&TermsFile, &terms::Term) -> T,
+) -> Option<T> {
     let entry = |text: &str| {
         let tf = terms::parse(&record::split_lines(text));
         let t = tf.terms.iter().find(|t| {
             t.id.as_deref() == Some(id) && (hash.is_empty() || terms::term_hash(t) == hash)
         })?;
-        Some(entry_lines(&tf, t))
+        Some(read(&tf, t))
     };
     let text = approved_text(root, repo::TERMS_PATH, &|t| entry(t).is_some())?;
     entry(&text)
+}
+
+/// The approved lines of the entry `id`: the newest committed terms file
+/// whose entry of that id hashes to `hash`.
+fn approved_entry(root: &Path, id: &str, hash: &str) -> Option<Vec<String>> {
+    approved_entry_with(root, id, hash, entry_lines)
+}
+
+/// The definition of the entry `id` at its latest `term` row, `None` when
+/// the ledger holds no such row or no committed terms file holds that
+/// entry. What a definition an agent wrote since its last approval
+/// (`rules::definition_written`) is told from.
+pub(crate) fn approved_definition(root: &Path, led: &Ledger, id: &str) -> Option<String> {
+    let hash = led.latest_for_id("term", id)?.hash.clone();
+    approved_entry_with(root, id, &hash, |_, t| t.definition.clone())
 }
 
 /// What the terms file holds beyond its latest approval: index-aligned with

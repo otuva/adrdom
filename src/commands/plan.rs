@@ -5,6 +5,22 @@
 //! run without the record of the step before?",
 //! d3be71e4-ce7b-43b0-86a8-e86868521f99 A).
 //!
+//! 0. Before anything else, each current decision of the file that a
+//!    `replaced:` line of an entry of the terms file reaches, with no
+//!    section the tool wrote beside it, is written in the word the line
+//!    names ("What does write the word a line of a term's entry names?",
+//!    b23d52fe-5300-4097-a043-c8837cb32a0a A): the section follows its
+//!    decision in the file, and the reader reads it against the ten
+//!    nearest other current decisions first. A word of the entry's own term
+//!    is written whatever the reader says; a word of another term only when
+//!    every neighbour's word is consistent or unrelated ("What does pass a
+//!    decision to a word of another term?",
+//!    8f2855b6-a6f7-418c-9b7a-e6d7f2d299a3 A), and a decision it is not
+//!    written for keeps its word and identifier. A word put in whose term
+//!    has no identifier on disk is written for no decision: the owner
+//!    approves that entry first, which the report of the file names. The
+//!    section is never asked: `status::written_by_tool` knows it, and every
+//!    later step leaves it out.
 //! 1. Every heading not yet asked with no neighbours on record at its
 //!    heading hash gets the ten nearest neighbours of the pool recorded in
 //!    the neighbours file, whatever state the rest of the file is in. The
@@ -30,8 +46,9 @@
 //! 4. What it prints is the file's status, what it read, the findings on the
 //!    file and the file's moves, the one computation `show` reads too.
 //!
-//! The model is loaded when a heading has no neighbours on record, and the
-//! reader only when a body is to be read. Planning stops without them
+//! The model is loaded when a heading has no neighbours on record or a
+//! decision is to be read in a new word, and the reader only when a body or
+//! such a decision is to be read. Planning stops without them
 //! ("Does planning stop without the embedding model?",
 //! 21cdad59-4f0c-42a5-b4f3-6af946637df3; "Does planning stop when the
 //! reader is missing?", 623bb06f-1762-4a25-9f1b-90cb0923dbc8 A: yes);
@@ -142,19 +159,27 @@ fn shape_refusals(rf: &RecordFile, led: &Ledger) -> Vec<crate::rules::Finding> {
 
 struct Env {
     all: Vec<RecordFile>,
+    /// The terms as every judgement reads them: an identifier on every
+    /// entry (`rules::judged_terms`).
     terms: Vec<crate::terms::Term>,
+    /// The terms file as it is on disk, entries with no identifier among
+    /// them: an entry the owner has not approved has none.
+    on_disk: Option<crate::terms::TermsFile>,
 }
 
 fn env(root: &Path) -> Env {
+    let on_disk = state::load_terms(root);
     Env {
         all: record::load_all(root),
-        terms: crate::rules::judged_terms(state::load_terms(root).as_ref()),
+        terms: crate::rules::judged_terms(on_disk.as_ref()),
+        on_disk,
     }
 }
 
 /// The planning records of `rf` as they stand, against the records `e`
 /// and the ledger `led` loaded once for the run: `adr plan` writes
-/// neighbours and reader rows, never a topic file, the terms or the ledger.
+/// neighbours and reader rows, and the decisions a line of the terms file
+/// reaches in the new word (`write_words`), never the terms or the ledger.
 fn planning(root: &Path, rf: &RecordFile, e: &Env, led: &ledger::Ledger) -> Planning {
     plan::load(root, rf, &e.all, &e.terms, led)
 }
@@ -192,9 +217,21 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
     if !shape.is_empty() {
         return Err(shape.into_iter().map(Line::Finding).collect());
     }
+    let mut e = env(root);
+
+    // The decisions a line of the terms file reaches, written in the word
+    // it names before any heading is read; the file is read again after.
+    let words = write_words(root, rf, &e, &led)?;
+    let reloaded;
+    let rf = if words.wrote {
+        reloaded = reload(root, rf)?;
+        e = env(root);
+        &reloaded
+    } else {
+        rf
+    };
     let mut read = Vec::new();
-    let e = env(root);
-    // Read once for the run: `adr plan` writes no topic file or terms file.
+    // Read once for the run, from the file as the step above left it.
     let live = reader::Live::of(root);
 
     // The neighbours of each heading with no rows.
@@ -231,7 +268,7 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
     let tests = crate::ties::all(root, &repo::Source::WorkingTree);
     let index = crate::rules::RepoIndex::new(root, &e.all, &e.terms, &led);
     let todo: Vec<usize> = pl.missing_body().iter().map(|q| q.idx).collect();
-    let mut no_word: Vec<Finding> = Vec::new();
+    let mut no_word: Vec<Finding> = words.findings;
     let read_bodies = pl.without_body().is_empty()
         && !todo.is_empty()
         // The one judgement `check` and `approve` read (`judge_topic_file_in`),
@@ -343,10 +380,175 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
     report.findings.retain(|f| !waiting.contains(&f.found));
     report.findings.splice(0..0, no_word);
 
-    let mut lines = vec![crate::commands::show::topic_file_status_line(&led, rf)];
+    let mut lines = words.events;
+    lines.push(crate::commands::show::topic_file_status_line(&led, rf));
     lines.extend(read);
     lines.extend(out::report(&report));
     Ok(lines)
+}
+
+/// What the step that writes the decisions a line reaches did.
+struct Words {
+    /// The write, as a command prints a file it wrote
+    /// ("What does a writing command print?", 8846f6d1 A).
+    events: Vec<Line>,
+    /// A pair the reader gave no word for, twice.
+    findings: Vec<Finding>,
+    wrote: bool,
+}
+
+/// The file `rf` as the step left it on disk, its path as the run read it.
+fn reload(root: &Path, rf: &RecordFile) -> Result<RecordFile, Vec<Line>> {
+    let mut written = record::load(&root.join(&rf.rel)).map_err(|e| {
+        out::stop(
+            Command::Plan,
+            &msg::read_failed(&rf.rel, &e, msg::topic_file_unread("plan", &rf.rel, &e)),
+        )
+    })?;
+    written.rel = rf.rel.clone();
+    Ok(written)
+}
+
+/// Writes, in `rf`, the section that holds each current decision of it a
+/// `replaced:` line reaches in the word the line puts in, right after the
+/// decision (per "What does write the word a line of a term's entry
+/// names?", b23d52fe A, and "What does the decision written in another
+/// word keep of the one it supersedes?", e4a046f8 A: its section, its letter
+/// and its place). The reader reads each against the `index::NEIGHBOURS`
+/// nearest other current decisions of the pool; a word of the entry's own
+/// term is written whatever the words are, a word of another term when every
+/// word is consistent or unrelated (8f2855b6 A). A decision that stands
+/// already (written, read and not passed, or superseded by a question not
+/// answered yet), has a line with a fault, or whose word put in names a term
+/// the owner has not approved is left as it is.
+fn write_words(root: &Path, rf: &RecordFile, e: &Env, led: &Ledger) -> Result<Words, Vec<Line>> {
+    let mut words = Words {
+        events: Vec::new(),
+        findings: Vec::new(),
+        wrote: false,
+    };
+    let Some(file) = e.all.iter().position(|f| f.rel == rf.rel) else {
+        return Ok(words);
+    };
+    let reached = crate::terms::reached(&e.all, &e.terms, led);
+    let rows = reader::rows_via(root, &repo::Source::WorkingTree);
+    let model = reader::model_of(root);
+    // What the one standing of a decision (`terms::Standing`) leaves for the
+    // tool to write: nothing is read or written for a word of an entry the
+    // owner has not approved, or for a decision read and not passed.
+    let unapproved = e
+        .on_disk
+        .as_ref()
+        .map(|tf| crate::terms::unapproved_ids(tf, &e.terms))
+        .unwrap_or_default();
+    let ready: Vec<&crate::terms::Reached> = reached
+        .iter()
+        .filter(|r| r.file == file && !r.faulty)
+        .filter(|r| r.standing(&rows, model, led, &unapproved) == crate::terms::Standing::Waiting)
+        .collect();
+    if ready.is_empty() {
+        return Ok(words);
+    }
+
+    let queries: Vec<(String, String)> = ready
+        .iter()
+        .map(|r| (r.text.clone(), r.id.clone()))
+        .collect();
+    let near =
+        index::nearest_decisions_but(root, led, &queries, index::NEIGHBOURS).map_err(stop)?;
+    let book = Book::new(&e.all, &[], &e.terms, led);
+    let live = reader::Live::of(root);
+    let mut written: Vec<(usize, Vec<String>)> = Vec::new();
+    for (r, near) in ready.iter().zip(&near) {
+        let pairs: Vec<reader::Pair> = near
+            .iter()
+            .map(|n| reader::Pair {
+                kind: reader::Kind::Set,
+                new_text: r.text.clone(),
+                neighbour: n.id.clone(),
+                neighbour_text: n.text.clone(),
+                letters: Vec::new(),
+            })
+            .collect();
+        let got = reader::read_live(root, &pairs, &live).map_err(stop)?;
+        // A pair the reader gave no word for, twice, is a finding whose
+        // move is this command again; the decision is not written.
+        if !got.failed.is_empty() {
+            for f in got.failed {
+                let said = msg::reader_no_word(
+                    &Entry::of_section(led, rf, &rf.sections[r.section]),
+                    &book.entry(&f.neighbour),
+                    &f.error,
+                    crate::moves::clause(crate::moves::MoveKind::Plan {
+                        rel: rf.rel.clone(),
+                    }),
+                );
+                words.findings.push(
+                    Finding::said(Class::Reader, said).about(Subject::TopicFile(rf.rel.clone())),
+                );
+            }
+            continue;
+        }
+        let passed = got
+            .rows
+            .iter()
+            .flatten()
+            .all(|row| crate::terms::PASSING.contains(&row.word.as_str()));
+        if r.other_term && !passed {
+            continue;
+        }
+        let new_id = uuid::Uuid::new_v4().to_string();
+        let section = crate::terms::rewrite(
+            &rf.lines,
+            &rf.sections[r.section],
+            &r.reaching,
+            &e.terms,
+            &new_id,
+        );
+        written.push((rf.sections[r.section].end, section));
+    }
+    if written.is_empty() {
+        return Ok(words);
+    }
+    // Each section goes in after its decision, the last first, so the
+    // places of the others stand.
+    written.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    let mut lines = rf.lines.clone();
+    for (mut at, mut section) in written {
+        // One blank line between the decision and the section and between the
+        // section and what follows, whatever the lines at the place hold.
+        let blank = |l: Option<&String>| l.is_none_or(|l| l.trim().is_empty());
+        // A file that ends with a newline holds it as a last empty line: the
+        // section goes in before it, and the file keeps exactly that one.
+        let ends_with_newline = at == lines.len() && at > 0 && blank(lines.get(at - 1));
+        if ends_with_newline {
+            while lines.len() > 1 && blank(lines.last()) {
+                lines.pop();
+            }
+            at = lines.len();
+            section.push(String::new());
+        }
+        if at > 0 && !blank(lines.get(at - 1)) {
+            section.insert(0, String::new());
+        }
+        if at < lines.len() && !blank(lines.get(at)) {
+            section.push(String::new());
+        }
+        lines.splice(at..at, section);
+    }
+    let mut file = rf.clone();
+    file.lines = lines;
+    record::save(&file).map_err(|err| {
+        out::stop(
+            Command::Plan,
+            &msg::write_failed(&rf.rel, err, msg::Next::agent(msg::Act::RunsAgain)),
+        )
+    })?;
+    words.events.push(Line::Event(out::Event::FileWritten {
+        path: rf.rel.clone(),
+    }));
+    words.wrote = true;
+    Ok(words)
 }
 
 /// The neighbour a reader row names by `key`: a question of the file by the

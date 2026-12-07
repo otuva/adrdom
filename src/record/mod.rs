@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 mod body;
 mod depends;
-pub use depends::{depends_entries_text, depends_line_at};
+pub use depends::{depends_entries_text, depends_line_at, split_set};
 mod hash;
 mod parse;
 mod tiers;
@@ -38,6 +38,16 @@ pub enum AnswerSet {
     Letters(Vec<char>),
 }
 
+impl AnswerSet {
+    /// Whether an answer `letter` is one of the answers the set holds.
+    pub fn holds(&self, letter: char) -> bool {
+        match self {
+            AnswerSet::Any => true,
+            AnswerSet::Letters(letters) => letters.contains(&letter),
+        }
+    }
+}
+
 /// One `depends:` line, classified only by whether it is a uuid or still
 /// words (per "What does a reference in a topic file carry?"): `Id` is a uuid already written to
 /// the file, resolved by lookup (a heading id in this file, a term id, or a decision id) rather
@@ -62,6 +72,14 @@ pub enum Dep {
 }
 
 impl Dep {
+    /// The entry as a `depends:` line writes it: its name and its set.
+    pub fn written(&self) -> String {
+        match self {
+            Dep::Id { id, set } => format!("{}{}", id, set_suffix(set)),
+            Dep::Text { text, set } => format!("{}{}", text, set_suffix(set)),
+        }
+    }
+
     /// The answer-set suffix carried by this entry, if any, regardless of
     /// whether it is still words or already an id.
     pub fn set(&self) -> Option<&AnswerSet> {
@@ -208,6 +226,18 @@ impl Section {
             .unwrap_or(false)
     }
 
+    /// The text of a decision the tool reads and embeds: its heading and the
+    /// option sentence the owner picked, one to a line (the heading alone
+    /// while no option is picked).
+    pub fn set_text(&self) -> String {
+        let mut t = self.heading_text.trim().to_string();
+        if let Some(s) = self.chosen_sentence() {
+            t.push('\n');
+            t.push_str(s);
+        }
+        t
+    }
+
     pub fn chosen_sentence(&self) -> Option<&str> {
         let c = self.answer_letter()?;
         self.options
@@ -309,6 +339,25 @@ pub fn split_lines(content: &str) -> Vec<String> {
 
 pub fn join_lines(lines: &[String]) -> String {
     lines.join("\n")
+}
+
+/// `rf` without the sections of `ids`, each from its heading through the line
+/// before the next heading (per "What does strike a superseded question's
+/// section from its topic file?", eb8546f6 A, and "What does the decision
+/// written in another word keep of the one it supersedes?", e4a046f8 A).
+pub fn without_sections(rf: RecordFile, ids: &[String]) -> RecordFile {
+    let mut rebuilt = build(rf.path.clone(), rf.rel.clone(), rf.lines.clone());
+    let mut ranges: Vec<(usize, usize)> = rebuilt
+        .sections
+        .iter()
+        .filter(|s| s.id.as_ref().is_some_and(|i| ids.contains(i)))
+        .map(|s| (s.start, s.end))
+        .collect();
+    ranges.sort_unstable_by(|a, b| b.cmp(a));
+    for (start, end) in ranges {
+        rebuilt.lines.drain(start..end);
+    }
+    build(rebuilt.path.clone(), rebuilt.rel.clone(), rebuilt.lines)
 }
 
 pub fn load(path: &Path) -> std::io::Result<RecordFile> {

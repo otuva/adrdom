@@ -109,7 +109,7 @@ pub(super) fn check_tests(
     stale.sort();
     for (id, locations) in stale {
         // A superseded question no file holds is named by what its `asked`
-        // and `approved` rows carry (adr-code: b5ca161f-c88c-4f02-a9d9-1d406cf3a252).
+        // and `approved` rows carry (adr-code: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0).
         let decision = book.of_id(id);
         // The tie moves to the current decisions that took the decision's
         // place, or goes when none did (2381d759): a note, never a failure.

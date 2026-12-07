@@ -28,6 +28,12 @@ pub(super) fn check_answers(
         // each depends line changed since its approval, which approve takes
         // and check fails until then (`rules::depends_line_changes`).
         out.extend(crate::rules::closed_findings(root, rf, led));
+        // Each section the tool wrote in another word of a decision, held to
+        // what the tool writes (`rules::written_section_findings`): the rule
+        // of an answered question's text, so a draft fails it too.
+        out.extend(crate::rules::written_section_findings(
+            rf, records, terms_list, led,
+        ));
         out.extend(crate::rules::depends_line_changes(root, &rf.rel, rf, led));
         // The file's report, judged once for every question of it edited
         // after asking: the moves a refusal's line names are the file's, the

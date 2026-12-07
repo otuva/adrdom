@@ -290,9 +290,8 @@ impl Book {
 }
 
 /// The question `id` that no topic file holds any more: the heading of its
-/// latest `asked` row, the file its latest `approved` row names (per "What
-/// strikes the section of a superseded question from its topic file?"), its
-/// status. adr-code: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+/// latest `asked` row, the file its latest `approved` row names (per "What does strike a superseded question's section from its topic file?"), its
+/// status. adr-code: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 fn struck_entry(led: &Ledger, id: &str) -> Option<Entry> {
     let status = status::question_status_of_id(led, id)?;
     let letter = (status == QuestionStatus::Answered)
@@ -345,6 +344,7 @@ mod tests {
             id_line: None,
             terms_line: None,
             terms_line_idx: None,
+            replaced: Vec::new(),
         }
     }
 

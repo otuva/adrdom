@@ -1,6 +1,9 @@
 //! Approve of a topic file's headings and prose.
 use super::approve::{insert_missing_ids, rewrite_dep_entry};
-use super::{findings_of, require_terms, stop, Outcome, Stops};
+use super::{
+    answered_row, closed_sections_current, depends_row, findings_of, require_terms, restore_files,
+    stop, superseded_row, Outcome, Stops,
+};
 use crate::blame;
 use crate::depends;
 use crate::ledger::{self, Ledger};
@@ -22,7 +25,10 @@ use std::path::Path;
 /// and context hash over the rewritten file, write an `approved` row if it differs from the latest
 /// for the path, a `context` row likewise, then ask every question open to ask (its `terms:` line,
 /// its `asked` and `assumes` rows), a `depends` row for each answered or refused question whose
-/// depends line it takes, and finally write the withdrawn rows, all in one append. A
+/// depends line it takes, and finally write the withdrawn rows, all in one append. The decisions
+/// the tool wrote in another word take the place of the ones they supersede in the same append
+/// (`take_written`), and a `replaced:` line left reaching nothing leaves the terms file with it
+/// (`spent::take_out`). A
 /// question in conflict is asked again first and alone. Nothing is written to disk (file or
 /// ledger) when any check refuses.
 pub(super) fn do_approve_record(
@@ -150,10 +156,20 @@ pub(super) fn do_approve_record(
         }
         // A target that names no decision (or several) is `record_refusals`'
         // refusal above; only the ones that resolve are turned.
+        // An answer set stays on the entry it was written on (per "What does
+        // keep current a decision a supersedes line names for standing on its
+        // target?", 76d61368 A).
         let ids: Vec<String> =
             depends::supersedes_entries(&sec.supersedes, &cross_file_headings, led)
                 .iter()
-                .filter_map(|old| depends::resolve_supersedes(old, &cross_file_headings, led).ok())
+                .filter_map(|old| {
+                    let id = depends::resolve_supersedes(old, &cross_file_headings, led).ok()?;
+                    Some(format!(
+                        "{}{}",
+                        id,
+                        record::set_suffix(&depends::supersedes_set(old))
+                    ))
+                })
                 .collect();
         supersedes_ids.insert(i, ids);
     }
@@ -177,7 +193,7 @@ pub(super) fn do_approve_record(
     // every category above has been confirmed clean, below.
     let mut withdrawn_rows: Vec<ledger::Row> = Vec::new();
     // An id of a removed file awaiting its removal's approval is settled by
-    // that approval (per "What may leave a topic file by a plan change?"),
+    // that approval (per "What does leave a topic file by a plan change?"),
     // never by the approval of an unrelated file.
     let removed_held: HashSet<String> =
         rules::removal_awaiting(led, &|rel| root.join(rel).exists())
@@ -228,9 +244,12 @@ pub(super) fn do_approve_record(
         .iter()
         .map(|sec| state::depends_line_judged(root, led, &work_rf, sec))
         .collect();
-    let taken: std::collections::HashSet<String> = sections_snapshot
+    let mut taken: std::collections::HashSet<String> = sections_snapshot
         .iter()
-        .filter(|sec| state::depends_line_changed(root, led, &work_rf, sec))
+        .filter(|sec| {
+            state::depends_line_changed(root, led, &work_rf, sec)
+                || state::moved(led, &work_rf, sec)
+        })
         .filter_map(|sec| sec.id.clone())
         .collect();
     for (sec, _) in sections_snapshot.iter().zip(&judged).filter(|(_, j)| **j) {
@@ -287,13 +306,29 @@ pub(super) fn do_approve_record(
     }
     // Reparse once more so the ask below and `plan_hash`/`context_hash` see
     // the file exactly as it will be written.
-    let mut work_rf = record::build(work_rf.path.clone(), rel.to_string(), work_rf.lines.clone());
+    let work_rf = record::build(work_rf.path.clone(), rel.to_string(), work_rf.lines.clone());
+
+    // The decisions the tool wrote in another word stand in the place of the
+    // ones they supersede from this approval (per "What does the decision
+    // written in another word keep of the one it supersedes?", e4a046f8 A):
+    // each depends entry naming the old one names the new one, the old
+    // section leaves the file, and the rows that make the new one current go
+    // in this append.
+    let written = take_written(root, &rf, work_rf, &all_records, led, &write_time)?;
+    let mut work_rf = written.file;
+    taken.extend(written.turned);
 
     // The plan accepted, approve asks every question of it open to ask (per
     // "Does approve ask the questions of the file?", 3762e14b A): its
     // `terms:` line written into the file, its rows written with the
-    // approval's below.
-    let asked_rows = super::ask::ask_open_questions(&mut work_rf, terms_list, led, &write_time)?;
+    // approval's below. The ledger it reads holds the rows of the written
+    // decisions, so none of them is asked.
+    let after_take = Ledger {
+        rows: led.rows.iter().chain(&written.rows).cloned().collect(),
+        malformed: Vec::new(),
+    };
+    let asked_rows =
+        super::ask::ask_open_questions(&mut work_rf, terms_list, &after_take, &write_time)?;
 
     let plan_hash = record::plan_hash(&work_rf);
     let context_hash = record::context_hash(&work_rf);
@@ -313,7 +348,33 @@ pub(super) fn do_approve_record(
         )
     })?;
 
-    let mut rows: Vec<ledger::Row> = Vec::new();
+    // The other topic files whose depends entries were turned, as they were,
+    // so a ledger that cannot take the rows puts them all back.
+    let mut others: Vec<(std::path::PathBuf, String, String)> = Vec::new();
+    for other in &written.others {
+        let was = std::fs::read_to_string(&other.path).unwrap_or_default();
+        others.push((other.path.clone(), was, other.rel.clone()));
+        if let Err(e) = record::save(other) {
+            restore_files(&others);
+            if bytes_change {
+                if let Some(original) = &original {
+                    let _ = std::fs::write(&work_rf.path, original);
+                }
+            }
+            return Err(stop(
+                Command::Approve,
+                msg::write_failed(
+                    &other.rel,
+                    e,
+                    msg::after_fix_owner_runs(crate::moves::command(&["approve", rel])),
+                ),
+            ));
+        }
+    }
+
+    // The rows of the written decisions come before the approval's: the
+    // decisions they supersede are in no plan this approval holds.
+    let mut rows: Vec<ledger::Row> = written.rows.clone();
 
     // One row per question (per "Does approve hash each question on its
     // own?"): its id and its own hash, written when that differs from the
@@ -338,8 +399,9 @@ pub(super) fn do_approve_record(
             });
         }
     }
-    // An answered or refused question whose depends line alone changed
-    // (`taken`): this approval takes the line, and the ledger holds it as it
+    // An answered or refused question whose depends line alone changed, or
+    // that moved here from another topic file (`taken`; per "What does leave
+    // a topic file by a plan change?"): this approval takes the line, and the ledger holds it as it
     // stands now, after the rewrite (per "What does change the depends line
     // of an answered question?" and "What does the ledger hold of the
     // depends lines of an answered question?").
@@ -351,14 +413,12 @@ pub(super) fn do_approve_record(
         if state::in_force_hash(led, id) == Some(hash.as_str()) {
             continue;
         }
-        rows.push(ledger::Row {
-            time: write_time.clone(),
-            event: "depends".to_string(),
-            id: id.clone(),
-            hash,
-            detail: record::depends_entries_text(&work_rf.lines, sec),
-            version: crate::version::VERSION.to_string(),
-        });
+        let at = work_rf
+            .sections
+            .iter()
+            .position(|s| s.id.as_ref() == Some(id))
+            .expect("the section is in its file");
+        rows.push(depends_row(&work_rf, at, id, &hash, &write_time));
     }
     // A set approved while its in-file target is asked and not yet answered
     // stays after the answer (per "Does a depends entry on a question in its
@@ -437,9 +497,41 @@ pub(super) fn do_approve_record(
         }
     }
     rows.extend(withdrawn_rows);
+    // A `replaced:` line that reaches no decision once this approval's rows
+    // stand is taken out of the terms file, with its rows in the same append.
+    // A failure of the terms file puts the files back as they stood.
+    let terms_failed = |e: std::io::Error| {
+        restore_files(&others);
+        if bytes_change {
+            if let Some(original) = &original {
+                let _ = std::fs::write(&work_rf.path, original);
+            }
+        }
+        stop(
+            Command::Approve,
+            msg::write_failed(
+                crate::repo::TERMS_PATH,
+                e,
+                msg::after_fix_owner_runs(crate::moves::command(&["approve", rel])),
+            ),
+        )
+    };
+    let spent = if written.rows.is_empty() {
+        None
+    } else {
+        super::spent::take_out(&tf, &all_records, led, &rows, &write_time).map_err(terms_failed)?
+    };
+    if let Some(spent) = &spent {
+        spent.write().map_err(terms_failed)?;
+        rows.extend(spent.rows.iter().cloned());
+    }
     // The file as it stood goes back when the ledger refuses the rows: never
     // a file rewritten for rows no ledger holds.
     if let Err(e) = ledger::append(ledger_path, &rows) {
+        restore_files(&others);
+        if let Some(spent) = &spent {
+            spent.put_back();
+        }
         if bytes_change {
             if let Some(original) = &original {
                 let _ = std::fs::write(&work_rf.path, original);
@@ -470,5 +562,186 @@ pub(super) fn do_approve_record(
             path: rel.to_string(),
         });
     }
+    for (_, _, path) in others {
+        outcome.events.push(crate::out::Event::FileWritten { path });
+    }
     Ok(outcome)
+}
+
+/// What approve of a topic file takes of the decisions the tool wrote in
+/// another word (`status::written_by_tool`).
+struct Taken {
+    /// The file with each depends entry naming a superseded decision turned
+    /// to the one that supersedes it, and the superseded sections gone.
+    file: RecordFile,
+    /// The ids of the answered or refused sections of `file` whose depends
+    /// line was turned.
+    turned: Vec<String>,
+    /// Every other topic file with an entry turned, as it is to be written.
+    others: Vec<RecordFile>,
+    /// What makes each written decision current: its `answered` row with
+    /// the letter of the one it supersedes, its `depends` row, a
+    /// `superseded` row for the old one, and a `depends` row for each
+    /// answered or refused section of another file whose line was turned.
+    rows: Vec<ledger::Row>,
+}
+
+/// The decisions the tool wrote in `rf` take the place of the ones they
+/// supersede (per "What does the decision written in another word keep of
+/// the one it supersedes?", e4a046f8 A: its section, its letter and its
+/// place; each decision standing on the old one stands on it from the
+/// approval). `rf` is the file as loaded, which tells the written sections
+/// by their shape; `work` is the same file as this approval is about to
+/// write it; `all` is every topic file as loaded. Every depends entry naming
+/// a superseded decision is turned in `work` and in every other file, the
+/// answer set kept, before any hash of the written decisions is taken, and
+/// the answered, `depends` and `superseded` rows are the ones `answer`
+/// writes, at the one time of the run (aefa7f3c A).
+fn take_written(
+    root: &Path,
+    rf: &RecordFile,
+    work: RecordFile,
+    all: &[RecordFile],
+    led: &Ledger,
+    time: &str,
+) -> Result<Taken, Stops> {
+    // (the new decision, the one it supersedes, the letter it keeps).
+    let pairs: Vec<(String, String, String)> = rf
+        .sections
+        .iter()
+        .filter_map(|sec| {
+            let old = rf.sections[crate::status::written_by_tool(led, rf, sec)?]
+                .id
+                .clone()?;
+            let letter = led
+                .rows
+                .iter()
+                .rfind(|r| r.event == "answered" && r.id == old)?
+                .detail
+                .clone();
+            Some((sec.id.clone()?, old, letter))
+        })
+        .collect();
+    if pairs.is_empty() {
+        return Ok(Taken {
+            file: work,
+            turned: Vec::new(),
+            others: Vec::new(),
+            rows: Vec::new(),
+        });
+    }
+    let swaps: Vec<(&str, &str)> = pairs
+        .iter()
+        .map(|(new, old, _)| (old.as_str(), new.as_str()))
+        .collect();
+    let closed = |sec: &record::Section| {
+        sec.id.as_deref().is_some_and(|id| {
+            led.latest_state(id)
+                .is_some_and(|r| r.event == "answered" || r.event == "refused")
+        })
+    };
+    // The approved file turns open sections too: its approval asks them
+    // again. Another file turns closed sections only: an open question there
+    // is left as written.
+    let (file, turned_at) = turn_entries(work, &swaps, |_| true);
+    let turned: Vec<String> = turned_at
+        .iter()
+        .filter(|&&i| closed(&file.sections[i]))
+        .filter_map(|&i| file.sections[i].id.clone())
+        .collect();
+    let mut others: Vec<RecordFile> = Vec::new();
+    let mut rows: Vec<ledger::Row> = Vec::new();
+    for other in all.iter().filter(|o| o.rel != rf.rel) {
+        let copy = record::build(other.path.clone(), other.rel.clone(), other.lines.clone());
+        let (turned_file, at) = turn_entries(copy, &swaps, closed);
+        if at.is_empty() {
+            continue;
+        }
+        // Each section turned is as it was approved or answered, or nothing
+        // is written (a `depends` row takes the section as it stands).
+        let turned_ids: Vec<&str> = at
+            .iter()
+            .filter_map(|&i| other.sections[i].id.as_deref())
+            .collect();
+        closed_sections_current(root, led, other, &turned_ids)?;
+        for &i in &at {
+            let sec = &turned_file.sections[i];
+            let (Some(id), hash) = (&sec.id, record::section_hash(&turned_file.lines, sec)) else {
+                continue;
+            };
+            rows.push(depends_row(&turned_file, i, id, &hash, time));
+        }
+        others.push(turned_file);
+    }
+    let old_ids: Vec<String> = pairs.iter().map(|(_, old, _)| old.clone()).collect();
+    let file = record::without_sections(file, &old_ids);
+    // The superseded rows first, then the new decisions' own.
+    let mut taken_rows: Vec<ledger::Row> = pairs
+        .iter()
+        .map(|(new, old, _)| superseded_row(time, old, new))
+        .collect();
+    for (new, _, letter) in &pairs {
+        let at = file
+            .sections
+            .iter()
+            .position(|s| s.id.as_deref() == Some(new.as_str()))
+            .expect("a written decision stays in its file");
+        let hash = record::section_hash(&file.lines, &file.sections[at]);
+        taken_rows.push(answered_row(time, new, &hash, letter));
+        taken_rows.push(depends_row(&file, at, new, &hash, time));
+    }
+    taken_rows.extend(rows);
+    Ok(Taken {
+        file,
+        turned,
+        others,
+        rows: taken_rows,
+    })
+}
+
+/// `rf` with each depends entry that names the first of a pair of `swaps`
+/// naming the second, its answer set kept, and the indexes of the sections
+/// whose line changed; only the sections `turns` holds true of are looked at.
+fn turn_entries(
+    mut rf: RecordFile,
+    swaps: &[(&str, &str)],
+    turns: impl Fn(&record::Section) -> bool,
+) -> (RecordFile, Vec<usize>) {
+    let mut turned = Vec::new();
+    for (i, sec) in rf.sections.clone().iter().enumerate() {
+        if !turns(sec) {
+            continue;
+        }
+        let Some(at) = record::depends_line_at(&rf.lines, sec) else {
+            continue;
+        };
+        let line = rf.lines[at].clone();
+        let mut changed = false;
+        let entries: Vec<String> = line[crate::tells::DEPENDS_PREFIX.len()..]
+            .split(',')
+            .map(|entry| {
+                let entry = entry.trim();
+                let (name, set) = match entry.split_once('=') {
+                    Some((name, set)) => (name, Some(set)),
+                    None => (entry, None),
+                };
+                match swaps.iter().find(|(old, _)| *old == name) {
+                    Some((_, new)) => {
+                        changed = true;
+                        match set {
+                            Some(set) => format!("{}={}", new, set),
+                            None => new.to_string(),
+                        }
+                    }
+                    None => entry.to_string(),
+                }
+            })
+            .collect();
+        if changed {
+            rf.lines[at] = format!("{}{}", crate::tells::DEPENDS_PREFIX, entries.join(", "));
+            turned.push(i);
+        }
+    }
+    let rebuilt = record::build(rf.path.clone(), rf.rel.clone(), rf.lines);
+    (rebuilt, turned)
 }

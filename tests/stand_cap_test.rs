@@ -123,7 +123,11 @@ fn approve_refuses_five_questions_standing_on_one_question() {
         "{}",
         said_cap(&out)
     );
-    assert!(!said_cap(&out).contains("answered"), "{}", said_cap(&out));
+    assert!(
+        !said_cap(&out).contains(" approved, the most"),
+        "{}",
+        said_cap(&out)
+    );
 }
 
 // adr: b30c29aa-f2b4-4792-9c9f-acc645a29d4e
@@ -192,6 +196,11 @@ fn approve_side(on_p: bool) -> std::process::Output {
     approve_ok(&dir, "a");
     let out = adr_answer(&dir, &id_of(&b, &h(9)), "refuse");
     assert!(out.status.success(), "refuse failed: {}", stderr(&out));
+    // The refusal puts the fifth back in the count; what stood approved is
+    // left alone until an agent writes it again, here by rewording it.
+    let c = std::fs::read_to_string(&a).unwrap();
+    let at = c.rfind("- A) x.").unwrap();
+    std::fs::write(&a, format!("{}- A) x again.{}", &c[..at], &c[at + 7..])).unwrap();
     approve(&dir, "a")
 }
 
@@ -201,7 +210,7 @@ fn approve_stops_a_fifth_question_standing_on_terms_alone() {
     let out = approve_side(false);
     refused_with(
         &out,
-        &["5 questions stand on terms alone, 4 answered, the most is 4"],
+        &["5 questions stand on terms alone, 4 approved, the most is 4"],
     );
 }
 
@@ -211,7 +220,7 @@ fn approve_stops_a_fifth_question_standing_on_one_question() {
     let out = approve_side(true);
     refused_with(&out, &[]);
     assert!(
-        stands_on(&said_cap(&out), "5", P, "), 4 answered, the most is 4"),
+        stands_on(&said_cap(&out), "5", P, "), 4 approved, the most is 4"),
         "{}",
         said_cap(&out)
     );
@@ -298,7 +307,7 @@ fn a_child_of_a_refused_question_counts_under_it() {
     let out = approve(&dir, "a");
     refused_with(&out, &[]);
     assert!(
-        stands_on(&said_cap(&out), "5", P, "), the most is 4"),
+        stands_on(&said_cap(&out), "5", P, "), 4 approved, the most is 4"),
         "{}",
         said_cap(&out)
     );
@@ -320,7 +329,7 @@ fn an_open_replacement_frees_a_place_under_a_question() {
     approve_ok(&dir, "a");
 }
 
-// adr: 4555583f-3499-4963-993b-34556fe519f7
+// adr: 45dde93e-9b20-4c87-a111-f41ece03a44a
 #[test]
 fn approve_passes_a_group_whose_questions_are_all_answered() {
     let dir = setup();
@@ -342,6 +351,11 @@ fn approve_passes_a_group_whose_questions_are_all_answered() {
 /// plan approved before the cap would stand (ids, answers and ledger rows by
 /// hand: approve would stop a fifth).
 fn five_answered(dir: &Path) -> PathBuf {
+    answered_on_terms(dir, 5)
+}
+
+/// a.md with `n` answered questions on terms alone, by hand like `five_answered`.
+fn answered_on_terms(dir: &Path, n: usize) -> PathBuf {
     let terms_c = std::fs::read_to_string(dir.join("adrdom/terms.md")).unwrap();
     let term_id = terms_c
         .lines()
@@ -351,7 +365,7 @@ fn five_answered(dir: &Path) -> PathBuf {
         .to_string();
     let mut c = String::from("# A\n");
     let mut rows = Vec::new();
-    for i in 1..=5 {
+    for i in 1..=n {
         let id = format!("0000000{}-aaaa-4aaa-8aaa-aaaaaaaaaaaa", i);
         let section = format!(
             "### {}\ndepends: {}\n\nid: {}\n{}\n**Answer:** A\n",
@@ -371,7 +385,7 @@ fn five_answered(dir: &Path) -> PathBuf {
     p
 }
 
-// adr: 4555583f-3499-4963-993b-34556fe519f7
+// adr: 45dde93e-9b20-4c87-a111-f41ece03a44a
 #[test]
 fn a_group_whose_questions_are_all_answered_is_not_judged() {
     let dir = setup();
@@ -390,7 +404,7 @@ fn a_group_whose_questions_are_all_answered_is_not_judged() {
     approve_ok(&dir, "a");
 }
 
-// adr: 4555583f-3499-4963-993b-34556fe519f7
+// adr: 45dde93e-9b20-4c87-a111-f41ece03a44a, b30c29aa-f2b4-4792-9c9f-acc645a29d4e
 #[test]
 fn an_open_question_joining_an_answered_group_is_judged_and_named_alone() {
     let dir = setup();
@@ -401,7 +415,7 @@ fn an_open_question_joining_an_answered_group_is_judged_and_named_alone() {
     refused_with(
         &out,
         &[
-            "6 questions stand on terms alone, 5 answered, the most is 4: \"Is widget sixth chosen?\" adrdom/decisions/a.md (",
+            "6 questions stand on terms alone, 5 approved, the most is 4: \"Is widget sixth chosen?\" adrdom/decisions/a.md (",
         ],
     );
     assert!(
@@ -425,4 +439,54 @@ fn a_refused_question_is_not_counted() {
     assert!(out.status.success(), "refuse failed: {}", stderr(&out));
     append(&a, &terms(&h(5)));
     approve_ok(&dir, "a");
+}
+
+// adr: 45dde93e-9b20-4c87-a111-f41ece03a44a
+#[test]
+fn answered_questions_moved_onto_one_question_by_changed_depends_lines_are_refused() {
+    let dir = setup();
+    // Four on terms alone; two more on the first.
+    let mut c = String::from("# A\n");
+    for i in 1..=4 {
+        c.push_str(&terms(&h(i)));
+    }
+    let a = write_record(&dir, &rel("a"), &c);
+    approve_ok(&dir, "a");
+    let first = id_of(&a, &h(1));
+    for i in 1..=4 {
+        let out = adr_answer(&dir, &id_of(&a, &h(i)), "A");
+        assert!(out.status.success(), "answer failed: {}", stderr(&out));
+    }
+    // The first is answered: its entry carries no answer set.
+    append(&a, &sec(&h(5), &first, None));
+    append(&a, &sec(&h(6), &first, None));
+    approve_ok(&dir, "a");
+    for i in 5..=6 {
+        let out = adr_answer(&dir, &id_of(&a, &h(i)), "A");
+        assert!(out.status.success(), "answer failed: {}", stderr(&out));
+    }
+    commit(&dir, "answer a");
+    // Three answered questions move onto the first by their depends lines.
+    let mut c = std::fs::read_to_string(&a).unwrap();
+    for i in 2..=4 {
+        let at = c.find(&format!("### {}", h(i))).unwrap();
+        let line_at = at + c[at..].find("depends: ").unwrap();
+        let end = line_at + c[line_at..].find('\n').unwrap();
+        c.replace_range(line_at..end, &format!("depends: {}=A", first));
+    }
+    std::fs::write(&a, c).unwrap();
+    let out = approve(&dir, "a");
+    refused_with(
+        &out,
+        &[
+            "5 questions stand on",
+            "the most is 4",
+            &format!("\"{}\"", h(2)),
+        ],
+    );
+    assert!(
+        !said_cap(&out).contains(&format!("\"{}\" adrdom", h(5))),
+        "{}",
+        said_cap(&out)
+    );
 }

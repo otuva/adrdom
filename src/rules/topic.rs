@@ -13,6 +13,27 @@ use crate::terms;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+/// The finding for a closed (answered or refused) section whose text is not
+/// the one its ruling closed (per "Does a decision change after it is
+/// answered?"): `None` when it is (`Current`), or when its depends line alone
+/// changed, which waits for an approval of its topic file. The one mapping
+/// check and the commands that turn a closed section's line read.
+pub fn closed_text_said(
+    m: &state::ClosedMatch,
+    sec: &record::Section,
+    q: &Entry,
+) -> Option<msg::Said> {
+    match m {
+        state::ClosedMatch::Current | state::ClosedMatch::DependsLineChanged => None,
+        // A genuine row exists: the ruling is real and the question's text
+        // moved since.
+        state::ClosedMatch::Edited if sec.is_refused() => Some(msg::refused_text_changed(q)),
+        state::ClosedMatch::Edited => Some(msg::answered_text_changed(q)),
+        state::ClosedMatch::NotClosed if sec.is_refused() => Some(msg::refusal_without_row(q)),
+        state::ClosedMatch::NotClosed => Some(msg::answer_without_row(q)),
+    }
+}
+
 fn length_found(rel: &str, rf: &RecordFile, led: &Ledger) -> Vec<(usize, msg::Said)> {
     let mut out = Vec::new();
     for (i, sec) in rf.sections.iter().enumerate() {
@@ -141,6 +162,12 @@ pub fn closed_findings(root: &Path, rf: &RecordFile, led: &Ledger) -> Vec<Findin
     let mut out = Vec::new();
     for (si, sec) in rf.sections.iter().enumerate() {
         let Some(id) = &sec.id else { continue };
+        // A section the tool wrote holds an answer line and no row until
+        // the approval that supersedes its decision; it is held to what the
+        // tool writes (`written_section_findings`), not to a ledger row.
+        if status::written_by_tool(led, rf, sec).is_some() {
+            continue;
+        }
         let cur = record::section_hash(&rf.lines, sec);
         let question = crate::entry::Entry::of_section(led, rf, sec);
         let mut push = |m: msg::Said| out.push(Finding::said(Class::Answers, m).in_section(si));
@@ -155,18 +182,13 @@ pub fn closed_findings(root: &Path, rf: &RecordFile, led: &Ledger) -> Vec<Findin
             // line in the file is hand-written.
             push(msg::answer_without_row(&question));
         } else if sec.answer_line.is_some() {
-            match state::closed_match(root, led, rf, &cur, sec, id) {
-                state::ClosedMatch::Current | state::ClosedMatch::DependsLineChanged => {}
-                // A genuine row exists: the ruling is real and the
-                // question's text moved since.
-                state::ClosedMatch::Edited if sec.is_refused() => {
-                    push(msg::refused_text_changed(&question))
-                }
-                state::ClosedMatch::Edited => push(msg::answered_text_changed(&question)),
-                state::ClosedMatch::NotClosed if sec.is_refused() => {
-                    push(msg::refusal_without_row(&question))
-                }
-                state::ClosedMatch::NotClosed => push(msg::answer_without_row(&question)),
+            // A depends line alone changed is judged by the depends rules.
+            if let Some(said) = closed_text_said(
+                &state::closed_match(root, led, rf, &cur, sec, id),
+                sec,
+                &question,
+            ) {
+                push(said);
             }
         } else if !open_again {
             if led
@@ -181,6 +203,59 @@ pub fn closed_findings(root: &Path, rf: &RecordFile, led: &Ledger) -> Vec<Findin
         }
     }
     out
+}
+
+/// The sections of `rf` the tool wrote in another word of a decision
+/// (`status::written_by_tool`) that are not what `terms::rewrite` gives now
+/// from the lines of the entries of `terms_list` that reach their decision
+/// (per "What does write the word a line of a term's entry names?",
+/// b23d52fe A, and "What does the decision written in another word keep of
+/// the one it supersedes?", e4a046f8 A): one finding each, lines compared
+/// trimmed. A section whose decision no line reaches any more differs from
+/// anything the tool writes. The one judgement of these sections, since no
+/// other rule reads them (45dde93e A). The rule of an answered question's
+/// text, so `check` fails it on a draft too (`closed_findings`).
+pub fn written_section_findings(
+    rf: &RecordFile,
+    all: &[RecordFile],
+    terms_list: &[terms::Term],
+    led: &Ledger,
+) -> Vec<Finding> {
+    let written: Vec<(usize, usize)> = rf
+        .sections
+        .iter()
+        .enumerate()
+        .filter_map(|(i, sec)| Some((i, status::written_by_tool(led, rf, sec)?)))
+        .collect();
+    if written.is_empty() {
+        return Vec::new();
+    }
+    let reached = terms::reached(all, terms_list, led);
+    written
+        .into_iter()
+        .filter(|&(i, o)| {
+            let (sec, old) = (&rf.sections[i], &rf.sections[o]);
+            reached
+                .iter()
+                .find(|r| Some(r.id.as_str()) == old.id.as_deref())
+                .is_none_or(|r| {
+                    !terms::written_is_what_the_tool_writes(
+                        &rf.lines,
+                        old,
+                        sec,
+                        &r.reaching,
+                        terms_list,
+                    )
+                })
+        })
+        .map(|(i, _)| {
+            Finding::said(
+                Class::Answers,
+                msg::written_section_differs(&Entry::of_section(led, rf, &rf.sections[i])),
+            )
+            .in_section(i)
+        })
+        .collect()
 }
 
 /// Each answered or refused question of `rf` whose depends line alone
@@ -396,6 +471,7 @@ pub fn record_refusals(
                 let named = match &e {
                     depends::DepError::NotCurrentDecision(id)
                     | depends::DepError::OtherFile(id)
+                    | depends::DepError::MovedOut(id)
                     | depends::DepError::RetiredTermId(id) => book.of_id(id),
                     _ => None,
                 };
@@ -418,7 +494,14 @@ pub fn record_refusals(
     // forwards no line of from here, so it prints once.
     out.extend(closed_findings(root, rf, led));
     out.extend(derive_finding(root, rel, rf, cross_file_headings, led));
-    out.extend(cap_finding(rel, rf, replaced, led));
+    out.extend(cap_finding(
+        root,
+        rel,
+        rf,
+        cross_file_headings,
+        replaced,
+        led,
+    ));
     out.extend(depends_line_cap_findings(root, rel, rf, book, led));
     out.extend(depends_line_kind_findings(
         root,
@@ -571,8 +654,12 @@ pub fn duplicate_heading_refusals(
     led: &Ledger,
 ) -> Vec<Finding> {
     let mut out = Vec::new();
+    // The section the tool wrote beside its decision holds the heading of it
+    // when the word is not in the heading; it is no copy an agent made.
+    let written = |sec: &record::Section| status::written_by_tool(led, rf, sec).is_some();
+    let sections: Vec<&record::Section> = sections.iter().filter(|s| !written(s)).collect();
     let mut counts: HashMap<&str, usize> = HashMap::new();
-    for sec in sections {
+    for sec in &sections {
         *counts.entry(sec.heading_text.as_str()).or_insert(0) += 1;
     }
     let mut dups: Vec<&str> = counts

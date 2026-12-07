@@ -212,14 +212,19 @@ fn references(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
             depth: 0,
             text: msg::show_supersedes(),
         });
-        for id in &sec.supersedes {
-            lines.push(match r.book().of_id(id) {
+        for entry in &sec.supersedes {
+            let id = crate::depends::supersedes_name(entry);
+            let line = match r.book().of_id(id) {
                 Some(e) => Line::entry(1, e),
                 None => Line::Record {
                     depth: 1,
-                    text: id.clone(),
+                    text: id.to_string(),
                 },
-            });
+            };
+            lines.push(with_set(
+                line,
+                crate::depends::supersedes_set(entry).as_ref(),
+            ));
         }
     }
     lines

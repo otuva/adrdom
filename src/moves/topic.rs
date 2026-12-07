@@ -469,6 +469,7 @@ pub fn of_blame_file(
 /// commit waits.
 pub fn of_terms_file(
     findings: Vec<Finding>,
+    gates: Vec<(String, Finding)>,
     status: status::TermsFileStatus,
     waiting: &[String],
 ) -> Report {
@@ -479,15 +480,21 @@ pub fn of_terms_file(
                 path: crate::repo::TERMS_PATH.to_string(),
             }));
         }
+        // An entry whose lines reach decisions the tool has not written has
+        // the agent's move in its finding in place of the owner's approve,
+        // and holds no other entry's (b23d52fe A).
         moves.extend(
             waiting
                 .iter()
+                .filter(|name| !gates.iter().any(|(gated, _)| gated == *name))
                 .map(|name| Move::new(MoveKind::ApproveEntry { name: name.clone() })),
         );
     }
     if status.awaits_approval() {
         moves.push(Move::new(MoveKind::CommitWaits));
     }
+    let mut findings = findings;
+    findings.extend(gates.into_iter().map(|(_, f)| f));
     Report {
         stops: Vec::new(),
         findings,

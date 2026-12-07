@@ -295,6 +295,8 @@ pub struct Shared {
     pub(crate) cross: HashMap<String, Vec<(String, String)>>,
     pub(crate) book: Book,
     rows: std::sync::Arc<Vec<reader::Row>>,
+    /// The model that reads a pair now.
+    model: String,
     /// The neighbour identifiers on record for each heading hash.
     heading_ids: HashMap<String, Vec<String>>,
     /// Each text hash's rows written with the prompt and model that would
@@ -352,6 +354,7 @@ impl Shared {
             cross: depends::cross_file_heading_index(all, led),
             book: Book::new(all, &[], terms_list, led),
             rows,
+            model: model.to_string(),
             heading_ids: crate::neighbours::read(root),
             by_hash,
             stale,
@@ -400,7 +403,9 @@ impl Shared {
     /// its status: its rows are those at the hash of its body, written with
     /// the prompt and model that would read the pair now, the latest row for
     /// each neighbour; a question with no body has none. A neighbour that
-    /// names nothing now is left out.
+    /// names nothing now is left out. The reader read a decision the tool
+    /// wrote in another word at its set text (per "What does write the word
+    /// a line of a term's entry names?", b23d52fe A), and its rows are those.
     pub fn reader_words(
         &self,
         rf: &RecordFile,
@@ -413,18 +418,29 @@ impl Shared {
         if sec.is_skeleton {
             return Vec::new();
         }
-        let hash = record::body_hash(rf, sec);
-        let Some(at) = self.by_hash.get(&hash) else {
-            return Vec::new();
-        };
-        let mut order: Vec<&str> = Vec::new();
-        let mut last: HashMap<&str, &reader::Row> = HashMap::new();
-        for &i in at {
-            let r = &self.rows[i];
-            if last.insert(r.neighbour.as_str(), r).is_none() {
-                order.push(r.neighbour.as_str());
+        // The rows of the text the reader read, the latest for each
+        // neighbour.
+        let picked: Vec<&reader::Row> = if crate::status::written_by_tool(led, rf, sec).is_some() {
+            terms::set_words(
+                &self.rows,
+                &record::sha256_hex(&sec.set_text()),
+                &self.model,
+                led,
+            )
+        } else {
+            let Some(at) = self.by_hash.get(&record::body_hash(rf, sec)) else {
+                return Vec::new();
+            };
+            let mut order: Vec<&str> = Vec::new();
+            let mut last: HashMap<&str, &reader::Row> = HashMap::new();
+            for &i in at {
+                let r = &self.rows[i];
+                if last.insert(r.neighbour.as_str(), r).is_none() {
+                    order.push(r.neighbour.as_str());
+                }
             }
-        }
+            order.into_iter().map(|key| last[key]).collect()
+        };
         let lookup = |h: &str| {
             by_body
                 .0
@@ -433,9 +449,9 @@ impl Shared {
         };
         let targets = line_targets(idx, rf, terms_list, &self.phrase_lookup, &self.cross, led);
         let mut out = Vec::new();
-        for key in order {
-            let r = last[key];
-            let Some((_, entry, target)) = describe(key, rf, &lookup, terms_list, &self.book, led)
+        for r in picked {
+            let Some((_, entry, target)) =
+                describe(&r.neighbour, rf, &lookup, terms_list, &self.book, led)
             else {
                 continue;
             };
@@ -462,6 +478,7 @@ fn load_inner(
         cross,
         book,
         rows,
+        model: _,
         heading_ids,
         by_hash,
         stale,
@@ -479,7 +496,8 @@ fn load_inner(
     let build = |with_asked: bool| -> Planning {
         let unasked: Vec<usize> = (0..rf.sections.len())
             .filter(|&i| {
-                crate::status::question_status(led, &rf.sections[i]).is_unasked()
+                (crate::status::question_status(led, &rf.sections[i]).is_unasked()
+                    && crate::status::written_by_tool(led, rf, &rf.sections[i]).is_none())
                     || (with_asked && is_waiting(led, &rf.sections[i]))
             })
             .collect();

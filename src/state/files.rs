@@ -4,6 +4,7 @@ use super::hash_matches_latest;
 use crate::ledger::{Ledger, Row};
 use crate::record::{self, RecordFile};
 use crate::terms::{self, TermsFile};
+use std::collections::{HashMap, HashSet};
 
 /// True when a `dropped` row names `id`: the question left its topic file
 /// when an answer's set lacked the letter (per "Does answer remove a
@@ -59,15 +60,14 @@ pub fn plan_approved_hashes(led: &Ledger, rel: &str, question_hashes: &[String])
     if has_dropped && hash_matches_latest(led, "approved", rel, &record::derive_file_hash(&base)) {
         return true;
     }
-    // A superseded section struck from the file (per "What strikes the
-    // section of a superseded question from its topic file?") takes its
+    // A superseded section struck from the file (per "What does strike a superseded question's section from its topic file?") takes its
     // hash with it and nothing else moves. A candidate is a superseded
     // question whose latest per-question `approved` row names this file and
     // which the file does not hold. One superseded after the file's latest
     // approval was in the file at that approval, so it is put back; one
     // superseded before it was absent from a file approved since the strike
     // and is put back only for a file approved while it still held it.
-    // adr-code: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+    // adr-code: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
     let file_row = led
         .rows
         .iter()
@@ -118,8 +118,7 @@ pub fn plan_approved_hashes(led: &Ledger, rel: &str, question_hashes: &[String])
 }
 
 /// Every id whose latest state is `superseded`, sorted: the questions whose
-/// section no topic file keeps (per "What strikes the section of a
-/// superseded question from its topic file?").
+/// section no topic file keeps (per "What does strike a superseded question's section from its topic file?").
 pub fn superseded_ids(led: &Ledger) -> Vec<String> {
     led.state_ids()
         .into_iter()
@@ -135,8 +134,7 @@ pub fn is_superseded(led: &Ledger, id: &str) -> bool {
 
 /// True when `id` is a superseded question whose latest per-question
 /// `approved` row names `rel`: its section was in that topic file and is
-/// struck from it (per "What strikes the section of a superseded question
-/// from its topic file?").
+/// struck from it (per "What does strike a superseded question's section from its topic file?").
 pub fn is_struck_from(led: &Ledger, id: &str, rel: &str) -> bool {
     is_superseded(led, id)
         && led
@@ -150,11 +148,72 @@ pub fn context_approved_hash(led: &Ledger, rel: &str, context_hash: &str) -> boo
     hash_matches_latest(led, "context", rel, context_hash)
 }
 
+/// The hash of each question of `rf` as its approval reads it, in file order:
+/// `record::question_hash`, except for a question whose depends line the tool
+/// turned (per "What does the decision written in another word keep of the
+/// one it supersedes?", e4a046f8 A: each decision standing on the old one
+/// stands on the new one from the approval of the file holding the new one,
+/// a file the owner approved as it stood). That question reads as the text
+/// its file's approval took when its latest `depends` row
+/// - is later than the file's latest `approved` row,
+/// - shares its time with no `approved` row of the file (the file's own
+///   approval took the line and wrote one),
+/// - holds the question's depends entries as they are now, and
+/// - holds the hash of the question's text as it is now,
+///
+/// so the file reads as approved while nothing but that line moved. The one
+/// reconstruction every reader of a file's plan hash goes through.
+pub fn approved_question_hashes(led: &Ledger, rf: &RecordFile, rel: &str) -> Vec<String> {
+    // One pass over the ledger: the position and row of the latest `depends`
+    // row of each identifier, the latest `approved` row of each identifier
+    // for `rel`, the times of the `approved` rows for `rel`, and the
+    // position of the file's own latest `approved` row.
+    let mut depends: HashMap<&str, (usize, &Row)> = HashMap::new();
+    let mut approved: HashMap<&str, &Row> = HashMap::new();
+    let mut approved_times: HashSet<&str> = HashSet::new();
+    let mut file_row: Option<usize> = None;
+    for (at, r) in led.rows.iter().enumerate() {
+        match r.event.as_str() {
+            "depends" => {
+                depends.insert(r.id.as_str(), (at, r));
+            }
+            "approved" if r.detail == rel => {
+                approved.insert(r.id.as_str(), r);
+                approved_times.insert(r.time.as_str());
+                if r.id == "-" {
+                    file_row = Some(at);
+                }
+            }
+            _ => {}
+        }
+    }
+    rf.sections
+        .iter()
+        .map(|sec| {
+            let own = record::question_hash(rf, sec);
+            let Some(id) = sec.id.as_deref() else {
+                return own;
+            };
+            let Some(&(at, row)) = depends.get(id) else {
+                return own;
+            };
+            let turned = file_row.is_some_and(|f| at > f)
+                && !approved_times.contains(row.time.as_str())
+                && row.detail == record::depends_entries_text(&rf.lines, sec)
+                && row.hash == record::section_hash(&rf.lines, sec);
+            match approved.get(id) {
+                Some(a) if turned => a.hash.clone(),
+                _ => own,
+            }
+        })
+        .collect()
+}
+
 /// True when the topic file's current questions match the latest `approved`
 /// ledger row for `rel` (the topic file's path relative to the repo root).
 /// `rf` is the file as written.
 pub fn plan_approved(led: &Ledger, rf: &RecordFile, rel: &str) -> bool {
-    plan_approved_hashes(led, rel, &record::question_hashes(rf))
+    plan_approved_hashes(led, rel, &approved_question_hashes(led, rf, rel))
 }
 
 /// True when the topic file's current context hash matches the latest

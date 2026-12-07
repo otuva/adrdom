@@ -67,7 +67,15 @@ pub(crate) fn terms_report(r: &Records, tf: &TermsFile) -> (FileStatus, Report) 
         .into_iter()
         .map(|(name, _)| name)
         .collect();
-    (st, moves::of_terms_file(findings, st, &waiting))
+    let gates = rules::entry_gates(
+        &r.root,
+        &crate::repo::Source::WorkingTree,
+        &r.topic_files,
+        tf,
+        &minted.terms,
+        &r.led,
+    );
+    (st, moves::of_terms_file(findings, gates, st, &waiting))
 }
 
 /// The findings and moves of a blame file (`moves::of_blame_file`).

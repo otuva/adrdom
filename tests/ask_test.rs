@@ -443,7 +443,7 @@ fn approve_pairs_nothing_for_a_word_only_on_a_retired_term() {
 }
 
 //
-// "Does a retired term hold its words?" -- no, so retiring frees a term's
+// "Does a retired term keep its words?" -- no, so retiring frees a term's
 // words and a new term may take them: "authority"
 // is retired below, "power" is a new current term whose alias is
 // "authority", and a brand new question's use of the word "authority"
@@ -451,7 +451,7 @@ fn approve_pairs_nothing_for_a_word_only_on_a_retired_term() {
 // really did pass to the new concept.
 #[test]
 fn approve_pairs_a_word_to_the_current_term_that_took_it_from_a_retired_one() {
-    // adr: 5577f646-a9d4-4785-9193-2317b9aa502d
+    // adr: 80275cd3-13f2-4d22-a130-212525ec3608
     // A retired term and a current term share the same word ("authority"):
     // `duplicate_word_errors` allows this since the retired entry is
     // ignored, and a new pairing (approve's terms line) sees current terms

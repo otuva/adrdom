@@ -1,7 +1,9 @@
 mod cycles;
 mod lines;
 mod parse;
+mod replace;
 mod resolve;
+mod rewrites;
 
 pub use cycles::cycles;
 pub use lines::{
@@ -9,7 +11,12 @@ pub use lines::{
     ProblemKind,
 };
 pub use parse::{parse, sentence_count};
-pub use resolve::{definition_pairs, is_retired_phrase, phrase_lookup, resolve};
+pub use replace::{name_decisions_by_id, reach, rewrite, Fault, LineReach, Reaching, TermReach};
+pub use resolve::{definition_pairs, is_retired_phrase, phrase_lookup, resolve, spans, Span};
+pub use rewrites::{
+    reached, set_words, unapproved_ids, waiting_files, written_is_what_the_tool_writes, Reached,
+    Standing, Waits, PASSING,
+};
 
 use crate::record::{normalize, sha256_hex};
 use std::fs;
@@ -35,6 +42,30 @@ pub struct Term {
     pub terms_line: Option<String>,
     /// 1-based line number of the `terms:` line, if present.
     pub terms_line_idx: Option<usize>,
+    /// The `replaced:` lines of the entry, in file order (per "What does
+    /// a term's entry hold?", c0677721 A, and "What does let a word leave
+    /// a term while a decision pairs it?", a45bcd34 A).
+    pub replaced: Vec<Replaced>,
+}
+
+/// One `replaced: <word leaving> = <word put in>` line of an entry, with
+/// the decisions it names after a `;` when it names any (per "What does
+/// bound the decisions a line of a term's entry reaches?", 5742d0d1 A).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Replaced {
+    /// The word that leaves the term.
+    pub word: String,
+    /// The word put in its place.
+    pub put: String,
+    /// The decisions named, each as written: a heading or an identifier,
+    /// split at every comma (a heading may hold one itself, so the pieces
+    /// are joined again where they name a decision, as a `supersedes:` line
+    /// does).
+    pub named: Vec<String>,
+    /// 1-based line number of the line in the file.
+    pub line: usize,
+    /// The line exactly as the file holds it, trailing space cut.
+    pub raw: String,
 }
 
 #[derive(Clone)]
@@ -90,17 +121,24 @@ pub fn brief_text(tf: &TermsFile) -> String {
 }
 
 /// The hash a `term` ledger row holds: sha256 over the entry's own text
-/// (name, definition, aliases, retired flag), so an edit to any of them
-/// changes it and nothing else (the id and the machine-written `terms:`
-/// line are not part of it).
+/// (name, definition, aliases, retired flag, then each `replaced:` line in
+/// file order), so an edit to any of them changes it and nothing else (the
+/// id and the machine-written `terms:` line are not part of it). The
+/// `replaced:` lines enter the text only when the entry holds any, so an
+/// entry without one keeps the hash it was approved under (per "What does
+/// a term's entry hold?", c0677721 A).
 pub fn term_hash(t: &Term) -> String {
-    let text = format!(
+    let mut text = format!(
         "## {}\ndefinition: {}\naliases: {}\nretired: {}",
         t.name.trim_end(),
         t.definition.trim_end(),
         t.aliases.join(", ").trim_end(),
         if t.retired { "yes" } else { "no" }
     );
+    for r in &t.replaced {
+        text.push('\n');
+        text.push_str(&r.raw);
+    }
     sha256_hex(&normalize(&text))
 }
 

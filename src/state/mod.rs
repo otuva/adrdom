@@ -13,15 +13,15 @@ mod rulings;
 mod term_entries;
 
 pub use files::{
-    blame_approved, context_approved, context_approved_hash, dropped_hashes, is_dropped,
-    is_struck_from, is_superseded, plan_approved, plan_approved_hashes, superseded_ids,
-    terms_approved,
+    approved_question_hashes, blame_approved, context_approved, context_approved_hash,
+    dropped_hashes, is_dropped, is_struck_from, is_superseded, plan_approved, plan_approved_hashes,
+    superseded_ids, terms_approved,
 };
 pub use questions::{
     answer_waits, asked_text_stands, closed_match, depends_line_changed, depends_line_judged,
-    in_force_hash, is_current, is_dead, is_frozen, is_open_again, over_cap_headings,
-    section_text_excluding_terms_line, tier_unresolved, unresolved_sibling, AnswerWaits,
-    ClosedMatch,
+    in_force_hash, is_current, is_dead, is_frozen, is_open_again, moved, over_cap_headings,
+    section_text_excluding_terms_line, stand_groups, tier_unresolved, unresolved_sibling,
+    AnswerWaits, ClosedMatch,
 };
 pub use rulings::{conflicting_rulings, current_successors, standing_rulings, Ruling};
 pub use term_entries::{

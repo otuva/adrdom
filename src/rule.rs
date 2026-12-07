@@ -95,6 +95,16 @@ pub const DEPENDS_ENTRY_NAMES_TERM_OR_FILE_QUESTION: Rule = Rule {
     decisions: &["9afe335c-2a7a-4625-b115-f74d3f091cac"],
 };
 
+/// Decision: What does leave a topic file by a plan change?
+/// Decision: What does a depends entry name?
+pub const DEPENDS_ENTRY_NAMES_MOVED_DECISION: Rule = Rule {
+    name: "depends_entry_names_moved_decision",
+    decisions: &[
+        "6a85588b-7fb4-4a28-a94f-4498a8690966",
+        "9afe335c-2a7a-4625-b115-f74d3f091cac",
+    ],
+};
+
 /// Decision: What stops a depends entry that resolves to nothing?
 pub const DEPENDS_TERM_IS_LIVE: Rule = Rule {
     name: "depends_term_is_live",
@@ -125,7 +135,7 @@ pub const STAND_QUESTION_LIMIT: Rule = Rule {
     decisions: &[
         "b30c29aa-f2b4-4792-9c9f-acc645a29d4e",
         "9c1b476c-9296-444b-a51c-e2957ad40ff5",
-        "4555583f-3499-4963-993b-34556fe519f7",
+        "45dde93e-9b20-4c87-a111-f41ece03a44a",
     ],
 };
 
@@ -151,6 +161,20 @@ pub const SUPERSEDES_TARGET_IS_CURRENT: Rule = Rule {
 pub const SUPERSEDES_NAMES_DEPENDENTS: Rule = Rule {
     name: "supersedes_names_dependents",
     decisions: &["796a2544-43e5-43db-b5d3-8a4e737ec9c6"],
+};
+
+/// Decisions: What does keep current a decision a supersedes line names for
+/// standing on its target? What does a depends entry name? What bounds the
+/// questions a depends line names? What bounds the questions standing on one
+/// question?
+pub const SUPERSEDES_CARRY_JUDGED_AS_DEPENDS_ENTRY: Rule = Rule {
+    name: "supersedes_carry_judged_as_depends_entry",
+    decisions: &[
+        "76d61368-2837-486a-9e62-5448b5a32b11",
+        "9afe335c-2a7a-4625-b115-f74d3f091cac",
+        "010901e0-c02d-49eb-98bc-d584756d7f51",
+        "b30c29aa-f2b4-4792-9c9f-acc645a29d4e",
+    ],
 };
 
 /// Decision: What does a reference in a topic file carry?
@@ -205,13 +229,13 @@ pub const ASKED_QUESTION_LEAVES_BY_APPROVAL: Rule = Rule {
     ],
 };
 
-/// Decision: What may leave a topic file by a plan change?
+/// Decision: What does leave a topic file by a plan change?
 /// Decision: Does a command refuse what check lets pass?
 /// Decision: Does approve withdraw an asked question struck from the plan?
 pub const FILE_LEAVES_WITH_NO_LIVE_QUESTION: Rule = Rule {
     name: "file_leaves_with_no_live_question",
     decisions: &[
-        "79da6500-2246-4a80-baf1-0eaf7cad49ee",
+        "6a85588b-7fb4-4a28-a94f-4498a8690966",
         "80b89c24-7d65-43f4-bb03-55e9d85c327d",
         "21ae8ae0-6884-4d3c-8464-024a8a5aae2d",
     ],
@@ -229,10 +253,10 @@ pub const ANSWERED_QUESTION_STAYS_IN_FILES: Rule = Rule {
     decisions: &["21ae8ae0-6884-4d3c-8464-024a8a5aae2d"],
 };
 
-/// Decision: What may leave a topic file by a plan change?
+/// Decision: What does leave a topic file by a plan change?
 pub const FILE_REMOVAL_KEEPS_LIVE_QUESTIONS: Rule = Rule {
     name: "file_removal_keeps_live_questions",
-    decisions: &["79da6500-2246-4a80-baf1-0eaf7cad49ee"],
+    decisions: &["6a85588b-7fb4-4a28-a94f-4498a8690966"],
 };
 
 /// Decision: Does answer take a question standing on a question that has no decision?
@@ -317,16 +341,16 @@ pub const APPROVE_NAMES_ONE_TERM_ENTRY: Rule = Rule {
     decisions: &["da0dc8b1-58cd-4a16-8e64-234e4bfd5320"],
 };
 
-/// Decision: What does a term hold?
+/// Decision: What does a term's entry hold?
 pub const TERM_ENTRY_FIELDS: Rule = Rule {
     name: "term_entry_fields",
-    decisions: &["7c306235-6243-4d79-b9aa-08ed19662779"],
+    decisions: &["c0677721-1d13-4b83-bdce-7e9c64b65e8c"],
 };
 
-/// Decision: What does a term hold?
+/// Decision: What does a term's entry hold?
 pub const TERM_IDENTIFIER_IS_UNIQUE: Rule = Rule {
     name: "term_identifier_is_unique",
-    decisions: &["7c306235-6243-4d79-b9aa-08ed19662779"],
+    decisions: &["c0677721-1d13-4b83-bdce-7e9c64b65e8c"],
 };
 
 /// Decision: Does a term word keep its plain sense in the records?
@@ -344,19 +368,31 @@ pub const DEFINITION_NOT_CIRCULAR: Rule = Rule {
 /// Decision: What does a definition say?
 pub const DEFINITION_SENTENCE_LIMIT: Rule = Rule {
     name: "definition_sentence_limit",
-    decisions: &["fcc1c1ec-d8e8-428e-9731-9817cdeb8e76"],
+    decisions: &[
+        "fcc1c1ec-d8e8-428e-9731-9817cdeb8e76",
+        "45dde93e-9b20-4c87-a111-f41ece03a44a",
+    ],
 };
 
-/// Decision: Does approve stop a terms edit that moves a word an answered question pairs?
-pub const TERM_STAYS_WHILE_USED: Rule = Rule {
-    name: "term_stays_while_used",
-    decisions: &["7cf81ded-be48-4777-b83e-f8a2998c1ab5"],
+/// Decision: Does approve refuse a definition over the word limit?
+pub const DEFINITION_WORD_LIMIT: Rule = Rule {
+    name: "definition_word_limit",
+    decisions: &[
+        "da2947b8-7bd9-401f-94dc-81ebeff9e7f7",
+        "45dde93e-9b20-4c87-a111-f41ece03a44a",
+    ],
 };
 
-/// Decision: What holds a retire of a term?
+/// Decision: What does let a word leave a term while a decision pairs it?
+pub const TERM_LEAVES_BY_LINES_FOR_ITS_WORDS: Rule = Rule {
+    name: "term_leaves_by_lines_for_its_words",
+    decisions: &["a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc"],
+};
+
+/// Decision: What does hold back a retire of a term?
 pub const TERM_NOT_RETIRED_WHILE_NAMED: Rule = Rule {
     name: "term_not_retired_while_named",
-    decisions: &["fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94"],
+    decisions: &["0bf93fd0-f147-4fc8-a55f-18cf92e36aa3"],
 };
 
 /// Decision: What does a definition say?
@@ -365,10 +401,55 @@ pub const DEFINITION_USES_LIVE_TERMS: Rule = Rule {
     decisions: &["fcc1c1ec-d8e8-428e-9731-9817cdeb8e76"],
 };
 
-/// Decision: Does approve stop a terms edit that moves a word an answered question pairs?
-pub const WORD_STAYS_ON_TERM: Rule = Rule {
-    name: "word_stays_on_term",
-    decisions: &["7cf81ded-be48-4777-b83e-f8a2998c1ab5"],
+/// Decision: What does let a word leave a term while a decision pairs it?
+pub const WORD_LEAVES_TERM_BY_A_LINE: Rule = Rule {
+    name: "word_leaves_term_by_a_line",
+    decisions: &["a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc"],
+};
+
+/// Decisions: What does a line of a term's entry put in the place of a
+/// word? and What does let a word leave a term while a decision pairs it?
+pub const REPLACED_PUTS_IN_ANOTHER_WORD_OF_A_TERM: Rule = Rule {
+    name: "replaced_puts_in_another_word_of_a_term",
+    decisions: &[
+        "c0ad4052-99c4-49cf-8545-5c27a6963592",
+        "a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc",
+    ],
+};
+
+/// Decision: What does bound the decisions a line of a term's entry
+/// reaches?
+pub const REPLACED_REACHES_EACH_NAMED_DECISION_ONCE: Rule = Rule {
+    name: "replaced_reaches_each_named_decision_once",
+    decisions: &["5742d0d1-8c34-4787-b334-5c0c4ba9f83d"],
+};
+
+/// Decisions: What does write the word a line of a term's entry names? and
+/// What does the decision written in another word keep of the one it
+/// supersedes?
+pub const WRITTEN_SECTION_IS_WHAT_THE_TOOL_WRITES: Rule = Rule {
+    name: "written_section_is_what_the_tool_writes",
+    decisions: &[
+        "b23d52fe-5300-4097-a043-c8837cb32a0a",
+        "e4a046f8-7dbd-4595-8dea-0b69706c0e91",
+    ],
+};
+
+/// Decisions: What does write the word a line of a term's entry names? and
+/// What does a topic file wait for once the tool writes a word of a term
+/// into it?
+pub const ENTRY_WAITS_FOR_ITS_WRITTEN_DECISIONS: Rule = Rule {
+    name: "entry_waits_for_its_written_decisions",
+    decisions: &[
+        "b23d52fe-5300-4097-a043-c8837cb32a0a",
+        "e109f056-2d70-4922-a848-9109221c8a11",
+    ],
+};
+
+/// Decision: What does pass a decision to a word of another term?
+pub const DECISION_PASSES_TO_A_WORD_OF_ANOTHER_TERM: Rule = Rule {
+    name: "decision_passes_to_a_word_of_another_term",
+    decisions: &["8f2855b6-a6f7-418c-9b7a-e6d7f2d299a3"],
 };
 
 /// Decision: Does the tool stop while the terms file waits for approval?
@@ -772,10 +853,10 @@ pub const DROPPED_QUESTION_LEAVES_FILES: Rule = Rule {
     decisions: &["462e22c6-8b23-4061-9a2a-bbf8691fce60"],
 };
 
-/// Decision: What strikes the section of a superseded question from its topic file?
+/// Decision: What does strike a superseded question's section from its topic file?
 pub const SUPERSEDED_QUESTION_LEAVES_FILES: Rule = Rule {
     name: "superseded_question_leaves_files",
-    decisions: &["b5ca161f-c88c-4f02-a9d9-1d406cf3a252"],
+    decisions: &["eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0"],
 };
 
 /// Decision: What are the tiers derived from?
@@ -952,10 +1033,10 @@ pub const HEADING_ONCE_IN_FILE: Rule = Rule {
     decisions: &["7c0b9fe3-6038-4a23-93fe-88a31c7eaf40"],
 };
 
-/// Decision: What does a term hold?
+/// Decision: What does a term's entry hold?
 pub const TERMS_FILE_SHAPE: Rule = Rule {
     name: "terms_file_shape",
-    decisions: &["7c306235-6243-4d79-b9aa-08ed19662779"],
+    decisions: &["c0677721-1d13-4b83-bdce-7e9c64b65e8c"],
 };
 
 /// Decision: Does ask refuse a question with no term?
@@ -977,9 +1058,15 @@ pub const ASKED_TEXT_FROZEN: Rule = Rule {
 };
 
 /// Decision: Does an answer carry the version of the question the owner read?
+/// Exempt: the `answered` row of a decision the tool wrote in another word,
+/// which carries the letter of the one it supersedes (e4a046f8, "What does
+/// the decision written in another word keep of the one it supersedes?").
 pub const ANSWER_ROW_HAS_ASKED_ROW: Rule = Rule {
     name: "answer_row_has_asked_row",
-    decisions: &["11be073c-ce91-44d8-833a-ef0b5e0b1672"],
+    decisions: &[
+        "11be073c-ce91-44d8-833a-ef0b5e0b1672",
+        "e4a046f8-7dbd-4595-8dea-0b69706c0e91",
+    ],
 };
 
 /// Decision: What does answer write for a removed question?
@@ -1026,6 +1113,7 @@ pub const ALL: &[&Rule] = &[
     &QUESTION_HAS_DEPENDS_LINE,
     &DEPENDS_ENTRY_RESOLVES,
     &DEPENDS_ENTRY_NAMES_TERM_OR_FILE_QUESTION,
+    &DEPENDS_ENTRY_NAMES_MOVED_DECISION,
     &DEPENDS_TERM_IS_LIVE,
     &DEPENDS_TERM_EXISTS,
     &DEPENDS_ENTRY_HAS_ANSWER_SET,
@@ -1035,6 +1123,7 @@ pub const ALL: &[&Rule] = &[
     &QUESTION_HAS_BODY,
     &SUPERSEDES_TARGET_IS_CURRENT,
     &SUPERSEDES_NAMES_DEPENDENTS,
+    &SUPERSEDES_CARRY_JUDGED_AS_DEPENDS_ENTRY,
     &SUPERSEDES_ENTRY_NAMES_ONE_DECISION,
     &BLAME_LINE_NAMES_APPROVED_FILE,
     &BLAME_LINE_NAMES_ROW_RANGES,
@@ -1065,10 +1154,16 @@ pub const ALL: &[&Rule] = &[
     &WORD_NAMES_ONE_TERM,
     &DEFINITION_NOT_CIRCULAR,
     &DEFINITION_SENTENCE_LIMIT,
-    &TERM_STAYS_WHILE_USED,
+    &DEFINITION_WORD_LIMIT,
+    &TERM_LEAVES_BY_LINES_FOR_ITS_WORDS,
     &TERM_NOT_RETIRED_WHILE_NAMED,
     &DEFINITION_USES_LIVE_TERMS,
-    &WORD_STAYS_ON_TERM,
+    &WORD_LEAVES_TERM_BY_A_LINE,
+    &REPLACED_PUTS_IN_ANOTHER_WORD_OF_A_TERM,
+    &REPLACED_REACHES_EACH_NAMED_DECISION_ONCE,
+    &WRITTEN_SECTION_IS_WHAT_THE_TOOL_WRITES,
+    &ENTRY_WAITS_FOR_ITS_WRITTEN_DECISIONS,
+    &DECISION_PASSES_TO_A_WORD_OF_ANOTHER_TERM,
     &TERMS_FILE_APPROVED,
     &TERMS_BRIEF_MATCHES_TERMS,
     &STAGED_FILES_ARE_JUDGED_FILES,

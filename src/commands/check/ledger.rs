@@ -60,7 +60,7 @@ pub(super) fn check_ledger(
                 .rows
                 .iter()
                 .any(|r| r.event == "asked" && r.id == row.id && r.hash == row.hash);
-            if !has_match {
+            if !has_match && !written_by_approve(led, row) {
                 out.push(Failure::said(
                     Class::Ledger,
                     msg::ledger_answered_without_asked(&row.id, book.of_id(&row.id).as_ref()),
@@ -72,9 +72,30 @@ pub(super) fn check_ledger(
     out
 }
 
-/// Per "What strikes the section of a superseded question from its topic
-/// file?": no topic file holds the section of a question whose latest state
-/// is `superseded`. adr-code: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+/// Whether the `answered` row `row`, which has no `asked` row of its hash,
+/// is the one `approve` of a topic file writes for a decision the tool
+/// wrote (per "What does the decision written in another word keep of the
+/// one it supersedes?", e4a046f8 A: its section, its letter and its place).
+/// The owner read and answered the decision it supersedes, so the row
+/// carries no version of its own: a `superseded` row of the same time names
+/// its id as detail, and the superseded decision's own latest `answered`
+/// row carries the same letter. Exempt from "Does an answer carry the
+/// version of the question the owner read?" (11be073c A) for this case alone.
+fn written_by_approve(led: &Ledger, row: &Row) -> bool {
+    led.rows.iter().any(|sup| {
+        sup.event == "superseded"
+            && sup.time == row.time
+            && sup.detail == row.id
+            && led
+                .rows
+                .iter()
+                .rfind(|a| a.event == "answered" && a.id == sup.id)
+                .is_some_and(|a| a.detail == row.detail)
+    })
+}
+
+/// Per "What does strike a superseded question's section from its topic file?": no topic file holds the section of a question whose latest state
+/// is `superseded`. adr-code: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 fn check_superseded_struck(led: &Ledger, records: &[RecordFile]) -> Vec<Failure> {
     let mut out = Vec::new();
     for rf in records {

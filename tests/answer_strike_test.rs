@@ -1,8 +1,7 @@
 // An answer strikes the section of every superseded question from every
 // topic file; check reports one that is still there.
 //
-// adr: b5ca161f-c88c-4f02-a9d9-1d406cf3a252 "What strikes the section of a
-// superseded question from its topic file?"
+// adr: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0 "What does strike a superseded question's section from its topic file?"
 #![allow(dead_code)]
 mod common;
 
@@ -101,7 +100,7 @@ fn no_superseded_failure(dir: &Path) {
     );
 }
 
-// adr: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+// adr: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 #[test]
 fn an_answer_strikes_the_target_and_an_older_superseded_section_from_other_files() {
     let dir = setup();
@@ -158,7 +157,7 @@ fn an_answer_strikes_the_target_and_an_older_superseded_section_from_other_files
     );
 }
 
-// adr: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+// adr: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 #[test]
 fn a_refusal_strikes_too() {
     let dir = setup();
@@ -182,7 +181,7 @@ fn a_refusal_strikes_too() {
     assert!(show_file(&dir, "a").contains("approved"));
 }
 
-// adr: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+// adr: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 #[test]
 fn a_superseded_section_put_back_fails_check_with_the_agent_move() {
     let dir = setup();
@@ -204,7 +203,7 @@ fn a_superseded_section_put_back_fails_check_with_the_agent_move() {
     assert!(f.lines().any(|l| l == line), "{}", f);
 }
 
-// adr: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+// adr: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 #[test]
 fn a_chain_leaves_neither_older_section() {
     let dir = setup();
@@ -224,7 +223,7 @@ fn a_chain_leaves_neither_older_section() {
     }
 }
 
-// adr: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+// adr: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 #[test]
 fn two_questions_naming_one_old_decision_both_answer_and_print_the_heading() {
     let dir = setup();
@@ -251,7 +250,7 @@ fn two_questions_naming_one_old_decision_both_answer_and_print_the_heading() {
     );
 }
 
-// adr: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+// adr: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 #[test]
 fn show_superseded_reads_a_struck_section_from_the_ledger_and_git() {
     let dir = setup();
@@ -330,7 +329,7 @@ fn put_replacement(dir: &Path, name: &str, k: usize) {
     approve_ok(dir, name);
 }
 
-// adr: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+// adr: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 #[test]
 fn a_file_with_more_than_twelve_struck_sections_in_its_history_stays_approved() {
     let dir = setup();
@@ -374,7 +373,7 @@ fn a_file_with_more_than_twelve_struck_sections_in_its_history_stays_approved() 
     no_superseded_failure(&dir);
 }
 
-// adr: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+// adr: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 #[test]
 fn a_file_approved_while_holding_superseded_sections_reads_approved_after_they_are_removed() {
     let dir = setup();
@@ -403,7 +402,7 @@ fn a_file_approved_while_holding_superseded_sections_reads_approved_after_they_a
 // A question standing on a question whose section is struck keeps its depends
 // entry, answers, and carries a new question standing on it, as it did while
 // the section stood in the file.
-// adr: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+// adr: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 #[test]
 fn a_question_standing_on_a_struck_sibling_behaves_as_before_the_strike() {
     let dir = setup();
@@ -499,7 +498,7 @@ fn struck_q1(before: Option<&str>) -> (PathBuf, String, PathBuf) {
     (dir, q1, a)
 }
 
-// adr: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+// adr: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 #[test]
 fn approved_question_on_a_struck_one_is_asked_and_answered() {
     let (dir, _q1, a) = struck_q1(Some(Q3));
@@ -512,7 +511,7 @@ fn approved_question_on_a_struck_one_is_asked_and_answered() {
     assert!(o.status.success(), "{}", stderr(&o));
 }
 
-// adr: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+// adr: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 #[test]
 fn new_question_on_a_struck_one_under_a_set_is_refused() {
     let (dir, q1, a) = struck_q1(None);
@@ -532,7 +531,7 @@ fn new_question_on_a_struck_one_under_a_set_is_refused() {
     );
 }
 
-// adr: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+// adr: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 #[test]
 fn new_question_on_a_struck_one_without_a_set_is_approved_asked_answered() {
     let (dir, q1, a) = struck_q1(None);
@@ -547,7 +546,7 @@ fn new_question_on_a_struck_one_without_a_set_is_approved_asked_answered() {
     let _ = a;
 }
 
-// adr: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+// adr: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 #[test]
 fn a_struck_question_counts_toward_the_two_question_cap() {
     let dir = setup();

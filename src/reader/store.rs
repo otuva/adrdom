@@ -201,9 +201,12 @@ struct LiveSets {
 
 impl Live {
     /// Read at most once for a command run, and only when an append has
-    /// rows to write: the working tree's topic files and terms file. A text is the hash of a heading, of a heading with its
-    /// body, or of an answered question's heading and picked option (what
-    /// `adr read` gives the reader). A neighbour is the id of a question,
+    /// rows to write: the working tree's topic files, terms file and ledger.
+    /// A text is the hash of a heading, of a heading with its
+    /// body, of an answered question's heading and picked option (what
+    /// `adr read` gives the reader), or of the same text of a decision
+    /// written in the word a line of the terms file names, written or not
+    /// (`terms::reached`). A neighbour is the id of a question,
     /// the id (or name) of a term, retired or not, or `text:` and the hash
     /// of a question's heading and body.
     pub fn of(root: &Path) -> Live {
@@ -218,16 +221,16 @@ impl Live {
         let mut neighbours = HashSet::new();
         let (records, load_errors) = crate::record::load_all_via(root, &repo::Source::WorkingTree);
         let mut complete = load_errors.is_empty();
-        for rf in records {
+        for rf in &records {
             for sec in &rf.sections {
                 texts.insert(crate::record::heading_hash(sec));
-                let body = crate::record::body_hash(&rf, sec);
+                let body = crate::record::body_hash(rf, sec);
                 neighbours.insert(format!("text:{}", body));
                 texts.insert(body);
                 if let Some(id) = &sec.id {
                     neighbours.insert(id.clone());
-                    if let Some(s) = sec.chosen_sentence() {
-                        texts.insert(sha256_hex(&format!("{}\n{}", sec.heading_text.trim(), s)));
+                    if sec.chosen_sentence().is_some() {
+                        texts.insert(sha256_hex(&sec.set_text()));
                     }
                 }
             }
@@ -236,6 +239,17 @@ impl Live {
             crate::state::TermsLoad::Ok(tf) => {
                 for t in &tf.terms {
                     neighbours.insert(t.id.clone().unwrap_or_else(|| t.name.clone()));
+                }
+                // The decision written in the word a line names is read
+                // before it is written, and a decision read and not passed
+                // is never written: the text of each rewrite is a live text
+                // (per "What does write the word a line of a term's entry
+                // names?", b23d52fe A, and "What does pass a decision to a
+                // word of another term?", 8f2855b6 A).
+                let led = crate::ledger::read(&root.join(repo::LEDGER_PATH));
+                let minted = crate::terms::minted_copy(&tf);
+                for r in crate::terms::reached(&records, &minted.terms, &led) {
+                    texts.insert(r.text_hash());
                 }
             }
             crate::state::TermsLoad::Missing => {}
