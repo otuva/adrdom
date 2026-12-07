@@ -359,24 +359,6 @@ Standard: a limit on a set is judged on the set as the change leaves it.
 
 **Answer:** A
 
-### Does the cap stop a plan whose questions over it are all answered?
-depends: b36113a1-1384-4e4c-a798-8399f4181366, b30c29aa-f2b4-4792-9c9f-acc645a29d4e=A|B, dad5273c-afe2-4ab1-a451-e2a5d4d9a26d
-unrelated: 21ae8ae0-6884-4d3c-8464-024a8a5aae2d, da59b448-1afb-4469-b40e-69eda8f253c2, 9ba58b6a-bc85-44a5-a720-d8e7a6ff7b31, 86d5e944-ecfa-44bc-9819-83ee4b96890d, d984e425-3e88-4756-88fb-18241f9f62a7, 010901e0-c02d-49eb-98bc-d584756d7f51, 0e38f001-0226-4927-9a78-2e9fc1ec18d4, fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94, 9bf76db8-4821-4257-ac49-4c22c2a0e538, 796a2544-43e5-43db-b5d3-8a4e737ec9c6, 6b3d8e59-e145-49e1-860d-a79d753d745c, c3127af2-4c96-48d5-a164-bac49a9a09ec, 48f4647d-8c81-4e8a-a936-6b32f5fb0699, 9c1b476c-9296-444b-a51c-e2957ad40ff5, e4a2ef0c-3354-4c9b-a8d9-9e204e544d85
-id: 4555583f-3499-4963-993b-34556fe519f7
-terms: answered=b36113a1-1384-4e4c-a798-8399f4181366, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, moves=d904dc0d-231f-4e93-ac74-7babe888107d, plan=94677ed8-eaf6-46e2-bc71-7392fa0805bf, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, questions=277a8338-c57a-43cc-8b28-6b42e9347f6a, stands on=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, supersede=2bae531b-c4df-48a0-89a0-3d52726741ea, superseded=2bae531b-c4df-48a0-89a0-3d52726741ea
-
-Problem: when five answered decisions stand on one question, no edit of the plan clears the cap, since an answered decision never changes.
-Standard: a linter run on a change reports what the change touches, not every old line of the file.
-
-- A) No.
-  Why: a plan moves while answered decisions over the cap stand; the cap judges them once an open question joins them.
-  Costs: a question loaded with answered decisions stays loaded until a new question stands on it or it is superseded.
-- B) Yes.
-  Why: one rule over the whole file at every run.
-  Costs: a file holding such a question stops every plan until a supersede, and each decision standing on it falls too.
-
-**Answer:** A
-
 ### Does approve ask the questions of the file?
 depends: e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, 3c8d4c9c-abca-4faa-b7c1-aae39951376c, 1d7c758d-1fd5-4e0c-8559-517315b15aaa
 unrelated: 1cdec741-98e1-4715-a7a5-94f7a73cd425, 61e73795-63de-4669-b09f-48be96919325, aa475aa3-05b2-429a-b33a-46b1dcb52049, fcab4bf9-c02d-4094-b3cb-688c4ec312dc, 912f4f3b-1213-435a-af0d-7617017fcff4, 91f9652a-f053-4b32-9534-c9c39e7639a4, 21ae8ae0-6884-4d3c-8464-024a8a5aae2d, e879fe72-ec07-48cd-9902-2b158aaae726, 7cf81ded-be48-4777-b83e-f8a2998c1ab5, da0dc8b1-58cd-4a16-8e64-234e4bfd5320, 644b43ce-be10-4e9a-a7d5-71b27c51e365, da59b448-1afb-4469-b40e-69eda8f253c2, 6b3d8e59-e145-49e1-860d-a79d753d745c, 34e81f57-9b3c-4dc4-a2ba-ca227523177d, 711a7636-9f4d-402d-ae62-265208adf0ac
@@ -498,3 +480,5 @@ Standard: a linter run on a change reports what the change touches, not every ol
 - C) What is unanswered alone; an answered question passes wherever it stands.
   Why: no plan stops on questions the owner answered.
   Costs: an agent moves any number of answered questions onto one question.
+
+**Answer:** A

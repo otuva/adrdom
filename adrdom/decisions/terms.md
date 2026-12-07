@@ -2,26 +2,6 @@
 
 What a term holds, what a question's pairing to terms freezes, and how the terms file changes.
 
-### What does a term hold?
-depends: f590059d-b681-40ec-8a1c-c8916d71f6bb
-id: 7c306235-6243-4d79-b9aa-08ed19662779
-terms: aliases=1929dc82-4128-4621-af0e-043ac181459f, definition=607cb55f-c0fa-40af-b290-c17f3ba0f812, identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, term=f590059d-b681-40ec-8a1c-c8916d71f6bb, topic=292a10b8-c287-4d71-b2bd-840da0a6de61, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6
-
-Problem: when a term is only a word with a gloss, renaming it breaks every place that used the old word, and nothing ties the meaning to anything that survives the rename.
-Standard: ISO 704 and SKOS identify a concept apart from its label, keep former labels attached to it, and have documents reference the identifier.
-
-- A) An identifier, a name, a definition and aliases; the identifier carries the meaning, so the name can change and former names stay as aliases.
-  Why: matches the standards field by field, with nothing the tool does not read.
-  Costs: nothing in the entry says which topic owns the term or how to test it.
-- B) The same, plus a test sentence and an owning topic file for each term.
-  Why: the predecessors' glossary showed both mattered to people.
-  Costs: two fields the tool never reads, kept by hand.
-- C) A name and a definition only; the name is the identity.
-  Why: the smallest entry.
-  Costs: a rename is a new term, and every pairing to the old name breaks.
-
-**Answer:** A
-
 ### What does a definition say?
 depends: 607cb55f-c0fa-40af-b290-c17f3ba0f812, f590059d-b681-40ec-8a1c-c8916d71f6bb
 id: fcc1c1ec-d8e8-428e-9731-9817cdeb8e76
@@ -90,23 +70,6 @@ Standard: terminology tools scan the whole document, not one sentence of it.
 
 **Answer:** A
 
-### Does approve stop a terms edit that moves a word an answered question pairs?
-depends: 6108b8b2-911e-443b-abe0-4c6f8b407384=A, e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd
-id: 7cf81ded-be48-4777-b83e-f8a2998c1ab5
-terms: answered=b36113a1-1384-4e4c-a798-8399f4181366, approve=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, current=e2533580-1486-4dc9-8697-e6c53605fe72, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, identifiers=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, supersedes=2bae531b-c4df-48a0-89a0-3d52726741ea, term=f590059d-b681-40ec-8a1c-c8916d71f6bb, terms=f590059d-b681-40ec-8a1c-c8916d71f6bb, terms file=528fe6f6-6d77-42d5-9086-017048d1448d
-
-Problem: check reads only frozen identifiers, so an edit that moves a word from one term to another passes check while every decision using that word now reads differently to anyone who looks the word up.
-Standard: referential integrity; a change that would leave a stored reference meaning something else is rejected at the point of change.
-
-- A) Yes: approve stops a terms edit that takes a word off an entry while a current decision pairs the word to it, and names those decisions; the owner supersedes them first or leaves the word where it is.
-  Why: the terms file cannot quietly change what a current decision reads as.
-  Costs: some renames wait for supersedes.
-- B) No: approve accepts the move, and the frozen identifiers keep the old meaning.
-  Why: vocabulary moves freely.
-  Costs: a decision's word and its paired meaning part ways, and only the terms line shows it.
-
-**Answer:** A
-
 ### Does ask refuse a question with no term?
 depends: f571a454-3e6c-46c1-b754-0822a5d1d667, 3c8d4c9c-abca-4faa-b7c1-aae39951376c, 277a8338-c57a-43cc-8b28-6b42e9347f6a, f590059d-b681-40ec-8a1c-c8916d71f6bb
 id: 711a7636-9f4d-402d-ae62-265208adf0ac
@@ -139,46 +102,6 @@ Standard: a single source of truth; a pending change is either approved or block
 - B) No: the tool keeps the approved text beside the ledger and works from it while the edit waits.
   Why: an unrelated terms edit never holds an answer or a commit.
   Costs: a second copy of the terms file, and the code that keeps it in step with the ledger.
-
-**Answer:** A
-
-### Does a retired term hold its words?
-depends: c584a68d-e54a-4ad2-8a6b-9d64ed098ae5, f590059d-b681-40ec-8a1c-c8916d71f6bb, 7c306235-6243-4d79-b9aa-08ed19662779
-supersedes: 05af74a6-36be-4923-b66f-1467b323816a, db58d4b8-9e64-44b0-99a2-acb7f05d5b4e
-unrelated: f1294391-48b0-4ba3-82b4-c1d6b1c2c884, 521e6211-344a-4b56-a1aa-07be956b3b29, c96518bf-470d-45c0-8b86-eaf8f54cb490, b3cb190d-d6f1-4930-bdcd-7827e31ac62a, 0487a1cf-eb61-4bf8-bd16-eed899d22d2c, 7d44030a-3589-4f29-aaa6-12fa09908ab8, 735a32bd-db0c-428e-b65e-2acc750671b0, 1b181f10-97f4-4bbe-8939-d5842192126c, 6108b8b2-911e-443b-abe0-4c6f8b407384, 7cf81ded-be48-4777-b83e-f8a2998c1ab5, ec3f875c-a0f8-4085-8da1-fec9dcb14377, fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94
-id: 5577f646-a9d4-4785-9193-2317b9aa502d
-terms: identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, questions=277a8338-c57a-43cc-8b28-6b42e9347f6a, retired=c584a68d-e54a-4ad2-8a6b-9d64ed098ae5, term=f590059d-b681-40ec-8a1c-c8916d71f6bb, terms=f590059d-b681-40ec-8a1c-c8916d71f6bb
-
-Problem: splitting a term or merging two needs the old one retired; if it holds its words, the new terms cannot take them and new questions cannot use them.
-Standard: terminology systems let a deprecated term's label pass to a new concept while old records still point at the old identifier.
-
-- A) No.
-  Why: the right word passes to the new term on a split or merge.
-  Costs: one word may mean one thing in git history and another in the records.
-- B) Yes.
-  Why: a word never carries two meanings anywhere in the records.
-  Costs: a split or merge loses the word.
-
-**Answer:** A
-
-### What holds a retire of a term?
-depends: c584a68d-e54a-4ad2-8a6b-9d64ed098ae5, f590059d-b681-40ec-8a1c-c8916d71f6bb, 277a8338-c57a-43cc-8b28-6b42e9347f6a, e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, 5577f646-a9d4-4785-9193-2317b9aa502d=A
-unrelated: 05af74a6-36be-4923-b66f-1467b323816a, f1294391-48b0-4ba3-82b4-c1d6b1c2c884, db58d4b8-9e64-44b0-99a2-acb7f05d5b4e, 7d44030a-3589-4f29-aaa6-12fa09908ab8, 7c306235-6243-4d79-b9aa-08ed19662779, 521e6211-344a-4b56-a1aa-07be956b3b29, 0487a1cf-eb61-4bf8-bd16-eed899d22d2c, ec3f875c-a0f8-4085-8da1-fec9dcb14377, c96518bf-470d-45c0-8b86-eaf8f54cb490, 711a7636-9f4d-402d-ae62-265208adf0ac, b0e865b4-9204-4c55-9f5b-dcb755b3a03b, 6b3d8e59-e145-49e1-860d-a79d753d745c, 1b181f10-97f4-4bbe-8939-d5842192126c, 6108b8b2-911e-443b-abe0-4c6f8b407384, aef1b384-2b33-47a2-92a8-ec7f8fb258ef
-id: fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94
-terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, answer=b36113a1-1384-4e4c-a798-8399f4181366, answered=b36113a1-1384-4e4c-a798-8399f4181366, approve=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, approved=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, ask=3c8d4c9c-abca-4faa-b7c1-aae39951376c, asked=3c8d4c9c-abca-4faa-b7c1-aae39951376c, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, current=e2533580-1486-4dc9-8697-e6c53605fe72, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, plan=94677ed8-eaf6-46e2-bc71-7392fa0805bf, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, questions=277a8338-c57a-43cc-8b28-6b42e9347f6a, refuses=0942e445-0163-423e-8ba7-84dd8ac07045, retire=c584a68d-e54a-4ad2-8a6b-9d64ed098ae5, retired=c584a68d-e54a-4ad2-8a6b-9d64ed098ae5, supersede=2bae531b-c4df-48a0-89a0-3d52726741ea, superseded=2bae531b-c4df-48a0-89a0-3d52726741ea, term=f590059d-b681-40ec-8a1c-c8916d71f6bb
-
-Problem: a term is retired while questions name it; check then fails them, ask has nothing to ask, answer refuses, and no command stops the retire itself.
-Standard: a record that others reference is not removed while the references stand.
-
-- A) Every question that names it: answered, asked, or a heading of an approved plan; approve refuses and names them.
-  Why: no question loses a word under it; the move is a supersede or a plan change first.
-  Costs: a term in wide use is retired only once every question naming it is superseded or struck.
-- B) A current decision that names it alone; an asked question or plan heading is reworded and asked again.
-  Why: the guard covers current decisions, and an open question is the agent's to reword.
-  Costs: the owner's retire lands the agent with rework, a version moves, a plan is approved again.
-- C) Nothing: retire is free, and check reports every question that names a retired term.
-  Why: the owner's word on a term is not held by questions.
-  Costs: the records fail after an owner command, and the move to clear them is a supersede of each named decision.
 
 **Answer:** A
 
@@ -223,6 +146,8 @@ Standard: ISO 704 and SKOS identify a concept apart from its label, and document
   Why: the smallest entry.
   Costs: a rename is a new term, and every pairing to the old name breaks.
 
+**Answer:** A
+
 ### Does a retired term keep its words?
 depends: c0677721-1d13-4b83-bdce-7e9c64b65e8c=*
 supersedes: 5577f646-a9d4-4785-9193-2317b9aa502d, fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94
@@ -238,6 +163,8 @@ Standard: terminology systems let a deprecated term's label pass to a new concep
 - B) Yes.
   Why: a word never carries two meanings anywhere in the records.
   Costs: a split or merge loses the word.
+
+**Answer:** A
 
 ### What does hold back a retire of a term?
 depends: 80275cd3-13f2-4d22-a130-212525ec3608=A
@@ -258,6 +185,8 @@ Standard: a record that others reference is not removed while the references sta
   Why: the owner's word on a term is not held by questions.
   Costs: the records fail after an owner command, until each named decision is put right.
 
+**Answer:** A
+
 ### What does let a word leave a term while a decision pairs it?
 depends: c0677721-1d13-4b83-bdce-7e9c64b65e8c=*
 supersedes: 7cf81ded-be48-4777-b83e-f8a2998c1ab5
@@ -274,6 +203,8 @@ Standard: a retired label points to the one that replaces it, and records using 
   Why: the owner answers each decision again in the new word.
   Costs: one question and one answer per decision for each word a term gives up.
 
+**Answer:** A
+
 ### What does a line of a term's entry put in the place of a word?
 depends: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc=A
 id: c0ad4052-99c4-49cf-8545-5c27a6963592
@@ -288,6 +219,8 @@ Standard: a merge of two concepts redirects each use of the one to the other (a 
 - B) A word of the same term alone.
   Why: no line changes the term a decision pairs.
   Costs: a term taken up by another is done by asking each of its decisions again.
+
+**Answer:** A
 
 ### What does bound the decisions a line of a term's entry reaches?
 depends: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc=A
@@ -304,6 +237,8 @@ Standard: a rename applied to chosen sites leaves the rest, each site listed bef
   Why: one word, one place; the line is short.
   Costs: a decision paired wrongly is superseded to be put right.
 
+**Answer:** A
+
 ### What does write the word a line of a term's entry names?
 depends: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc=A
 id: b23d52fe-5300-4097-a043-c8837cb32a0a
@@ -318,6 +253,8 @@ Standard: a rename refactoring is applied by the tool from the symbol table, not
 - B) The agent, as a plan change; approve refuses text that differs by more than the named words.
   Why: the agent fits the grammar of each sentence.
   Costs: a hand writes a decision's text, and approve compares every changed sentence word by word.
+
+**Answer:** A
 
 ### What does the decision written in another word keep of the one it supersedes?
 depends: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc=A
@@ -334,6 +271,8 @@ Standard: a requirement that changes is a new version, and its verification is t
   Why: no decision is current under a word the owner did not answer it in.
   Costs: one answer per decision for each word a term gives up, most of them the letter given before.
 
+**Answer:** A
+
 ### What does pass a decision to a word of another term?
 depends: c0ad4052-99c4-49cf-8545-5c27a6963592=A
 id: 8f2855b6-a6f7-418c-9b7a-e6d7f2d299a3
@@ -348,3 +287,5 @@ Standard: a bulk change passes review as one, and a reviewer's flag pulls a sing
 - B) The approval alone; the reader's word shows beside each decision.
   Why: one act of the owner moves a term.
   Costs: a decision that reads wrong under the other term stays current unless the owner catches it.
+
+**Answer:** A

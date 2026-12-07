@@ -125,3 +125,5 @@ Standard: a glossary entry is one short sentence.
 - B) No.
   Why: a definition takes the words it needs.
   Costs: behaviour hides in a long definition, and the owner reads past it.
+
+**Answer:** A
