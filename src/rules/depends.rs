@@ -154,17 +154,21 @@ pub fn supersedes_refusals(
     let mut out: Vec<Finding> = Vec::new();
     // (section index, asked, target ids) of each judged section.
     let mut judged: Vec<(usize, bool, Vec<String>)> = Vec::new();
+    // The decisions each judged section carries under an answer set.
+    let mut carried: Vec<(usize, Vec<(String, record::AnswerSet)>)> = Vec::new();
     for (i, sec) in rf.sections.iter().enumerate() {
         if sec.supersedes.is_empty()
             || only.is_some_and(|o| o != i)
             || state::is_frozen(led, sec)
             || state::is_dead(led, sec)
+            || crate::status::written_by_tool(led, rf, sec).is_some()
         {
             continue;
         }
         let asked = crate::view::asked_text_stands(led, rf, sec);
         let mut ids = Vec::new();
-        for old in &depends::supersedes_entries(&sec.supersedes, cross_file_headings, led) {
+        for entry in &depends::supersedes_entries(&sec.supersedes, cross_file_headings, led) {
+            let old = depends::supersedes_name(entry);
             match depends::resolve_supersedes(old, cross_file_headings, led) {
                 // One decision named twice (by heading and by identifier, or
                 // twice alike): found before approval, never written twice.
@@ -205,6 +209,10 @@ pub fn supersedes_refusals(
             }
         }
         judged.push((i, asked, ids));
+        carried.push((
+            i,
+            depends::supersedes_carries(&sec.supersedes, cross_file_headings, led),
+        ));
     }
 
     // Only sections of this file: an open question of another file that
@@ -247,7 +255,8 @@ pub fn supersedes_refusals(
                     .id
                     .as_deref()
                     .is_none_or(|id| !state::is_current(led, id))
-                    && !state::is_dead(led, other);
+                    && !state::is_dead(led, other)
+                    && crate::status::written_by_tool(led, rf, other).is_none();
                 if j != *i && open && other.depends.iter().any(|d| stands_on(d, target)) {
                     out.push(refuse(
                         j,
@@ -258,6 +267,88 @@ pub fn supersedes_refusals(
                         ),
                     ));
                 }
+            }
+        }
+    }
+    for ((i, _, ids), (_, carries)) in judged.iter().zip(&carried) {
+        out.extend(carry_refusals(rf, *i, ids, carries, book, led));
+    }
+    out
+}
+
+/// What the answer sets on the entries of one `supersedes:` line earn (per
+/// "What does keep current a decision a supersedes line names for standing
+/// on its target?", 76d61368 A: the entry is judged at the approval as the
+/// depends entry it becomes): the decision carried stands on another entry of
+/// the line, is a question of the file of the superseding question `q`
+/// (9afe335c), holds letters of `q`'s options only, and has a depends line,
+/// once its entries on what the line supersedes are one entry on `q`, of
+/// `DEPENDS_LINE_CAP` questions at most (010901e0); the questions `q` bears
+/// with the carried ones counted are held to `STAND_CAP` by `cap_finding`
+/// (b30c29aa), the one count.
+///
+/// The entries the carry turns are those naming a decision the answer
+/// supersedes (`depends::carried_line`), judged at the worst letter of the
+/// set (`depends::carried_line_worst`).
+fn carry_refusals(
+    rf: &RecordFile,
+    q: usize,
+    ids: &[String],
+    carries: &[(String, record::AnswerSet)],
+    book: &Book,
+    led: &Ledger,
+) -> Vec<Finding> {
+    let question = Entry::of_section(led, rf, &rf.sections[q]);
+    let refuse = |said: msg::Said| Finding::said(Class::Plan, said).in_section(q);
+    let mut out = Vec::new();
+    for (cid, set) in carries {
+        let carried = book.entry(cid);
+        let Some(c) = rf
+            .sections
+            .iter()
+            .position(|s| s.id.as_deref() == Some(cid))
+        else {
+            out.push(refuse(msg::carry_in_another_file(&question, &carried)));
+            continue;
+        };
+        // What C's entries name: the decisions of the line, other than C
+        // itself, and the questions of the file.
+        let names = |d: &record::Dep, id: &str| {
+            let at = rf
+                .sections
+                .iter()
+                .find(|s| s.id.as_deref() == Some(id))
+                .map(|s| (rf.rel.as_str(), s.heading_text.trim()));
+            depends::entry_names_target(d, &rf.rel, id, at)
+        };
+        let on_line = |d: &record::Dep| ids.iter().any(|t| t != cid && names(d, t));
+        if !rf.sections[c].depends.iter().any(on_line) {
+            out.push(refuse(msg::carry_stands_on_nothing_of_the_line(
+                &question, &carried,
+            )));
+        }
+        if let record::AnswerSet::Letters(letters) = set {
+            let options = &rf.sections[q].options;
+            for l in letters
+                .iter()
+                .filter(|l| !options.is_empty() && !options.iter().any(|o| o.letter == **l))
+            {
+                out.push(refuse(msg::carry_names_a_missing_option(
+                    &question, &carried, *l,
+                )));
+            }
+        }
+        // The line once turned, at the worst letter of the set.
+        let q_letters: Vec<char> = rf.sections[q].options.iter().map(|o| o.letter).collect();
+        if let Some(slots) = depends::carried_line_worst(rf, c, ids, carries, set, &q_letters) {
+            let width = depends::slots_width(rf, &slots);
+            if width > record::DEPENDS_LINE_CAP {
+                out.push(refuse(msg::carry_line_over_limit(
+                    &question,
+                    &carried,
+                    width,
+                    record::DEPENDS_LINE_CAP,
+                )));
             }
         }
     }
@@ -444,6 +535,46 @@ pub fn depends_line_kind_findings(
     out
 }
 
+/// The `(q, c)` pairs of the carries `rf` writes: each judged section `q`
+/// with a `supersedes:` line (not frozen, not dead, not written by the tool)
+/// and the decision `c` of `rf` its entries keep current under an answer set
+/// and that comes to stand on `q` at some letter of the set.
+fn carried_pairs(
+    rf: &RecordFile,
+    cross_file_headings: &HashMap<String, Vec<(String, String)>>,
+    led: &Ledger,
+) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    for (q, sec) in rf.sections.iter().enumerate() {
+        if sec.supersedes.is_empty()
+            || state::is_frozen(led, sec)
+            || state::is_dead(led, sec)
+            || crate::status::written_by_tool(led, rf, sec).is_some()
+        {
+            continue;
+        }
+        let ids: Vec<String> =
+            depends::supersedes_entries(&sec.supersedes, cross_file_headings, led)
+                .iter()
+                .filter_map(|e| depends::resolve_supersedes(e, cross_file_headings, led).ok())
+                .collect();
+        let carries = depends::supersedes_carries(&sec.supersedes, cross_file_headings, led);
+        let q_letters: Vec<char> = sec.options.iter().map(|o| o.letter).collect();
+        for (cid, set) in &carries {
+            if let Some(c) = rf
+                .sections
+                .iter()
+                .position(|s| s.id.as_deref() == Some(cid))
+            {
+                if depends::carried_line_worst(rf, c, &ids, &carries, set, &q_letters).is_some() {
+                    out.push((q, c));
+                }
+            }
+        }
+    }
+    out
+}
+
 /// The cap (per "What bounds the questions standing on one question?"): no
 /// more than `STAND_CAP` live questions stand on one question, and no more
 /// than `STAND_CAP` stand on terms alone. Only judged when tiers were derived
@@ -451,12 +582,15 @@ pub fn depends_line_kind_findings(
 /// question does not count, nor a decision an open question supersedes
 /// (`replaced`).
 pub fn cap_finding(
+    root: &Path,
     rel: &str,
     rf: &RecordFile,
+    cross_file_headings: &HashMap<String, Vec<(String, String)>>,
     replaced: &HashSet<String>,
     led: &Ledger,
 ) -> Option<Finding> {
-    let (parent, open, answered) = state::over_cap_headings(led, rf, replaced)?;
+    let carried = carried_pairs(rf, cross_file_headings, led);
+    let (parent, open, answered) = state::over_cap_headings(root, led, rf, replaced, &carried)?;
     Some(Finding::said(
         Class::Plan,
         msg::stand_cap_exceeded(

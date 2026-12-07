@@ -238,12 +238,15 @@ pub(crate) fn superseded(r: &Records, sec: &Section) -> Vec<Line> {
     let st = status::question_status(&r.led, sec);
     let open = !st.is_dead() && !super::topic::is_answered(st);
     if !open {
-        lines.extend(sec.supersedes.iter().map(|id| match r.book().of_id(id) {
-            Some(e) => Line::node(1, e),
-            None => Line::Record {
-                depth: 1,
-                text: id.clone(),
-            },
+        lines.extend(sec.supersedes.iter().map(|entry| {
+            let id = depends::supersedes_name(entry);
+            match r.book().of_id(id) {
+                Some(e) => Line::node(1, e),
+                None => Line::Record {
+                    depth: 1,
+                    text: id.to_string(),
+                },
+            }
         }));
         return lines;
     }

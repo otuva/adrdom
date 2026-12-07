@@ -91,7 +91,7 @@ fn show_of_a_blame_file_prints_an_unreadable_origin_and_offers_no_approve() {
     );
 }
 
-// adr: 7c306235-6243-4d79-b9aa-08ed19662779
+// adr: c0677721-1d13-4b83-bdce-7e9c64b65e8c
 //
 // A word used in two entries names where both entries are, and a repeated
 // identifier is its own rule, not a missing field.

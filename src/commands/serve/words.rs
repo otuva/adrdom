@@ -218,6 +218,7 @@ mod word_tests {
             id_line: None,
             terms_line: None,
             terms_line_idx: None,
+            replaced: Vec::new(),
         };
         let terms = vec![term("question", &["questions"])];
         // Unpaired, a term word is named though English uses it every day.

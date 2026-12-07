@@ -23,7 +23,7 @@ pub enum DepTarget {
     Term(String),
     Decision(String),
     /// The identifier of a superseded question of this file whose section
-    /// is struck (adr-code: b5ca161f-c88c-4f02-a9d9-1d406cf3a252): the
+    /// is struck (adr-code: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0): the
     /// ledger alone holds it, and the entry resolves as it did when the
     /// section stood in the file.
     Struck(String),
@@ -49,6 +49,12 @@ pub enum DepError {
     /// on terms and questions of its own file, so the entry resolves to
     /// nothing.
     OtherFile(String),
+    /// An `Id` entry naming a current decision that left this topic file by
+    /// a plan change (per "What does leave a topic file by a plan change?"):
+    /// a per-question `approved` row names this file, and a section of
+    /// another file holds it now. The question stands on it in a file it is
+    /// no longer in, so it moves too or takes another depends line.
+    MovedOut(String),
 }
 
 /// Resolves one `depends:` entry, written by `sec`, against `rf` (for
@@ -125,6 +131,13 @@ pub fn resolve_dep(
                 if judged {
                     return Err(DepError::OtherFile(id.clone()));
                 }
+                if led
+                    .rows
+                    .iter()
+                    .any(|r| r.event == "approved" && r.id == *id && r.detail == rf.rel)
+                {
+                    return Err(DepError::MovedOut(id.clone()));
+                }
                 return Ok(Some(DepTarget::Decision(id.clone())));
             }
             Err(DepError::NotCurrentDecision(id.clone()))
@@ -164,6 +177,7 @@ pub fn dep_refusal_text(q: &Entry, err: &DepError, named: Option<&Entry>) -> msg
     match err {
         DepError::NotCurrentDecision(id) => msg::dep_not_current_decision(q, id, named),
         DepError::OtherFile(id) => msg::dep_names_decision_of_other_file(q, id, named),
+        DepError::MovedOut(id) => msg::dep_names_decision_moved_out(q, id, named),
         DepError::RetiredTermId(id) => msg::dep_retired_term_id(q, id, named),
         DepError::NoTerm(text) => msg::dep_no_term(q, text),
         DepError::RetiredTerm(text) => msg::dep_retired_term(q, text),
@@ -221,7 +235,7 @@ pub fn resolve_supersedes(
     cross_file_headings: &HashMap<String, Vec<(String, String)>>,
     led: &Ledger,
 ) -> Result<String, SupersedesError> {
-    let entry = entry.trim();
+    let entry = supersedes_name(entry);
     if state::is_current(led, entry) {
         return Ok(entry.to_string());
     }
@@ -239,6 +253,23 @@ pub fn resolve_supersedes(
             Err(SupersedesError::Ambiguous(files))
         }
     }
+}
+
+/// The name an entry of a `supersedes:` line gives a decision, its answer set
+/// (`=A`, per "What does keep current a decision a supersedes line names for
+/// standing on its target?", 76d61368 A) left off.
+pub fn supersedes_name(entry: &str) -> &str {
+    crate::record::split_set(entry)
+        .map_or(entry, |(name, _)| name)
+        .trim()
+}
+
+/// The answer set an entry of a `supersedes:` line carries, `None` with none
+/// written (a set that is no set is the parser's finding).
+pub fn supersedes_set(entry: &str) -> Option<crate::record::AnswerSet> {
+    crate::record::split_set(entry)
+        .ok()
+        .and_then(|(_, set)| set)
 }
 
 /// The entries of a `supersedes:` line, from the pieces a split at every
@@ -270,6 +301,128 @@ pub fn supersedes_entries(
         i = chosen;
     }
     out
+}
+
+/// The decisions an entry of a `supersedes:` line keeps current under an
+/// answer set, each with its set (per "What does keep current a decision a
+/// supersedes line names for standing on its target?", 76d61368 A): the
+/// entries of `pieces` (see `supersedes_entries`) that carry one and name a
+/// current decision.
+pub fn supersedes_carries(
+    pieces: &[String],
+    cross_file_headings: &HashMap<String, Vec<(String, String)>>,
+    led: &Ledger,
+) -> Vec<(String, crate::record::AnswerSet)> {
+    supersedes_entries(pieces, cross_file_headings, led)
+        .iter()
+        .filter_map(|e| {
+            let set = supersedes_set(e)?;
+            let id = resolve_supersedes(e, cross_file_headings, led).ok()?;
+            Some((id, set))
+        })
+        .collect()
+}
+
+/// One slot of a carried decision's depends line once turned onto the
+/// answered question: an entry kept as written, or the one entry on the
+/// question.
+pub enum Slot<'a> {
+    Kept(&'a Dep),
+    Question,
+}
+
+/// The depends line of the carried decision `c` of `rf` once an answer
+/// supersedes `superseded` (per "What does keep current a decision a
+/// supersedes line names for standing on its target?", 76d61368 A): each
+/// entry naming a decision superseded is replaced by one entry on the
+/// answered question, at the place of the first; every other entry stays,
+/// a carried decision standing on a carried one included. `None` when no
+/// entry names one superseded and the line is not turned. The one reading of
+/// the turn: `answer` writes it, the refusals and the cap predict it.
+pub fn carried_line<'a>(
+    rf: &'a RecordFile,
+    c: usize,
+    superseded: &[String],
+) -> Option<Vec<Slot<'a>>> {
+    let names = |d: &Dep, id: &str| {
+        let at = rf
+            .sections
+            .iter()
+            .find(|s| s.id.as_deref() == Some(id))
+            .map(|s| (rf.rel.as_str(), s.heading_text.trim()));
+        entry_names_target(d, &rf.rel, id, at)
+    };
+    let mut slots: Vec<Slot> = Vec::new();
+    let mut replaced = false;
+    for d in &rf.sections[c].depends {
+        if superseded.iter().any(|old| names(d, old)) {
+            if !replaced {
+                slots.push(Slot::Question);
+            }
+            replaced = true;
+        } else {
+            slots.push(Slot::Kept(d));
+        }
+    }
+    replaced.then_some(slots)
+}
+
+/// The questions of `rf` a turned line names, once each, the answered
+/// question counted as one.
+pub fn slots_width(rf: &RecordFile, slots: &[Slot]) -> usize {
+    let mut kept: Vec<usize> = Vec::new();
+    for slot in slots {
+        if let Slot::Kept(d) = slot {
+            if let Some(t) = rf.dep_target(d) {
+                if !kept.contains(&t) {
+                    kept.push(t);
+                }
+            }
+        }
+    }
+    kept.len() + 1
+}
+
+/// The decisions of a `supersedes:` line (`ids`) that an answer at `letter`
+/// supersedes: those not carried under a set holding the letter.
+pub fn superseded_at(
+    ids: &[String],
+    carries: &[(String, crate::record::AnswerSet)],
+    letter: char,
+) -> Vec<String> {
+    ids.iter()
+        .filter(|t| {
+            !carries
+                .iter()
+                .any(|(cid, set)| cid == *t && set.holds(letter))
+        })
+        .cloned()
+        .collect()
+}
+
+/// The worst case of `carried_line` for the carried decision `c` under
+/// `set`, over the letters of `set` (an `Any` set holds the letters of the
+/// options `q_letters`): the turned line of the most questions, `None` when
+/// at no letter of the set it is turned. The refusals and the cap judge
+/// this one, as one question holds four at most standing on it (b30c29aa):
+/// the decision counts on the answered question when at some letter it comes
+/// to stand on it.
+pub fn carried_line_worst<'a>(
+    rf: &'a RecordFile,
+    c: usize,
+    ids: &[String],
+    carries: &[(String, crate::record::AnswerSet)],
+    set: &crate::record::AnswerSet,
+    q_letters: &[char],
+) -> Option<Vec<Slot<'a>>> {
+    let letters: Vec<char> = match set {
+        crate::record::AnswerSet::Letters(l) => l.clone(),
+        crate::record::AnswerSet::Any => q_letters.to_vec(),
+    };
+    letters
+        .into_iter()
+        .filter_map(|l| carried_line(rf, c, &superseded_at(ids, carries, l)))
+        .max_by_key(|slots| slots_width(rf, slots))
 }
 
 /// One `bad_option_letter` message per letter in `letters` that isn't
@@ -473,20 +626,36 @@ pub fn left_out_of_supersedes(
 }
 
 /// A decision of a topic file that stays current through a changed depends
-/// line: its heading, and the identifier of each question the plan
-/// supersedes that its line named at HEAD and names no more.
+/// line, or carried by a `supersedes:` entry under an answer set: its
+/// heading, the identifier of each question the plan supersedes that its
+/// line named at HEAD and names no more (for a carried decision, each
+/// decision of the line that its own line names), and the carry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StaysCurrent {
     pub heading: String,
     pub off: Vec<String>,
+    /// The question whose `supersedes:` line carries the decision, and the
+    /// answers it stays current under; `None` for a changed depends line.
+    pub carried: Option<Carried>,
 }
 
-/// What the plan of `rf` leaves current by a changed depends line (per
-/// "What does the owner see of a decision that stays current through a
-/// changed depends line?"): each current decision of `rf` whose depends
-/// line alone changed (`state::depends_line_changed`) off a question that a
-/// live, unanswered question of `rf` supersedes (`replaced_ids`), in file
-/// order. The line it left is HEAD's copy of the section, the copy
+/// A decision's carry at a supersede: the heading of the question
+/// superseding, and the answer set on the entry (per "What does keep current
+/// a decision a supersedes line names for standing on its target?", 76d61368 A).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Carried {
+    pub by: String,
+    pub set: crate::record::AnswerSet,
+}
+
+/// What the plan of `rf` leaves current (per "What does the owner see of a
+/// decision that stays current through a changed depends line?", and for the
+/// decisions a `supersedes:` entry carries under an answer set, 76d61368 A
+/// read with it): each current decision of `rf` whose depends line alone
+/// changed (`state::depends_line_changed`) off a question that a live,
+/// unanswered question of `rf` supersedes (`replaced_ids`), in file order,
+/// then each decision such a question carries under an answer set. The line
+/// it left is HEAD's copy of the section, the copy
 /// `state::depends_line_changed` compares against. A decision the plan
 /// supersedes itself does not stay current and is left out. `all` is every
 /// loaded topic file, what a `supersedes:` entry written as a heading
@@ -497,26 +666,7 @@ pub fn stays_current_off_supersedes(
     all: &[RecordFile],
     led: &Ledger,
 ) -> Vec<StaysCurrent> {
-    let changed: Vec<&Section> = rf
-        .sections
-        .iter()
-        .filter(|s| {
-            s.id.as_deref().is_some_and(|id| state::is_current(led, id))
-                && state::depends_line_changed(root, led, rf, s)
-        })
-        .collect();
-    if changed.is_empty() {
-        return Vec::new();
-    }
-    let Some(head) = crate::approval::head_topic(root, &rf.rel) else {
-        return Vec::new();
-    };
-    let replaced = replaced_ids(
-        &std::collections::HashSet::new(),
-        rf,
-        &cross_file_heading_index(all, led),
-        led,
-    );
+    let cross = cross_file_heading_index(all, led);
     let names = |f: &RecordFile, sec: &Section, target: &str| {
         let at = f
             .sections
@@ -528,27 +678,69 @@ pub fn stays_current_off_supersedes(
             .any(|d| entry_names_target(d, &f.rel, target, at))
     };
     let mut out = Vec::new();
-    for sec in changed {
-        let Some(id) = sec.id.as_deref() else {
-            continue;
-        };
-        if replaced.contains(id) {
+    let changed: Vec<&Section> = rf
+        .sections
+        .iter()
+        .filter(|s| {
+            s.id.as_deref().is_some_and(|id| state::is_current(led, id))
+                && state::depends_line_changed(root, led, rf, s)
+        })
+        .collect();
+    if let Some(head) = crate::approval::head_topic(root, &rf.rel).filter(|_| !changed.is_empty()) {
+        let replaced = replaced_ids(&std::collections::HashSet::new(), rf, &cross, led);
+        for sec in changed {
+            let Some(id) = sec.id.as_deref() else {
+                continue;
+            };
+            if replaced.contains(id) {
+                continue;
+            }
+            let Some(old) = head.sections.iter().find(|s| s.id.as_deref() == Some(id)) else {
+                continue;
+            };
+            let off: Vec<String> = rf
+                .sections
+                .iter()
+                .filter_map(|t| t.id.as_deref())
+                .filter(|t| replaced.contains(*t) && names(&head, old, t) && !names(rf, sec, t))
+                .map(str::to_string)
+                .collect();
+            if !off.is_empty() {
+                out.push(StaysCurrent {
+                    heading: sec.heading_text.clone(),
+                    off,
+                    carried: None,
+                });
+            }
+        }
+    }
+    // The decisions carried by a live, unanswered question's line.
+    for q in &rf.sections {
+        if state::is_dead(led, q)
+            || q.id.as_deref().is_some_and(|id| state::is_current(led, id))
+            || crate::status::written_by_tool(led, rf, q).is_some()
+        {
             continue;
         }
-        let Some(old) = head.sections.iter().find(|s| s.id.as_deref() == Some(id)) else {
-            continue;
-        };
-        let off: Vec<String> = rf
-            .sections
+        let line: Vec<String> = supersedes_entries(&q.supersedes, &cross, led)
             .iter()
-            .filter_map(|t| t.id.as_deref())
-            .filter(|t| replaced.contains(*t) && names(&head, old, t) && !names(rf, sec, t))
-            .map(str::to_string)
+            .filter_map(|e| resolve_supersedes(e, &cross, led).ok())
             .collect();
-        if !off.is_empty() {
+        for (cid, set) in supersedes_carries(&q.supersedes, &cross, led) {
+            let Some(c) = rf.sections.iter().find(|s| s.id.as_deref() == Some(&cid)) else {
+                continue;
+            };
             out.push(StaysCurrent {
-                heading: sec.heading_text.clone(),
-                off,
+                heading: c.heading_text.clone(),
+                off: line
+                    .iter()
+                    .filter(|t| **t != cid && names(rf, c, t))
+                    .cloned()
+                    .collect(),
+                carried: Some(Carried {
+                    by: q.heading_text.clone(),
+                    set,
+                }),
             });
         }
     }
@@ -604,7 +796,12 @@ fn collect_replaced(
     out: &mut std::collections::HashSet<String>,
 ) {
     for sec in &file.sections {
-        if sec.supersedes.is_empty() || state::is_dead(led, sec) {
+        // The section the tool wrote supersedes its decision at the approval
+        // and counts for nothing before it (45dde93e A).
+        if sec.supersedes.is_empty()
+            || state::is_dead(led, sec)
+            || crate::status::written_by_tool(led, file, sec).is_some()
+        {
             continue;
         }
         if sec

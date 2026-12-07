@@ -139,6 +139,11 @@ pub(super) fn scan_body(
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty())
                 .collect();
+            for entry in &supersedes {
+                if let Err(why) = super::split_set(entry) {
+                    reference_line_errors.push(format!("supersedes: {}, line {}", why, j + 1));
+                }
+            }
             continue;
         }
         if line.starts_with(crate::tells::UNRELATED_PREFIX) {

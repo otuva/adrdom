@@ -14,8 +14,7 @@ fn is_boundary_ok(chars: &[char], start: usize, len: usize) -> bool {
 /// or one of its aliases exactly -- no implicit plural or other stemming
 /// (per "Does a term word keep its plain sense in the records?"): every form
 /// that should pair is written as an explicit alias. Terms without an id,
-/// and retired terms, are skipped (per "Does a retired term hold its
-/// words?"): a lookup never lands on a retired term, so a new pairing sees
+/// and retired terms, are skipped (per "Does a retired term keep its words?"): a lookup never lands on a retired term, so a new pairing sees
 /// current terms only.
 ///
 /// A single lookup against this map answers whether a whole word/phrase
@@ -55,27 +54,29 @@ pub fn is_retired_phrase(terms: &[Term], text: &str) -> bool {
     })
 }
 
-/// Whole-word/phrase, case-insensitive, longest-phrase-first, non-overlapping
-/// resolution of every term name/alias in `text`. Retired terms are never
-/// matched (per "Does a retired term hold its words?"): every new pairing sees current terms only, so a word
-/// that only a retired term owns resolves to nothing here (a current term
-/// is free to take that same name or alias). Terms without an id are
-/// skipped. Returned pairs are unique and sorted by matched word.
-///
-/// A word matches a name or alias only when it equals that name/alias
-/// exactly (per "Does a term word keep its plain sense in the records?"):
-/// there is no implicit plural or other stemming, so a plural or other
-/// variant form pairs only when it is itself written as an alias.
-pub fn resolve(text: &str, terms: &[Term]) -> Vec<(String, String)> {
-    let mut phrases: Vec<(Vec<char>, String)> = Vec::new();
+/// One place of a text where a phrase matched: the characters
+/// `start..end` of the text as written, the phrase (lowercased) and the
+/// identifier it stands for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Span {
+    pub start: usize,
+    pub end: usize,
+    pub phrase: String,
+    pub id: String,
+}
+
+/// The `(phrase lowercased, id)` of every name and alias of a current term
+/// with an id: what `resolve` matches. Retired terms are never matched (per
+/// "Does a retired term keep its words?"): every new pairing sees current
+/// terms only, so a word that only a retired term owns resolves to nothing
+/// (a current term is free to take that same name or alias).
+fn phrases_of(terms: &[Term]) -> Vec<(String, String)> {
+    let mut phrases = Vec::new();
     for t in terms {
         if t.retired {
             continue;
         }
-        let id = match &t.id {
-            Some(i) => i.clone(),
-            None => continue,
-        };
+        let Some(id) = &t.id else { continue };
         let mut names = vec![t.name.clone()];
         names.extend(t.aliases.iter().cloned());
         for n in names {
@@ -83,44 +84,83 @@ pub fn resolve(text: &str, terms: &[Term]) -> Vec<(String, String)> {
             if nl.is_empty() {
                 continue;
             }
-            phrases.push((nl.chars().collect(), id.clone()));
+            phrases.push((nl, id.clone()));
         }
     }
-    // Longest phrase first; ties broken lexicographically for determinism.
+    phrases
+}
+
+/// Whole-word/phrase, case-insensitive, longest-phrase-first, non-overlapping
+/// matching of `phrases` (each a lowercased phrase and the id it stands for)
+/// in `text`, in text order: the one matcher `resolve` and the rewrite of a
+/// decision in another word both read, so what a decision pairs and what is
+/// replaced in it never differ. Ties between phrases of one length are broken
+/// lexicographically for determinism. A phrase matches only where it equals
+/// the text exactly (per "Does a term word keep its plain sense in the
+/// records?"): there is no implicit plural or other stemming.
+pub fn spans(text: &str, phrases: &[(String, String)]) -> Vec<Span> {
+    let mut phrases: Vec<(Vec<char>, &str)> = phrases
+        .iter()
+        .map(|(p, id)| (p.chars().collect(), id.as_str()))
+        .collect();
     phrases.sort_by(|a, b| {
-        b.0.len().cmp(&a.0.len()).then_with(|| {
-            let sa: String = a.0.iter().collect();
-            let sb: String = b.0.iter().collect();
-            sa.cmp(&sb)
-        })
+        b.0.len()
+            .cmp(&a.0.len())
+            .then_with(|| a.0.iter().cmp(b.0.iter()))
     });
 
+    // The character of `text` each lowercased character comes from, so a
+    // span is the characters of the text as written.
+    let origin: Vec<usize> = text
+        .chars()
+        .enumerate()
+        .flat_map(|(i, c)| std::iter::repeat_n(i, c.to_lowercase().count()))
+        .collect();
     let lower_text = text.to_lowercase();
     let chars: Vec<char> = lower_text.chars().collect();
     let n = chars.len();
-    let mut results: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut out = Vec::new();
     let mut i = 0;
     while i < n {
-        let mut matched_len = 0;
-        for (phrase, id) in &phrases {
+        let found = phrases.iter().find(|(phrase, _)| {
             let plen = phrase.len();
-            if plen == 0 || i + plen > n {
-                continue;
+            plen > 0
+                && i + plen <= n
+                && chars[i..i + plen] == phrase[..]
+                && is_boundary_ok(&chars, i, plen)
+        });
+        match found {
+            Some((phrase, id)) => {
+                out.push(Span {
+                    start: origin[i],
+                    end: origin[i + phrase.len() - 1] + 1,
+                    phrase: phrase.iter().collect(),
+                    id: id.to_string(),
+                });
+                i += phrase.len();
             }
-            if chars[i..i + plen] == phrase[..] && is_boundary_ok(&chars, i, plen) {
-                let word: String = chars[i..i + plen].iter().collect();
-                results.insert((word, id.clone()));
-                matched_len = plen;
-                break;
-            }
-        }
-        if matched_len > 0 {
-            i += matched_len;
-        } else {
-            i += 1;
+            None => i += 1,
         }
     }
-    results.into_iter().collect()
+    out
+}
+
+/// Whole-word/phrase, case-insensitive, longest-phrase-first, non-overlapping
+/// resolution of every term name/alias in `text` (`spans` over the phrases of
+/// `terms`). Terms without an id are skipped. Returned pairs are unique and
+/// sorted by matched word.
+///
+/// A word matches a name or alias only when it equals that name/alias
+/// exactly (per "Does a term word keep its plain sense in the records?"):
+/// there is no implicit plural or other stemming, so a plural or other
+/// variant form pairs only when it is itself written as an alias.
+pub fn resolve(text: &str, terms: &[Term]) -> Vec<(String, String)> {
+    spans(text, &phrases_of(terms))
+        .into_iter()
+        .map(|s| (s.phrase, s.id))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
 }
 
 /// Resolves term `idx`'s definition text against every current term in
@@ -148,6 +188,7 @@ mod tests {
                 id_line: Some(2),
                 terms_line: None,
                 terms_line_idx: None,
+                replaced: Vec::new(),
             },
             Term {
                 name: "terms".to_string(),
@@ -159,6 +200,7 @@ mod tests {
                 id_line: Some(11),
                 terms_line: None,
                 terms_line_idx: None,
+                replaced: Vec::new(),
             },
             Term {
                 name: "decision".to_string(),
@@ -170,6 +212,7 @@ mod tests {
                 id_line: Some(21),
                 terms_line: None,
                 terms_line_idx: None,
+                replaced: Vec::new(),
             },
             Term {
                 name: "verdict".to_string(),
@@ -181,6 +224,7 @@ mod tests {
                 id_line: Some(31),
                 terms_line: None,
                 terms_line_idx: None,
+                replaced: Vec::new(),
             },
         ]
     }
@@ -256,6 +300,7 @@ mod tests {
                 id_line: Some(2),
                 terms_line: None,
                 terms_line_idx: None,
+                replaced: Vec::new(),
             },
             Term {
                 name: "cats meow".to_string(),
@@ -267,6 +312,7 @@ mod tests {
                 id_line: Some(11),
                 terms_line: None,
                 terms_line_idx: None,
+                replaced: Vec::new(),
             },
         ];
         let pairs = resolve("the cats meow loudly", &terms);
@@ -289,6 +335,7 @@ mod tests {
             id_line: Some(2),
             terms_line: None,
             terms_line_idx: None,
+            replaced: Vec::new(),
         }];
         let pairs = resolve("the mice ran", &terms);
         assert_eq!(pairs, vec![("mice".to_string(), "id-mouse".to_string())]);
@@ -301,7 +348,7 @@ mod tests {
     #[test]
     fn resolve_excludes_retired_terms() {
         // "verdict" is retired in `sample_terms`; a word that only a
-        // retired term owns pairs nothing at all (per "Does a retired term hold its words?").
+        // retired term owns pairs nothing at all (per "Does a retired term keep its words?").
         let terms = sample_terms();
         assert!(terms.iter().find(|t| t.name == "verdict").unwrap().retired);
         let pairs = resolve("the verdict was reached", &terms);

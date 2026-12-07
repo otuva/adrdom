@@ -197,23 +197,24 @@ id: 11111111-1111-1111-1111-111111111111\n\
 definition: A choice answered by the owner. It stays current until reversed. It is never made twice.\n\
 aliases: \n";
 
-// `check` only reaches the definition-length check once the file is
-// approved (per "Does the tool stop while the terms file waits for
-// approval?", aa475aa3 A) -- faking that approval via a hand-written
-// ledger row matching this exact (still invalid) content is what lets
-// `check`'s own validation run at all, the same defense-in-depth case as a
-// cycle check finds.
+// A definition an agent wrote is judged where the owner approves it: `check`
+// reads an approved file, whose definitions all stood at an approval (per
+// "What does a bound on a count judge in the record?", 45dde93e A), so it
+// holds no written one to find.
 #[test]
 fn parity_definition_over_two_sentences() {
     let dir = init_repo();
     setup(&dir);
     let terms = write_record(&dir, "adrdom/terms.md", TERMS_THREE_SENTENCE_DEFINITION);
-    approve_terms_via_ledger(&dir, TERMS_THREE_SENTENCE_DEFINITION);
 
-    assert_parity(
-        &dir,
-        &terms,
-        "term \"decision\" definition has 3 sentences, the most is 2; agent rewrites the definition",
+    let out = adr_owner(&dir, &["approve", terms.to_str().unwrap()], "");
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(
+        stderr(&out).contains(
+            "term \"decision\" definition has 3 sentences, the most is 2; agent rewrites the definition"
+        ),
+        "{}",
+        stderr(&out)
     );
 }
 

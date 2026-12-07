@@ -3,7 +3,7 @@ mod common;
 use common::*;
 use std::path::{Path, PathBuf};
 
-// adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+// adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
 // A whole topic file leaves by a plan change the owner approves, once it
 // holds no current decision and no open question.
 
@@ -69,7 +69,7 @@ fn approve_removal(dir: &Path) -> std::process::Output {
 
 #[test]
 fn a_removed_file_holding_only_a_refused_question_is_approved_away() {
-    // adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+    // adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
     let (dir, record) = setup(ONE, true);
     let id = extract_ids(&std::fs::read_to_string(&record).unwrap())[0].clone();
     assert!(adr_answer(&dir, &id, "refuse").status.success());
@@ -136,7 +136,7 @@ fn a_removed_file_holding_only_a_refused_question_is_approved_away() {
 
 #[test]
 fn a_removed_file_holding_only_superseded_sections_is_approved_away() {
-    // adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+    // adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
     let (dir, record) = setup(ONE, true);
     let old_id = extract_ids(&std::fs::read_to_string(&record).unwrap())[0].clone();
     assert!(adr_answer(&dir, &old_id, "A").status.success());
@@ -177,7 +177,7 @@ fn a_removed_file_holding_only_superseded_sections_is_approved_away() {
 
 #[test]
 fn approve_refuses_the_removal_of_a_file_holding_a_current_decision() {
-    // adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+    // adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
     let (dir, record) = setup(ONE, true);
     let id = extract_ids(&std::fs::read_to_string(&record).unwrap())[0].clone();
     assert!(adr_answer(&dir, &id, "A").status.success());
@@ -224,7 +224,7 @@ fn approve_refuses_the_removal_of_a_file_holding_a_current_decision() {
 
 #[test]
 fn approve_refuses_the_removal_of_a_file_holding_an_asked_question() {
-    // adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+    // adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
     let (dir, record) = setup(ONE, true);
     let id = extract_ids(&std::fs::read_to_string(&record).unwrap())[0].clone();
     commit(&dir);
@@ -258,7 +258,7 @@ fn approve_refuses_the_removal_of_a_file_holding_an_asked_question() {
 
 #[test]
 fn approve_refuses_the_removal_of_a_file_holding_an_approved_unasked_heading() {
-    // adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+    // adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
     let (dir, record) = setup(TWO, false);
     let ids = extract_ids(&std::fs::read_to_string(&record).unwrap());
     commit(&dir);
@@ -278,7 +278,7 @@ fn approve_refuses_the_removal_of_a_file_holding_an_approved_unasked_heading() {
 
 #[test]
 fn approve_refuses_a_path_never_approved_and_absent() {
-    // adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+    // adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
     let (dir, _record) = setup(ONE, false);
     let before = ledger(&dir);
     let out = adr_owner(
@@ -300,7 +300,7 @@ fn approve_refuses_a_path_never_approved_and_absent() {
 
 #[test]
 fn show_and_plan_do_not_crash_on_a_removed_file() {
-    // adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+    // adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
     let (dir, record) = setup(ONE, true);
     let id = extract_ids(&std::fs::read_to_string(&record).unwrap())[0].clone();
     assert!(adr_answer(&dir, &id, "refuse").status.success());
@@ -333,7 +333,7 @@ fn show_and_plan_do_not_crash_on_a_removed_file() {
 
 #[test]
 fn a_question_added_asked_and_uncommitted_holds_the_removal() {
-    // adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+    // adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
     let (dir, record) = setup(ONE, true);
     let first = extract_ids(&std::fs::read_to_string(&record).unwrap())[0].clone();
     assert!(adr_answer(&dir, &first, "refuse").status.success());
@@ -368,7 +368,7 @@ fn a_question_added_asked_and_uncommitted_holds_the_removal() {
 
 #[test]
 fn approving_an_unrelated_file_leaves_the_ids_of_a_removed_file_alone() {
-    // adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+    // adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
     let (dir, record) = setup(ONE, true);
     let id = extract_ids(&std::fs::read_to_string(&record).unwrap())[0].clone();
 
@@ -417,7 +417,7 @@ fn approving_an_unrelated_file_leaves_the_ids_of_a_removed_file_alone() {
 
 #[test]
 fn deleting_a_draft_never_approved_needs_no_owner_act() {
-    // adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+    // adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "decision");
@@ -453,7 +453,7 @@ fn deleting_a_draft_never_approved_needs_no_owner_act() {
 
 #[test]
 fn a_heading_approved_never_asked_and_struck_does_not_hold_the_removal() {
-    // adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+    // adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
     let (dir, record) = setup(ONE, false);
     let text = std::fs::read_to_string(&record).unwrap();
     // Q2 is added and approved, never asked, then struck by a later approve.
@@ -484,7 +484,7 @@ fn a_heading_approved_never_asked_and_struck_does_not_hold_the_removal() {
 
 #[test]
 fn a_committed_deletion_still_holds_an_approved_unasked_heading() {
-    // adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+    // adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
     let (dir, record) = setup(TWO, false);
     let ids = extract_ids(&std::fs::read_to_string(&record).unwrap());
     commit(&dir);
@@ -506,7 +506,7 @@ fn a_committed_deletion_still_holds_an_approved_unasked_heading() {
 
 #[test]
 fn a_heading_struck_by_a_committed_plan_change_does_not_hold_a_committed_deletion() {
-    // adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+    // adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
     let (dir, record) = setup(TWO, false);
     let ids = extract_ids(&std::fs::read_to_string(&record).unwrap());
     commit(&dir);
@@ -541,7 +541,7 @@ fn a_heading_struck_by_a_committed_plan_change_does_not_hold_a_committed_deletio
 
 #[test]
 fn check_names_each_id_of_a_committed_deletion_once_with_the_removal_move() {
-    // adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+    // adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
     let (dir, record) = setup(TWO, true);
     let ids = extract_ids(&std::fs::read_to_string(&record).unwrap());
     assert!(adr_answer(&dir, &ids[0], "A").status.success());
@@ -581,7 +581,7 @@ fn check_names_each_id_of_a_committed_deletion_once_with_the_removal_move() {
 
 #[test]
 fn an_uncommitted_approval_of_a_strike_falls_back_to_the_newest_committed_plan() {
-    // adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+    // adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
     let (dir, record) = setup(TWO, false);
     let ids = extract_ids(&std::fs::read_to_string(&record).unwrap());
     commit(&dir);
@@ -601,7 +601,7 @@ fn an_uncommitted_approval_of_a_strike_falls_back_to_the_newest_committed_plan()
 
 #[test]
 fn an_approved_removal_leaves_check_silent_about_the_path_and_a_second_approve_writes_nothing() {
-    // adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+    // adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
     let (dir, record) = setup(ONE, true);
     let id = extract_ids(&std::fs::read_to_string(&record).unwrap())[0].clone();
     assert!(adr_answer(&dir, &id, "refuse").status.success());

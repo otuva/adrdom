@@ -89,7 +89,10 @@ pub(super) fn render_next(
         let names: Vec<String> = sec
             .supersedes
             .iter()
-            .map(|id| r.names().get(id).cloned().unwrap_or_else(|| id.clone()))
+            .map(|entry| {
+                let id = crate::depends::supersedes_name(entry);
+                r.names().get(id).cloned().unwrap_or_else(|| id.to_string())
+            })
             .collect();
         body.push_str(&format!(
             "<p class=\"stands-on\">Supersedes: {}</p>\n",

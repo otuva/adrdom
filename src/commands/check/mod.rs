@@ -149,7 +149,10 @@ fn build(
         .map(|rf| {
             (
                 rf.rel.clone(),
-                (record::question_hashes(rf), record::context_hash(rf)),
+                (
+                    state::approved_question_hashes(led, rf, &rf.rel),
+                    record::context_hash(rf),
+                ),
             )
         })
         .collect();
@@ -329,6 +332,16 @@ fn build(
     let (terms_failures, terms_waits) =
         terms::check_terms(root, &records, led, &source, &approved_rels);
     push_failures(&mut failures, terms_failures);
+    // A decision the reader did not pass to a word of another term is a
+    // note, never a failure (8f2855b6 A).
+    notes.extend(terms::held_notes(
+        root,
+        &records,
+        &terms_list,
+        led,
+        &source,
+        &book,
+    ));
     let (blame_failures, blame_notes) =
         blame::check_blame(root, &source, blame_index, &blame_unreadable, &mut stops);
     push_failures(&mut failures, blame_failures);

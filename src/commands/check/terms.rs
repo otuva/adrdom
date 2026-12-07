@@ -17,6 +17,57 @@ pub(super) fn terms_brief_ready(led: &Ledger, tf: &terms::TermsFile) -> bool {
     state::terms_approved(led, tf) && tf.missing_ids().is_empty()
 }
 
+/// A note for each current decision a line reaches that the tool did not
+/// write in the word put in because the reader gave a neighbour a word other
+/// than consistent or unrelated (per "What does pass a decision to a word of
+/// another term?", 8f2855b6 A): it keeps its word and its identifier until a
+/// question supersedes it, and no command stops on it (per "Does a reader's
+/// word stop a command?", e78b8297 A). Read from the reader's rows as
+/// `source` holds them, so the note needs neither the model nor the reader.
+pub(super) fn held_notes(
+    root: &Path,
+    records: &[RecordFile],
+    terms_list: &[terms::Term],
+    led: &Ledger,
+    source: &Source,
+    book: &crate::entry::Book,
+) -> Vec<rules::Finding> {
+    let reached = terms::reached(records, terms_list, led);
+    if reached.is_empty() {
+        return Vec::new();
+    }
+    let rows = crate::reader::rows_via(root, source);
+    let model = crate::reader::model_of(root);
+    let unapproved = crate::state::load_terms_via(root, source)
+        .map(|on_disk| terms::unapproved_ids(&on_disk, terms_list))
+        .unwrap_or_default();
+    reached
+        .iter()
+        .filter(|r| !r.faulty)
+        .filter_map(|r| {
+            let terms::Standing::Held(unpassed) = r.standing(&rows, model, led, &unapproved) else {
+                return None;
+            };
+            let rf = &records[r.file];
+            let put: Vec<String> = r.reaching.iter().map(|(_, l)| l.put.clone()).collect();
+            let unpassed: Vec<(Entry, String)> = unpassed
+                .into_iter()
+                .map(|(id, word)| (book.entry(&id), word))
+                .collect();
+            let said = msg::decision_not_passed_to_a_word(
+                &Entry::of_section(led, rf, &rf.sections[r.section]),
+                &put,
+                &unpassed,
+            );
+            Some(
+                rules::Finding::said(Class::Reader, said)
+                    .about(rules::Subject::TopicFile(rf.rel.clone()))
+                    .in_section(r.section),
+            )
+        })
+        .collect()
+}
+
 /// `terms`: shape/approval failures on `adrdom/terms.md` (read through
 /// `source` -- the index when `check` is judging a commit, the working
 /// tree otherwise, per "Does check at a commit read the staged files?").
@@ -92,24 +143,33 @@ pub(super) fn check_terms(
     }
 
     if !ready {
-        // The owner's move is named only when `approve` would take the
-        // file: with a refusal above, the agent's move comes first.
-        // One finding per entry that waits, each with its own approve (per
-        // "What does approve take for a terms file holding several entries
-        // that wait?", da0dc8b1 A); the file as a whole when none does.
-        if !refused {
-            let waiting = crate::state::waiting_terms(led, &tf);
-            if waiting.is_empty() {
-                out.push(Failure::said(
-                    Class::Terms,
-                    msg::terms_file_not_approved(crate::status::terms_file_status(led, &tf)),
-                ));
-            }
-            for (name, status) in &waiting {
-                out.push(Failure::said(
+        // The file as a whole when no entry waits, else one finding per
+        // entry that waits (per "What does approve take for a terms file
+        // holding several entries that wait?", da0dc8b1 A). The agent's move on an entry whose lines reach decisions the tool
+        // has not written comes before the owner's approve of that entry,
+        // and holds no other entry's (per "What does write the word a line
+        // of a term's entry names?", b23d52fe A).
+        let mut gates = rules::entry_gates(root, source, records, &tf, &minted.terms, led);
+        let waiting = crate::state::waiting_terms(led, &tf);
+        if waiting.is_empty() && !refused {
+            out.push(Failure::said(
+                Class::Terms,
+                msg::terms_file_not_approved(crate::status::terms_file_status(led, &tf)),
+            ));
+        }
+        for (name, status) in &waiting {
+            match gates.iter().position(|(gated, _)| gated == name) {
+                Some(at) => out.push(gates.swap_remove(at).1),
+                // The owner's move is named only when `approve` would take
+                // the file: with a refusal above, the agent's move comes
+                // first. One finding per entry that waits, each with its
+                // own approve (per "What does approve take for a terms file
+                // holding several entries that wait?", da0dc8b1 A).
+                None if !refused => out.push(Failure::said(
                     Class::Terms,
                     msg::terms_entry_waits(None, name, *status),
-                ));
+                )),
+                None => {}
             }
         }
         return (out, !approved);

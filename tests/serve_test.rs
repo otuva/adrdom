@@ -2750,3 +2750,87 @@ fn overview_shows_a_planner_notes_path_on_its_move_as_show_prints_it() {
     );
     assert_on_page(&shown, &resp.body);
 }
+
+// --- the order of the cards on the overview --------------------------------
+
+fn topic_with_one_question(title: &str) -> String {
+    format!(
+        "# {}\n\n### 1.1 Does the example of {} stay?\ndepends: example\n\nProblem: the thing may go.\n\nStandard: plain words.\n\n- A) Yes.\n  Why: w.\n  Costs: c.\n- B) No.\n  Why: w.\n  Costs: c.\n",
+        title,
+        title.to_lowercase()
+    )
+}
+
+/// Two topic files, `alpha.md` (Alpha) and `beta.md` (Beta), both
+/// approved; Alpha's question is answered, Beta's is open.
+fn alpha_answered_beta_open() -> common::TestRepo {
+    alpha_answered_beta(true)
+}
+
+fn alpha_answered_beta(approved: bool) -> common::TestRepo {
+    let dir = init_repo();
+    assert!(adr(&dir, &["install"], &[], "").status.success());
+    approve_terms_with(&dir, &["decision", "example"]);
+    write_record(
+        &dir,
+        "adrdom/decisions/alpha.md",
+        &topic_with_one_question("Alpha"),
+    );
+    approve_record(&dir, "adrdom/decisions/alpha.md");
+    let ids = extract_ids(&std::fs::read_to_string(dir.join("adrdom/decisions/alpha.md")).unwrap());
+    assert!(adr_answer(&dir, &ids[0], "A").status.success());
+    write_record(
+        &dir,
+        "adrdom/decisions/beta.md",
+        &topic_with_one_question("Beta"),
+    );
+    if approved {
+        approve_record(&dir, "adrdom/decisions/beta.md");
+    }
+    dir
+}
+
+fn card_order(dir: &Path) -> Vec<String> {
+    let mut child = spawn_owner(dir, &["serve", "--port", "0"]);
+    let (port, token) = read_open_line(&mut child);
+    let resp = get(port, "/", Some(&format!("adr_t={}", token)));
+    assert_eq!(resp.status, 200, "body: {}", resp.body);
+    resp.body
+        .split("<h2>")
+        .skip(1)
+        .filter_map(|p| p.split("</h2>").next())
+        .map(str::to_string)
+        .filter(|h| ["Alpha", "Beta", "Terms", "Other files"].contains(&h.as_str()))
+        .collect()
+}
+
+// adr: a9e9e370-7768-4a79-b67b-7fe0926b5670
+//
+// The page puts what waits for the owner first: the terms card when an
+// entry waits for approval comes before the topic cards (no topic holds an
+// approve or answer while the terms wait, so they keep the file order).
+#[test]
+fn overview_puts_the_cards_that_wait_for_the_owner_first() {
+    let dir = alpha_answered_beta_open();
+    // An edit of a term no question of the topics names.
+    let mut terms = std::fs::read_to_string(dir.join("adrdom/terms.md")).unwrap();
+    terms = terms.replacen("## decision\nid: 99999990-9999-9999-9999-999999999999\ndefinition: A fixture term for tests.", "## decision\nid: 99999990-9999-9999-9999-999999999999\ndefinition: A fixture term edited.", 1);
+    std::fs::write(dir.join("adrdom/terms.md"), terms).unwrap();
+    assert_eq!(card_order(&dir), ["Terms", "Alpha", "Beta"]);
+}
+
+// adr: a9e9e370-7768-4a79-b67b-7fe0926b5670
+#[test]
+fn overview_puts_the_topic_that_waits_before_the_one_that_does_not() {
+    let dir = alpha_answered_beta_open();
+    assert_eq!(card_order(&dir), ["Beta", "Alpha", "Terms"]);
+}
+
+// adr: a9e9e370-7768-4a79-b67b-7fe0926b5670
+#[test]
+fn overview_keeps_the_file_order_when_nothing_waits_for_the_owner() {
+    let dir = alpha_answered_beta_open();
+    let ids = extract_ids(&std::fs::read_to_string(dir.join("adrdom/decisions/beta.md")).unwrap());
+    assert!(adr_answer(&dir, &ids[0], "A").status.success());
+    assert_eq!(card_order(&dir), ["Alpha", "Beta", "Terms"]);
+}

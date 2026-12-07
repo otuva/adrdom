@@ -1,5 +1,10 @@
 //! Answer and refuse: the owner picks an option of an asked question, or refuses it.
-use super::{event_names_in, finding, findings_of, require_terms, stop, Outcome, Stops};
+use super::{
+    answered_row, closed_sections_current, depends_row, event_names_in, finding, findings_of,
+    require_terms, restore_files,
+    spent::{self, Spent},
+    stop, superseded_row, Outcome, Stops,
+};
 use crate::depends;
 use crate::entry::Entry;
 use crate::ledger::{self, Ledger};
@@ -60,7 +65,7 @@ fn locate_asked(
     }
     let Some((mut rf, idx)) = found else {
         // A superseded question's section is struck from every file (adr-code:
-        // b5ca161f-c88c-4f02-a9d9-1d406cf3a252): the ledger still says it is
+        // eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0): the ledger still says it is
         // closed, by the heading its `asked` row carries.
         if unread.is_empty() && state::is_superseded(&led, id) {
             let q = crate::entry::Book::new(&[], &[], &[], &led).entry(id);
@@ -341,9 +346,10 @@ fn finish_answer(
     rows: Vec<ledger::Row>,
     drop_ids: &[String],
     strike_ids: &[String],
+    spent: Option<&Spent>,
+    before: &str,
 ) -> Result<Vec<String>, Stops> {
     let ledger_path = root.join(crate::repo::LEDGER_PATH);
-    let before = record::join_lines(&rf.lines);
     let path = rf.path.clone();
     let again = || {
         msg::after_fix_owner_runs(crate::moves::command(&[
@@ -365,12 +371,11 @@ fn finish_answer(
     // Per "Does answer remove a question whose answer set lacks the
     // answer?": each dropped section leaves the file, heading through the
     // line before the next heading, in the same write as the answer line.
-    // Per "What strikes the section of a superseded question from its topic
-    // file?": each superseded section leaves every topic file in the same
-    // run, the answered file in the same write. adr-code: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+    // Per "What does strike a superseded question's section from its topic file?": each superseded section leaves every topic file in the same
+    // run, the answered file in the same write. adr-code: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
     let leaving: Vec<String> = drop_ids.iter().chain(strike_ids).cloned().collect();
     if !leaving.is_empty() {
-        rf = without_sections(rf, &leaving);
+        rf = record::without_sections(rf, &leaving);
     }
 
     record::save(&rf)
@@ -393,13 +398,13 @@ fn finish_answer(
             }
             let was = record::join_lines(&other.lines);
             let (opath, orel) = (other.path.clone(), other.rel.clone());
-            let cut = without_sections(other, strike_ids);
+            let cut = record::without_sections(other, strike_ids);
             // Recorded before the save: a save that fails after truncating
             // the file leaves it to be put back with the others.
             others.push((opath, was, orel));
             if let Err(e) = record::save(&cut) {
                 restore_files(&others);
-                let _ = std::fs::write(&path, &before);
+                let _ = std::fs::write(&path, before);
                 return Err(stop(
                     Command::Answer,
                     msg::write_failed("topic file", e, again()),
@@ -408,11 +413,27 @@ fn finish_answer(
         }
     }
 
+    // The terms file without the `replaced:` lines this answer leaves
+    // reaching nothing, its rows in the same append.
+    if let Some(spent) = spent {
+        if let Err(e) = spent.write() {
+            restore_files(&others);
+            let _ = std::fs::write(&path, before);
+            return Err(stop(
+                Command::Answer,
+                msg::write_failed(crate::repo::TERMS_PATH, e, again()),
+            ));
+        }
+    }
+
     if let Err(e) = ledger::append(&ledger_path, &rows) {
         restore_files(&others);
+        if let Some(spent) = spent {
+            spent.put_back();
+        }
         // The answer line and the removed questions go back out, so the
         // file waits for the same answer it waited for before.
-        if let Err(back) = std::fs::write(&path, &before) {
+        if let Err(back) = std::fs::write(&path, before) {
             return Err(stop(
                 Command::Answer,
                 msg::update_failed(
@@ -438,30 +459,6 @@ fn finish_answer(
     }
 
     Ok(others.into_iter().map(|(_, _, rel)| rel).collect())
-}
-
-/// `rf` without the sections of `ids`, each from its heading through the line
-/// before the next heading.
-fn without_sections(rf: RecordFile, ids: &[String]) -> RecordFile {
-    let mut rebuilt = record::build(rf.path.clone(), rf.rel.clone(), rf.lines.clone());
-    let mut ranges: Vec<(usize, usize)> = rebuilt
-        .sections
-        .iter()
-        .filter(|s| s.id.as_ref().is_some_and(|i| ids.contains(i)))
-        .map(|s| (s.start, s.end))
-        .collect();
-    ranges.sort_unstable_by(|a, b| b.cmp(a));
-    for (start, end) in ranges {
-        rebuilt.lines.drain(start..end);
-    }
-    record::build(rebuilt.path.clone(), rebuilt.rel.clone(), rebuilt.lines)
-}
-
-/// Puts back each file written as it was.
-fn restore_files(files: &[(PathBuf, String, String)]) {
-    for (path, was, _) in files {
-        let _ = std::fs::write(path, was);
-    }
 }
 
 /// One question an answer removes: its id, its hash from approval, and the
@@ -566,20 +563,64 @@ fn collect_drops(
     Ok(out)
 }
 
-/// The `depends` row an answer or a refusal writes beside its own (per
-/// "What does the ledger hold of the depends lines of an answered
-/// question?"): the depends line question `idx` of `rf` has at the answer,
-/// its entries as written, under the same hash and time as the answer's
-/// row.
-fn depends_row(rf: &RecordFile, idx: usize, id: &str, hash: &str, time: &str) -> ledger::Row {
-    ledger::Row {
-        time: time.to_string(),
-        event: "depends".to_string(),
-        id: id.to_string(),
-        hash: hash.to_string(),
-        detail: record::depends_entries_text(&rf.lines, &rf.sections[idx]),
-        version: crate::version::VERSION.to_string(),
+/// The decisions an answer keeps current under the answer set of a
+/// `supersedes:` entry (per "What does keep current a decision a supersedes
+/// line names for standing on its target?", 76d61368 A): in each, the
+/// entries of its depends line naming a decision this answer supersedes
+/// (`superseded`) become one entry on the answered question `q_id` under the
+/// set as the entry wrote it, and the decision gets the `depends` row of its
+/// line as it stands (per "What does the ledger hold of the depends lines of
+/// an answered question?", 68982893 A). Returns the file with the lines
+/// turned and the rows.
+fn turn_carried(
+    mut rf: RecordFile,
+    q_id: &str,
+    carried: &[(String, record::AnswerSet)],
+    superseded: &[String],
+    time: &str,
+) -> (RecordFile, Vec<ledger::Row>) {
+    let mut turned: Vec<usize> = Vec::new();
+    for (cid, set) in carried {
+        let Some(c) = rf
+            .sections
+            .iter()
+            .position(|s| s.id.as_deref() == Some(cid))
+        else {
+            continue;
+        };
+        let Some(line) = record::depends_line_at(&rf.lines, &rf.sections[c]) else {
+            continue;
+        };
+        let Some(slots) = depends::carried_line(&rf, c, superseded) else {
+            continue;
+        };
+        let q_entry = format!("{}{}", q_id, record::set_suffix(&Some(set.clone())));
+        let entries: Vec<String> = slots
+            .iter()
+            .map(|s| match s {
+                depends::Slot::Kept(d) => d.written(),
+                depends::Slot::Question => q_entry.clone(),
+            })
+            .collect();
+        rf.lines[line] = format!("depends: {}", entries.join(", "));
+        turned.push(c);
     }
+    if turned.is_empty() {
+        return (rf, Vec::new());
+    }
+    let rf = record::build(rf.path.clone(), rf.rel.clone(), rf.lines.clone());
+    let rows = turned
+        .into_iter()
+        .map(|c| {
+            let sec = &rf.sections[c];
+            let id = sec
+                .id
+                .as_deref()
+                .expect("a carried decision has an identifier");
+            depends_row(&rf, c, id, &record::section_hash(&rf.lines, sec), time)
+        })
+        .collect();
+    (rf, rows)
 }
 
 pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<Outcome, Stops> {
@@ -635,9 +676,8 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
     }
     // `locate_asked` loads only the one file it finds, so every topic file
     // is loaded again here for the repo-wide heading index.
-    let mut superseded_ids: Vec<String> = Vec::new();
     let all = record::load_all(root);
-    {
+    let (superseded_ids, carried) = {
         let cross_file_headings = depends::cross_file_heading_index(&all, &led);
         let refusals = rules::supersedes_refusals(
             &rf,
@@ -652,13 +692,25 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
         }
         // The ids the entries resolve to (an entry that no longer resolves
         // is a sibling replacer's target, already superseded: its own id).
-        for old in depends::supersedes_entries(&supersedes_val, &cross_file_headings, &led) {
-            match depends::resolve_supersedes(&old, &cross_file_headings, &led) {
-                Ok(target) => superseded_ids.push(target),
-                Err(_) => superseded_ids.push(old.trim().to_string()),
-            }
-        }
-    }
+        // A decision carried under a set holding this letter stays current
+        // (per "What does keep current a decision a supersedes line names for
+        // standing on its target?", 76d61368 A); any other leaves force.
+        let ids: Vec<String> =
+            depends::supersedes_entries(&supersedes_val, &cross_file_headings, &led)
+                .iter()
+                .map(|old| {
+                    depends::resolve_supersedes(old, &cross_file_headings, &led)
+                        .unwrap_or_else(|_| depends::supersedes_name(old).to_string())
+                })
+                .collect();
+        let carries = depends::supersedes_carries(&supersedes_val, &cross_file_headings, &led);
+        let superseded = depends::superseded_at(&ids, &carries, letter);
+        let carried: Vec<(String, record::AnswerSet)> = carries
+            .into_iter()
+            .filter(|(_, set)| set.holds(letter))
+            .collect();
+        (superseded, carried)
+    };
 
     let heading_for_print = rf.sections[idx].heading_text.clone();
     let sentence_for_print = rf.sections[idx]
@@ -674,16 +726,19 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
     // it, taken once here from `led` rather than the clock directly.
     let write_time = ledger::write_time(&led);
     let mut rows = vec![
-        ledger::Row {
-            time: write_time.clone(),
-            event: "answered".to_string(),
-            id: id.to_string(),
-            hash: cur_hash.clone(),
-            detail: letter.to_string(),
-            version: crate::version::VERSION.to_string(),
-        },
+        answered_row(&write_time, id, &cur_hash, &letter.to_string()),
         depends_row(&rf, idx, id, &cur_hash, &write_time),
     ];
+    // The file as it was, which a ledger that cannot take the rows puts back.
+    let before = record::join_lines(&rf.lines);
+    closed_sections_current(
+        root,
+        &led,
+        &rf,
+        &carried.iter().map(|(c, _)| c.as_str()).collect::<Vec<_>>(),
+    )?;
+    let (rf, turned) = turn_carried(rf, id, &carried, &superseded_ids, &write_time);
+    rows.extend(turned);
     // One row per decision replaced, however many times the line names it.
     let mut once: Vec<&String> = Vec::new();
     for old in &superseded_ids {
@@ -691,14 +746,7 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
             continue;
         }
         once.push(old);
-        rows.push(ledger::Row {
-            time: write_time.clone(),
-            event: "superseded".to_string(),
-            id: old.clone(),
-            hash: "-".to_string(),
-            detail: id.to_string(),
-            version: crate::version::VERSION.to_string(),
-        });
+        rows.push(superseded_row(&write_time, old, id));
     }
 
     // Every question of this file whose set lacks the letter, and every
@@ -714,6 +762,28 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
             detail: d.detail.clone(),
             version: crate::version::VERSION.to_string(),
         });
+    }
+
+    // Per "What does let a word leave a term while a decision pairs it?"
+    // (a45bcd34 A): a `replaced:` line that reaches no current decision once
+    // this answer's rows stand is taken out of the terms file, and its rows
+    // go in the same append.
+    let spent = spent::take_out(&tf, &all, &led, &rows, &write_time).map_err(|e| {
+        stop(
+            Command::Answer,
+            msg::write_failed(
+                crate::repo::TERMS_PATH,
+                e,
+                msg::after_fix_owner_runs(crate::moves::command(&[
+                    "answer",
+                    &format!("{}@{}", id, version),
+                    &letter.to_string(),
+                ])),
+            ),
+        )
+    })?;
+    if let Some(spent) = &spent {
+        rows.extend(spent.rows.iter().cloned());
     }
 
     // Named before the write: a dropped question leaves the file with it.
@@ -747,6 +817,8 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
         rows,
         &drop_ids,
         &strike_ids,
+        spent.as_ref(),
+        &before,
     )?;
     for path in written {
         outcome.events.push(crate::out::Event::FileWritten { path });
@@ -797,6 +869,7 @@ pub fn do_refuse(root: &Path, id: &str, version: &str) -> Result<Outcome, Stops>
 
     let names = event_names_in(&record::load_all(root), &tf.terms, &led);
     let mut outcome = Outcome::of_rows(&rows, &names);
+    let before = record::join_lines(&rf.lines);
     let strike_ids = state::superseded_ids(&led);
     let written = finish_answer(
         root,
@@ -809,6 +882,8 @@ pub fn do_refuse(root: &Path, id: &str, version: &str) -> Result<Outcome, Stops>
         rows,
         &[],
         &strike_ids,
+        None,
+        &before,
     )?;
     for path in written {
         outcome.events.push(crate::out::Event::FileWritten { path });

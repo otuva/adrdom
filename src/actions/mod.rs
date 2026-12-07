@@ -5,6 +5,7 @@ mod approve;
 mod approve_record;
 mod approve_terms;
 mod ask;
+mod spent;
 
 pub use answer::{do_answer, do_refuse};
 pub use approve::do_approve;
@@ -56,6 +57,38 @@ pub(super) fn stop(cmd: Command, text: impl std::fmt::Display) -> Stops {
 /// What a message function said of a finding, as the one line of a stop.
 pub(super) fn finding(class: Class, said: msg::Said) -> Stops {
     vec![Line::Finding(Finding::said(class, said))]
+}
+
+/// Refuses when a closed section of `rf` named by `ids` is not its in-force
+/// text (`state::ClosedMatch::Current`): a command that turns the depends
+/// line of a closed decision writes a `depends` row of the section as it
+/// stands, which would take an edit nobody approved into the record (per "Does
+/// a decision change after it is answered?" and "What does change the depends
+/// line of an answered question?"). The refusal is the finding `check` prints
+/// for that section, with its move. The one gate of `answer`'s carry
+/// (76d61368) and of the turn at an approval (e4a046f8).
+pub(super) fn closed_sections_current(
+    root: &Path,
+    led: &Ledger,
+    rf: &RecordFile,
+    ids: &[&str],
+) -> Result<(), Stops> {
+    for (si, sec) in rf.sections.iter().enumerate() {
+        let Some(id) = sec.id.as_deref().filter(|id| ids.contains(id)) else {
+            continue;
+        };
+        let cur = record::section_hash(&rf.lines, sec);
+        let q = crate::entry::Entry::of_section(led, rf, sec);
+        let said = match state::closed_match(root, led, rf, &cur, sec, id) {
+            state::ClosedMatch::DependsLineChanged => Some(msg::depends_line_changed(&q)),
+            m => rules::closed_text_said(&m, sec, &q),
+        };
+        let Some(said) = said else { continue };
+        return Err(vec![Line::Finding(
+            Finding::said(Class::Answers, said).in_section(si),
+        )]);
+    }
+    Ok(())
 }
 
 /// `findings`, each whole.
@@ -125,12 +158,9 @@ pub fn require_terms(
     if !state::terms_approved(led, &tf) {
         // What approve of the terms file would refuse comes first: the
         // owner's approve is named only when approve would take the file.
-        let findings = rules::terms_file_findings(
-            root,
-            &record::load_all(root),
-            &terms::minted_copy(&tf),
-            led,
-        );
+        let records = record::load_all(root);
+        let minted = terms::minted_copy(&tf);
+        let findings = rules::terms_file_findings(root, &records, &minted, led);
         if !findings.is_empty() {
             return Err(findings_of(findings));
         }
@@ -141,14 +171,77 @@ pub fn require_terms(
                 msg::terms_not_approved(rel, crate::status::terms_file_status(led, &tf)),
             ));
         }
+        // An entry whose lines reach decisions the tool has not written
+        // names the agent's plan before the owner's approve (per "What does
+        // write the word a line of a term's entry names?", b23d52fe A).
+        let gates = rules::entry_gates(
+            root,
+            &crate::repo::Source::WorkingTree,
+            &records,
+            &tf,
+            &minted.terms,
+            led,
+        );
         return Err(waiting
             .iter()
-            .flat_map(|(name, st)| {
-                finding(Class::Terms, msg::terms_entry_waits(Some(rel), name, *st))
-            })
+            .flat_map(
+                |(name, st)| match gates.iter().find(|(gated, _)| gated == name) {
+                    Some((_, gate)) => findings_of(vec![gate.clone()]),
+                    None => finding(Class::Terms, msg::terms_entry_waits(Some(rel), name, *st)),
+                },
+            )
             .collect());
     }
     Ok(tf)
+}
+
+/// A ledger row written by this binary at `time`.
+fn row(time: &str, event: &str, id: &str, hash: &str, detail: &str) -> ledger::Row {
+    ledger::Row {
+        time: time.to_string(),
+        event: event.to_string(),
+        id: id.to_string(),
+        hash: hash.to_string(),
+        detail: detail.to_string(),
+        version: crate::version::VERSION.to_string(),
+    }
+}
+
+/// The `answered` row of question `id`: its text's hash and the letter the
+/// owner picked. `answer` writes it for the owner's pick; `approve` writes
+/// it for a decision the tool wrote, with the letter of the one it
+/// supersedes (per "What does the decision written in another word keep of
+/// the one it supersedes?", e4a046f8 A).
+fn answered_row(time: &str, id: &str, hash: &str, letter: &str) -> ledger::Row {
+    row(time, "answered", id, hash, letter)
+}
+
+/// The `superseded` row of the decision `old`, replaced by the answered
+/// question `by`.
+fn superseded_row(time: &str, old: &str, by: &str) -> ledger::Row {
+    row(time, "superseded", old, "-", by)
+}
+
+/// The `depends` row an answer, a refusal or an approval writes beside its
+/// own (per "What does the ledger hold of the depends lines of an answered
+/// question?", 68982893 A): the depends line question `idx` of `rf` has
+/// then, its entries as written, under `hash` and the time of the row it
+/// goes with.
+fn depends_row(rf: &RecordFile, idx: usize, id: &str, hash: &str, time: &str) -> ledger::Row {
+    row(
+        time,
+        "depends",
+        id,
+        hash,
+        &record::depends_entries_text(&rf.lines, &rf.sections[idx]),
+    )
+}
+
+/// Puts back each file written as it was: its path, its text, its name.
+fn restore_files(files: &[(std::path::PathBuf, String, String)]) {
+    for (path, was, _) in files {
+        let _ = std::fs::write(path, was);
+    }
 }
 
 /// Exactly one ASCII uppercase character; anything else (empty, more than

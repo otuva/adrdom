@@ -52,6 +52,10 @@ pub(super) fn do_approve_terms(
         .map(|rf| rf.rel.clone())
         .collect();
 
+    // The file as it is on disk, before ids are minted: an entry with none
+    // is one the owner has not approved.
+    let on_disk = tf.clone();
+
     // Step 2: mint ids in memory only; nothing is written to disk yet.
     terms::mint_ids(&mut tf);
 
@@ -111,7 +115,36 @@ pub(super) fn do_approve_terms(
         }
         _ => {}
     }
+    // The entry waits for the tool to write the decisions its lines reach,
+    // before its approval and no other entry's (per "What does write the
+    // word a line of a term's entry names?", b23d52fe A).
+    if let Some(name) = entry {
+        let gate = crate::rules::entry_gates(
+            root,
+            &repo::Source::WorkingTree,
+            &records,
+            &on_disk,
+            &tf.terms,
+            led,
+        )
+        .into_iter()
+        .find(|(gated, _)| gated == name);
+        if let Some((_, gate)) = gate {
+            return Err(findings_of(vec![gate]));
+        }
+    }
     let named = |name: &str| entry.is_none_or(|e| e == name);
+
+    // Each decision a `replaced:` line of the approved entries names by its
+    // heading is named by its identifier from here on (per "What does
+    // bound the decisions a line of a term's entry reaches?", 5742d0d1 A),
+    // before the entry's hash is taken and the file is saved.
+    terms::name_decisions_by_id(
+        &mut tf,
+        entry,
+        &crate::depends::cross_file_heading_index(&records, led),
+        led,
+    );
     // The whole file is approved once no entry waits after this run.
     let file_settles = waiting.iter().all(|w| entry == Some(w.as_str()));
 

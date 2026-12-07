@@ -43,7 +43,9 @@ fn add_answered(dir: &Path, rel: &str, title: &str, sec: &str) -> String {
 /// (dir, alpha id). Beta is answered while it sits in a.md, standing on
 /// alpha there, and then moves to b.md with its text unchanged: the record
 /// of a question that names a decision of another file, which a question
-/// written now cannot be.
+/// written now cannot be (approve refuses a section that moved with such a
+/// line, per "What does leave a topic file by a plan change?"), so the rows
+/// that approve of b.md would write are written by hand.
 fn alpha_and_beta() -> (common::TestRepo, String) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
@@ -64,18 +66,29 @@ fn alpha_and_beta() -> (common::TestRepo, String) {
     let at = a.find("### Does beta hold authority?").unwrap();
     let (kept, moved) = a.split_at(at);
     write_record(&dir, "adrdom/decisions/a.md", kept.trim_end_matches('\n'));
-    write_record(&dir, "adrdom/decisions/b.md", &format!("# B\n\n{}", moved));
-    let _ = beta;
-    for rel in ["adrdom/decisions/a.md", "adrdom/decisions/b.md"] {
-        let out = adr_owner(&dir, &["approve", dir.join(rel).to_str().unwrap()], "");
-        assert!(
-            out.status.success(),
-            "approve {}: {}{}",
-            rel,
-            stdout(&out),
-            stderr(&out)
-        );
+    let rel = "adrdom/decisions/b.md";
+    write_record(&dir, rel, &format!("# B\n\n{}", moved));
+    let out = adr_owner(
+        &dir,
+        &[
+            "approve",
+            dir.join("adrdom/decisions/a.md").to_str().unwrap(),
+        ],
+        "",
+    );
+    assert!(
+        out.status.success(),
+        "approve a: {}{}",
+        stdout(&out),
+        stderr(&out)
+    );
+    approve_via_ledger(&dir, rel, &format!("# B\n\n{}", moved));
+    let rf = adr::record::load(&dir.join(rel)).unwrap();
+    for (sec, hash) in rf.sections.iter().zip(adr::record::question_hashes(&rf)) {
+        let id = sec.id.as_deref().unwrap();
+        append_ledger_row_at(&dir, "approved", id, &hash, rel, "2099-01-01T00:00:00Z");
     }
+    let _ = beta;
     (dir, alpha)
 }
 

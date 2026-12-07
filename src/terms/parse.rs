@@ -1,6 +1,6 @@
 //! Parsing of the terms file text into terms, and the sentence count of a definition.
 
-use super::{Term, TermsFile};
+use super::{Replaced, Term, TermsFile};
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
@@ -19,6 +19,37 @@ fn split_csv(s: &str) -> Vec<String> {
         .map(|x| x.trim().to_string())
         .filter(|x| !x.is_empty())
         .collect()
+}
+
+/// The `replaced:` line `<word> = <word put in>`, then `; <decision>, ...`
+/// when it names decisions (per "What does a term's entry hold?", c0677721
+/// A, and "What does bound the decisions a line of a term's entry
+/// reaches?", 5742d0d1 A); `value` is what follows the key. The word cut
+/// at the first `;` is the pair; everything after it is the decisions, a
+/// heading among them possibly holding a `;` itself.
+fn parse_replaced(value: &str, line: usize, raw: &str) -> Result<Replaced, String> {
+    let (pair, named) = match value.split_once(';') {
+        Some((pair, rest)) => (pair, Some(rest)),
+        None => (value, None),
+    };
+    let Some((word, put)) = pair.split_once(" = ") else {
+        return Err("malformed \"replaced\" line: no \" = \" between the two words".to_string());
+    };
+    let (word, put) = (word.trim(), put.trim());
+    if word.is_empty() || put.is_empty() {
+        return Err("malformed \"replaced\" line: an empty word".to_string());
+    }
+    let named = named.map(split_csv).unwrap_or_default();
+    if value.contains(';') && named.is_empty() {
+        return Err("malformed \"replaced\" line: \";\" names no decision".to_string());
+    }
+    Ok(Replaced {
+        word: word.to_string(),
+        put: put.to_string(),
+        named,
+        line,
+        raw: raw.trim_end().to_string(),
+    })
 }
 
 pub fn parse(lines: &[String]) -> TermsFile {
@@ -72,6 +103,7 @@ pub fn parse(lines: &[String]) -> TermsFile {
         let mut terms_line_idx: Option<usize> = None;
         let mut retired = false;
         let mut retired_seen = false;
+        let mut replaced: Vec<Replaced> = Vec::new();
 
         for (j, l) in lines.iter().enumerate().take(end).skip(start + 1) {
             if l.trim().is_empty() {
@@ -106,6 +138,11 @@ pub fn parse(lines: &[String]) -> TermsFile {
                     terms_line_idx = Some(j);
                 } else {
                     errors.push(format!("line {}: duplicate field \"terms\"", j + 1));
+                }
+            } else if let Some(v) = kv(l, "replaced") {
+                match parse_replaced(&v, j + 1, l) {
+                    Ok(r) => replaced.push(r),
+                    Err(why) => errors.push(format!("line {}: {}", j + 1, why)),
                 }
             } else if let Some(v) = kv(l, "retired") {
                 if retired_seen {
@@ -143,6 +180,7 @@ pub fn parse(lines: &[String]) -> TermsFile {
             id_line: id_line.map(|x| x + 1),
             terms_line,
             terms_line_idx: terms_line_idx.map(|x| x + 1),
+            replaced,
         });
     }
 
@@ -172,7 +210,7 @@ pub fn parse(lines: &[String]) -> TermsFile {
 }
 
 /// A retired entry's name and aliases are ignored here, so a current term
-/// may take a retired term's word (per "Does a retired term hold its words?"); two current entries sharing a
+/// may take a retired term's word (per "Does a retired term keep its words?"); two current entries sharing a
 /// word still refuse.
 fn duplicate_word_errors(terms: &[Term]) -> Vec<String> {
     let mut occ: HashMap<String, Vec<usize>> = HashMap::new();
@@ -265,7 +303,7 @@ mod tests {
     use super::*;
     use crate::terms::tests::{lines_of, well_formed};
 
-    // adr: 7c306235-6243-4d79-b9aa-08ed19662779
+    // adr: c0677721-1d13-4b83-bdce-7e9c64b65e8c
     #[test]
     fn well_formed_file_parses_with_no_errors() {
         let tf = parse(&lines_of(&well_formed()));
@@ -425,7 +463,7 @@ mod tests {
     #[test]
     fn duplicate_word_errors_ignores_a_retired_entry() {
         // A retired entry and a current entry sharing the same word: no
-        // conflict, since the retired one is not counted (per "Does a retired term hold its words?").
+        // conflict, since the retired one is not counted (per "Does a retired term keep its words?").
         let terms = vec![
             Term {
                 name: "decision".to_string(),
@@ -437,6 +475,7 @@ mod tests {
                 id_line: Some(2),
                 terms_line: None,
                 terms_line_idx: None,
+                replaced: Vec::new(),
             },
             Term {
                 name: "decision".to_string(),
@@ -448,6 +487,7 @@ mod tests {
                 id_line: Some(11),
                 terms_line: None,
                 terms_line_idx: None,
+                replaced: Vec::new(),
             },
         ];
         let errors = duplicate_word_errors(&terms);

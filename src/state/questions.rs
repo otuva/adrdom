@@ -71,43 +71,37 @@ pub fn is_open_again(led: &Ledger, id: &str) -> bool {
             .any(|r| r.id == id && matches!(r.event.as_str(), "answered" | "refused"))
 }
 
-/// The first group of live questions over the cap (per "What bounds the
-/// questions standing on one question?"), `None` when none is. The groups
-/// are the questions standing on terms alone, then the questions standing on
-/// each question in file order; a question naming two in-file questions
-/// stands in the group of each. Only live questions count: a refused,
-/// superseded or withdrawn one does not, nor a decision an open question
-/// supersedes (`replaced`; per "Does the cap count a decision an open
-/// question supersedes?"). What a question stands on is its depends line, as
-/// for the tiers (per "What are the tiers derived from?"), whatever state the
-/// question it names is in. A group whose members are all answered is not
-/// judged (per "Does the cap stop a plan whose questions over it are all
-/// answered?"); one that holds an open question is, and the refusal names
-/// that group's parent heading (`None` for terms alone), the headings of the
-/// open members in file order, and the count of the answered ones. Answered
-/// members hold their place, and the refusal (per "Does a refusal name the
-/// command that clears it?") names the open ones by heading. Read by
-/// `approve` and `check` through `record_refusals`.
-pub fn over_cap_headings(
+/// The groups the stand cap counts (per "What bounds the questions standing
+/// on one question?"): `groups[0]` the live questions standing on terms
+/// alone, `groups[p + 1]` those standing on section `p`, a question naming
+/// two in-file questions in the group of each. Only live questions count: a
+/// refused, superseded or withdrawn one does not, nor a decision an open
+/// question supersedes (`replaced`; per "Does the cap count a decision an
+/// open question supersedes?"), nor a section the tool wrote. What a
+/// question stands on is its depends line, whatever state the question it
+/// names is in. `carried` holds `(q, c)`: the decision `c` a `supersedes:`
+/// line of `q` keeps current under an answer set, which will stand on `q`;
+/// it counts in the group of `q` as well. The one count the cap refusal and
+/// the carry read.
+pub fn stand_groups(
     led: &Ledger,
     rf: &RecordFile,
     replaced: &std::collections::HashSet<String>,
-) -> Option<(Option<String>, Vec<String>, usize)> {
-    // Depends lines that do not resolve are a derive error, reported on its
-    // own; the groups are read only off lines that resolve.
-    rf.tiers.as_ref()?;
+    carried: &[(usize, usize)],
+) -> Vec<Vec<usize>> {
     let live: Vec<bool> = rf
         .sections
         .iter()
-        .map(|sec| !is_dead(led, sec) && !is_replaced(sec, replaced))
+        .map(|sec| {
+            !is_dead(led, sec)
+                && !is_replaced(sec, replaced)
+                && crate::status::written_by_tool(led, rf, sec).is_none()
+        })
         .collect();
     let parents = crate::record::in_file_parents(rf);
     let n = rf.sections.len();
-    // groups[0] is terms alone; groups[p + 1] holds what stands on section p.
     let mut groups: Vec<Vec<usize>> = vec![Vec::new(); n + 1];
     for c in (0..n).filter(|&c| live[c]) {
-        // What a question stands on is read off its depends line alone,
-        // whatever state the question it names is in.
         if parents[c].is_empty() {
             groups[0].push(c);
         } else {
@@ -116,24 +110,57 @@ pub fn over_cap_headings(
             }
         }
     }
-    let is_answered = |c: &usize| {
-        rf.sections[*c]
-            .id
-            .as_deref()
-            .is_some_and(|id| is_current(led, id))
+    // A carried decision is named on the `supersedes:` line that carries it,
+    // so `replaced` holds it; it stays current and stands on `q`.
+    for &(q, c) in carried {
+        let sec = &rf.sections[c];
+        let stays = !is_dead(led, sec) && crate::status::written_by_tool(led, rf, sec).is_none();
+        if stays && !groups[q + 1].contains(&c) {
+            groups[q + 1].push(c);
+        }
+    }
+    groups
+}
+
+/// The first group of live questions over the cap that an agent wrote into
+/// (per "What bounds the questions standing on one question?" and "What does
+/// a bound on a count judge in the record?", 45dde93e A), `None` when none
+/// is. The groups are `stand_groups`. A group is judged when one of its
+/// members was written by an agent since its last approval
+/// (`depends_line_judged`: a question open to ask, one whose depends line
+/// changed, one moved here, or a carried decision); a group none of whose
+/// members an agent wrote is left alone, however many stand in it. The
+/// refusal names the group's parent heading (`None` for terms alone), the
+/// headings of the written members in file order, and the count of the others,
+/// which hold their place. Read by `approve` and `check` through
+/// `record_refusals`.
+pub fn over_cap_headings(
+    root: &Path,
+    led: &Ledger,
+    rf: &RecordFile,
+    replaced: &std::collections::HashSet<String>,
+    carried: &[(usize, usize)],
+) -> Option<(Option<String>, Vec<String>, usize)> {
+    // Depends lines that do not resolve are a derive error, reported on its
+    // own; the groups are read only off lines that resolve.
+    rf.tiers.as_ref()?;
+    let written = |c: &usize| {
+        carried.iter().any(|&(_, k)| k == *c)
+            || depends_line_judged(root, led, rf, &rf.sections[*c])
     };
-    let (g, kids) = groups
+    let (g, kids) = stand_groups(led, rf, replaced, carried)
         .into_iter()
         .enumerate()
-        .find(|(_, kids)| kids.len() > crate::record::STAND_CAP && !kids.iter().all(is_answered))?;
-    let (answered, open): (Vec<usize>, Vec<usize>) = kids.into_iter().partition(is_answered);
+        .find(|(_, kids)| kids.len() > crate::record::STAND_CAP && kids.iter().any(written))?;
+    let (written, others): (Vec<usize>, Vec<usize>) = kids.into_iter().partition(written);
     Some((
         g.checked_sub(1)
             .map(|p| rf.sections[p].heading_text.clone()),
-        open.into_iter()
+        written
+            .into_iter()
             .map(|c| rf.sections[c].heading_text.clone())
             .collect(),
-        answered.len(),
+        others.len(),
     ))
 }
 
@@ -238,6 +265,22 @@ pub fn in_force_hash<'a>(led: &'a Ledger, id: &str) -> Option<&'a str> {
         .map(|r| r.hash.as_str())
 }
 
+/// True when `sec` is a closed (answered or refused) section that stands in
+/// `rf` although its latest per-question `approved` row names another topic
+/// file: it moved here by a plan change (per "What does leave a topic file by
+/// a plan change?", 6a85588b A), and the approval of `rf` takes it. Keeps its
+/// identifier, text and tests (per "Does a question keep its identifier when
+/// its heading is reworded?").
+pub fn moved(led: &Ledger, rf: &RecordFile, sec: &Section) -> bool {
+    let Some(id) = sec.id.as_deref() else {
+        return false;
+    };
+    matches!(led.latest_state(id), Some(r) if r.event == "answered" || r.event == "refused")
+        && led
+            .latest_for_id("approved", id)
+            .is_some_and(|r| r.detail != rf.rel)
+}
+
 /// True when the closed section `sec` of `rf` differs from HEAD's copy of
 /// it in its depends line alone, and HEAD's copy is a text the ledger holds
 /// for it (the hash of an `answered`, `refused` or `depends` row of its
@@ -245,8 +288,9 @@ pub fn in_force_hash<'a>(led: &'a Ledger, id: &str) -> Option<&'a str> {
 /// answer leave free to change in a question?" and "What does change the
 /// depends line of an answered question?"). Any text the ledger held, not
 /// only the latest, so two approvals with no commit between them both
-/// take their change. `false` when HEAD holds no copy of the file or of
-/// the section.
+/// take their change. HEAD's copy is read in the file the section's latest
+/// per-question `approved` row names, the file it moved from (`moved`), else
+/// in `rf`'s own. `false` when HEAD holds no copy of the section.
 pub fn only_depends_line_changed(
     root: &Path,
     led: &Ledger,
@@ -256,12 +300,23 @@ pub fn only_depends_line_changed(
     let Some(id) = sec.id.as_deref() else {
         return false;
     };
-    let Some(head) = crate::approval::head_topic(root, &rf.rel) else {
+    let approved_in = led.latest_for_id("approved", id).map(|r| r.detail.as_str());
+    let Some((head, old)) = approved_in
+        .into_iter()
+        .chain([rf.rel.as_str()])
+        .filter_map(|rel| crate::approval::head_topic(root, rel))
+        .find_map(|head| {
+            let old = head
+                .sections
+                .iter()
+                .find(|s| s.id.as_deref() == Some(id))?
+                .clone();
+            Some((head, old))
+        })
+    else {
         return false;
     };
-    let Some(old) = head.sections.iter().find(|s| s.id.as_deref() == Some(id)) else {
-        return false;
-    };
+    let old = &old;
     let old_hash = record::section_hash(&head.lines, old);
     let held = led.rows.iter().any(|r| {
         r.id == id && CLOSED_TEXT_EVENTS.contains(&r.event.as_str()) && r.hash == old_hash
@@ -348,13 +403,22 @@ pub fn closed_match(
     }
 }
 
-/// True when `sec`'s depends line is judged as a line that can still change
+/// True when an agent wrote `sec`'s place or text since its last approval (per
+/// "What does a bound on a count judge in the record?", 45dde93e A): the one
+/// predicate the stand cap, the depends line cap and every rule on a depends
+/// line read. Its depends line is judged as a line that can still change
 /// is: the question is open to ask (`status::open_to_ask_text`), or it is
 /// answered or refused and its depends line alone changed
 /// (`depends_line_changed`, per "What does change the depends line of an
-/// answered question?"). The one test every rule on a depends line reads.
+/// answered question?"), or it moved here from another topic file (`moved`):
+/// an agent wrote its place (per "What does a bound on a count judge in the
+/// record?"), so its line is judged in its new file, which names questions of
+/// that file or terms (per "What does a depends entry name?"). The one test
+/// every rule on a depends line reads.
 pub fn depends_line_judged(root: &Path, led: &Ledger, rf: &RecordFile, sec: &Section) -> bool {
-    crate::status::open_to_ask_text(led, rf, sec) || depends_line_changed(root, led, rf, sec)
+    crate::status::open_to_ask_text(led, rf, sec)
+        || depends_line_changed(root, led, rf, sec)
+        || moved(led, rf, sec)
 }
 
 /// True when `sec` of `rf` is answered or refused and its depends line

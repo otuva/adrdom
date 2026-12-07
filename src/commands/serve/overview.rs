@@ -49,16 +49,31 @@ pub(super) fn render_index(r: &Records, last: &[Line], token: &str) -> String {
         ));
     }
 
-    for f in &files {
-        body.push_str(&topic_card(r, f, token, &mut shown));
-    }
-    if let Some(card) = terms_card(r, token, &mut shown) {
-        body.push_str(&card);
-    }
+    // The cards are rendered in file order (the `shown` list and the check
+    // card depend on it) and emitted with what waits for the owner first.
+    let topics: Vec<(String, bool)> = files
+        .iter()
+        .map(|f| {
+            (
+                topic_card(r, f, token, &mut shown),
+                owner_waits(&f.report.moves),
+            )
+        })
+        .collect();
+    let terms = terms_card(r, token, &mut shown);
 
     let rest = show::rest(r);
+    let mut other = String::new();
+    let rest_moves: Vec<Move> = rest
+        .iter()
+        .filter_map(|l| match l {
+            Line::Move(m) => Some(m.clone()),
+            _ => None,
+        })
+        .collect();
+    let other_waits = owner_waits(&rest_moves);
     if !rest.is_empty() {
-        body.push_str("<article class=\"topic\">\n<h2>Other files</h2>\n");
+        other.push_str("<article class=\"topic\">\n<h2>Other files</h2>\n");
         for l in &rest {
             shown.push(out::text(l));
             if let Line::Move(Move {
@@ -66,12 +81,35 @@ pub(super) fn render_index(r: &Records, last: &[Line], token: &str) -> String {
                 ..
             }) = l
             {
-                body.push_str(&approve_block(r, path, None, "Approve", token));
+                other.push_str(&approve_block(r, path, None, "Approve", token));
             } else {
-                body.push_str(&format!("{}\n", out::html(l)));
+                other.push_str(&format!("{}\n", out::html(l)));
             }
         }
-        body.push_str("</article>\n");
+        other.push_str("</article>\n");
+    }
+
+    // The one place that orders the cards: a card holding a move the owner
+    // makes goes first (terms, topics in file order, other files), the rest
+    // keep their order (topics, terms, other files).
+    let terms_waits = terms.as_ref().is_some_and(|(_, w)| *w);
+    let mut order: Vec<&str> = Vec::new();
+    if terms_waits {
+        order.extend(terms.as_ref().map(|(c, _)| c.as_str()));
+    }
+    order.extend(topics.iter().filter(|(_, w)| *w).map(|(c, _)| c.as_str()));
+    if other_waits {
+        order.push(&other);
+    }
+    order.extend(topics.iter().filter(|(_, w)| !*w).map(|(c, _)| c.as_str()));
+    if !terms_waits {
+        order.extend(terms.as_ref().map(|(c, _)| c.as_str()));
+    }
+    if !other_waits {
+        order.push(&other);
+    }
+    for card in order {
+        body.push_str(card);
     }
 
     body.push_str(&check_card(r, &files, &shown));
@@ -81,6 +119,11 @@ pub(super) fn render_index(r: &Records, last: &[Line], token: &str) -> String {
         esc(token)
     ));
     page("Overview", "/", &body, false)
+}
+
+/// Does one of `moves` belong to the owner (an approval or an answer)?
+fn owner_waits(moves: &[Move]) -> bool {
+    moves.iter().any(|m| m.actor() == Mover::Owner)
 }
 
 /// Every current decision of `rf` as its heading and the option picked.
@@ -374,7 +417,8 @@ pub(super) fn open_item(q: &Q, current: bool) -> String {
     }
 }
 
-fn terms_card(r: &Records, token: &str, shown: &mut Vec<String>) -> Option<String> {
+/// The terms card and whether it holds a move the owner makes.
+fn terms_card(r: &Records, token: &str, shown: &mut Vec<String>) -> Option<(String, bool)> {
     let tf = r.terms_file.as_ref()?;
     let (_, report) = show::terms_report(r, tf);
     let mut s = String::from("<article class=\"topic\">\n<h2>Terms</h2>\n");
@@ -426,7 +470,7 @@ fn terms_card(r: &Records, token: &str, shown: &mut Vec<String>) -> Option<Strin
         s.push_str(&format!("<div class=\"failures\">\n{}</div>\n", lines(&fl)));
     }
     s.push_str("</article>\n");
-    Some(s)
+    Some((s, owner_waits(&report.moves)))
 }
 
 /// What `adr check` prints that no card above holds: failures, then notes.

@@ -64,12 +64,7 @@ pub fn pool(files: &[RecordFile], led: &Ledger, terms: &[Term]) -> Vec<Rec> {
             if !state::is_current(led, id) {
                 continue;
             }
-            let mut t = sec.heading_text.trim().to_string();
-            if let Some(s) = sec.chosen_sentence() {
-                t.push('\n');
-                t.push_str(s);
-            }
-            out.push(rec("decision", id.clone(), t));
+            out.push(rec("decision", id.clone(), sec.set_text()));
         }
     }
     // A term with no id is not approved yet: it is not in the pool.
@@ -222,7 +217,7 @@ pub fn nearest_with_vectors(
     queries: &[String],
     n: usize,
 ) -> Result<NearestVectors, String> {
-    nearest_kept(root, led, queries, n, |_| true)
+    nearest_kept(root, led, queries, n, |_, _| true)
 }
 
 /// The `n` current decisions nearest to `query`, nearest first: no term is
@@ -234,17 +229,37 @@ pub fn nearest_decisions(
     query: &str,
     n: usize,
 ) -> Result<Vec<Neighbour>, String> {
-    let (mut near, _) = nearest_kept(root, led, &[query.to_string()], n, |r| r.kind == "decision")?;
+    let (mut near, _) = nearest_kept(root, led, &[query.to_string()], n, |_, r| {
+        r.kind == "decision"
+    })?;
     Ok(near.pop().unwrap_or_default())
 }
 
-/// `nearest_with_vectors` over the records of the pool `keep` accepts.
+/// For each text, the `n` current decisions nearest to it other than the
+/// decision whose identifier goes with the text, nearest first: what a
+/// decision written in another word is read against (per "What does pass a
+/// decision to a word of another term?", 8f2855b6 A). No term is offered.
+pub fn nearest_decisions_but(
+    root: &Path,
+    led: &Ledger,
+    queries: &[(String, String)],
+    n: usize,
+) -> Result<Vec<Vec<Neighbour>>, String> {
+    let texts: Vec<String> = queries.iter().map(|(text, _)| text.clone()).collect();
+    nearest_kept(root, led, &texts, n, |q, r| {
+        r.kind == "decision" && r.id != queries[q].1
+    })
+    .map(|(near, _)| near)
+}
+
+/// `nearest_with_vectors` over the records of the pool `keep` accepts for
+/// the query at the index it is given.
 fn nearest_kept(
     root: &Path,
     led: &Ledger,
     queries: &[String],
     n: usize,
-    keep: impl Fn(&Rec) -> bool,
+    keep: impl Fn(usize, &Rec) -> bool,
 ) -> Result<NearestVectors, String> {
     let files = record::load_all(root);
     let terms = state::load_terms(root).map(|t| t.terms).unwrap_or_default();
@@ -253,8 +268,9 @@ fn nearest_kept(
     let (vecs, qv) = refresh(root, emb.as_ref(), &recs, queries)?;
     let near = qv
         .iter()
-        .map(|q| {
-            rank(q, &vecs, |i| keep(&recs[i]), n)
+        .enumerate()
+        .map(|(qi, q)| {
+            rank(q, &vecs, |i| keep(qi, &recs[i]), n)
                 .into_iter()
                 .map(|(i, score)| Neighbour {
                     kind: recs[i].kind,
@@ -358,6 +374,7 @@ mod tests {
             id_line: None,
             terms_line: None,
             terms_line_idx: None,
+            replaced: Vec::new(),
         };
         let terms = vec![term("new term", None), term("old", Some("id-1"))];
         let p = pool(

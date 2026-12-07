@@ -2,7 +2,7 @@
 use super::*;
 use crate::ledger::Ledger;
 use crate::moves;
-use crate::record::{self, RecordFile};
+use crate::record::RecordFile;
 use crate::state;
 use crate::status;
 use std::collections::{BTreeSet, HashSet};
@@ -11,7 +11,7 @@ use std::path::Path;
 /// Every topic file the ledger holds an approved plan for that is absent
 /// from the content judged (`exists`) and whose latest approved plan is not
 /// the empty one: a file removed, its removal awaiting the owner's approval
-/// (per "What may leave a topic file by a plan change?").
+/// (per "What does leave a topic file by a plan change?").
 pub fn removal_awaiting(led: &Ledger, exists: &dyn Fn(&str) -> bool) -> Vec<String> {
     let rels: BTreeSet<&str> = led
         .rows
@@ -74,7 +74,7 @@ pub(crate) fn latest_approved_version(
     }
     let mut newest: Option<std::sync::Arc<RecordFile>> = None;
     for old in crate::approval::committed_topics(root, rel) {
-        if state::plan_approved_hashes(led, rel, &record::question_hashes(&old)) {
+        if state::plan_approved_hashes(led, rel, &state::approved_question_hashes(led, &old, rel)) {
             return Some(old);
         }
         if newest.is_none() {

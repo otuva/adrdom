@@ -3,6 +3,7 @@
 // the long text is put back and approve runs again.
 mod common;
 
+use adr::terms;
 use common::*;
 use std::path::PathBuf;
 
@@ -319,4 +320,114 @@ fn plan_reports_a_too_long_option_while_another_heading_waits_for_its_body() {
     let all = both(&out);
     // Lines first: the neighbours of each heading come with no line yet.
     assert!(all.contains("the option has 25 words"), "{}", all);
+}
+
+// --- The word limit of a definition ----------------------------------------
+
+const TERM_ID: &str = "11111111-1111-1111-1111-111111111111";
+
+fn terms_text(definition: &str, aliases: &str) -> String {
+    format!("# Terms\n\n## widget\nid: {TERM_ID}\ndefinition: {definition}\naliases: {aliases}\n")
+}
+
+/// A repository whose terms file holds `definition` as approved and committed:
+/// the rows approve writes, written by hand since approve would refuse it.
+fn approved_definition(definition: &str) -> TestRepo {
+    let dir = init_repo();
+    std::fs::create_dir_all(dir.join("adrdom/state")).unwrap();
+    let content = terms_text(definition, "");
+    approve_terms_via_ledger(&dir, &content);
+    let tf = terms::load(&dir.join("adrdom/terms.md")).unwrap();
+    append_ledger_row(
+        &dir,
+        "term",
+        TERM_ID,
+        &terms::term_hash(&tf.terms[0]),
+        "widget",
+    );
+    commit(&dir, "approve the terms");
+    dir
+}
+
+fn approve_terms(dir: &std::path::Path) -> std::process::Output {
+    adr_owner(
+        dir,
+        &["approve", dir.join("adrdom/terms.md").to_str().unwrap()],
+        "",
+    )
+}
+
+// adr: da2947b8-7bd9-401f-94dc-81ebeff9e7f7
+#[test]
+fn approve_refuses_a_new_definition_over_the_word_limit() {
+    let dir = init_repo();
+    std::fs::create_dir_all(dir.join("adrdom")).unwrap();
+    std::fs::write(
+        dir.join("adrdom/terms.md"),
+        "# Terms\n\n## widget\ndefinition: ".to_string() + &words(21) + "\naliases: \n",
+    )
+    .unwrap();
+    let out = approve_terms(&dir);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(
+        stderr(&out).contains("definition has 21 words, the most is 20"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+// adr: da2947b8-7bd9-401f-94dc-81ebeff9e7f7, 45dde93e-9b20-4c87-a111-f41ece03a44a
+#[test]
+fn an_approved_definition_over_the_word_limit_passes_check_and_an_alias_change() {
+    let dir = approved_definition(&words(21));
+    let chk = adr(&dir, &["check"], &[], "");
+    assert!(
+        !both(&chk).contains("definition has"),
+        "check judged an approved definition: {}",
+        both(&chk)
+    );
+    std::fs::write(
+        dir.join("adrdom/terms.md"),
+        terms_text(&words(21), "gadget"),
+    )
+    .unwrap();
+    let out = approve_terms(&dir);
+    assert!(out.status.success(), "{}", stderr(&out));
+}
+
+// adr: da2947b8-7bd9-401f-94dc-81ebeff9e7f7
+#[test]
+fn editing_an_approved_definition_over_the_word_limit_is_judged() {
+    let dir = approved_definition(&words(21));
+    std::fs::write(dir.join("adrdom/terms.md"), terms_text(&words(22), "")).unwrap();
+    let out = approve_terms(&dir);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(
+        stderr(&out).contains("definition has 22 words, the most is 20"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+// adr: 45dde93e-9b20-4c87-a111-f41ece03a44a
+#[test]
+fn an_approved_three_sentence_definition_passes_an_alias_change_and_an_edit_is_judged() {
+    let three = "One. Two. Three.";
+    let dir = approved_definition(three);
+    std::fs::write(dir.join("adrdom/terms.md"), terms_text(three, "gadget")).unwrap();
+    let out = approve_terms(&dir);
+    assert!(out.status.success(), "{}", stderr(&out));
+    commit(&dir, "approve the alias");
+    std::fs::write(
+        dir.join("adrdom/terms.md"),
+        terms_text("One. Two. Three. Four.", "gadget"),
+    )
+    .unwrap();
+    let out = approve_terms(&dir);
+    assert!(!out.status.success(), "{}", stdout(&out));
+    assert!(
+        stderr(&out).contains("sentences, the most is 2"),
+        "{}",
+        stderr(&out)
+    );
 }
