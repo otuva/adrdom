@@ -125,12 +125,9 @@ pub fn require_terms(
     if !state::terms_approved(led, &tf) {
         // What approve of the terms file would refuse comes first: the
         // owner's approve is named only when approve would take the file.
-        let findings = rules::terms_file_findings(
-            root,
-            &record::load_all(root),
-            &terms::minted_copy(&tf),
-            led,
-        );
+        let records = record::load_all(root);
+        let minted = terms::minted_copy(&tf);
+        let findings = rules::terms_file_findings(root, &records, &minted, led);
         if !findings.is_empty() {
             return Err(findings_of(findings));
         }
@@ -141,11 +138,25 @@ pub fn require_terms(
                 msg::terms_not_approved(rel, crate::status::terms_file_status(led, &tf)),
             ));
         }
+        // An entry whose lines reach decisions the tool has not written
+        // names the agent's plan before the owner's approve (per "What does
+        // write the word a line of a term's entry names?", b23d52fe A).
+        let gates = rules::entry_gates(
+            root,
+            &crate::repo::Source::WorkingTree,
+            &records,
+            &tf,
+            &minted.terms,
+            led,
+        );
         return Err(waiting
             .iter()
-            .flat_map(|(name, st)| {
-                finding(Class::Terms, msg::terms_entry_waits(Some(rel), name, *st))
-            })
+            .flat_map(
+                |(name, st)| match gates.iter().find(|(gated, _)| gated == name) {
+                    Some((_, gate)) => findings_of(vec![gate.clone()]),
+                    None => finding(Class::Terms, msg::terms_entry_waits(Some(rel), name, *st)),
+                },
+            )
             .collect());
     }
     Ok(tf)

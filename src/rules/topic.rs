@@ -203,7 +203,6 @@ pub fn written_section_findings(
     rf: &RecordFile,
     all: &[RecordFile],
     terms_list: &[terms::Term],
-    cross_file_headings: &HashMap<String, Vec<(String, String)>>,
     led: &Ledger,
 ) -> Vec<Finding> {
     let written: Vec<(usize, usize)> = rf
@@ -215,8 +214,7 @@ pub fn written_section_findings(
     if written.is_empty() {
         return Vec::new();
     }
-    let dependents = state::dependent_entries(all, led, terms_list, false, false);
-    let reaches = terms::reach(terms_list, &dependents, cross_file_headings, led);
+    let reached = terms::reached(all, terms_list, led);
     let trimmed = |lines: &[String]| -> Vec<String> {
         let mut out: Vec<String> = lines.iter().map(|l| l.trim().to_string()).collect();
         while out.last().is_some_and(String::is_empty) {
@@ -228,25 +226,19 @@ pub fn written_section_findings(
         .into_iter()
         .filter(|&(i, o)| {
             let (sec, old) = (&rf.sections[i], &rf.sections[o]);
-            let reaching: Vec<terms::Reaching> = reaches
-                .iter()
-                .flat_map(|tr| {
-                    let term = &terms_list[tr.term];
-                    tr.lines
-                        .iter()
-                        .filter(|lr| {
-                            lr.reached
-                                .iter()
-                                .any(|d| Some(d.as_str()) == old.id.as_deref())
-                        })
-                        .map(move |lr| (term, &term.replaced[lr.index]))
-                })
-                .collect();
             let new_id = sec.id.as_deref().unwrap_or_default();
-            reaching.is_empty()
-                || trimmed(&terms::rewrite(
-                    &rf.lines, old, &reaching, terms_list, new_id,
-                )) != trimmed(&rf.lines[sec.start..sec.end])
+            reached
+                .iter()
+                .find(|r| Some(r.id.as_str()) == old.id.as_deref())
+                .is_none_or(|r| {
+                    trimmed(&terms::rewrite(
+                        &rf.lines,
+                        old,
+                        &r.reaching,
+                        terms_list,
+                        new_id,
+                    )) != trimmed(&rf.lines[sec.start..sec.end])
+                })
         })
         .map(|(i, _)| {
             Finding::said(

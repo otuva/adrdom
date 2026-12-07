@@ -208,6 +208,18 @@ impl Section {
             .unwrap_or(false)
     }
 
+    /// The text of a decision the tool reads and embeds: its heading and the
+    /// option sentence the owner picked, one to a line (the heading alone
+    /// while no option is picked).
+    pub fn set_text(&self) -> String {
+        let mut t = self.heading_text.trim().to_string();
+        if let Some(s) = self.chosen_sentence() {
+            t.push('\n');
+            t.push_str(s);
+        }
+        t
+    }
+
     pub fn chosen_sentence(&self) -> Option<&str> {
         let c = self.answer_letter()?;
         self.options

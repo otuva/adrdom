@@ -1,0 +1,302 @@
+//! The current decisions the `replaced:` lines of the terms file reach, what
+//! stands beside each, and the text the reader reads of the decision written
+//! in the new word. Pure: it reads the topic files, the terms, the ledger
+//! and the reader's rows, and writes nothing. The one computation `adr
+//! plan` (which writes), `approve` and `check` (which gate on it) and the
+//! reader file's live set read, so none keeps a second copy of which
+//! decisions are reached or what was written.
+//!
+//! Per "What does write the word a line of a term's entry names?" (b23d52fe
+//! A) the tool writes the decision in the word the line names, and the
+//! reader reads it; per "What does pass a decision to a word of another
+//! term?" (8f2855b6 A) a word of another term passes by the reader's word,
+//! consistent or unrelated, on every neighbour.
+
+use super::{phrase_lookup, reach, rewrite, LineReach, Reaching, Term, TermReach, TermsFile};
+use crate::depends;
+use crate::ledger::Ledger;
+use crate::reader::{Kind, Row};
+use crate::record::{self, RecordFile};
+use crate::state;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+
+/// The words of the reader on a pair that pass a decision to a word of
+/// another term (8f2855b6 A).
+pub const PASSING: [&str; 2] = ["consistent", "unrelated"];
+
+/// The identifier a rewrite is read under: the text the reader reads holds
+/// no identifier, and only `adr plan` mints the one a written section gets.
+const READ_AS: &str = "00000000-0000-4000-8000-000000000000";
+
+/// A current decision a line of an entry reaches.
+pub struct Reached<'a> {
+    /// Index into the records of the topic file holding the decision.
+    pub file: usize,
+    /// Index into that file's sections.
+    pub section: usize,
+    pub id: String,
+    /// Each line that reaches it, with the entry holding it.
+    pub reaching: Vec<Reaching<'a>>,
+    /// A line that reaches it has a fault, which approve refuses the entry
+    /// on: nothing is written or read for it.
+    pub faulty: bool,
+    /// A line puts in a word of a term other than the one of its entry.
+    pub other_term: bool,
+    /// The identifier of the term of each word put in.
+    pub put_terms: Vec<String>,
+    /// The section the tool wrote beside it, an index into the same file's
+    /// sections (`status::written_by_tool`).
+    pub written: Option<usize>,
+    /// A question not yet answered supersedes it, in any topic file.
+    pub superseded: bool,
+    /// What the reader reads of the decision written in the new word: its
+    /// heading and picked option sentence (`Section::set_text`).
+    pub text: String,
+}
+
+/// What stands of one reached decision.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Standing {
+    /// The section in the new word is beside it.
+    Written,
+    /// A question not yet answered supersedes it.
+    Superseded,
+    /// Read for a word of another term and not passed: each neighbour whose
+    /// word is not consistent or unrelated, with that word.
+    Held(Vec<(String, String)>),
+    /// A word put in is a word of an entry with no identifier on disk: the
+    /// tool writes nothing before the owner approves that entry, so `adr
+    /// plan` cannot clear it. The identifiers of those terms.
+    AwaitsEntries(Vec<String>),
+    /// Nothing stands: `adr plan` writes it.
+    Waiting,
+}
+
+/// The lines of `reaches` that reach the decision `id`, with the entry
+/// holding each (`Reaching`), and the line's own reach.
+fn lines_reaching<'a, 'r>(
+    reaches: &'r [TermReach],
+    terms_list: &'a [Term],
+    id: &str,
+) -> Vec<(Reaching<'a>, &'r LineReach)> {
+    reaches
+        .iter()
+        .flat_map(|tr| {
+            let term = &terms_list[tr.term];
+            tr.lines
+                .iter()
+                .filter(|lr| lr.reached.iter().any(|d| d == id))
+                .map(move |lr| ((term, &term.replaced[lr.index]), lr))
+        })
+        .collect()
+}
+
+/// The text the reader reads of the section `lines` hold: its heading and
+/// picked option sentence.
+fn set_text_of(lines: &[String]) -> String {
+    let mut text = vec!["# T".to_string(), String::new()];
+    text.extend(lines.iter().cloned());
+    record::parse_sections(&text)
+        .first()
+        .map(record::Section::set_text)
+        .unwrap_or_default()
+}
+
+/// Every current decision of `records` a line of `terms_list` reaches, in
+/// file order, over the terms with an identifier on every entry
+/// (`terms::minted_copy`): a word put in that names an entry still waiting
+/// for its first approval is a word of a term then, as in every judgement.
+pub fn reached<'a>(
+    records: &[RecordFile],
+    terms_list: &'a [Term],
+    led: &Ledger,
+) -> Vec<Reached<'a>> {
+    if terms_list.iter().all(|t| t.replaced.is_empty()) {
+        return Vec::new();
+    }
+    let dependents = state::dependent_entries(records, led, terms_list, false, false);
+    let cross = depends::cross_file_heading_index(records, led);
+    let reaches = reach(terms_list, &dependents, &cross, led);
+    let ids: HashSet<&str> = reaches
+        .iter()
+        .flat_map(|tr| tr.lines.iter())
+        .flat_map(|lr| lr.reached.iter().map(String::as_str))
+        .collect();
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    let all_files: HashSet<String> = records.iter().map(|rf| rf.rel.clone()).collect();
+    let open = depends::replaced_base(records, &all_files, &cross, led);
+    let lookup = phrase_lookup(terms_list);
+    let mut out = Vec::new();
+    for (file, rf) in records.iter().enumerate() {
+        for (section, sec) in rf.sections.iter().enumerate() {
+            let Some(id) = sec.id.as_deref().filter(|id| ids.contains(id)) else {
+                continue;
+            };
+            let lines = lines_reaching(&reaches, terms_list, id);
+            let put_terms: Vec<String> = lines
+                .iter()
+                .filter_map(|((_, r), _)| lookup.get(&r.put.trim().to_lowercase()).cloned())
+                .collect();
+            let other_term = lines
+                .iter()
+                .any(|((t, r), _)| lookup.get(&r.put.trim().to_lowercase()) != t.id.as_ref());
+            let faulty = lines.iter().any(|(_, lr)| !lr.faults.is_empty());
+            let reaching: Vec<Reaching> = lines.into_iter().map(|(r, _)| r).collect();
+            let text = set_text_of(&rewrite(&rf.lines, sec, &reaching, terms_list, READ_AS));
+            out.push(Reached {
+                file,
+                section,
+                id: id.to_string(),
+                reaching,
+                faulty,
+                other_term,
+                put_terms,
+                written: rf
+                    .sections
+                    .iter()
+                    .position(|s| crate::status::written_by_tool(led, rf, s) == Some(section)),
+                superseded: open.contains(id),
+                text,
+            });
+        }
+    }
+    out
+}
+
+impl Reached<'_> {
+    /// The hash of the text the reader reads of the decision written in the
+    /// new word: the text its rows are keyed by.
+    pub fn text_hash(&self) -> String {
+        record::sha256_hex(&self.text)
+    }
+
+    /// Each neighbour the reader gave a word that does not pass, with that
+    /// word: the latest row of each current decision at the text of the
+    /// rewrite, written with the prompt and model that read a pair now. A
+    /// row whose neighbour is no current decision is no word on it.
+    pub fn unpassed(&self, rows: &[Row], model: &str, led: &Ledger) -> Vec<(String, String)> {
+        let hash = self.text_hash();
+        let prompt = Kind::Set.prompt_hash();
+        let mut order: Vec<&str> = Vec::new();
+        let mut last: BTreeMap<&str, &Row> = BTreeMap::new();
+        for r in rows
+            .iter()
+            .filter(|r| r.text_hash == hash && r.prompt_hash == prompt && r.model == model)
+            .filter(|r| state::is_current(led, &r.neighbour))
+        {
+            if last.insert(r.neighbour.as_str(), r).is_none() {
+                order.push(r.neighbour.as_str());
+            }
+        }
+        order
+            .into_iter()
+            .map(|n| (n.to_string(), last[n].word.clone()))
+            .filter(|(_, word)| !PASSING.contains(&word.as_str()))
+            .collect()
+    }
+
+    /// What stands of the decision: written, superseded, waiting for the
+    /// approval of the entry of a word put in (`unapproved`, the
+    /// identifiers of terms with none on disk, `unapproved_ids`), read and
+    /// not passed, or waiting for `adr plan`.
+    pub fn standing(
+        &self,
+        rows: &[Row],
+        model: &str,
+        led: &Ledger,
+        unapproved: &HashSet<String>,
+    ) -> Standing {
+        if self.written.is_some() {
+            return Standing::Written;
+        }
+        if self.superseded {
+            return Standing::Superseded;
+        }
+        let awaited: Vec<String> = self
+            .put_terms
+            .iter()
+            .filter(|id| unapproved.contains(*id))
+            .cloned()
+            .collect();
+        if !awaited.is_empty() {
+            return Standing::AwaitsEntries(awaited);
+        }
+        if self.other_term {
+            let unpassed = self.unpassed(rows, model, led);
+            if !unpassed.is_empty() {
+                return Standing::Held(unpassed);
+            }
+        }
+        Standing::Waiting
+    }
+}
+
+/// The identifiers (as `minted` holds them) of the terms whose entry has no
+/// identifier in `on_disk`, the terms file as it is on disk: entries the
+/// owner has not approved.
+pub fn unapproved_ids(on_disk: &TermsFile, minted: &[Term]) -> HashSet<String> {
+    on_disk
+        .terms
+        .iter()
+        .zip(minted)
+        .filter(|(raw, _)| raw.id.is_none())
+        .filter_map(|(_, m)| m.id.clone())
+        .collect()
+}
+
+/// What keeps the approval of one entry.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Waits {
+    /// The topic files `adr plan` has a decision to write in.
+    pub plan: BTreeSet<String>,
+    /// The entries a word put in belongs to that the owner approves first.
+    pub entries: BTreeSet<String>,
+    /// Every topic file holding a decision of the entry that waits.
+    pub files: BTreeSet<String>,
+}
+
+/// What waits for each entry (by its name) whose lines reach a decision the
+/// tool has not written: what keeps the approval of the entry (per "What
+/// does write the word a line of a term's entry names?", b23d52fe A: the
+/// tool writes the decisions before the approval). A decision with a line
+/// that has a fault is no decision that waits: the fault is approve's
+/// refusal.
+pub fn waiting_files(
+    reached: &[Reached],
+    records: &[RecordFile],
+    terms_list: &[Term],
+    rows: &[Row],
+    model: &str,
+    led: &Ledger,
+    unapproved: &HashSet<String>,
+) -> BTreeMap<String, Waits> {
+    let mut out: BTreeMap<String, Waits> = BTreeMap::new();
+    for r in reached.iter().filter(|r| !r.faulty) {
+        let rel = records[r.file].rel.clone();
+        let standing = r.standing(rows, model, led, unapproved);
+        for (t, _) in &r.reaching {
+            let w = match &standing {
+                Standing::Waiting => {
+                    let w = out.entry(t.name.clone()).or_default();
+                    w.plan.insert(rel.clone());
+                    w
+                }
+                Standing::AwaitsEntries(ids) => {
+                    let w = out.entry(t.name.clone()).or_default();
+                    w.entries.extend(
+                        terms_list
+                            .iter()
+                            .filter(|u| u.id.as_ref().is_some_and(|id| ids.contains(id)))
+                            .map(|u| u.name.clone()),
+                    );
+                    w
+                }
+                _ => continue,
+            };
+            w.files.insert(rel.clone());
+        }
+    }
+    out
+}

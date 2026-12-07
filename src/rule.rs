@@ -399,6 +399,23 @@ pub const WRITTEN_SECTION_IS_WHAT_THE_TOOL_WRITES: Rule = Rule {
     ],
 };
 
+/// Decisions: What does write the word a line of a term's entry names? and
+/// What does a topic file wait for once the tool writes a word of a term
+/// into it?
+pub const ENTRY_WAITS_FOR_ITS_WRITTEN_DECISIONS: Rule = Rule {
+    name: "entry_waits_for_its_written_decisions",
+    decisions: &[
+        "b23d52fe-5300-4097-a043-c8837cb32a0a",
+        "e109f056-2d70-4922-a848-9109221c8a11",
+    ],
+};
+
+/// Decision: What does pass a decision to a word of another term?
+pub const DECISION_PASSES_TO_A_WORD_OF_ANOTHER_TERM: Rule = Rule {
+    name: "decision_passes_to_a_word_of_another_term",
+    decisions: &["8f2855b6-a6f7-418c-9b7a-e6d7f2d299a3"],
+};
+
 /// Decision: Does the tool stop while the terms file waits for approval?
 pub const TERMS_FILE_APPROVED: Rule = Rule {
     name: "terms_file_approved",
@@ -1100,6 +1117,8 @@ pub const ALL: &[&Rule] = &[
     &REPLACED_PUTS_IN_ANOTHER_WORD_OF_A_TERM,
     &REPLACED_REACHES_EACH_NAMED_DECISION_ONCE,
     &WRITTEN_SECTION_IS_WHAT_THE_TOOL_WRITES,
+    &ENTRY_WAITS_FOR_ITS_WRITTEN_DECISIONS,
+    &DECISION_PASSES_TO_A_WORD_OF_ANOTHER_TERM,
     &TERMS_FILE_APPROVED,
     &TERMS_BRIEF_MATCHES_TERMS,
     &STAGED_FILES_ARE_JUDGED_FILES,

@@ -3,6 +3,7 @@ mod lines;
 mod parse;
 mod replace;
 mod resolve;
+mod rewrites;
 
 pub use cycles::cycles;
 pub use lines::{
@@ -12,6 +13,7 @@ pub use lines::{
 pub use parse::{parse, sentence_count};
 pub use replace::{name_decisions_by_id, reach, rewrite, Fault, LineReach, Reaching, TermReach};
 pub use resolve::{definition_pairs, is_retired_phrase, phrase_lookup, resolve, spans, Span};
+pub use rewrites::{reached, unapproved_ids, waiting_files, Reached, Standing, Waits, PASSING};
 
 use crate::record::{normalize, sha256_hex};
 use std::fs;

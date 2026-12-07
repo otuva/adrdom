@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::status::FileStatus;
+use crate::terms;
 
 // --- adrdom/terms.md: shared by actions, check/terms.rs ------------------
 
@@ -423,6 +424,73 @@ pub fn terms_banned_word(line: usize, suffix: &str) -> Said {
         &crate::rule::BANNED_WORD_ABSENT_FROM_RECORDS,
         format!("adrdom/terms.md:{}: banned word{}", line, suffix),
         Next::agent(Act::Rewrites(Part::Line)),
+    )
+}
+
+/// An entry whose `replaced:` lines reach decisions the tool has not
+/// written (per "What does write the word a line of a term's entry names?",
+/// b23d52fe A, and "What does a topic file wait for once the tool writes a
+/// word of a term into it?", e109f056 A): the agent runs plan on each topic
+/// file holding one; the approval of the entry comes after, then the
+/// approval of each file.
+pub fn entry_waits_for_its_written_decisions(name: &str, waits: &terms::Waits) -> Said {
+    let mut plans = waits.plan.iter().map(|f| command(&["plan", f]));
+    let mut clauses = Vec::new();
+    if let Some(first) = plans.next() {
+        clauses.push(plans.fold(Next::agent_runs(first), |n, c| n.then(Act::Runs(c))));
+    }
+    // A word put in that belongs to an entry the owner has not approved: the
+    // tool writes nothing before that approval, so the agent has no move.
+    clauses.extend(
+        waits
+            .entries
+            .iter()
+            .map(|u| Next::not_yet(format!("the approval of \"{}\"", u))),
+    );
+    clauses.push(Next::not_yet(format!("the approval of \"{}\"", name)));
+    clauses.extend(
+        waits
+            .files
+            .iter()
+            .map(|f| Next::not_yet(format!("the approval of {}", f))),
+    );
+    said(
+        &crate::rule::ENTRY_WAITS_FOR_ITS_WRITTEN_DECISIONS,
+        format!(
+            "adrdom/terms.md: \"{}\" has lines that reach decisions of {} the tool has not written",
+            name,
+            waits.files.iter().cloned().collect::<Vec<_>>().join(", ")
+        ),
+        Next::all(clauses),
+    )
+}
+
+/// A current decision a line reaches whose reading in the word put in did
+/// not pass: the neighbours the reader gave a word other than consistent or
+/// unrelated, each with that word (per "What does pass a decision to a word
+/// of another term?", 8f2855b6 A).
+pub fn decision_not_passed_to_a_word(
+    decision: &Entry,
+    put: &[String],
+    unpassed: &[(Entry, String)],
+) -> Said {
+    let said_of = unpassed
+        .iter()
+        .map(|(n, word)| format!("{} is {}", n.inline(), word))
+        .collect::<Vec<_>>()
+        .join(", ");
+    said(
+        &crate::rule::DECISION_PASSES_TO_A_WORD_OF_ANOTHER_TERM,
+        format!(
+            "{}: the reader did not pass it to {}: {}",
+            decision.inline(),
+            put.iter()
+                .map(|w| format!("\"{}\"", w))
+                .collect::<Vec<_>>()
+                .join(", "),
+            said_of
+        ),
+        Next::agent(Act::Writes(Part::Question)),
     )
 }
 

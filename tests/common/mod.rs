@@ -264,7 +264,19 @@ fn approve_terms_by_entry(dir: &Path, arg: &str, stdin: &str) -> Output {
         let Some((name, _)) = waiting.first() else {
             return last.unwrap_or_else(|| run(None));
         };
-        let o = run(Some(name));
+        let mut o = run(Some(name));
+        // Per "What does write the word a line of a term's entry names?"
+        // (b23d52fe A): an entry whose lines reach decisions the tool has
+        // not written waits for `adr plan` on each topic file it names, the
+        // agent's move before the owner's approve.
+        let gate = stderr(&o);
+        if !o.status.success() && gate.contains("the tool has not written") {
+            for file in gate.split("runs: adr plan ").skip(1) {
+                let file = file.split([',', '\n']).next().unwrap_or_default();
+                plan_record(dir, file);
+            }
+            o = run(Some(name));
+        }
         if !o.status.success() {
             return o;
         }

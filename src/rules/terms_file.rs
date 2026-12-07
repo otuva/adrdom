@@ -229,6 +229,45 @@ pub fn terms_refusals(
     (refusals, pairs_per_entry)
 }
 
+/// One finding for each entry of `terms_list` (minted, so every entry has
+/// an identifier) whose lines reach a decision the tool has not written
+/// (`terms::waiting_files`), by the entry's name: what keeps the owner's
+/// approval of that entry, and of no other, while the agent runs `adr plan`
+/// on the topic files it names (per "What does write the word a line of a
+/// term's entry names?", b23d52fe A, and "What does a topic file wait for
+/// once the tool writes a word of a term into it?", e109f056 A). Not a
+/// refusal of the terms file: `terms_refusals` stops every entry, and this
+/// stops one. The reader's rows are read through `source`.
+pub fn entry_gates(
+    root: &Path,
+    source: &repo::Source,
+    records: &[RecordFile],
+    on_disk: &terms::TermsFile,
+    terms_list: &[terms::Term],
+    led: &Ledger,
+) -> Vec<(String, Finding)> {
+    let reached = terms::reached(records, terms_list, led);
+    if reached.is_empty() {
+        return Vec::new();
+    }
+    let rows = crate::reader::rows_via(root, source);
+    terms::waiting_files(
+        &reached,
+        records,
+        terms_list,
+        &rows,
+        crate::reader::model_of(root),
+        led,
+        &terms::unapproved_ids(on_disk, terms_list),
+    )
+    .into_iter()
+    .map(|(name, waits)| {
+        let said = msg::entry_waits_for_its_written_decisions(&name, &waits);
+        (name, terms_finding(said))
+    })
+    .collect()
+}
+
 /// A finding for each fault of each `replaced:` line (per "What does a
 /// line of a term's entry put in the place of a word?", c0ad4052 A, and
 /// "What does bound the decisions a line of a term's entry reaches?",

@@ -592,6 +592,21 @@ mod tests {
             circular_definition(&["a".to_string(), "b".to_string()]).text(),
             terms_entry_waits(None, "a", crate::status::TermStatus::New).text(),
             terms_entry_waits(Some("x.md"), "a b", crate::status::TermStatus::Removed).text(),
+            entry_waits_for_its_written_decisions(
+                "a",
+                &crate::terms::Waits {
+                    plan: ["x.md".to_string()].into(),
+                    entries: ["u".to_string()].into(),
+                    files: ["x.md".to_string(), "y.md".to_string()].into(),
+                },
+            )
+            .text(),
+            decision_not_passed_to_a_word(
+                &q("Does X?"),
+                &["word".to_string()],
+                &[(q("Other?"), "inconsistent".to_string())],
+            )
+            .text(),
             approve_terms_names_no_entry(&["a".to_string(), "b".to_string()]).text(),
             approve_terms_entry_not_waiting("c", &["a".to_string()]).text(),
             approve_terms_entry_not_waiting("c", &[]).text(),

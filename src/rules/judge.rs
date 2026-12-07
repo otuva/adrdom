@@ -84,7 +84,7 @@ pub fn judge_topic_file(j: &TopicFileJudge) -> Vec<Finding> {
         rel,
     );
     out.extend(about_topic_file(
-        written_section_findings(rf, j.all, j.terms_list, j.cross_file_headings, led),
+        written_section_findings(rf, j.all, j.terms_list, led),
         rel,
     ));
     if j.directory {

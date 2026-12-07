@@ -49,6 +49,18 @@ fn setup_with(texts: &[String]) -> (PathBuf, PathBuf, PathBuf) {
     std::fs::write(&terms, terms_text("pick", "replaced: choice = pick\n")).unwrap();
     let out = adr_owner(&dir, &["approve", terms.to_str().unwrap()], "");
     assert!(out.status.success(), "{}", stderr(&out));
+    // The entry waited for `adr plan`, which wrote the section of each
+    // decision it reaches (b23d52fe A); the tests below write the sections
+    // by hand, to hold them to what the tool writes, so the tool's go.
+    let led = adr::ledger::read(&dir.join("adrdom/state/ledger.tsv"));
+    let rf = adr::record::load(&record).unwrap();
+    let mut lines = rf.lines.clone();
+    for sec in rf.sections.iter().rev() {
+        if adr::status::written_by_tool(&led, &rf, sec).is_some() {
+            lines.drain(sec.start..sec.end);
+        }
+    }
+    std::fs::write(&record, lines.join("\n")).unwrap();
     (dir, record, terms)
 }
 
