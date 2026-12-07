@@ -42,6 +42,16 @@ model = ["dep:fastembed", "dep:ort", "dep:dirs", "dep:ureq", "dep:flate2", "dep:
 owner-bypass = []
 fake-model = []
 
+# Our own code keeps line tables, so a panic or backtrace still names its
+# file and line; dependencies carry no debug info. Full debug info made each
+# integration test binary (one per file under tests/) about 119 MB, 114 of
+# them debug sections; with these settings one is about 19 MB.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 # The profile cargo-dist builds release artifacts with.
 [profile.dist]
 inherits = "release"
