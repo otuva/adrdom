@@ -37,7 +37,7 @@ const THIRD: &str = "1.3 What is the pick?";
 /// `choice` and `pick`) is approved, and whose three questions are
 /// answered: the first two pair `choice`, the third `pick`. The decisions'
 /// identifiers, in the order above.
-fn setup() -> (PathBuf, PathBuf, Vec<String>) {
+fn setup() -> (TestRepo, PathBuf, Vec<String>) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let terms = write_record(&dir, "adrdom/terms.md", &terms_text("choice, pick", "", ""));

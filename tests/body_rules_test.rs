@@ -16,7 +16,7 @@ fn question(heading: &str, problem: &str) -> String {
     )
 }
 
-fn unapproved(content: &str) -> (PathBuf, PathBuf) {
+fn unapproved(content: &str) -> (common::TestRepo, PathBuf) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["decision"]);

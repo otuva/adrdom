@@ -521,7 +521,7 @@ mod tests {
         use crate::blame::{self, Index};
         use crate::ledger::{Ledger, Row as LedgerRow};
         use crate::rules::Command;
-        let root = std::env::temp_dir().join(format!("adr-moves-blame-{}", uuid::Uuid::new_v4()));
+        let root = crate::test_support::TempDir::new("moves-blame");
         std::fs::create_dir_all(root.join("docs")).unwrap();
         std::fs::write(root.join("docs/x.md"), "one\ntwo\n").unwrap();
         let blob = crate::repo::git_hash_object_stdin(&root, "one\ntwo\n").unwrap();

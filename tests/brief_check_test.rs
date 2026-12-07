@@ -10,7 +10,7 @@ const Q1: &str = "# Example\n\n### 1.1 What is the unit of authority called?\nde
 const Q2: &str = "\n### 1.2 What is the second unit of authority called?\n\nsupersedes: OLD\ndepends: authority\n\nProblem: naming the second unit.\n\nStandard: plain words.\n\n- A) The second thing is a widget.\n  Why: reasons.\n  Costs: costs.\n- B) The second thing is a gadget.\n  Why: other reasons.\n  Costs: other costs.\n";
 
 /// A repo with the term `authority` and one answered decision; returns its id.
-fn repo_with_decision() -> (std::path::PathBuf, String) {
+fn repo_with_decision() -> (common::TestRepo, String) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "authority");

@@ -25,7 +25,7 @@ fn commit(dir: &Path) {
     assert!(out.status.success(), "commit: {}", stderr(&out));
 }
 
-fn setup(content: &str, ask: bool) -> (PathBuf, PathBuf) {
+fn setup(content: &str, ask: bool) -> (common::TestRepo, PathBuf) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "decision");

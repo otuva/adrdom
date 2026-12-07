@@ -46,7 +46,7 @@ fn add_answered(dir: &Path, rel: &str, title: &str, sec: &str) -> String {
 /// written now cannot be (approve refuses a section that moved with such a
 /// line, per "What does leave a topic file by a plan change?"), so the rows
 /// that approve of b.md would write are written by hand.
-fn alpha_and_beta() -> (std::path::PathBuf, String) {
+fn alpha_and_beta() -> (common::TestRepo, String) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "authority");

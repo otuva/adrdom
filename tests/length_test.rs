@@ -49,7 +49,7 @@ fn shortened(content: &str) -> String {
 
 /// Approve takes the short version (approve refuses the long one), then the
 /// body lines are put back, so the second approve meets them.
-fn setup(content: &str) -> (PathBuf, PathBuf) {
+fn setup(content: &str) -> (common::TestRepo, PathBuf) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["decision"]);
@@ -92,7 +92,7 @@ fn setup(content: &str) -> (PathBuf, PathBuf) {
     (dir, rec)
 }
 
-fn unapproved(content: &str) -> (PathBuf, PathBuf) {
+fn unapproved(content: &str) -> (common::TestRepo, PathBuf) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["decision"]);
@@ -332,7 +332,7 @@ fn terms_text(definition: &str, aliases: &str) -> String {
 
 /// A repository whose terms file holds `definition` as approved and committed:
 /// the rows approve writes, written by hand since approve would refuse it.
-fn approved_definition(definition: &str) -> PathBuf {
+fn approved_definition(definition: &str) -> TestRepo {
     let dir = init_repo();
     std::fs::create_dir_all(dir.join("adrdom/state")).unwrap();
     let content = terms_text(definition, "");

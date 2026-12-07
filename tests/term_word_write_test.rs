@@ -33,7 +33,7 @@ fn question_on(heading: &str, claim: &str, depends: &str) -> String {
 /// `choice` and `pick`) is approved and holds a line putting `pick` in
 /// place of `choice`, and whose questions `texts` are answered A, in
 /// order. Returns the repository, the topic file and the terms file.
-fn setup_with(texts: &[String]) -> (PathBuf, PathBuf, PathBuf) {
+fn setup_with(texts: &[String]) -> (TestRepo, PathBuf, PathBuf) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let terms = write_record(&dir, "adrdom/terms.md", &terms_text("choice, pick", ""));
@@ -66,7 +66,7 @@ fn setup_with(texts: &[String]) -> (PathBuf, PathBuf, PathBuf) {
 
 /// `setup_with` four questions, each pairing `choice` and standing on the
 /// one term (the most one question holds).
-fn setup() -> (PathBuf, PathBuf, PathBuf) {
+fn setup() -> (TestRepo, PathBuf, PathBuf) {
     setup_with(&[
         question(FIRST, "The choice is final."),
         question(SECOND, "The other choice is final."),

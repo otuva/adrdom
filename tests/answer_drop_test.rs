@@ -52,7 +52,7 @@ fn commit(dir: &Path, message: &str) {
 }
 
 struct Gate {
-    dir: PathBuf,
+    dir: TestRepo,
     path: PathBuf,
     one: String,
     two: String,
@@ -348,7 +348,7 @@ fn a_drop_before_the_latest_approval_is_not_put_back() {
 }
 
 /// Two questions in a file: Two stands on One=A. Both asked and committed.
-fn pair() -> (PathBuf, PathBuf, String, String) {
+fn pair() -> (common::TestRepo, PathBuf, String, String) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");
@@ -444,7 +444,7 @@ fn check_fails_a_dropped_row_and_another_state_row_at_one_time() {
     assert!(report.contains("compete for"), "{}", report);
 }
 
-fn chain(refuse_first: bool) -> (PathBuf, String, String, String) {
+fn chain(refuse_first: bool) -> (common::TestRepo, String, String, String) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");

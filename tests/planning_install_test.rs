@@ -20,7 +20,7 @@ fn body(n: &str) -> String {
 }
 
 /// An installed repository with one term and two current decisions.
-fn repo() -> PathBuf {
+fn repo() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["widget"]);
@@ -40,17 +40,8 @@ fn repo() -> PathBuf {
 }
 
 /// A temporary XDG_CACHE_HOME, empty.
-fn empty_cache() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "adr-cache-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+fn empty_cache() -> TestRepo {
+    TestRepo::empty("cache")
 }
 
 fn tree(dir: &Path) -> Vec<PathBuf> {
@@ -325,7 +316,7 @@ fn install_planning_fills_the_user_cache_once_and_leaves_the_repository_alone() 
     );
 
     // The loader finds what install put there and embeds.
-    std::env::set_var("XDG_CACHE_HOME", &cache);
+    std::env::set_var("XDG_CACHE_HOME", &*cache);
     std::env::remove_var("ADR_FAKE_MODEL");
     std::env::remove_var("ADR_NO_MODEL");
     let emb = adr::embed::load(&dir).expect("model loads from the user cache");

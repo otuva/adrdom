@@ -4,12 +4,12 @@
 mod common;
 
 use common::*;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const PLANNER: &str = "planner-session-1";
 const OTHER: &str = "plain-session-2";
 
-fn planner_repo() -> PathBuf {
+fn planner_repo() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     std::fs::create_dir_all(dir.join("src")).unwrap();

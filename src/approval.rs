@@ -949,8 +949,7 @@ mod tests {
 
     #[test]
     fn a_commit_that_deleted_the_path_is_kept_as_absent() {
-        let dir = std::env::temp_dir().join(format!("adr-approval-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::test_support::TempDir::new("approval");
         git_in(&dir, &["init", "-q"]);
         git_in(&dir, &["config", "user.email", "t@example.com"]);
         git_in(&dir, &["config", "user.name", "T"]);
@@ -964,7 +963,7 @@ mod tests {
         assert_eq!(commits.len(), 2);
         // The newest commit deleted the path: absent, and kept so.
         assert!(text_at(&dir, &commits[0], "f.md").is_none());
-        let key = (dir.clone(), commits[0].clone(), "f.md".to_string());
+        let key = (dir.to_path_buf(), commits[0].clone(), "f.md".to_string());
         assert_eq!(history().texts.get(&key), Some(&None));
         // The older one holds it.
         assert_eq!(
@@ -976,7 +975,7 @@ mod tests {
         // A commit git cannot read is not kept at all.
         assert!(text_at(&dir, "0000000000000000000000000000000000000000", "f.md").is_none());
         let unknown = (
-            dir.clone(),
+            dir.to_path_buf(),
             "0000000000000000000000000000000000000000".to_string(),
             "f.md".to_string(),
         );

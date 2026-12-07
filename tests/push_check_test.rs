@@ -15,7 +15,7 @@
 mod common;
 
 use common::*;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Output;
 
 fn git_ok(dir: &Path, args: &[&str]) -> Output {
@@ -33,16 +33,8 @@ fn git_ok(dir: &Path, args: &[&str]) -> Output {
 /// A fresh bare repository at its own temp path, standing in for "the
 /// remote" -- reached by `push`/`clone`/`git show` as a plain file path,
 /// never a real network.
-fn init_bare_remote() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "adr-test-bare-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
+fn init_bare_remote() -> TestRepo {
+    let dir = TestRepo::empty("bare");
     let out = run_git(&dir, &["init", "-q", "--bare"]);
     assert!(out.status.success(), "bare init failed: {}", stderr(&out));
     dir
@@ -75,7 +67,7 @@ fn commit_all(dir: &Path, msg: &str) {
 /// "remote" wired up as `origin`, its default branch already pushed once
 /// (so the remote holds the same base every case below diverges from).
 /// Returns `(dir, remote_dir, branch_name)`.
-fn new_repo_with_remote() -> (PathBuf, PathBuf, String) {
+fn new_repo_with_remote() -> (common::TestRepo, common::TestRepo, String) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     commit_all(&dir, "install");

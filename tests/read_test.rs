@@ -9,7 +9,7 @@ mod common;
 use adr::reader;
 use adr::record;
 use common::*;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Output;
 
 const REASON: &str = "The fake reader's reason.";
@@ -37,7 +37,7 @@ fn body(n: &str) -> String {
 
 /// An installed repository with one term and one current decision per entry
 /// of `markers` ("" for an unmarked one), three decisions to a topic file.
-fn repo_with(markers: &[&str]) -> (PathBuf, Vec<Dec>) {
+fn repo_with(markers: &[&str]) -> (common::TestRepo, Vec<Dec>) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["widget"]);

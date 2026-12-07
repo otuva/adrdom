@@ -171,7 +171,7 @@ mod tests {
     // the comparison with the origin ignores the case.
     #[test]
     fn an_upper_case_blob_matches_the_origin() {
-        let root = std::env::temp_dir().join(format!("adr-blame-blob-{}", uuid::Uuid::new_v4()));
+        let root = crate::test_support::TempDir::new("blame-blob");
         std::fs::create_dir_all(root.join("docs")).unwrap();
         std::fs::write(root.join("docs/x.md"), "one\ntwo\n").unwrap();
         let blob = repo::git_hash_object_stdin(&root, "one\ntwo\n").unwrap();

@@ -259,7 +259,7 @@ Standard: clear yes or no.
 
 const REL: &str = "adrdom/decisions/example.md";
 
-fn draft_repo(record: &str) -> std::path::PathBuf {
+fn draft_repo(record: &str) -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     write_record(&dir, "adrdom/terms.md", TERMS_PASS);

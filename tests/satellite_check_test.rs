@@ -227,7 +227,7 @@ fn show_in_a_satellite_names_its_primary_first_and_lists_its_decisions() {
 
 #[test]
 fn show_file_in_a_satellite_takes_a_path_from_the_satellite_or_through_the_primary() {
-    let (_, sat, _) = satellite_pair();
+    let (_repo0, sat, _) = satellite_pair();
     let through = format!("{}/adrdom/decisions/example.md", primary_line(&sat));
     for given in ["adrdom/decisions/example.md", through.as_str()] {
         let out = adr(&sat, &["show", given], &[], "");
@@ -250,7 +250,7 @@ fn show_file_in_a_satellite_takes_a_path_from_the_satellite_or_through_the_prima
 // adr: 563ba307-4c7d-4945-9c89-46dfa61cb88d
 #[test]
 fn an_untested_decision_is_not_reported_in_a_satellite_and_a_stale_tie_is() {
-    let (_, sat, _) = satellite_pair();
+    let (_repo0, sat, _) = satellite_pair();
     let out = adr(&sat, &["check"], &[], "");
     assert!(out.status.success(), "{}", stdout(&out));
     assert!(!stdout(&out).contains("no tracked file holds the tie of an answered decision"));
@@ -343,7 +343,7 @@ fn a_missing_satellite_with_no_url_says_so() {
 // adr: 03f47941-43c5-479f-bf64-2d030361092d
 #[test]
 fn a_drifted_satellite_brief_fails_check_and_a_commit_until_install_runs() {
-    let (_, sat, _) = satellite_pair();
+    let (_repo0, sat, _) = satellite_pair();
     let brief = sat.join("adrdom/state/brief.md");
     let mut text = std::fs::read_to_string(&brief).unwrap();
     text.push_str("a drifted line\n");
@@ -375,7 +375,7 @@ fn check_show_and_install_in_a_satellite_leave_the_primary_untouched() {
 
 #[test]
 fn a_satellite_without_an_ignore_or_attributes_file_passes_check() {
-    let (_, sat, _) = satellite_pair();
+    let (_repo0, sat, _) = satellite_pair();
     assert!(!sat.join("adrdom/.gitignore").exists());
     assert!(!sat.join("adrdom/.gitattributes").exists());
     let out = adr(&sat, &["check", "--staged"], &[], "");
@@ -386,7 +386,7 @@ fn a_satellite_without_an_ignore_or_attributes_file_passes_check() {
 
 #[test]
 fn a_terms_brief_copy_that_differs_from_the_primary_terms_fails_until_install_runs() {
-    let (_, sat, _) = satellite_pair();
+    let (_repo0, sat, _) = satellite_pair();
     let copy = sat.join("adrdom/state/terms-brief.md");
     assert!(copy.exists());
     std::fs::write(&copy, "- authority: another definition.\n").unwrap();
@@ -564,7 +564,7 @@ fn show_in_a_satellite_and_in_its_linked_worktree_print_the_directory_the_record
         &["worktree", "add", "-q", "-b", "wt", wt.to_str().unwrap()],
     );
     assert!(made.status.success(), "{}", stderr(&made));
-    for dir in [&sat, &wt] {
+    for dir in [&*sat, &*wt] {
         let out = adr(dir, &["show"], &[], "");
         assert!(out.status.success(), "{}", stderr(&out));
         assert_eq!(
@@ -579,7 +579,7 @@ fn show_in_a_satellite_and_in_its_linked_worktree_print_the_directory_the_record
 // adr: 7e248514-25f8-46ed-936e-2849cd27cf86
 #[test]
 fn show_in_a_primary_prints_no_record_line() {
-    let (primary, _, _) = satellite_pair();
+    let (primary, _repo1, _) = satellite_pair();
     let out = adr(&primary, &["show"], &[], "");
     assert!(out.status.success(), "{}", stderr(&out));
     assert!(!stdout(&out).contains("record: "), "{}", stdout(&out));

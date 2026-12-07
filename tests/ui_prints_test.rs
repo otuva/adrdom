@@ -447,7 +447,7 @@ fn ledger_rows(dir: &Path) -> usize {
 
 /// A repository with the terms approved and the two questions written and
 /// planned, the plan awaiting the owner's approval.
-fn draft() -> std::path::PathBuf {
+fn draft() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["decision", "example"]);

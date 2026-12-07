@@ -82,7 +82,7 @@ fn shape_want(name: &str) -> &'static str {
     }
 }
 
-fn repo() -> std::path::PathBuf {
+fn repo() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["widget"]);

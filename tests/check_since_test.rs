@@ -34,7 +34,7 @@ fn head_sha(dir: &Path) -> String {
 /// directly, at exactly the ledger bytes each case wants to hand it, some
 /// of which a real pre-commit hook would itself refuse to let land; the
 /// same shape `tests/ledger_merge_test.rs`'s `new_repo` already uses.
-fn new_repo() -> std::path::PathBuf {
+fn new_repo() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     commit_all(&dir, "install");

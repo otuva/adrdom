@@ -4,7 +4,7 @@
 mod common;
 
 use common::*;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 fn question(heading: &str, depends: &str, extra: &str) -> String {
     format!(
@@ -15,7 +15,7 @@ fn question(heading: &str, depends: &str, extra: &str) -> String {
     )
 }
 
-fn setup() -> PathBuf {
+fn setup() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");

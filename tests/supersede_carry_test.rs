@@ -6,7 +6,6 @@
 mod common;
 
 use common::*;
-use std::path::PathBuf;
 
 const O: &str = "Is A do a thing?";
 const C: &str = "Is B do a thing?";
@@ -16,7 +15,7 @@ const Q: &str = "Is A do another thing?";
 /// under `=A`), both answered A and committed, then `extra` (questions written
 /// under them) and the question Q with the supersedes line `supersedes`,
 /// planned. Returns the identifiers of O and C.
-fn carry_repo_with(supersedes: &str, extra: &str, q_depends: &str) -> (PathBuf, Vec<String>) {
+fn carry_repo_with(supersedes: &str, extra: &str, q_depends: &str) -> (TestRepo, Vec<String>) {
     let (dir, text, ids) = two_answered_decisions();
     let mut changed = text;
     changed.push_str(extra);
@@ -29,7 +28,7 @@ fn carry_repo_with(supersedes: &str, extra: &str, q_depends: &str) -> (PathBuf, 
     (dir, ids)
 }
 
-fn carry_repo(supersedes: &str) -> (PathBuf, Vec<String>) {
+fn carry_repo(supersedes: &str) -> (TestRepo, Vec<String>) {
     carry_repo_with(supersedes, "", "decision")
 }
 
@@ -318,7 +317,7 @@ const E: &str = "Is E do a thing?";
 /// `two_answered_decisions` with a third decision E standing on C (`=A`),
 /// answered and committed, then Q planned with `supersedes: O, C=A, E=A` and
 /// `extra` written under it.
-fn chain_repo(extra: &str) -> (PathBuf, Vec<String>) {
+fn chain_repo(extra: &str) -> (TestRepo, Vec<String>) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["decision", "other"]);
@@ -397,7 +396,7 @@ fn the_cap_counts_a_carried_decision_only_where_it_comes_to_stand_on_the_questio
 
 /// The carry repository approved, the identifier of Q, and the file text
 /// changed by `edit` before the owner answers Q.
-fn carry_then_edit(edit: impl Fn(&str, &[String]) -> String) -> (PathBuf, String) {
+fn carry_then_edit(edit: impl Fn(&str, &[String]) -> String) -> (TestRepo, String) {
     let (dir, ids) = carry_repo(&format!("{O}, {C}=A"));
     assert!(approve(&dir).status.success());
     let q = id_under(&text(&dir), Q);

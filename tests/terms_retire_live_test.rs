@@ -67,7 +67,7 @@ fn id_of(path: &Path, heading: &str) -> String {
 
 /// Repo with the two-entry terms approved and `record_body` written to
 /// example.md and approved.
-fn setup(record_body: &str) -> (PathBuf, PathBuf, PathBuf) {
+fn setup(record_body: &str) -> (common::TestRepo, PathBuf, PathBuf) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let record = write_record(&dir, "adrdom/decisions/example.md", record_body);

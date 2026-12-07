@@ -336,7 +336,7 @@ fn c_a_real_merge_conflict_on_banned_sha256_is_cleared_by_rebuild() {
 /// branch "b"'s command run more than two seconds after branch "a"'s, so
 /// their real wall-clock ledger times differ rather than land in the same
 /// second. Returns `(dir, base_branch, word2_hash)`, left on branch "b".
-fn unban_then_ban_setup(word2: &str) -> (PathBuf, String, String) {
+fn unban_then_ban_setup(word2: &str) -> (common::TestRepo, String, String) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
 

@@ -18,7 +18,7 @@ const ROWS: &str = "1-2\tdecision\n3-3\tdetail\n";
 
 /// A repository with the term `widget` approved and the approved blame file
 /// `x` (`ROWS` over `ORIGIN`); returns (repository, path of the blame file).
-fn gate_repo() -> (PathBuf, PathBuf) {
+fn gate_repo() -> (common::TestRepo, PathBuf) {
     let dir = widget_repo();
     let x = approved_blame_file(&dir, "x", "docs/x.md", ORIGIN, ROWS);
     (dir, x)

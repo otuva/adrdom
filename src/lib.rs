@@ -30,6 +30,8 @@ pub mod state;
 pub mod status;
 pub mod tells;
 pub mod terms;
+#[cfg(test)]
+pub mod test_support;
 pub mod text;
 pub mod ties;
 pub mod version;

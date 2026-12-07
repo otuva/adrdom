@@ -302,17 +302,8 @@ mod tests {
         }
     }
 
-    fn scratch() -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!(
-            "adr-index-unit-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir_all(&d).unwrap();
-        d
+    fn scratch() -> crate::test_support::TempDir {
+        crate::test_support::TempDir::new("index-unit")
     }
 
     #[test]

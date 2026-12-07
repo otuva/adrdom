@@ -51,7 +51,7 @@ fn show(dir: &Path, args: &[&str]) -> String {
 
 /// `a.md` with `Q1` answered, `Q2` and `Q4` answered standing on it, and
 /// `Q3` answered standing on `Q2`. Returns the repository and the file.
-fn chain() -> (PathBuf, PathBuf) {
+fn chain() -> (common::TestRepo, PathBuf) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");

@@ -52,7 +52,7 @@ fn lines(shown: &str) -> Vec<&str> {
 
 /// A repository with the widget term approved and the files in `files`, each
 /// with its headings approved and asked, committed.
-fn repo(files: &[(&str, Vec<String>)]) -> PathBuf {
+fn repo(files: &[(&str, Vec<String>)]) -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");
@@ -78,7 +78,7 @@ const THREE: &str = "Is the widget gate wide?";
 /// The gate file with `ONE` answered `A`, `TWO` asked, and `THREE` asked
 /// standing on `ONE`; committed. Returns the repository, the file and the
 /// identifier of `ONE`.
-fn gate() -> (PathBuf, PathBuf, String) {
+fn gate() -> (common::TestRepo, PathBuf, String) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");
@@ -93,7 +93,7 @@ fn gate() -> (PathBuf, PathBuf, String) {
 }
 
 /// Three files of four questions each, all asked.
-fn twelve() -> PathBuf {
+fn twelve() -> common::TestRepo {
     let files: Vec<(String, Vec<String>)> = ["a", "b", "c"]
         .iter()
         .map(|f| {

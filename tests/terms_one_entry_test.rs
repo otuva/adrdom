@@ -15,7 +15,7 @@ fn entry(name: &str, def: &str) -> String {
     format!("\n## {}\ndefinition: {}\naliases: \n", name, def)
 }
 
-fn repo() -> (std::path::PathBuf, std::path::PathBuf) {
+fn repo() -> (common::TestRepo, std::path::PathBuf) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let path = dir.join("adrdom/terms.md");

@@ -38,7 +38,7 @@ pub const SECOND: &str = "1.2 What is settled?";
 /// are answered A: the first, in `example.md`, pairs `choice` and carries
 /// `claim`; the second, in `other.md`, pairs no word of a replaced line, so
 /// the first has a neighbour.
-pub fn setup(claim: &str) -> (PathBuf, PathBuf, PathBuf) {
+pub fn setup(claim: &str) -> (super::TestRepo, PathBuf, PathBuf) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let terms = write_record(&dir, "adrdom/terms.md", &terms_text("choice, pick", "", ""));

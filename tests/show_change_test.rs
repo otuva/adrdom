@@ -46,7 +46,7 @@ fn without_id(text: &str, heading: &str) -> String {
 }
 
 /// The gate with its two questions, approved (which asks both) and committed.
-fn approved() -> (PathBuf, PathBuf) {
+fn approved() -> (common::TestRepo, PathBuf) {
     let dir = widget_repo();
     let path = write_record(
         &dir,

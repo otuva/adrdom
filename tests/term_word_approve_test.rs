@@ -43,7 +43,7 @@ fn said(out: &std::process::Output) -> String {
 /// file standing on the first). With `held_claim`, a file of its own holds a
 /// decision of that claim, approved last. All are answered A; everything is committed. Returns the directory, the
 /// topic file, the other topic file and the terms file.
-fn setup_with_dependants(held_claim: Option<&str>) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
+fn setup_with_dependants(held_claim: Option<&str>) -> (TestRepo, PathBuf, PathBuf, PathBuf) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let terms = write_record(&dir, "adrdom/terms.md", &terms_text("choice, pick", "", ""));

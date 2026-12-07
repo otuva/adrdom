@@ -6,7 +6,7 @@
 mod common;
 
 use common::*;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const REL: &str = "adrdom/decisions/topic.md";
 const BASE: &str = "adrdom/decisions/base.md";
@@ -22,7 +22,7 @@ fn body(n: &str) -> String {
 
 /// An installed repository with two terms and one current decision, the
 /// base, answered A; tied to a test when `tied`.
-fn repo(tied: bool) -> (PathBuf, String) {
+fn repo(tied: bool) -> (common::TestRepo, String) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["widget", "paint"]);

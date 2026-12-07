@@ -7,7 +7,7 @@
 mod common;
 
 use common::*;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const A: &str = "adrdom/decisions/a.md";
 const B: &str = "adrdom/decisions/b.md";
@@ -39,7 +39,7 @@ fn without(text: &str, heading: &str) -> String {
 /// A repository whose file `a.md` holds P (on the term), D (on P), E (on D)
 /// and F (on the term), all answered A and committed. Returns the repository
 /// and the identifier of each in that order.
-fn setup() -> (PathBuf, Vec<String>) {
+fn setup() -> (TestRepo, Vec<String>) {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");

@@ -11,7 +11,7 @@ fn file_of(questions: &[&str]) -> String {
     format!("# Example\n\nContext.\n\n{}", questions.join("\n"))
 }
 
-fn setup(body: &str) -> std::path::PathBuf {
+fn setup(body: &str) -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "decision");

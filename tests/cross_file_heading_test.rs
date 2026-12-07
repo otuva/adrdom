@@ -19,7 +19,7 @@ fn file(title: &str) -> String {
     )
 }
 
-fn repo() -> std::path::PathBuf {
+fn repo() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_terms_with(&dir, &["widget"]);

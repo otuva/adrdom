@@ -9,7 +9,7 @@ use std::path::Path;
 /// Bytes no reader takes as text.
 const NOT_TEXT: &[u8] = &[0x23, 0x20, 0xff, 0xfe, 0x0a];
 
-fn installed_repo() -> std::path::PathBuf {
+fn installed_repo() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     dir

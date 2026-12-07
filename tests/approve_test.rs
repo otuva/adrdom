@@ -1196,7 +1196,7 @@ fn approve_writes_a_terms_row_on_a_clean_edit() {
 
 const WIDGET_Q: &str = "Problem: p of the widget.\n\nStandard: s.\n\n- A) x.\n  Why: w.\n  Costs: c.\n- B) y.\n  Why: w.\n  Costs: c.\n";
 
-fn widget_repo() -> std::path::PathBuf {
+fn widget_repo() -> common::TestRepo {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "widget");
