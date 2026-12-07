@@ -214,19 +214,50 @@ pub fn terms_refusals(
         refusals.extend(terms_banned_hits(root, tf, source));
     }
 
-    // Every term's own definition is one or two sentences
-    // (fcc1c1ec-d8e8-428e-9731-9817cdeb8e76; not one of the spec's
-    // numbered steps). Checked on every entry, retired or not, the same
-    // way the shape checks in `terms::parse` run on every entry regardless
-    // of `retired`.
-    for t in &tf.terms {
+    // Every definition an agent wrote since its entry's last approval is one
+    // or two sentences (fcc1c1ec-d8e8-428e-9731-9817cdeb8e76) and within the
+    // word limit (da2947b8-7bd9-401f-94dc-81ebeff9e7f7), judged as a bound
+    // on a count is (45dde93e-9b20-4c87-a111-f41ece03a44a): a definition
+    // approved stands. Not one of the spec's numbered steps.
+    for t in tf
+        .terms
+        .iter()
+        .filter(|t| definition_written(root, led, tf, t))
+    {
         let count = terms::sentence_count(&t.definition);
         if count > 2 {
             refusals.push(terms_finding(msg::definition_too_long(&t.name, count)));
         }
+        let words = crate::text::word_count(&t.definition);
+        if words > crate::tells::WORD_LIMIT {
+            refusals.push(terms_finding(msg::definition_over_word_limit(
+                &t.name,
+                words,
+                crate::tells::WORD_LIMIT,
+            )));
+        }
     }
 
     (refusals, pairs_per_entry)
+}
+
+/// True when an agent wrote the definition of `t` since its entry's last
+/// approval (per "What does a bound on a count judge in the record?",
+/// 45dde93e A): the entry is new, or its definition differs from the one at
+/// its latest `term` row. Changing only the aliases leaves it approved; a
+/// definition whose approved text no commit holds is judged.
+fn definition_written(root: &Path, led: &Ledger, tf: &terms::TermsFile, t: &terms::Term) -> bool {
+    use crate::status::TermStatus;
+    match crate::status::term_status(led, tf, t) {
+        TermStatus::New => true,
+        TermStatus::Changed => {
+            let approved =
+                t.id.as_deref()
+                    .and_then(|id| crate::approval::approved_definition(root, led, id));
+            approved.is_none_or(|d| d.trim() != t.definition.trim())
+        }
+        TermStatus::Approved | TermStatus::Retired | TermStatus::Removed => false,
+    }
 }
 
 /// One finding for each entry of `terms_list` (minted, so every entry has

@@ -283,8 +283,9 @@ pub fn supersedes_refusals(
 /// the line, is a question of the file of the superseding question `q`
 /// (9afe335c), holds letters of `q`'s options only, and has a depends line,
 /// once its entries on what the line supersedes are one entry on `q`, of
-/// `DEPENDS_LINE_CAP` questions at most (010901e0); `q` bears `STAND_CAP`
-/// questions at most with the carried ones counted (b30c29aa).
+/// `DEPENDS_LINE_CAP` questions at most (010901e0); the questions `q` bears
+/// with the carried ones counted are held to `STAND_CAP` by `cap_finding`
+/// (b30c29aa), the one count.
 ///
 /// The entries the carry turns are every entry naming a decision of the
 /// line, carried or not.
@@ -299,15 +300,6 @@ fn carry_refusals(
     let question = Entry::of_section(led, rf, &rf.sections[q]);
     let refuse = |said: msg::Said| Finding::said(Class::Plan, said).in_section(q);
     let mut out = Vec::new();
-    let mut standing_on_q: Vec<usize> = Vec::new();
-    for (c, sec) in rf.sections.iter().enumerate() {
-        if sec.depends.iter().any(|d| rf.dep_target(d) == Some(q))
-            && !state::is_dead(led, sec)
-            && !standing_on_q.contains(&c)
-        {
-            standing_on_q.push(c);
-        }
-    }
     for (cid, set) in carries {
         let carried = book.entry(cid);
         let Some(c) = rf
@@ -364,23 +356,6 @@ fn carry_refusals(
                 record::DEPENDS_LINE_CAP,
             )));
         }
-    }
-    let bears = standing_on_q.len()
-        + carries
-            .iter()
-            .filter_map(|(cid, _)| {
-                rf.sections
-                    .iter()
-                    .position(|s| s.id.as_deref() == Some(cid))
-            })
-            .filter(|c| !standing_on_q.contains(c))
-            .count();
-    if !carries.is_empty() && bears > record::STAND_CAP {
-        out.push(refuse(msg::carry_over_stand_limit(
-            &question,
-            bears,
-            record::STAND_CAP,
-        )));
     }
     out
 }
@@ -565,6 +540,36 @@ pub fn depends_line_kind_findings(
     out
 }
 
+/// The `(q, c)` pairs of the carries `rf` writes: each judged section `q`
+/// with a `supersedes:` line (not frozen, not dead, not written by the tool)
+/// and the decision `c` of `rf` its entries keep current under an answer set.
+fn carried_pairs(
+    rf: &RecordFile,
+    cross_file_headings: &HashMap<String, Vec<(String, String)>>,
+    led: &Ledger,
+) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    for (q, sec) in rf.sections.iter().enumerate() {
+        if sec.supersedes.is_empty()
+            || state::is_frozen(led, sec)
+            || state::is_dead(led, sec)
+            || crate::status::written_by_tool(led, rf, sec).is_some()
+        {
+            continue;
+        }
+        for (cid, _) in depends::supersedes_carries(&sec.supersedes, cross_file_headings, led) {
+            if let Some(c) = rf
+                .sections
+                .iter()
+                .position(|s| s.id.as_deref() == Some(&cid))
+            {
+                out.push((q, c));
+            }
+        }
+    }
+    out
+}
+
 /// The cap (per "What bounds the questions standing on one question?"): no
 /// more than `STAND_CAP` live questions stand on one question, and no more
 /// than `STAND_CAP` stand on terms alone. Only judged when tiers were derived
@@ -572,12 +577,15 @@ pub fn depends_line_kind_findings(
 /// question does not count, nor a decision an open question supersedes
 /// (`replaced`).
 pub fn cap_finding(
+    root: &Path,
     rel: &str,
     rf: &RecordFile,
+    cross_file_headings: &HashMap<String, Vec<(String, String)>>,
     replaced: &HashSet<String>,
     led: &Ledger,
 ) -> Option<Finding> {
-    let (parent, open, answered) = state::over_cap_headings(led, rf, replaced)?;
+    let carried = carried_pairs(rf, cross_file_headings, led);
+    let (parent, open, answered) = state::over_cap_headings(root, led, rf, replaced, &carried)?;
     Some(Finding::said(
         Class::Plan,
         msg::stand_cap_exceeded(

@@ -368,7 +368,19 @@ pub const DEFINITION_NOT_CIRCULAR: Rule = Rule {
 /// Decision: What does a definition say?
 pub const DEFINITION_SENTENCE_LIMIT: Rule = Rule {
     name: "definition_sentence_limit",
-    decisions: &["fcc1c1ec-d8e8-428e-9731-9817cdeb8e76"],
+    decisions: &[
+        "fcc1c1ec-d8e8-428e-9731-9817cdeb8e76",
+        "45dde93e-9b20-4c87-a111-f41ece03a44a",
+    ],
+};
+
+/// Decision: Does approve refuse a definition over the word limit?
+pub const DEFINITION_WORD_LIMIT: Rule = Rule {
+    name: "definition_word_limit",
+    decisions: &[
+        "da2947b8-7bd9-401f-94dc-81ebeff9e7f7",
+        "45dde93e-9b20-4c87-a111-f41ece03a44a",
+    ],
 };
 
 /// Decision: What does let a word leave a term while a decision pairs it?
@@ -1142,6 +1154,7 @@ pub const ALL: &[&Rule] = &[
     &WORD_NAMES_ONE_TERM,
     &DEFINITION_NOT_CIRCULAR,
     &DEFINITION_SENTENCE_LIMIT,
+    &DEFINITION_WORD_LIMIT,
     &TERM_LEAVES_BY_LINES_FOR_ITS_WORDS,
     &TERM_NOT_RETIRED_WHILE_NAMED,
     &DEFINITION_USES_LIVE_TERMS,

@@ -486,7 +486,14 @@ pub fn record_refusals(
     // forwards no line of from here, so it prints once.
     out.extend(closed_findings(root, rf, led));
     out.extend(derive_finding(root, rel, rf, cross_file_headings, led));
-    out.extend(cap_finding(rel, rf, replaced, led));
+    out.extend(cap_finding(
+        root,
+        rel,
+        rf,
+        cross_file_headings,
+        replaced,
+        led,
+    ));
     out.extend(depends_line_cap_findings(root, rel, rf, book, led));
     out.extend(depends_line_kind_findings(
         root,

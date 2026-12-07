@@ -278,7 +278,7 @@ fn a_fifth_question_on_the_superseding_question_is_refused() {
         ));
     }
     let (dir, _) = carry_repo_with(&format!("{O}, {C}=A"), &extra, "decision");
-    refused_with(&approve(&dir), "would bear 5 questions standing on it");
+    refused_with(&approve(&dir), "5 questions stand on");
 }
 
 // adr: 76d61368-2837-486a-9e62-5448b5a32b11

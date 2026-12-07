@@ -419,6 +419,19 @@ pub fn definition_too_long(name: &str, count: usize) -> Said {
     )
 }
 
+/// A definition an agent wrote over the word limit (per "Does approve
+/// refuse a definition over the word limit?", da2947b8 A).
+pub fn definition_over_word_limit(name: &str, count: usize, limit: usize) -> Said {
+    said(
+        &crate::rule::DEFINITION_WORD_LIMIT,
+        format!(
+            "adrdom/terms.md: term \"{}\" definition has {} words, the most is {}",
+            name, count, limit
+        ),
+        Next::agent(Act::Rewrites(Part::Definition)),
+    )
+}
+
 pub fn terms_banned_word(line: usize, suffix: &str) -> Said {
     said(
         &crate::rule::BANNED_WORD_ABSENT_FROM_RECORDS,

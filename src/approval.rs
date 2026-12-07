@@ -785,18 +785,38 @@ pub fn entry_lines(tf: &TermsFile, t: &terms::Term) -> Vec<String> {
         .collect()
 }
 
-/// The approved lines of the entry `id`: the newest committed terms file
+/// What `read` takes from the entry `id` of the newest committed terms file
 /// whose entry of that id hashes to `hash`.
-fn approved_entry(root: &Path, id: &str, hash: &str) -> Option<Vec<String>> {
+fn approved_entry_with<T>(
+    root: &Path,
+    id: &str,
+    hash: &str,
+    read: impl Fn(&TermsFile, &terms::Term) -> T,
+) -> Option<T> {
     let entry = |text: &str| {
         let tf = terms::parse(&record::split_lines(text));
         let t = tf.terms.iter().find(|t| {
             t.id.as_deref() == Some(id) && (hash.is_empty() || terms::term_hash(t) == hash)
         })?;
-        Some(entry_lines(&tf, t))
+        Some(read(&tf, t))
     };
     let text = approved_text(root, repo::TERMS_PATH, &|t| entry(t).is_some())?;
     entry(&text)
+}
+
+/// The approved lines of the entry `id`: the newest committed terms file
+/// whose entry of that id hashes to `hash`.
+fn approved_entry(root: &Path, id: &str, hash: &str) -> Option<Vec<String>> {
+    approved_entry_with(root, id, hash, entry_lines)
+}
+
+/// The definition of the entry `id` at its latest `term` row, `None` when
+/// the ledger holds no such row or no committed terms file holds that
+/// entry. What a definition an agent wrote since its last approval
+/// (`rules::definition_written`) is told from.
+pub(crate) fn approved_definition(root: &Path, led: &Ledger, id: &str) -> Option<String> {
+    let hash = led.latest_for_id("term", id)?.hash.clone();
+    approved_entry_with(root, id, &hash, |_, t| t.definition.clone())
 }
 
 /// What the terms file holds beyond its latest approval: index-aligned with

@@ -397,25 +397,10 @@ pub fn carry_line_over_limit(q: &Entry, carried: &Entry, count: usize, cap: usiz
     )
 }
 
-/// A superseding question that more questions would stand on, with the
-/// decisions it carries, than one question may bear.
-pub fn carry_over_stand_limit(q: &Entry, count: usize, cap: usize) -> Said {
-    said(
-        &rule::SUPERSEDES_CARRY_JUDGED_AS_DEPENDS_ENTRY,
-        format!(
-            "{} would bear {} questions standing on it with the decisions it carries, the most is {}",
-            q.inline(),
-            count,
-            cap
-        ),
-        Next::agent(Act::Removes(Part::AnswerSet)),
-    )
-}
-
 /// `parent` is the question the group stands on, `None` for terms alone.
-/// `open` are the questions of the group that are not answered yet, in file
-/// order; `answered` counts the ones the owner answered, which hold their
-/// place and are never moved.
+/// `open` are the questions of the group an agent wrote since its last
+/// approval (45dde93e A), in file order; `answered` counts the others, which
+/// stood approved before and hold their place.
 pub fn stand_cap_exceeded(
     rel: &str,
     parent: Option<&Entry>,
@@ -443,7 +428,7 @@ pub fn stand_cap_exceeded(
         )
     } else {
         format!(
-            "{}: {} questions stand {}, {} answered, the most is {}: {}",
+            "{}: {} questions stand {}, {} approved, the most is {}: {}",
             rel,
             open.len() + answered,
             on,
