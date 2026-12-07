@@ -1,5 +1,6 @@
 //! Rules on the terms file.
 use super::*;
+use crate::depends;
 use crate::entry::Entry;
 use crate::ledger::Ledger;
 use crate::msg;
@@ -97,6 +98,33 @@ pub fn terms_refusals(
         state::dependent_entries(records, led, tf, true, true);
     dependents.extend(state::unsettled_entries(records, led, tf, approved_plans));
 
+    // What the `replaced:` lines of every entry reach (per "What does
+    // let a word leave a term while a decision pairs it?", a45bcd34 A): a
+    // decision pairing a word that no longer names its term stays held
+    // unless a line of that term's entry reaches the pair.
+    let reaches = terms::reach(
+        tf,
+        &dependents,
+        &depends::cross_file_heading_index(records, led),
+        led,
+    );
+    refusals.extend(reach_faults(tf, &reaches, &dependents));
+    let reached: std::collections::HashSet<(&str, &str, String)> = reaches
+        .iter()
+        .flat_map(|tr| {
+            let t = &tf.terms[tr.term];
+            tr.lines.iter().flat_map(move |lr| {
+                lr.reached.iter().map(move |d| {
+                    (
+                        t.id.as_deref().unwrap_or_default(),
+                        d.as_str(),
+                        t.replaced[lr.index].word.to_lowercase(),
+                    )
+                })
+            })
+        })
+        .collect();
+
     // Step 4: every pair on a dependent must still hold in the new file.
     // `lookup` answers "what does this exact word/phrase resolve to" for
     // every dependent pair, built once rather than once per pair.
@@ -150,7 +178,11 @@ pub fn terms_refusals(
             );
             if dep.from_word && is_decision_or_term {
                 let still_resolves = lookup.get(word) == Some(uuid);
-                if !still_resolves {
+                let covered = source.id.as_deref().is_some_and(|id| {
+                    dep.source.is_decision()
+                        && reached.contains(&(uuid.as_str(), id, word.to_lowercase()))
+                });
+                if !still_resolves && !covered {
                     // A decision dependent here is always current, since
                     // only `is_current` sections become one above -- so it
                     // can never be re-asked (per "Does a decision change
@@ -159,13 +191,11 @@ pub fn terms_refusals(
                     // answered question never tells the agent to re-ask it,
                     // since that can't clear it). What moved is
                     // adrdom/terms.md, not the decision's own text, so the
-                    // fix is there: restore the wording so the word
-                    // resolves to this term again, or, when the move is
-                    // meant, supersede the decision with a new question
-                    // that pairs the new wording. A term dependent (its own
-                    // definition still carries the drifted word) is
-                    // reworded by the agent and the owner re-approves, same
-                    // as the retired case above.
+                    // fix is there: a `replaced:` line of the entry naming
+                    // another word for the decision (a45bcd34 A). A term
+                    // dependent (its own definition still carries the
+                    // drifted word) is reworded by the agent and the owner
+                    // re-approves, same as the retired case above.
                     refusals.push(terms_finding(msg::word_moved_off_term(
                         word,
                         &Entry::of_term(target),
@@ -197,6 +227,60 @@ pub fn terms_refusals(
     }
 
     (refusals, pairs_per_entry)
+}
+
+/// A finding for each fault of each `replaced:` line (per "What does a
+/// line of a term's entry put in the place of a word?", c0ad4052 A, and
+/// "What does bound the decisions a line of a term's entry reaches?",
+/// 5742d0d1 A).
+fn reach_faults(
+    tf: &terms::TermsFile,
+    reaches: &[terms::TermReach],
+    dependents: &[state::DependentEntry],
+) -> Vec<Finding> {
+    let mut out = Vec::new();
+    for tr in reaches {
+        let t = &tf.terms[tr.term];
+        let term = Entry::of_term(t);
+        for lr in &tr.lines {
+            let r = &t.replaced[lr.index];
+            let (line, raw) = (r.line, r.raw.as_str());
+            for fault in &lr.faults {
+                out.push(terms_finding(match fault {
+                    terms::Fault::PutInNoTerm => {
+                        msg::replaced_puts_in_no_term(&term, line, raw, &r.put)
+                    }
+                    terms::Fault::PutInIsWord => {
+                        msg::replaced_puts_in_its_own_word(&term, line, raw)
+                    }
+                    terms::Fault::NamedNotFound(named) => {
+                        msg::replaced_names_no_decision(&term, line, raw, named)
+                    }
+                    terms::Fault::NamedAmbiguous(named, files) => {
+                        msg::replaced_names_a_heading_of_several_files(
+                            &term, line, raw, named, files,
+                        )
+                    }
+                    terms::Fault::NamedNotPairing(named) => {
+                        msg::replaced_names_a_decision_not_pairing(&term, line, raw, named, &r.word)
+                    }
+                    terms::Fault::ReachedTwice {
+                        decision,
+                        first_line,
+                    } => {
+                        let entry = dependents
+                            .iter()
+                            .map(|d| d.source.entry())
+                            .find(|e| e.id.as_deref() == Some(decision.as_str()))
+                            .expect("a reached decision is a dependent");
+                        msg::replaced_reaches_a_decision_twice(&term, line, raw, entry, *first_line)
+                    }
+                    terms::Fault::ReachesNothing => msg::replaced_reaches_nothing(&term, line, raw),
+                }));
+            }
+        }
+    }
+    out
 }
 
 /// The banned words `adrdom/terms.md` holds, each by the line the file as

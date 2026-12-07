@@ -348,8 +348,8 @@ pub const DEFINITION_SENTENCE_LIMIT: Rule = Rule {
 };
 
 /// Decision: What does let a word leave a term while a decision pairs it?
-pub const TERM_STAYS_WHILE_USED: Rule = Rule {
-    name: "term_stays_while_used",
+pub const TERM_LEAVES_BY_LINES_FOR_ITS_WORDS: Rule = Rule {
+    name: "term_leaves_by_lines_for_its_words",
     decisions: &["a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc"],
 };
 
@@ -366,9 +366,26 @@ pub const DEFINITION_USES_LIVE_TERMS: Rule = Rule {
 };
 
 /// Decision: What does let a word leave a term while a decision pairs it?
-pub const WORD_STAYS_ON_TERM: Rule = Rule {
-    name: "word_stays_on_term",
+pub const WORD_LEAVES_TERM_BY_A_LINE: Rule = Rule {
+    name: "word_leaves_term_by_a_line",
     decisions: &["a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc"],
+};
+
+/// Decisions: What does a line of a term's entry put in the place of a
+/// word? and What does let a word leave a term while a decision pairs it?
+pub const REPLACED_PUTS_IN_ANOTHER_WORD_OF_A_TERM: Rule = Rule {
+    name: "replaced_puts_in_another_word_of_a_term",
+    decisions: &[
+        "c0ad4052-99c4-49cf-8545-5c27a6963592",
+        "a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc",
+    ],
+};
+
+/// Decision: What does bound the decisions a line of a term's entry
+/// reaches?
+pub const REPLACED_REACHES_EACH_NAMED_DECISION_ONCE: Rule = Rule {
+    name: "replaced_reaches_each_named_decision_once",
+    decisions: &["5742d0d1-8c34-4787-b334-5c0c4ba9f83d"],
 };
 
 /// Decision: Does the tool stop while the terms file waits for approval?
@@ -1065,10 +1082,12 @@ pub const ALL: &[&Rule] = &[
     &WORD_NAMES_ONE_TERM,
     &DEFINITION_NOT_CIRCULAR,
     &DEFINITION_SENTENCE_LIMIT,
-    &TERM_STAYS_WHILE_USED,
+    &TERM_LEAVES_BY_LINES_FOR_ITS_WORDS,
     &TERM_NOT_RETIRED_WHILE_NAMED,
     &DEFINITION_USES_LIVE_TERMS,
-    &WORD_STAYS_ON_TERM,
+    &WORD_LEAVES_TERM_BY_A_LINE,
+    &REPLACED_PUTS_IN_ANOTHER_WORD_OF_A_TERM,
+    &REPLACED_REACHES_EACH_NAMED_DECISION_ONCE,
     &TERMS_FILE_APPROVED,
     &TERMS_BRIEF_MATCHES_TERMS,
     &STAGED_FILES_ARE_JUDGED_FILES,

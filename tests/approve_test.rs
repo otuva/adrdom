@@ -1061,7 +1061,7 @@ Standard: plain words.
   Costs: other costs.
 "#;
 
-// adr: 7cf81ded-be48-4777-b83e-f8a2998c1ab5
+// adr: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc
 // adr: b0e865b4-9204-4c55-9f5b-dcb755b3a03b
 //
 // `approve stops a terms edit that takes a word off an entry while a
@@ -1072,9 +1072,10 @@ Standard: plain words.
 // decision by heading text, and the terms.md ledger row count below shows
 // nothing was written on the refusal. The decision behind it is answered
 // (current), so it can never be re-asked -- the next move named is
-// rewriting the entry so the word names the term again, never "re-asks" (per "Does a refusal name the command that clears
-// it?": a refusal about an answered question never tells the agent to
-// re-ask it, since that can't clear it).
+// writing a `replaced:` line in the entry naming another word for the
+// decision (a45bcd34 A), never "re-asks" (per "Does a refusal name the
+// command that clears it?": a refusal about an answered question never
+// tells the agent to re-ask it, since that can't clear it).
 #[test]
 fn approve_refuses_a_terms_edit_that_moves_a_word_off_a_term_carried_by_a_current_decision() {
     let dir = init_repo();
@@ -1110,7 +1111,7 @@ fn approve_refuses_a_terms_edit_that_moves_a_word_off_a_term_carried_by_a_curren
     let err = stderr(&out);
     assert!(
         err.contains(&format!(
-            "word \"choice\" no longer names term 11111111-1111-1111-1111-111111111111 \"decision\" adrdom/terms.md (A pick answered by the owner.), used by {} \"1.1 What is the choice?\" adrdom/decisions/example.md (The choice is final.); agent rewrites the entry of \"decision\"",
+            "word \"choice\" no longer names term 11111111-1111-1111-1111-111111111111 \"decision\" adrdom/terms.md (A pick answered by the owner.), used by {} \"1.1 What is the choice?\" adrdom/decisions/example.md (The choice is final.); agent writes the replaced line of the entry of \"decision\"",
             id
         )),
         "{}",

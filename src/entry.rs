@@ -344,6 +344,7 @@ mod tests {
             id_line: None,
             terms_line: None,
             terms_line_idx: None,
+            replaced: Vec::new(),
         }
     }
 

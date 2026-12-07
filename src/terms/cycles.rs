@@ -210,6 +210,7 @@ mod tests {
             id_line: Some(start_line + 1),
             terms_line: None,
             terms_line_idx: None,
+            replaced: Vec::new(),
         }
     }
 

@@ -112,6 +112,17 @@ pub(super) fn do_approve_terms(
         _ => {}
     }
     let named = |name: &str| entry.is_none_or(|e| e == name);
+
+    // Each decision a `replaced:` line of the approved entries names by its
+    // heading is named by its identifier from here on (per "What does
+    // bound the decisions a line of a term's entry reaches?", 5742d0d1 A),
+    // before the entry's hash is taken and the file is saved.
+    terms::name_decisions_by_id(
+        &mut tf,
+        entry,
+        &crate::depends::cross_file_heading_index(&records, led),
+        led,
+    );
     // The whole file is approved once no entry waits after this run.
     let file_settles = waiting.iter().all(|w| entry == Some(w.as_str()));
 

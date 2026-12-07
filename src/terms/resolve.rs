@@ -147,6 +147,7 @@ mod tests {
                 id_line: Some(2),
                 terms_line: None,
                 terms_line_idx: None,
+                replaced: Vec::new(),
             },
             Term {
                 name: "terms".to_string(),
@@ -158,6 +159,7 @@ mod tests {
                 id_line: Some(11),
                 terms_line: None,
                 terms_line_idx: None,
+                replaced: Vec::new(),
             },
             Term {
                 name: "decision".to_string(),
@@ -169,6 +171,7 @@ mod tests {
                 id_line: Some(21),
                 terms_line: None,
                 terms_line_idx: None,
+                replaced: Vec::new(),
             },
             Term {
                 name: "verdict".to_string(),
@@ -180,6 +183,7 @@ mod tests {
                 id_line: Some(31),
                 terms_line: None,
                 terms_line_idx: None,
+                replaced: Vec::new(),
             },
         ]
     }
@@ -255,6 +259,7 @@ mod tests {
                 id_line: Some(2),
                 terms_line: None,
                 terms_line_idx: None,
+                replaced: Vec::new(),
             },
             Term {
                 name: "cats meow".to_string(),
@@ -266,6 +271,7 @@ mod tests {
                 id_line: Some(11),
                 terms_line: None,
                 terms_line_idx: None,
+                replaced: Vec::new(),
             },
         ];
         let pairs = resolve("the cats meow loudly", &terms);
@@ -288,6 +294,7 @@ mod tests {
             id_line: Some(2),
             terms_line: None,
             terms_line_idx: None,
+            replaced: Vec::new(),
         }];
         let pairs = resolve("the mice ran", &terms);
         assert_eq!(pairs, vec![("mice".to_string(), "id-mouse".to_string())]);

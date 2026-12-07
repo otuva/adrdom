@@ -1062,7 +1062,7 @@ mod tests {
         assert!(removed.contains("then writes the question"), "{}", removed);
         let moved = word_moved_off_term("w", &term_entry(), &q("H?"), true).text();
         assert!(
-            moved.ends_with("agent rewrites the entry of \"term\""),
+            moved.ends_with("agent writes the replaced line of the entry of \"term\""),
             "{}",
             moved
         );

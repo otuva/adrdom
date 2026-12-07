@@ -16,6 +16,7 @@ pub enum LineKind {
     Supersedes,
     Blame,
     Terms,
+    Replaced,
     Answer,
     Topic,
     Origin,
@@ -31,6 +32,7 @@ impl LineKind {
             LineKind::Supersedes => "supersedes line",
             LineKind::Blame => "blame line",
             LineKind::Terms => "terms line",
+            LineKind::Replaced => "replaced line",
             LineKind::Answer => "answer line",
             LineKind::Topic => "topic line",
             LineKind::Origin => "origin line",
@@ -88,6 +90,8 @@ pub enum Part {
     LineUnder(LineKind, Entry),
     /// One of several parts of a kind.
     OneOf(Many),
+    /// A line by its kind, in the entry of this term of the terms file.
+    LineOfEntry(LineKind, String),
     /// A line by its kind, with these decisions in it.
     Retie(LineKind, Vec<Entry>),
     /// The entry a finding names, of a depends, supersedes or terms line.
@@ -147,6 +151,7 @@ impl Part {
             Part::Line => "the line".into(),
             Part::LineOf(k) => format!("the {}", k.name()),
             Part::LineUnder(k, q) => format!("the {} of {}", k.name(), q.inline()),
+            Part::LineOfEntry(k, name) => format!("the {} of the entry of \"{}\"", k.name(), name),
             Part::OneOf(m) => format!("one of the {}", m.name()),
             Part::Retie(k, to) => format!("the {} to {}", k.name(), joined(to, " and ")),
             Part::Entry => "the entry".into(),
@@ -198,6 +203,10 @@ mod tests {
                 Part::LineUnder(LineKind::Id, entry("a")),
                 "the id line of a \"H?\" x.md (Yes.)",
             ),
+            (
+                Part::LineOfEntry(LineKind::Replaced, h()),
+                "the replaced line of the entry of \"h\"",
+            ),
             (Part::OneOf(Many::IdLines), "one of the id lines"),
             (
                 Part::Retie(LineKind::TieComment, vec![entry("a"), entry("b")]),
@@ -236,6 +245,7 @@ mod tests {
                 | Part::Line
                 | Part::LineOf(_)
                 | Part::LineUnder(..)
+                | Part::LineOfEntry(..)
                 | Part::OneOf(_)
                 | Part::Retie(..)
                 | Part::Entry

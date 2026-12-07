@@ -168,7 +168,7 @@ pub fn term_removed_but_carried(
         Next::agent(Act::Restores(Part::Term)).and_owner_runs(Cmd::adr("approve adrdom/terms.md"))
     };
     said(
-        &crate::rule::TERM_STAYS_WHILE_USED,
+        &crate::rule::TERM_LEAVES_BY_LINES_FOR_ITS_WORDS,
         format!(
             "adrdom/terms.md: term {} removed but used by {}",
             match word {
@@ -234,18 +234,23 @@ pub enum RetiredUser<'a> {
 
 /// A dependent's pairing (`word=uuid`) no longer resolves that word to
 /// that term at all -- the wording moved, without the term being retired
-/// or removed. `next` mirrors `term_retired_but_carried`'s split.
+/// or removed. A current decision is never re-asked: its pairing follows a
+/// `replaced:` line of the entry that names another word for it (per "What
+/// does let a word leave a term while a decision pairs it?", a45bcd34 A),
+/// so the move is that line. `next` for a term's own definition mirrors
+/// `term_retired_but_carried`'s split.
 pub fn word_moved_off_term(word: &str, term: &Entry, source: &Entry, decision: bool) -> Said {
     let next = if decision {
-        // A current decision is never re-asked: the wording in the terms
-        // file returns.
-        Next::agent(Act::Rewrites(Part::EntryOf(term.name.clone())))
+        Next::agent(Act::Writes(Part::LineOfEntry(
+            LineKind::Replaced,
+            term.name.clone(),
+        )))
     } else {
         Next::agent(Act::Rewrites(Part::Definition))
             .and_owner_runs(Cmd::adr("approve adrdom/terms.md"))
     };
     said(
-        &crate::rule::WORD_STAYS_ON_TERM,
+        &crate::rule::WORD_LEAVES_TERM_BY_A_LINE,
         format!(
             "adrdom/terms.md: word \"{}\" no longer names term {}, used by {}",
             word,
@@ -253,6 +258,150 @@ pub fn word_moved_off_term(word: &str, term: &Entry, source: &Entry, decision: b
             source.inline()
         ),
         next,
+    )
+}
+
+/// Where a `replaced:` line of an entry is, for the findings below.
+fn replaced_at(term: &Entry, line: usize, raw: &str) -> String {
+    format!(
+        "adrdom/terms.md:{}: \"{}\" of term {}",
+        line,
+        raw,
+        term.inline()
+    )
+}
+
+/// What the word of a `replaced:` line is put in place of is no word of a
+/// term (c0ad4052 A: a word of the same term or of another term).
+pub fn replaced_puts_in_no_term(term: &Entry, line: usize, raw: &str, put: &str) -> Said {
+    said(
+        &crate::rule::REPLACED_PUTS_IN_ANOTHER_WORD_OF_A_TERM,
+        format!(
+            "{}: \"{}\" is a word of no term",
+            replaced_at(term, line, raw),
+            put
+        ),
+        Next::agent(Act::Rewrites(Part::LineOfEntry(
+            LineKind::Replaced,
+            term.name.clone(),
+        ))),
+    )
+}
+
+/// A `replaced:` line puts in the word it replaces (a45bcd34 A: another
+/// word).
+pub fn replaced_puts_in_its_own_word(term: &Entry, line: usize, raw: &str) -> Said {
+    said(
+        &crate::rule::REPLACED_PUTS_IN_ANOTHER_WORD_OF_A_TERM,
+        format!(
+            "{}: puts in the word it replaces",
+            replaced_at(term, line, raw)
+        ),
+        Next::agent(Act::Rewrites(Part::LineOfEntry(
+            LineKind::Replaced,
+            term.name.clone(),
+        ))),
+    )
+}
+
+/// What a `replaced:` line names as a decision is none that stands or is
+/// superseded.
+pub fn replaced_names_no_decision(term: &Entry, line: usize, raw: &str, named: &str) -> Said {
+    said(
+        &crate::rule::REPLACED_REACHES_EACH_NAMED_DECISION_ONCE,
+        format!(
+            "{}: \"{}\" names no decision",
+            replaced_at(term, line, raw),
+            named
+        ),
+        Next::agent(Act::Rewrites(Part::LineOfEntry(
+            LineKind::Replaced,
+            term.name.clone(),
+        ))),
+    )
+}
+
+/// What a `replaced:` line names as a heading is the heading of decisions
+/// in several topic files.
+pub fn replaced_names_a_heading_of_several_files(
+    term: &Entry,
+    line: usize,
+    raw: &str,
+    named: &str,
+    files: &[String],
+) -> Said {
+    said(
+        &crate::rule::REPLACED_REACHES_EACH_NAMED_DECISION_ONCE,
+        format!(
+            "{}: \"{}\" is the heading of decisions in {}",
+            replaced_at(term, line, raw),
+            named,
+            files.join(", ")
+        ),
+        Next::agent(Act::Rewrites(Part::LineOfEntry(
+            LineKind::Replaced,
+            term.name.clone(),
+        ))),
+    )
+}
+
+/// A decision a `replaced:` line names does not pair its word to the term.
+pub fn replaced_names_a_decision_not_pairing(
+    term: &Entry,
+    line: usize,
+    raw: &str,
+    named: &str,
+    word: &str,
+) -> Said {
+    said(
+        &crate::rule::REPLACED_REACHES_EACH_NAMED_DECISION_ONCE,
+        format!(
+            "{}: \"{}\" does not pair \"{}\" to the term",
+            replaced_at(term, line, raw),
+            named,
+            word
+        ),
+        Next::agent(Act::Rewrites(Part::LineOfEntry(
+            LineKind::Replaced,
+            term.name.clone(),
+        ))),
+    )
+}
+
+/// Two `replaced:` lines of one word reach one decision (5742d0d1 A: a
+/// line reaches the decisions it names, or every decision pairing the word
+/// when it names none).
+pub fn replaced_reaches_a_decision_twice(
+    term: &Entry,
+    line: usize,
+    raw: &str,
+    decision: &Entry,
+    first_line: usize,
+) -> Said {
+    said(
+        &crate::rule::REPLACED_REACHES_EACH_NAMED_DECISION_ONCE,
+        format!(
+            "{}: reaches {}, which line {} reaches too",
+            replaced_at(term, line, raw),
+            decision.inline(),
+            first_line
+        ),
+        Next::agent(Act::Rewrites(Part::LineOfEntry(
+            LineKind::Replaced,
+            term.name.clone(),
+        ))),
+    )
+}
+
+/// A `replaced:` line reaches no decision.
+pub fn replaced_reaches_nothing(term: &Entry, line: usize, raw: &str) -> Said {
+    said(
+        &crate::rule::REPLACED_REACHES_EACH_NAMED_DECISION_ONCE,
+        format!("{}: reaches no decision", replaced_at(term, line, raw)),
+        Next::agent(Act::Rewrites(Part::LineOfEntry(
+            LineKind::Replaced,
+            term.name.clone(),
+        ))),
     )
 }
 
