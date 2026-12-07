@@ -72,9 +72,8 @@ pub(super) fn check_ledger(
     out
 }
 
-/// Per "What strikes the section of a superseded question from its topic
-/// file?": no topic file holds the section of a question whose latest state
-/// is `superseded`. adr-code: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+/// Per "What does strike a superseded question's section from its topic file?": no topic file holds the section of a question whose latest state
+/// is `superseded`. adr-code: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 fn check_superseded_struck(led: &Ledger, records: &[RecordFile]) -> Vec<Failure> {
     let mut out = Vec::new();
     for rf in records {

@@ -60,7 +60,7 @@ fn locate_asked(
     }
     let Some((mut rf, idx)) = found else {
         // A superseded question's section is struck from every file (adr-code:
-        // b5ca161f-c88c-4f02-a9d9-1d406cf3a252): the ledger still says it is
+        // eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0): the ledger still says it is
         // closed, by the heading its `asked` row carries.
         if unread.is_empty() && state::is_superseded(&led, id) {
             let q = crate::entry::Book::new(&[], &[], &[], &led).entry(id);
@@ -365,9 +365,8 @@ fn finish_answer(
     // Per "Does answer remove a question whose answer set lacks the
     // answer?": each dropped section leaves the file, heading through the
     // line before the next heading, in the same write as the answer line.
-    // Per "What strikes the section of a superseded question from its topic
-    // file?": each superseded section leaves every topic file in the same
-    // run, the answered file in the same write. adr-code: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+    // Per "What does strike a superseded question's section from its topic file?": each superseded section leaves every topic file in the same
+    // run, the answered file in the same write. adr-code: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
     let leaving: Vec<String> = drop_ids.iter().chain(strike_ids).cloned().collect();
     if !leaving.is_empty() {
         rf = without_sections(rf, &leaving);

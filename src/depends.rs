@@ -23,7 +23,7 @@ pub enum DepTarget {
     Term(String),
     Decision(String),
     /// The identifier of a superseded question of this file whose section
-    /// is struck (adr-code: b5ca161f-c88c-4f02-a9d9-1d406cf3a252): the
+    /// is struck (adr-code: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0): the
     /// ledger alone holds it, and the entry resolves as it did when the
     /// section stood in the file.
     Struck(String),

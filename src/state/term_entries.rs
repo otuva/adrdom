@@ -116,8 +116,7 @@ pub fn waiting_terms(led: &Ledger, tf: &TermsFile) -> Vec<(String, crate::status
 /// The asked questions, and the not-yet-asked headings of approved plans,
 /// that name a term of `tf` (retired ones included): the dependents a
 /// term's retirement or removal must also clear, beyond the current
-/// decisions `dependent_entries` reads (per "What holds a retire of a
-/// term?"). An asked question is read by its frozen terms line and by the
+/// decisions `dependent_entries` reads (per "What does hold back a retire of a term?"). An asked question is read by its frozen terms line and by the
 /// term ids on its `depends:` line, an approved heading by the same ids; a heading with an id and no ledger state at all, in
 /// a file whose rel is in `approved_plans`, by its heading text resolved
 /// against every term with the retired flag ignored, a retired term counted

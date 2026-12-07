@@ -14,8 +14,7 @@ fn is_boundary_ok(chars: &[char], start: usize, len: usize) -> bool {
 /// or one of its aliases exactly -- no implicit plural or other stemming
 /// (per "Does a term word keep its plain sense in the records?"): every form
 /// that should pair is written as an explicit alias. Terms without an id,
-/// and retired terms, are skipped (per "Does a retired term hold its
-/// words?"): a lookup never lands on a retired term, so a new pairing sees
+/// and retired terms, are skipped (per "Does a retired term keep its words?"): a lookup never lands on a retired term, so a new pairing sees
 /// current terms only.
 ///
 /// A single lookup against this map answers whether a whole word/phrase
@@ -57,7 +56,7 @@ pub fn is_retired_phrase(terms: &[Term], text: &str) -> bool {
 
 /// Whole-word/phrase, case-insensitive, longest-phrase-first, non-overlapping
 /// resolution of every term name/alias in `text`. Retired terms are never
-/// matched (per "Does a retired term hold its words?"): every new pairing sees current terms only, so a word
+/// matched (per "Does a retired term keep its words?"): every new pairing sees current terms only, so a word
 /// that only a retired term owns resolves to nothing here (a current term
 /// is free to take that same name or alias). Terms without an id are
 /// skipped. Returned pairs are unique and sorted by matched word.
@@ -301,7 +300,7 @@ mod tests {
     #[test]
     fn resolve_excludes_retired_terms() {
         // "verdict" is retired in `sample_terms`; a word that only a
-        // retired term owns pairs nothing at all (per "Does a retired term hold its words?").
+        // retired term owns pairs nothing at all (per "Does a retired term keep its words?").
         let terms = sample_terms();
         assert!(terms.iter().find(|t| t.name == "verdict").unwrap().retired);
         let pairs = resolve("the verdict was reached", &terms);

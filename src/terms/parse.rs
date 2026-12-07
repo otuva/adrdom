@@ -172,7 +172,7 @@ pub fn parse(lines: &[String]) -> TermsFile {
 }
 
 /// A retired entry's name and aliases are ignored here, so a current term
-/// may take a retired term's word (per "Does a retired term hold its words?"); two current entries sharing a
+/// may take a retired term's word (per "Does a retired term keep its words?"); two current entries sharing a
 /// word still refuse.
 fn duplicate_word_errors(terms: &[Term]) -> Vec<String> {
     let mut occ: HashMap<String, Vec<usize>> = HashMap::new();
@@ -265,7 +265,7 @@ mod tests {
     use super::*;
     use crate::terms::tests::{lines_of, well_formed};
 
-    // adr: 7c306235-6243-4d79-b9aa-08ed19662779
+    // adr: c0677721-1d13-4b83-bdce-7e9c64b65e8c
     #[test]
     fn well_formed_file_parses_with_no_errors() {
         let tf = parse(&lines_of(&well_formed()));
@@ -425,7 +425,7 @@ mod tests {
     #[test]
     fn duplicate_word_errors_ignores_a_retired_entry() {
         // A retired entry and a current entry sharing the same word: no
-        // conflict, since the retired one is not counted (per "Does a retired term hold its words?").
+        // conflict, since the retired one is not counted (per "Does a retired term keep its words?").
         let terms = vec![
             Term {
                 name: "decision".to_string(),

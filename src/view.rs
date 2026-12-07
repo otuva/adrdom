@@ -38,8 +38,7 @@ pub fn heading_texts(records: &[RecordFile]) -> HashMap<String, String> {
 
 /// `heading_texts`, and for a question no topic file holds any more (struck
 /// as a superseded section, or dropped) the heading its latest `asked` row
-/// carries (per "What strikes the section of a superseded question from its
-/// topic file?"). adr-code: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+/// carries (per "What does strike a superseded question's section from its topic file?"). adr-code: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 pub fn heading_names(records: &[RecordFile], led: &Ledger) -> HashMap<String, String> {
     let mut out: HashMap<String, String> = led
         .rows

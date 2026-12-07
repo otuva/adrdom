@@ -154,7 +154,7 @@ pub fn circular_definition(names: &[String]) -> Said {
 /// `word` is the word `source` names the term by, when it names it by a
 /// word (its terms line); a depends line names it by the identifier alone.
 /// `decision` says the dependent is a current decision. Marking the term retired is not offered: a retire is held while
-/// the dependent stands (per "What holds a retire of a term?"), so the move
+/// the dependent stands (per "What does hold back a retire of a term?"), so the move
 /// is restoring the term as it was, then superseding the decision.
 pub fn term_removed_but_carried(
     uuid: &str,
@@ -185,7 +185,7 @@ pub fn term_removed_but_carried(
 /// dependent kind: a decision supersedes itself with a new question
 /// (built by the caller, which knows the decision's id); a term's own
 /// definition is reworded by the agent and re-approved by the owner --
-/// terms are never superseded (per "What holds a retire of a term?"; the fix for a term-dependent is
+/// terms are never superseded (per "What does hold back a retire of a term?"; the fix for a term-dependent is
 /// always this same pair, so it's fixed here).
 pub fn term_retired_but_carried(term: &Entry, source: &Entry, user: RetiredUser) -> Said {
     let name = &term.name;

@@ -504,8 +504,8 @@ fn approve_withdraws_a_struck_asked_heading() {
 // --- approve withdraws a struck refused heading --------------------------
 
 // adr: 6b3d8e59-e145-49e1-860d-a79d753d745c
-// adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
-// (What may leave a topic file by a plan change? The section of a
+// adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
+// (What does leave a topic file by a plan change? The section of a
 // superseded or refused question, and a file with no current or open
 // question left.)
 // "when the owner approves a plan that drops it the section is gone
@@ -563,7 +563,7 @@ fn approve_withdraws_a_struck_refused_heading() {
 // --- approve refuses when a current heading vanishes without a supersede --
 
 // adr: 21ae8ae0-6884-4d3c-8464-024a8a5aae2d
-// adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
+// adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
 // (a current question's section may not leave a topic file by a plan change)
 //
 // "approve stops when an answered question is missing from every topic
@@ -645,8 +645,8 @@ fn approve_leaves_file_and_ledger_unchanged_when_missing_answered_id_refuses() {
 
 // --- approve allows a vanished heading once it is superseded ------------
 
-// adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
-// (What may leave a topic file by a plan change? The section of a
+// adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
+// (What does leave a topic file by a plan change? The section of a
 // superseded or refused question, and a file with no current or open
 // question left.)
 //
@@ -723,8 +723,8 @@ fn approve_allows_a_vanished_heading_once_superseded() {
 
 // --- a topic file with nothing current or open left may be deleted -------
 
-// adr: 79da6500-2246-4a80-baf1-0eaf7cad49ee
-// (What may leave a topic file by a plan change? The section of a
+// adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
+// (What does leave a topic file by a plan change? The section of a
 // superseded or refused question, and a file with no current or open
 // question left.)
 //
@@ -853,8 +853,7 @@ fn approve_refuses_a_text_depends_edit_in_a_superseded_section() {
     // the `superseded` ledger row for 1.1's id.
     assert!(adr_answer(&dir, &new_id, "A").status.success());
 
-    // Answering 1.2 struck 1.1's section from the file (per "What strikes
-    // the section of a superseded question from its topic file?"), so it is
+    // Answering 1.2 struck 1.1's section from the file (per "What does strike a superseded question's section from its topic file?"), so it is
     // put back by hand: its text from before the answer, its already-
     // resolved `depends: <term id>` line hand-edited back to plain text,
     // exactly as an agent might carry an unrelated edit forward. 1.1's id
@@ -1550,7 +1549,7 @@ fn approve_refuses_removing_a_term_carried_by_a_current_decision() {
 
 #[test]
 fn approve_refuses_retiring_a_term_carried_by_a_current_decision() {
-    // adr: fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94
+    // adr: 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let record = write_record(
@@ -1647,7 +1646,7 @@ Standard: plain words.
 
 #[test]
 fn approve_refuses_retiring_a_term_named_only_by_a_current_decisions_depends_line() {
-    // adr: fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94
+    // adr: 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let record = write_record(
@@ -1750,7 +1749,7 @@ Standard: plain words.
 "#;
 
 //
-// "Does a retired term hold its words?" -- no: the right word passes to the
+// "Does a retired term keep its words?" -- no: the right word passes to the
 // new term, and a superseded question keeps its retired id on its terms line.
 // 1.1's answered terms line pairs "decision"=33333333-..., and its
 // `depends:` line resolves to that same id; once 1.2 supersedes 1.1 (so
@@ -1761,8 +1760,8 @@ Standard: plain words.
 #[test]
 fn approve_allows_retiring_a_term_once_its_only_current_decision_is_superseded_and_check_stays_clean(
 ) {
-    // adr: 5577f646-a9d4-4785-9193-2317b9aa502d
-    // adr: fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94
+    // adr: 80275cd3-13f2-4d22-a130-212525ec3608
+    // adr: 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let record = write_record(
@@ -1827,8 +1826,7 @@ fn approve_allows_retiring_a_term_once_its_only_current_decision_is_superseded_a
     );
 
     // The old (superseded) 1.1 section was struck from the file by the
-    // answer (per "What strikes the section of a superseded question from
-    // its topic file?"), so no line of the file carries "decision"'s retired
+    // answer (per "What does strike a superseded question's section from its topic file?"), so no line of the file carries "decision"'s retired
     // id on a terms line any more, and `check` reports nothing about it.
     let final_content = std::fs::read_to_string(&record).unwrap();
     assert!(
@@ -1861,7 +1859,7 @@ id: 55555555-5555-5555-5555-555555555555\n\
 definition: A choice answered by the owner.\n\
 aliases: decision\n";
 
-// adr: 7c306235-6243-4d79-b9aa-08ed19662779
+// adr: c0677721-1d13-4b83-bdce-7e9c64b65e8c
 #[test]
 fn approve_allows_a_rename_that_keeps_the_old_name_as_an_alias() {
     let dir = init_repo();
@@ -1934,13 +1932,13 @@ id: 77777777-7777-7777-7777-777777777777\n\
 definition: A ruling reached after deliberation.\n\
 aliases: decision\n";
 
-/// "Does a retired term hold its words?" -- no: a retired entry's
+/// "Does a retired term keep its words?" -- no: a retired entry's
 /// name/alias no longer belongs to it; a current entry may take it, and
 /// `approve` (which parses and shape-checks the file) does not refuse over
 /// the shared word.
 #[test]
 fn approve_allows_a_current_term_to_take_a_retired_terms_name_or_alias() {
-    // adr: 5577f646-a9d4-4785-9193-2317b9aa502d
+    // adr: 80275cd3-13f2-4d22-a130-212525ec3608
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let terms = write_record(

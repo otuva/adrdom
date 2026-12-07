@@ -81,8 +81,7 @@ pub fn is_open_again(led: &Ledger, id: &str) -> bool {
 /// question supersedes?"). What a question stands on is its depends line, as
 /// for the tiers (per "What are the tiers derived from?"), whatever state the
 /// question it names is in. A group whose members are all answered is not
-/// judged (per "Does the cap stop a plan whose questions over it are all
-/// answered?"); one that holds an open question is, and the refusal names
+/// judged (per "What does a bound on a count judge in the record?"); one that holds an open question is, and the refusal names
 /// that group's parent heading (`None` for terms alone), the headings of the
 /// open members in file order, and the count of the answered ones. Answered
 /// members hold their place, and the refusal (per "Does a refusal name the

@@ -320,7 +320,7 @@ fn an_open_replacement_frees_a_place_under_a_question() {
     approve_ok(&dir, "a");
 }
 
-// adr: 4555583f-3499-4963-993b-34556fe519f7
+// adr: 45dde93e-9b20-4c87-a111-f41ece03a44a
 #[test]
 fn approve_passes_a_group_whose_questions_are_all_answered() {
     let dir = setup();
@@ -371,7 +371,7 @@ fn five_answered(dir: &Path) -> PathBuf {
     p
 }
 
-// adr: 4555583f-3499-4963-993b-34556fe519f7
+// adr: 45dde93e-9b20-4c87-a111-f41ece03a44a
 #[test]
 fn a_group_whose_questions_are_all_answered_is_not_judged() {
     let dir = setup();
@@ -390,7 +390,7 @@ fn a_group_whose_questions_are_all_answered_is_not_judged() {
     approve_ok(&dir, "a");
 }
 
-// adr: 4555583f-3499-4963-993b-34556fe519f7
+// adr: 45dde93e-9b20-4c87-a111-f41ece03a44a
 #[test]
 fn an_open_question_joining_an_answered_group_is_judged_and_named_alone() {
     let dir = setup();

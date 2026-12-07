@@ -117,7 +117,7 @@ fn assert_retire_refused(dir: &Path, terms: &Path, rows_before: usize, heading: 
 
 #[test]
 fn retire_refused_while_an_asked_question_names_the_term() {
-    // adr: fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94
+    // adr: 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3
     let (dir, _, terms) = setup(&format!("# Example\n{}", sec(H_DECISION, "decision", true)));
     let rows = terms_rows(&dir);
     assert_retire_refused(&dir, &terms, rows, H_DECISION);
@@ -125,7 +125,7 @@ fn retire_refused_while_an_asked_question_names_the_term() {
 
 #[test]
 fn retire_refused_while_an_approved_unasked_plan_heading_names_the_term() {
-    // adr: fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94
+    // adr: 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3
     let (dir, _record, terms) = setup(&format!("# Example\n{}", sec(H_DECISION, "verdict", true)));
     let rows = terms_rows(&dir);
     assert_retire_refused(&dir, &terms, rows, H_DECISION);
@@ -133,7 +133,7 @@ fn retire_refused_while_an_approved_unasked_plan_heading_names_the_term() {
 
 #[test]
 fn retire_succeeds_once_the_asked_question_is_struck_from_the_plan() {
-    // adr: fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94
+    // adr: 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3
     let (dir, record, terms) = setup(&format!(
         "# Example\n{}{}",
         sec(H_DECISION, "decision", true),
@@ -172,7 +172,7 @@ fn retire_succeeds_once_the_asked_question_is_struck_from_the_plan() {
 
 #[test]
 fn retire_succeeds_when_only_a_refused_question_names_the_term() {
-    // adr: fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94
+    // adr: 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3
     let (dir, record, terms) = setup(&format!(
         "# Example\n{}{}",
         sec(H_DECISION, "decision", true),
@@ -192,7 +192,7 @@ fn retire_succeeds_when_only_a_refused_question_names_the_term() {
 
 #[test]
 fn retire_refused_when_an_asked_questions_terms_line_cannot_be_read() {
-    // adr: fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94
+    // adr: 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3
     let (dir, record, terms) = setup(&format!("# Example\n{}", sec(H_DECISION, "decision", true)));
     let text = std::fs::read_to_string(&record).unwrap();
     let line = text
@@ -247,7 +247,7 @@ aliases: \n";
 
 #[test]
 fn a_heading_written_after_a_retire_was_approved_does_not_block_terms_approve_or_check() {
-    // adr: fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94
+    // adr: 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3
     let (dir, record, terms) = setup(&format!("# Example\n{}", sec(H_VERDICT, "verdict", true)));
     // Nothing names "decision": the retire passes and writes its term row.
     let out = retire(&dir, &terms);
@@ -290,7 +290,7 @@ fn a_heading_written_after_a_retire_was_approved_does_not_block_terms_approve_or
 
 #[test]
 fn unreadable_terms_line_blocks_only_an_approve_that_retires_or_removes() {
-    // adr: fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94
+    // adr: 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3
     let (dir, record, terms) = setup(&format!("# Example\n{}", sec(H_DECISION, "decision", true)));
     let text = std::fs::read_to_string(&record).unwrap();
     let line = text
@@ -324,7 +324,7 @@ fn unreadable_terms_line_blocks_only_an_approve_that_retires_or_removes() {
 
 #[test]
 fn retire_refused_while_only_an_asked_questions_depends_line_names_the_term() {
-    // adr: fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94
+    // adr: 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3
     let (dir, _, terms) = setup(&format!("# Example\n{}", sec(H_CHOICE, "decision", true)));
     let rows = terms_rows(&dir);
     assert_retire_refused(&dir, &terms, rows, H_CHOICE);
@@ -332,7 +332,7 @@ fn retire_refused_while_only_an_asked_questions_depends_line_names_the_term() {
 
 #[test]
 fn retire_refused_while_only_an_approved_unasked_headings_depends_line_names_the_term() {
-    // adr: fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94
+    // adr: 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3
     let (dir, _record, terms) = setup(&format!("# Example\n{}", sec(H_CHOICE, "decision", true)));
     let rows = terms_rows(&dir);
     assert_retire_refused(&dir, &terms, rows, H_CHOICE);
@@ -340,7 +340,7 @@ fn retire_refused_while_only_an_approved_unasked_headings_depends_line_names_the
 
 #[test]
 fn retire_succeeds_once_the_question_naming_the_term_only_by_depends_is_struck() {
-    // adr: fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94
+    // adr: 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3
     let (dir, record, terms) = setup(&format!(
         "# Example\n{}{}",
         sec(H_CHOICE, "decision", true),

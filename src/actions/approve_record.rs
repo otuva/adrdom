@@ -177,7 +177,7 @@ pub(super) fn do_approve_record(
     // every category above has been confirmed clean, below.
     let mut withdrawn_rows: Vec<ledger::Row> = Vec::new();
     // An id of a removed file awaiting its removal's approval is settled by
-    // that approval (per "What may leave a topic file by a plan change?"),
+    // that approval (per "What does leave a topic file by a plan change?"),
     // never by the approval of an unrelated file.
     let removed_held: HashSet<String> =
         rules::removal_awaiting(led, &|rel| root.join(rel).exists())
