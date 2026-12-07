@@ -514,10 +514,20 @@ fn write_words(root: &Path, rf: &RecordFile, e: &Env, led: &Ledger) -> Result<Wo
     // places of the others stand.
     written.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
     let mut lines = rf.lines.clone();
-    for (at, mut section) in written {
+    for (mut at, mut section) in written {
         // One blank line between the decision and the section and between the
         // section and what follows, whatever the lines at the place hold.
         let blank = |l: Option<&String>| l.is_none_or(|l| l.trim().is_empty());
+        // A file that ends with a newline holds it as a last empty line: the
+        // section goes in before it, and the file keeps exactly that one.
+        let ends_with_newline = at == lines.len() && at > 0 && blank(lines.get(at - 1));
+        if ends_with_newline {
+            while lines.len() > 1 && blank(lines.last()) {
+                lines.pop();
+            }
+            at = lines.len();
+            section.push(String::new());
+        }
         if at > 0 && !blank(lines.get(at - 1)) {
             section.insert(0, String::new());
         }

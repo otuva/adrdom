@@ -47,6 +47,9 @@ pub struct Reached<'a> {
     /// The section the tool wrote beside it, an index into the same file's
     /// sections (`status::written_by_tool`).
     pub written: Option<usize>,
+    /// The section beside it is what the tool writes of it from the lines
+    /// now (`written_is_what_the_tool_writes`); false with none beside it.
+    pub written_matches: bool,
     /// A question not yet answered supersedes it, in any topic file.
     pub superseded: bool,
     /// What the reader reads of the decision written in the new word: its
@@ -57,8 +60,13 @@ pub struct Reached<'a> {
 /// What stands of one reached decision.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Standing {
-    /// The section in the new word is beside it.
+    /// The section in the new word is beside it, and is what the tool writes.
     Written,
+    /// A section the tool wrote stands beside it but is not what the tool
+    /// writes of it now (`written_is_what_the_tool_writes`): the decision
+    /// is not written until the agent removes the section and `adr plan`
+    /// writes it again (WRITTEN_SECTION_IS_WHAT_THE_TOOL_WRITES, b23d52fe A).
+    WrittenDiffers,
     /// A question not yet answered supersedes it.
     Superseded,
     /// Read for a word of another term and not passed: each neighbour whose
@@ -145,6 +153,19 @@ pub fn reached<'a>(
             let faulty = lines.iter().any(|(_, lr)| !lr.faults.is_empty());
             let reaching: Vec<Reaching> = lines.into_iter().map(|(r, _)| r).collect();
             let text = set_text_of(&rewrite(&rf.lines, sec, &reaching, terms_list, READ_AS));
+            let written = rf
+                .sections
+                .iter()
+                .position(|s| crate::status::written_by_tool(led, rf, s) == Some(section));
+            let written_matches = written.is_some_and(|w| {
+                written_is_what_the_tool_writes(
+                    &rf.lines,
+                    sec,
+                    &rf.sections[w],
+                    &reaching,
+                    terms_list,
+                )
+            });
             out.push(Reached {
                 file,
                 section,
@@ -153,16 +174,39 @@ pub fn reached<'a>(
                 faulty,
                 other_term,
                 put_terms,
-                written: rf
-                    .sections
-                    .iter()
-                    .position(|s| crate::status::written_by_tool(led, rf, s) == Some(section)),
+                written,
+                written_matches,
                 superseded: open.contains(id),
                 text,
             });
         }
     }
     out
+}
+
+/// True when `written`, the section the tool wrote beside the decision `old`
+/// (both of `lines`), is what the tool writes of `old` from the lines that
+/// reach it now, compared trimmed (per "What does the decision written in
+/// another word keep of the one it supersedes?", e4a046f8 A). The one
+/// equality `check` (`written_section_findings`) and the gate on the entry
+/// (`Reached::standing`) both read.
+pub fn written_is_what_the_tool_writes(
+    lines: &[String],
+    old: &record::Section,
+    written: &record::Section,
+    reaching: &[Reaching],
+    terms_list: &[Term],
+) -> bool {
+    let trimmed = |lines: &[String]| -> Vec<String> {
+        let mut out: Vec<String> = lines.iter().map(|l| l.trim().to_string()).collect();
+        while out.last().is_some_and(String::is_empty) {
+            out.pop();
+        }
+        out
+    };
+    let new_id = written.id.as_deref().unwrap_or_default();
+    trimmed(&rewrite(lines, old, reaching, terms_list, new_id))
+        == trimmed(&lines[written.start..written.end])
 }
 
 impl Reached<'_> {
@@ -194,7 +238,11 @@ impl Reached<'_> {
         unapproved: &HashSet<String>,
     ) -> Standing {
         if self.written.is_some() {
-            return Standing::Written;
+            return if self.written_matches {
+                Standing::Written
+            } else {
+                Standing::WrittenDiffers
+            };
         }
         if self.superseded {
             return Standing::Superseded;
@@ -258,6 +306,9 @@ pub fn unapproved_ids(on_disk: &TermsFile, minted: &[Term]) -> HashSet<String> {
 pub struct Waits {
     /// The topic files `adr plan` has a decision to write in.
     pub plan: BTreeSet<String>,
+    /// The topic files holding a section the tool wrote that is not what it
+    /// writes: the agent removes it, then runs `adr plan` on the file.
+    pub differing: BTreeSet<String>,
     /// The entries a word put in belongs to that the owner approves first.
     pub entries: BTreeSet<String>,
     /// Every topic file holding a decision of the entry that waits.
@@ -288,6 +339,11 @@ pub fn waiting_files(
                 Standing::Waiting => {
                     let w = out.entry(t.name.clone()).or_default();
                     w.plan.insert(rel.clone());
+                    w
+                }
+                Standing::WrittenDiffers => {
+                    let w = out.entry(t.name.clone()).or_default();
+                    w.differing.insert(rel.clone());
                     w
                 }
                 Standing::AwaitsEntries(ids) => {

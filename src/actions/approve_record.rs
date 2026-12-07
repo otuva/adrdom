@@ -1,8 +1,8 @@
 //! Approve of a topic file's headings and prose.
 use super::approve::{insert_missing_ids, rewrite_dep_entry};
 use super::{
-    answered_row, depends_row, findings_of, require_terms, restore_files, stop, superseded_row,
-    Outcome, Stops,
+    answered_row, closed_sections_current, depends_row, findings_of, require_terms, restore_files,
+    stop, superseded_row, Outcome, Stops,
 };
 use crate::blame;
 use crate::depends;
@@ -314,7 +314,7 @@ pub(super) fn do_approve_record(
     // each depends entry naming the old one names the new one, the old
     // section leaves the file, and the rows that make the new one current go
     // in this append.
-    let written = take_written(&rf, work_rf, &all_records, led, &write_time);
+    let written = take_written(root, &rf, work_rf, &all_records, led, &write_time)?;
     let mut work_rf = written.file;
     taken.extend(written.turned);
 
@@ -598,12 +598,13 @@ struct Taken {
 /// the answered, `depends` and `superseded` rows are the ones `answer`
 /// writes, at the one time of the run (aefa7f3c A).
 fn take_written(
+    root: &Path,
     rf: &RecordFile,
     work: RecordFile,
     all: &[RecordFile],
     led: &Ledger,
     time: &str,
-) -> Taken {
+) -> Result<Taken, Stops> {
     // (the new decision, the one it supersedes, the letter it keeps).
     let pairs: Vec<(String, String, String)> = rf
         .sections
@@ -622,12 +623,12 @@ fn take_written(
         })
         .collect();
     if pairs.is_empty() {
-        return Taken {
+        return Ok(Taken {
             file: work,
             turned: Vec::new(),
             others: Vec::new(),
             rows: Vec::new(),
-        };
+        });
     }
     let swaps: Vec<(&str, &str)> = pairs
         .iter()
@@ -656,6 +657,13 @@ fn take_written(
         if at.is_empty() {
             continue;
         }
+        // Each section turned is as it was approved or answered, or nothing
+        // is written (a `depends` row takes the section as it stands).
+        let turned_ids: Vec<&str> = at
+            .iter()
+            .filter_map(|&i| other.sections[i].id.as_deref())
+            .collect();
+        closed_sections_current(root, led, other, &turned_ids)?;
         for &i in &at {
             let sec = &turned_file.sections[i];
             let (Some(id), hash) = (&sec.id, record::section_hash(&turned_file.lines, sec)) else {
@@ -683,12 +691,12 @@ fn take_written(
         taken_rows.push(depends_row(&file, at, new, &hash, time));
     }
     taken_rows.extend(rows);
-    Taken {
+    Ok(Taken {
         file,
         turned,
         others,
         rows: taken_rows,
-    }
+    })
 }
 
 /// `rf` with each depends entry that names the first of a pair of `swaps`

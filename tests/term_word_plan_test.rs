@@ -346,3 +346,78 @@ fn a_section_written_after_the_last_decision_of_a_file_has_one_blank_line_before
     let rf = adr::record::load(&record).unwrap();
     assert_eq!(rf.sections.len(), 2, "{after}");
 }
+
+// adr: b23d52fe-5300-4097-a043-c8837cb32a0a
+// A section the tool wrote that was edited by hand is no decision written by
+// the tool: the entry waits, the move is to remove the section and run plan.
+#[test]
+fn a_hand_edited_written_section_keeps_the_entry_waiting_until_plan_writes_it_again() {
+    let (dir, record, terms) = setup("The choice is final.");
+    std::fs::write(&terms, terms_text("pick", "replaced: choice = pick\n", "")).unwrap();
+    assert!(plan(&dir).status.success());
+    let written_text = std::fs::read_to_string(&record).unwrap();
+    let edited = written_text.replace("The pick is final.", "The pick is very final.");
+    assert_ne!(edited, written_text);
+    std::fs::write(&record, &edited).unwrap();
+
+    let out = approve_entry(&dir, "decision");
+    let err = stderr(&out);
+    assert!(!out.status.success(), "{}", err);
+    assert!(
+        err.contains(&format!(
+            "agent removes the section, then runs: adr plan {REL}"
+        )),
+        "{}",
+        err
+    );
+
+    // Remove the section; plan writes it again and the entry passes.
+    let at = edited.find("### 1.1 What is the pick?").unwrap();
+    let rest = &edited[at..];
+    let end = rest[4..].find("\n### ").map_or(rest.len(), |e| e + 5);
+    let removed = format!("{}{}", &edited[..at], &rest[end..]);
+    std::fs::write(&record, removed.trim_end().to_string() + "\n").unwrap();
+    assert!(plan(&dir).status.success());
+    let out = approve_entry(&dir, "decision");
+    assert!(out.status.success(), "{}", stderr(&out));
+}
+
+// adr: b23d52fe-5300-4097-a043-c8837cb32a0a
+// The section plan writes stands between one blank line and the next one, and
+// the file ends with exactly one newline.
+#[test]
+fn a_written_section_has_exactly_one_blank_line_around_it() {
+    let (dir, record, terms) = setup("The choice is final.");
+    std::fs::write(&terms, terms_text("pick", "replaced: choice = pick\n", "")).unwrap();
+    let base = std::fs::read_to_string(&record).unwrap();
+    let base = base.trim_end().to_string();
+    let next = question("1.3 What is next?", "Something else.");
+    let next = next.trim_end();
+
+    // Another section follows the decision.
+    std::fs::write(&record, format!("{base}\n\n{next}\n")).unwrap();
+    assert!(plan(&dir).status.success());
+    let after = std::fs::read_to_string(&record).unwrap();
+    assert!(!after.contains("\n\n\n"), "{after}");
+    let s = after.find("### 1.1 What is the pick?").expect(&after);
+    assert!(after[..s].ends_with("**Answer:** A\n\n"), "{after}");
+    let n = after.find("### 1.3 What is next?").expect(&after);
+    assert!(after[s..n].ends_with("**Answer:** A\n\n"), "{after}");
+    assert!(
+        after.ends_with(&format!("{}\n", next.lines().last().unwrap())),
+        "{after}"
+    );
+    assert!(!after.ends_with("\n\n"), "{after}");
+
+    // The decision is the last section, with a trailing newline.
+    std::fs::write(&record, format!("{base}\n")).unwrap();
+    // Restore the first state of the ledger-less file: plan wrote before.
+    let out = plan(&dir);
+    assert!(out.status.success(), "{}", said(&out));
+    let after = std::fs::read_to_string(&record).unwrap();
+    assert!(!after.contains("\n\n\n"), "{after}");
+    let s = after.find("### 1.1 What is the pick?").expect(&after);
+    assert!(after[..s].ends_with("**Answer:** A\n\n"), "{after}");
+    assert!(after.ends_with("**Answer:** A\n"), "{after}");
+    assert!(!after.ends_with("\n\n"), "{after}");
+}

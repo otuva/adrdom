@@ -59,6 +59,41 @@ pub(super) fn finding(class: Class, said: msg::Said) -> Stops {
     vec![Line::Finding(Finding::said(class, said))]
 }
 
+/// Refuses when a closed section of `rf` named by `ids` is not its in-force
+/// text (`state::ClosedMatch::Current`): a command that turns the depends
+/// line of a closed decision writes a `depends` row of the section as it
+/// stands, which would take an edit nobody approved into the record (per "Does
+/// a decision change after it is answered?" and "What does change the depends
+/// line of an answered question?"). The refusal is the finding `check` prints
+/// for that section, with its move. The one gate of `answer`'s carry
+/// (76d61368) and of the turn at an approval (e4a046f8).
+pub(super) fn closed_sections_current(
+    root: &Path,
+    led: &Ledger,
+    rf: &RecordFile,
+    ids: &[&str],
+) -> Result<(), Stops> {
+    for (si, sec) in rf.sections.iter().enumerate() {
+        let Some(id) = sec.id.as_deref().filter(|id| ids.contains(id)) else {
+            continue;
+        };
+        let cur = record::section_hash(&rf.lines, sec);
+        let q = crate::entry::Entry::of_section(led, rf, sec);
+        let said = match state::closed_match(root, led, rf, &cur, sec, id) {
+            state::ClosedMatch::Current => continue,
+            state::ClosedMatch::DependsLineChanged => msg::depends_line_changed(&q),
+            state::ClosedMatch::Edited if sec.is_refused() => msg::refused_text_changed(&q),
+            state::ClosedMatch::Edited => msg::answered_text_changed(&q),
+            state::ClosedMatch::NotClosed if sec.is_refused() => msg::refusal_without_row(&q),
+            state::ClosedMatch::NotClosed => msg::answer_without_row(&q),
+        };
+        return Err(vec![Line::Finding(
+            Finding::said(Class::Answers, said).in_section(si),
+        )]);
+    }
+    Ok(())
+}
+
 /// `findings`, each whole.
 pub(super) fn findings_of(findings: Vec<Finding>) -> Stops {
     findings.into_iter().map(Line::Finding).collect()

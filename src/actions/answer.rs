@@ -1,6 +1,7 @@
 //! Answer and refuse: the owner picks an option of an asked question, or refuses it.
 use super::{
-    answered_row, depends_row, event_names_in, finding, findings_of, require_terms, restore_files,
+    answered_row, closed_sections_current, depends_row, event_names_in, finding, findings_of,
+    require_terms, restore_files,
     spent::{self, Spent},
     stop, superseded_row, Outcome, Stops,
 };
@@ -728,6 +729,12 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
     ];
     // The file as it was, which a ledger that cannot take the rows puts back.
     let before = record::join_lines(&rf.lines);
+    closed_sections_current(
+        root,
+        &led,
+        &rf,
+        &carried.iter().map(|(c, _)| c.as_str()).collect::<Vec<_>>(),
+    )?;
     let (rf, turned) = turn_carried(rf, id, &carried, &superseded_ids, &write_time);
     rows.extend(turned);
     // One row per decision replaced, however many times the line names it.

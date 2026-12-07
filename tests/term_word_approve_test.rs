@@ -485,3 +485,37 @@ fn an_open_section_of_another_file_naming_the_old_decision_is_left_as_written() 
         .iter()
         .any(|r| r[2] != settled && r[4] == new_first && r[2] != id_of(&record, THIRD)));
 }
+
+// adr: e4a046f8-7dbd-4595-8dea-0b69706c0e91
+// adr: dad5273c-afe2-4ab1-a451-e2a5d4d9a26d
+//
+// The approval turns the depends line of a closed section of another file
+// and writes its `depends` row from the text as it stands: a section whose
+// text was edited is not taken in; the approval is refused with the finding
+// check prints, and nothing is written.
+#[test]
+fn the_approval_is_refused_while_a_closed_section_it_turns_has_an_edited_text() {
+    let (dir, record, other, terms) = setup_with_dependants(None);
+    write_test_comment(&dir, &id_of(&record, FIRST));
+    ready(&dir, &terms, "replaced: choice = pick\n");
+    let text = std::fs::read_to_string(&other).unwrap();
+    let edited = text.replace(
+        "Problem: the claim is unclear.",
+        "Problem: the claim is edited.",
+    );
+    assert_ne!(edited, text);
+    std::fs::write(&other, &edited).unwrap();
+    let files_before = std::fs::read_to_string(&record).unwrap();
+    let ledger_before = ledger_rows(&dir);
+
+    let out = approve_topic(&dir, &record);
+    assert!(!out.status.success(), "{}", said(&out));
+    assert!(
+        said(&out).contains("text changed since being answered"),
+        "{}",
+        said(&out)
+    );
+    assert_eq!(std::fs::read_to_string(&other).unwrap(), edited);
+    assert_eq!(std::fs::read_to_string(&record).unwrap(), files_before);
+    assert_eq!(ledger_rows(&dir), ledger_before);
+}

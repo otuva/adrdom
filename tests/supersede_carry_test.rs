@@ -394,3 +394,64 @@ fn the_cap_counts_a_carried_decision_only_where_it_comes_to_stand_on_the_questio
     let out = approve(&dir);
     assert!(out.status.success(), "approve: {}", stderr(&out));
 }
+
+/// The carry repository approved, the identifier of Q, and the file text
+/// changed by `edit` before the owner answers Q.
+fn carry_then_edit(edit: impl Fn(&str, &[String]) -> String) -> (PathBuf, String) {
+    let (dir, ids) = carry_repo(&format!("{O}, {C}=A"));
+    assert!(approve(&dir).status.success());
+    let q = id_under(&text(&dir), Q);
+    let edited = edit(&text(&dir), &ids);
+    std::fs::write(dir.join(STAYS_REL), edited).unwrap();
+    (dir, q)
+}
+
+fn refused_untouched(dir: &std::path::Path, q: &str, words: &str) {
+    let files = text(dir);
+    let ledger = std::fs::read_to_string(dir.join("adrdom/state/ledger.tsv")).unwrap_or_default();
+    let out = adr_answer(dir, q, "A");
+    refused_with(&out, words);
+    assert_eq!(text(dir), files);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("adrdom/state/ledger.tsv")).unwrap_or_default(),
+        ledger
+    );
+}
+
+// adr: 76d61368-2837-486a-9e62-5448b5a32b11
+// adr: dad5273c-afe2-4ab1-a451-e2a5d4d9a26d
+//
+// The carry turns the depends line of a carried decision and writes its row
+// from the text as it stands: a carried decision whose text was edited is not
+// taken in; the answer is refused with the finding check prints.
+#[test]
+fn an_answer_is_refused_while_a_carried_decision_has_an_edited_text() {
+    let (dir, q) = carry_then_edit(|t, _| t.replace("Problem: p2.", "Problem: p2 edited."));
+    refused_untouched(&dir, &q, "text changed since being answered");
+}
+
+// adr: 76d61368-2837-486a-9e62-5448b5a32b11
+// adr: 1ae15839-2d24-49bd-9d32-ff7204b068f6
+//
+// A carried decision whose depends line changed since its approval waits for
+// the approval of its topic file: the carry does not take that line in.
+#[test]
+fn an_answer_is_refused_while_a_carried_decision_has_an_unapproved_depends_line() {
+    let (dir, q) = carry_then_edit(|t, ids| {
+        t.replace(
+            &format!("depends: {}=A", ids[0]),
+            &format!("depends: {}=B", ids[0]),
+        )
+    });
+    let check = adr(&dir, &["check"], &[], "");
+    assert!(
+        said_of(&check).contains("depends line changed since its approval"),
+        "{}",
+        said_of(&check)
+    );
+    refused_untouched(&dir, &q, "depends line changed since its approval");
+}
+
+fn said_of(out: &std::process::Output) -> String {
+    format!("{}{}", stdout(out), stderr(out))
+}

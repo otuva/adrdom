@@ -215,29 +215,21 @@ pub fn written_section_findings(
         return Vec::new();
     }
     let reached = terms::reached(all, terms_list, led);
-    let trimmed = |lines: &[String]| -> Vec<String> {
-        let mut out: Vec<String> = lines.iter().map(|l| l.trim().to_string()).collect();
-        while out.last().is_some_and(String::is_empty) {
-            out.pop();
-        }
-        out
-    };
     written
         .into_iter()
         .filter(|&(i, o)| {
             let (sec, old) = (&rf.sections[i], &rf.sections[o]);
-            let new_id = sec.id.as_deref().unwrap_or_default();
             reached
                 .iter()
                 .find(|r| Some(r.id.as_str()) == old.id.as_deref())
                 .is_none_or(|r| {
-                    trimmed(&terms::rewrite(
+                    !terms::written_is_what_the_tool_writes(
                         &rf.lines,
                         old,
+                        sec,
                         &r.reaching,
                         terms_list,
-                        new_id,
-                    )) != trimmed(&rf.lines[sec.start..sec.end])
+                    )
                 })
         })
         .map(|(i, _)| {

@@ -595,6 +595,7 @@ mod tests {
             entry_waits_for_its_written_decisions(
                 "a",
                 &crate::terms::Waits {
+                    differing: ["z.md".to_string()].into(),
                     plan: ["x.md".to_string()].into(),
                     entries: ["u".to_string()].into(),
                     files: ["x.md".to_string(), "y.md".to_string()].into(),

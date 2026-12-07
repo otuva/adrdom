@@ -452,6 +452,13 @@ pub fn entry_waits_for_its_written_decisions(name: &str, waits: &terms::Waits) -
     if let Some(first) = plans.next() {
         clauses.push(plans.fold(Next::agent_runs(first), |n, c| n.then(Act::Runs(c))));
     }
+    // A section the tool wrote that is not what it writes: the agent removes
+    // it, then plan writes it again (WRITTEN_SECTION_IS_WHAT_THE_TOOL_WRITES).
+    clauses.extend(
+        waits.differing.iter().map(|f| {
+            Next::agent(Act::Removes(Part::Section)).then(Act::Runs(command(&["plan", f])))
+        }),
+    );
     // A word put in that belongs to an entry the owner has not approved: the
     // tool writes nothing before that approval, so the agent has no move.
     clauses.extend(
