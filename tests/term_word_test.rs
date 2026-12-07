@@ -149,6 +149,8 @@ fn show_prints_the_replaced_line_in_the_changed_entry() {
 fn a_word_that_leaves_its_term_needs_a_line_for_every_decision_pairing_it() {
     let (dir, terms, ids) = setup();
     let rows = ledger_rows(&dir, "terms");
+    let record = dir.join("adrdom/decisions/example.md");
+    let before = std::fs::read_to_string(&record).unwrap();
 
     // No line: refused, naming the decisions that pair the word.
     let out = approve_terms(&dir, &terms, &terms_text("pick", "", ""));
@@ -171,7 +173,10 @@ fn a_word_that_leaves_its_term_needs_a_line_for_every_decision_pairing_it() {
     );
     assert!(out.status.success(), "{}", stderr(&out));
 
-    // A line putting in a word of another term: passes.
+    // A line putting in a word of another term: passes, once the sections
+    // written for the line before are removed (the move the entry's gate
+    // prints) and the tool writes them for the new lines.
+    std::fs::write(&record, &before).unwrap();
     let out = approve_terms(
         &dir,
         &terms,
