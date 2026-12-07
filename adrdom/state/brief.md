@@ -74,7 +74,7 @@ replaced: slice = wedge
 replaced: slices = wedges
 ```
 
-Plan writes each decision that pairs the word again in the new word, with its answer and its place; the owner approves the entry, then each topic file plan wrote into.
+Plan writes again, in the new word, each decision that pairs the word, with its answer and its place; the owner approves the entry, then each topic file plan wrote into.
 Here `wedge` is another term and takes every decision of `slice`, and `slice` is retired once no question names it. With the entry's own name and aliases changed to `wedge` and `wedges`, the same lines rename the term. A line that ends in `; <heading>, <heading>` reaches those decisions only.
 
 ### A question
