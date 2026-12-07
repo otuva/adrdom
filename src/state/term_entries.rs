@@ -275,7 +275,7 @@ pub struct DependentEntry {
 pub fn dependent_entries(
     records: &[RecordFile],
     led: &Ledger,
-    tf: &TermsFile,
+    terms_list: &[terms::Term],
     include_depends_ids: bool,
     include_terms: bool,
 ) -> Vec<DependentEntry> {
@@ -305,8 +305,7 @@ pub fn dependent_entries(
                     if terms_line_pairs.iter().any(|(_, u)| u == dep_id) {
                         continue;
                     }
-                    if !tf
-                        .terms
+                    if !terms_list
                         .iter()
                         .any(|t| t.id.as_deref() == Some(dep_id.as_str()))
                     {
@@ -322,7 +321,7 @@ pub fn dependent_entries(
         }
     }
     if include_terms {
-        for t in tf.terms.iter() {
+        for t in terms_list.iter() {
             if t.retired {
                 continue;
             }

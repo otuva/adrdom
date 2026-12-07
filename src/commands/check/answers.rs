@@ -22,12 +22,23 @@ pub(super) fn check_answers(
     // Read once, and only when a question edited after asking needs its
     // file's moves.
     let index = std::cell::OnceCell::new();
+    let cross_file_headings = crate::depends::cross_file_heading_index(records, led);
     for rf in records {
         // The rules on each question's answer or refusal, the judgement
         // approve, ask, show and plan read (`rules::closed_findings`), and
         // each depends line changed since its approval, which approve takes
         // and check fails until then (`rules::depends_line_changes`).
         out.extend(crate::rules::closed_findings(root, rf, led));
+        // Each section the tool wrote in another word of a decision, held to
+        // what the tool writes (`rules::written_section_findings`): the rule
+        // of an answered question's text, so a draft fails it too.
+        out.extend(crate::rules::written_section_findings(
+            rf,
+            records,
+            terms_list,
+            &cross_file_headings,
+            led,
+        ));
         out.extend(crate::rules::depends_line_changes(root, &rf.rel, rf, led));
         // The file's report, judged once for every question of it edited
         // after asking: the moves a refusal's line names are the file's, the

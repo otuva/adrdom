@@ -141,6 +141,12 @@ pub fn closed_findings(root: &Path, rf: &RecordFile, led: &Ledger) -> Vec<Findin
     let mut out = Vec::new();
     for (si, sec) in rf.sections.iter().enumerate() {
         let Some(id) = &sec.id else { continue };
+        // A section the tool wrote holds an answer line and no row until
+        // the approval that supersedes its decision; it is held to what the
+        // tool writes (`written_section_findings`), not to a ledger row.
+        if status::written_by_tool(led, rf, sec).is_some() {
+            continue;
+        }
         let cur = record::section_hash(&rf.lines, sec);
         let question = crate::entry::Entry::of_section(led, rf, sec);
         let mut push = |m: msg::Said| out.push(Finding::said(Class::Answers, m).in_section(si));
@@ -181,6 +187,75 @@ pub fn closed_findings(root: &Path, rf: &RecordFile, led: &Ledger) -> Vec<Findin
         }
     }
     out
+}
+
+/// The sections of `rf` the tool wrote in another word of a decision
+/// (`status::written_by_tool`) that are not what `terms::rewrite` gives now
+/// from the lines of the entries of `terms_list` that reach their decision
+/// (per "What does write the word a line of a term's entry names?",
+/// b23d52fe A, and "What does the decision written in another word keep of
+/// the one it supersedes?", e4a046f8 A): one finding each, lines compared
+/// trimmed. A section whose decision no line reaches any more differs from
+/// anything the tool writes. The one judgement of these sections, since no
+/// other rule reads them (45dde93e A). The rule of an answered question's
+/// text, so `check` fails it on a draft too (`closed_findings`).
+pub fn written_section_findings(
+    rf: &RecordFile,
+    all: &[RecordFile],
+    terms_list: &[terms::Term],
+    cross_file_headings: &HashMap<String, Vec<(String, String)>>,
+    led: &Ledger,
+) -> Vec<Finding> {
+    let written: Vec<(usize, usize)> = rf
+        .sections
+        .iter()
+        .enumerate()
+        .filter_map(|(i, sec)| Some((i, status::written_by_tool(led, rf, sec)?)))
+        .collect();
+    if written.is_empty() {
+        return Vec::new();
+    }
+    let dependents = state::dependent_entries(all, led, terms_list, false, false);
+    let reaches = terms::reach(terms_list, &dependents, cross_file_headings, led);
+    let trimmed = |lines: &[String]| -> Vec<String> {
+        let mut out: Vec<String> = lines.iter().map(|l| l.trim().to_string()).collect();
+        while out.last().is_some_and(String::is_empty) {
+            out.pop();
+        }
+        out
+    };
+    written
+        .into_iter()
+        .filter(|&(i, o)| {
+            let (sec, old) = (&rf.sections[i], &rf.sections[o]);
+            let reaching: Vec<terms::Reaching> = reaches
+                .iter()
+                .flat_map(|tr| {
+                    let term = &terms_list[tr.term];
+                    tr.lines
+                        .iter()
+                        .filter(|lr| {
+                            lr.reached
+                                .iter()
+                                .any(|d| Some(d.as_str()) == old.id.as_deref())
+                        })
+                        .map(move |lr| (term, &term.replaced[lr.index]))
+                })
+                .collect();
+            let new_id = sec.id.as_deref().unwrap_or_default();
+            reaching.is_empty()
+                || trimmed(&terms::rewrite(
+                    &rf.lines, old, &reaching, terms_list, new_id,
+                )) != trimmed(&rf.lines[sec.start..sec.end])
+        })
+        .map(|(i, _)| {
+            Finding::said(
+                Class::Answers,
+                msg::written_section_differs(&Entry::of_section(led, rf, &rf.sections[i])),
+            )
+            .in_section(i)
+        })
+        .collect()
 }
 
 /// Each answered or refused question of `rf` whose depends line alone
@@ -571,8 +646,12 @@ pub fn duplicate_heading_refusals(
     led: &Ledger,
 ) -> Vec<Finding> {
     let mut out = Vec::new();
+    // The section the tool wrote beside its decision holds the heading of it
+    // when the word is not in the heading; it is no copy an agent made.
+    let written = |sec: &record::Section| status::written_by_tool(led, rf, sec).is_some();
+    let sections: Vec<&record::Section> = sections.iter().filter(|s| !written(s)).collect();
     let mut counts: HashMap<&str, usize> = HashMap::new();
-    for sec in sections {
+    for sec in &sections {
         *counts.entry(sec.heading_text.as_str()).or_insert(0) += 1;
     }
     let mut dups: Vec<&str> = counts

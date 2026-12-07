@@ -10,8 +10,8 @@ pub use lines::{
     ProblemKind,
 };
 pub use parse::{parse, sentence_count};
-pub use replace::{name_decisions_by_id, reach, Fault, LineReach, TermReach};
-pub use resolve::{definition_pairs, is_retired_phrase, phrase_lookup, resolve};
+pub use replace::{name_decisions_by_id, reach, rewrite, Fault, LineReach, Reaching, TermReach};
+pub use resolve::{definition_pairs, is_retired_phrase, phrase_lookup, resolve, spans, Span};
 
 use crate::record::{normalize, sha256_hex};
 use std::fs;

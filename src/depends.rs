@@ -604,7 +604,12 @@ fn collect_replaced(
     out: &mut std::collections::HashSet<String>,
 ) {
     for sec in &file.sections {
-        if sec.supersedes.is_empty() || state::is_dead(led, sec) {
+        // The section the tool wrote supersedes its decision at the approval
+        // and counts for nothing before it (45dde93e A).
+        if sec.supersedes.is_empty()
+            || state::is_dead(led, sec)
+            || crate::status::written_by_tool(led, file, sec).is_some()
+        {
             continue;
         }
         if sec

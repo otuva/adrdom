@@ -388,6 +388,17 @@ pub const REPLACED_REACHES_EACH_NAMED_DECISION_ONCE: Rule = Rule {
     decisions: &["5742d0d1-8c34-4787-b334-5c0c4ba9f83d"],
 };
 
+/// Decisions: What does write the word a line of a term's entry names? and
+/// What does the decision written in another word keep of the one it
+/// supersedes?
+pub const WRITTEN_SECTION_IS_WHAT_THE_TOOL_WRITES: Rule = Rule {
+    name: "written_section_is_what_the_tool_writes",
+    decisions: &[
+        "b23d52fe-5300-4097-a043-c8837cb32a0a",
+        "e4a046f8-7dbd-4595-8dea-0b69706c0e91",
+    ],
+};
+
 /// Decision: Does the tool stop while the terms file waits for approval?
 pub const TERMS_FILE_APPROVED: Rule = Rule {
     name: "terms_file_approved",
@@ -1088,6 +1099,7 @@ pub const ALL: &[&Rule] = &[
     &WORD_LEAVES_TERM_BY_A_LINE,
     &REPLACED_PUTS_IN_ANOTHER_WORD_OF_A_TERM,
     &REPLACED_REACHES_EACH_NAMED_DECISION_ONCE,
+    &WRITTEN_SECTION_IS_WHAT_THE_TOOL_WRITES,
     &TERMS_FILE_APPROVED,
     &TERMS_BRIEF_MATCHES_TERMS,
     &STAGED_FILES_ARE_JUDGED_FILES,

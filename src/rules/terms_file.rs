@@ -95,7 +95,7 @@ pub fn terms_refusals(
     // Asked questions and not-yet-asked headings of approved plans (in the
     // files of `approved_plans`, read as written on disk) name terms too.
     let mut dependents: Vec<state::DependentEntry> =
-        state::dependent_entries(records, led, tf, true, true);
+        state::dependent_entries(records, led, &tf.terms, true, true);
     dependents.extend(state::unsettled_entries(records, led, tf, approved_plans));
 
     // What the `replaced:` lines of every entry reach (per "What does
@@ -103,7 +103,7 @@ pub fn terms_refusals(
     // decision pairing a word that no longer names its term stays held
     // unless a line of that term's entry reaches the pair.
     let reaches = terms::reach(
-        tf,
+        &tf.terms,
         &dependents,
         &depends::cross_file_heading_index(records, led),
         led,

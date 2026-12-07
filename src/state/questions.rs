@@ -78,7 +78,8 @@ pub fn is_open_again(led: &Ledger, id: &str) -> bool {
 /// stands in the group of each. Only live questions count: a refused,
 /// superseded or withdrawn one does not, nor a decision an open question
 /// supersedes (`replaced`; per "Does the cap count a decision an open
-/// question supersedes?"). What a question stands on is its depends line, as
+/// question supersedes?"), nor a section the tool wrote (per "What does a
+/// bound on a count judge in the record?", 45dde93e A). What a question stands on is its depends line, as
 /// for the tiers (per "What are the tiers derived from?"), whatever state the
 /// question it names is in. A group whose members are all answered is not
 /// judged (per "What does a bound on a count judge in the record?"); one that holds an open question is, and the refusal names
@@ -98,7 +99,11 @@ pub fn over_cap_headings(
     let live: Vec<bool> = rf
         .sections
         .iter()
-        .map(|sec| !is_dead(led, sec) && !is_replaced(sec, replaced))
+        .map(|sec| {
+            !is_dead(led, sec)
+                && !is_replaced(sec, replaced)
+                && crate::status::written_by_tool(led, rf, sec).is_none()
+        })
         .collect();
     let parents = crate::record::in_file_parents(rf);
     let n = rf.sections.len();

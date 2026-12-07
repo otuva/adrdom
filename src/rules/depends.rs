@@ -159,6 +159,7 @@ pub fn supersedes_refusals(
             || only.is_some_and(|o| o != i)
             || state::is_frozen(led, sec)
             || state::is_dead(led, sec)
+            || crate::status::written_by_tool(led, rf, sec).is_some()
         {
             continue;
         }
@@ -247,7 +248,8 @@ pub fn supersedes_refusals(
                     .id
                     .as_deref()
                     .is_none_or(|id| !state::is_current(led, id))
-                    && !state::is_dead(led, other);
+                    && !state::is_dead(led, other)
+                    && crate::status::written_by_tool(led, rf, other).is_none();
                 if j != *i && open && other.depends.iter().any(|d| stands_on(d, target)) {
                     out.push(refuse(
                         j,

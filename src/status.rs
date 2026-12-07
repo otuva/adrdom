@@ -142,6 +142,9 @@ pub fn open_to_ask(led: &Ledger, rf: &RecordFile, sec: &Section) -> bool {
 /// `open_to_ask` with or without a body: text a rule on unasked text reads
 /// (a heading with no body is read for its heading and depends line).
 pub fn open_to_ask_text(led: &Ledger, rf: &RecordFile, sec: &Section) -> bool {
+    if written_by_tool(led, rf, sec).is_some() {
+        return false;
+    }
     let Some(id) = &sec.id else { return true };
     match led.latest_state(id) {
         None => true,
@@ -150,6 +153,32 @@ pub fn open_to_ask_text(led: &Ledger, rf: &RecordFile, sec: &Section) -> bool {
         }
         Some(_) => false,
     }
+}
+
+/// The index in `rf` of the decision `sec` supersedes when the tool wrote
+/// `sec` (per "What does write the word a line of a term's entry names?",
+/// b23d52fe A, and "What does a bound on a count judge in the record?",
+/// 45dde93e A: nothing the tool wrote). Read off its shape alone, which an
+/// agent never writes, since approve writes an `id:` line and answer an
+/// `**Answer:**` line: an `id:` the ledger holds no state row for, an
+/// answer line, and a `supersedes:` line naming exactly one decision that
+/// is current and whose section is in `rf`. A section so written is no text
+/// an agent wrote, so no rule on unasked text reads it; the rule
+/// `rules::written_section_findings` holds it to what the tool writes.
+pub fn written_by_tool(led: &Ledger, rf: &RecordFile, sec: &Section) -> Option<usize> {
+    let id = sec.id.as_deref()?;
+    if led.latest_state(id).is_some() || sec.answer_line.is_none() {
+        return None;
+    }
+    let [old] = sec.supersedes.as_slice() else {
+        return None;
+    };
+    if question_status_of_id(led, old) != Some(QuestionStatus::Answered) {
+        return None;
+    }
+    rf.sections
+        .iter()
+        .position(|s| s.id.as_deref() == Some(old.as_str()))
 }
 
 /// The status of a file the owner approves: a topic file, the terms file or

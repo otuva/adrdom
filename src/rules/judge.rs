@@ -83,6 +83,10 @@ pub fn judge_topic_file(j: &TopicFileJudge) -> Vec<Finding> {
         ),
         rel,
     );
+    out.extend(about_topic_file(
+        written_section_findings(rf, j.all, j.terms_list, j.cross_file_headings, led),
+        rel,
+    ));
     if j.directory {
         out.extend(own_name_and_heading_refusals(rf, led));
         out.extend(cross_file_heading_refusals(rel, rf, j.all, led));

@@ -479,7 +479,8 @@ fn load_inner(
     let build = |with_asked: bool| -> Planning {
         let unasked: Vec<usize> = (0..rf.sections.len())
             .filter(|&i| {
-                crate::status::question_status(led, &rf.sections[i]).is_unasked()
+                (crate::status::question_status(led, &rf.sections[i]).is_unasked()
+                    && crate::status::written_by_tool(led, rf, &rf.sections[i]).is_none())
                     || (with_asked && is_waiting(led, &rf.sections[i]))
             })
             .collect();

@@ -118,6 +118,24 @@ pub fn answered_text_changed(q: &Entry) -> Said {
     )
 }
 
+/// A section the tool wrote in another word of a decision (per "What does
+/// write the word a line of a term's entry names?", b23d52fe A) that is not
+/// what the tool writes from the lines of the term's entries now: it was
+/// edited by hand, or no line reaches its decision any more. No hand
+/// touches it (per "What does the decision written in another word keep of
+/// the one it supersedes?", e4a046f8 A): the agent removes it and the plan
+/// writes it again.
+pub fn written_section_differs(q: &Entry) -> Said {
+    said(
+        &crate::rule::WRITTEN_SECTION_IS_WHAT_THE_TOOL_WRITES,
+        format!(
+            "{}: not what the tool writes of the decision it supersedes from the lines of the terms file",
+            q.inline()
+        ),
+        Next::agent(Act::Removes(Part::Section)).then(Act::Runs(command(&["plan", &q.file]))),
+    )
+}
+
 /// A refused section (a genuine `refused` row exists for its id) whose
 /// text no longer hashes to that row: the refusal stands, the question's
 /// text moved since. The refused question leaves at the next plan change,
