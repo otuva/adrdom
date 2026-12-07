@@ -17,7 +17,8 @@ A decision's id is on the `id:` line under its heading, and opens every line the
 A decision binds by its option sentence; Why and Costs explain it, and on a clash the option holds. <!-- from: 28b5837d-46ae-459e-ba4c-12265ef07ac1 -->
 What decisions give together is decided too, and binds as each of them does. With "the kitchen cuts an apple" and "a slice keeps its peel", the apple goes to the knife unpeeled, and no question asks it. An agent that relies on such a thing names the decisions; where they leave more than one way, it is a question. <!-- from: c3127af2-4c96-48d5-a164-bac49a9a09ec, dad5273c-afe2-4ab1-a451-e2a5d4d9a26d, 2bae531b-c4df-48a0-89a0-3d52726741ea, 41c41584-1ea3-4f15-b7ec-76a1dc99d32f, e2533580-1486-4dc9-8697-e6c53605fe72, 28b5837d-46ae-459e-ba4c-12265ef07ac1 -->
 Behaviour no current decision covers is a question for the owner before it is built. <!-- from: c3127af2-4c96-48d5-a164-bac49a9a09ec, dad5273c-afe2-4ab1-a451-e2a5d4d9a26d, 2bae531b-c4df-48a0-89a0-3d52726741ea, 41c41584-1ea3-4f15-b7ec-76a1dc99d32f, e2533580-1486-4dc9-8697-e6c53605fe72 -->
-An answer fixes what the owner picked, not where the question stands. A decision never changes once answered: a later question supersedes it. Where its question stands is put right at an approval of its topic file. <!-- from: 9d443eeb-dcb9-4f67-b975-ebc70a48d187, 1ae15839-2d24-49bd-9d32-ff7204b068f6, 3aedf314-f25f-49cb-b7b3-d2302e4543ca, c3127af2-4c96-48d5-a164-bac49a9a09ec, dad5273c-afe2-4ab1-a451-e2a5d4d9a26d, 2bae531b-c4df-48a0-89a0-3d52726741ea, 41c41584-1ea3-4f15-b7ec-76a1dc99d32f, e2533580-1486-4dc9-8697-e6c53605fe72 -->
+An answer fixes what the owner picked: not the word of a term in it, not where its question stands, not the file it is in. A decision never changes once answered: a later question supersedes it. <!-- from: 9d443eeb-dcb9-4f67-b975-ebc70a48d187, 1ae15839-2d24-49bd-9d32-ff7204b068f6, 3aedf314-f25f-49cb-b7b3-d2302e4543ca, c3127af2-4c96-48d5-a164-bac49a9a09ec, dad5273c-afe2-4ab1-a451-e2a5d4d9a26d, 2bae531b-c4df-48a0-89a0-3d52726741ea, 41c41584-1ea3-4f15-b7ec-76a1dc99d32f, e2533580-1486-4dc9-8697-e6c53605fe72 -->
+Putting the record in order is a planner's work, and it is cheap: a word, a place or a file that is wrong is put right with nothing answered again, each change approved by the owner. A question is written only for what is designed anew. <!-- from: 9d443eeb-dcb9-4f67-b975-ebc70a48d187, 1ae15839-2d24-49bd-9d32-ff7204b068f6, 3aedf314-f25f-49cb-b7b3-d2302e4543ca, a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc, 6a85588b-7fb4-4a28-a94f-4498a8690966 -->
 A decision that looks wrong is said in chat, never edited or worked around. <!-- from: c3127af2-4c96-48d5-a164-bac49a9a09ec, dad5273c-afe2-4ab1-a451-e2a5d4d9a26d, 2bae531b-c4df-48a0-89a0-3d52726741ea, 41c41584-1ea3-4f15-b7ec-76a1dc99d32f, e2533580-1486-4dc9-8697-e6c53605fe72 -->
 
 ## Sessions and moves
@@ -34,22 +35,22 @@ The owner's commands are `adr approve`, `adr answer`, `adr unban`, `adr serve` a
 - `not yet`: its turn has not come; leave it. <!-- from: d904dc0d-231f-4e93-ac74-7babe888107d, f8d92841-aef7-4cd7-bd94-0e07c03e4cb6 -->
 A refusal names what failed and the move that clears it; make that move and no other. The owner is not a way past a refusal: never change a file so that the owner's command clears it, and never ask for an approval or an answer the refusal did not name. <!-- from: b0e865b4-9204-4c55-9f5b-dcb755b3a03b, 48f4647d-8c81-4e8a-a936-6b32f5fb0699, 98d5d389-8315-41da-9970-666e31f3a94d, 50b31713-4fea-4aa3-842a-79c2750660ba -->
 Never pass `--no-verify`; never edit or remove the tool's hooks. <!-- from: 4f925b13-ad16-48b8-acd1-3e30d6e308b6, 292359a4-0512-465b-b6a7-79838e66e5a5, 98d5d389-8315-41da-9970-666e31f3a94d, 6ac1dde1-fe11-47af-861a-334dbf917b11 -->
-The tool writes `adrdom/state/`; its tracked files are staged with the commit, never edited. Approve writes the `id:` and `terms:` lines, answer the `**Answer:**` line. <!-- from: bf6697e3-8832-4b90-b036-8fecedb55406, 06b7e003-4d9f-427a-a798-c1af97865411, ec3f875c-a0f8-4085-8da1-fec9dcb14377, 30ca5d13-e68b-465f-aa84-ea4000c9330a, 7a1e7b81-0967-4ed2-8a8a-c7153056836f, f571a454-3e6c-46c1-b754-0822a5d1d667, b36113a1-1384-4e4c-a798-8399f4181366, 3762e14b-6dfe-45ee-b407-d2718e817348 -->
+The tool writes `adrdom/state/`; its tracked files are staged with the commit, never edited. Approve writes the `id:` and `terms:` lines, answer the `**Answer:**` line, and plan the decisions a `replaced:` line reaches. <!-- from: bf6697e3-8832-4b90-b036-8fecedb55406, 06b7e003-4d9f-427a-a798-c1af97865411, ec3f875c-a0f8-4085-8da1-fec9dcb14377, 30ca5d13-e68b-465f-aa84-ea4000c9330a, 7a1e7b81-0967-4ed2-8a8a-c7153056836f, f571a454-3e6c-46c1-b754-0822a5d1d667, b36113a1-1384-4e4c-a798-8399f4181366, 3762e14b-6dfe-45ee-b407-d2718e817348 -->
 `adr ban` bans a word the owner does not want in the repository; only the owner unbans. <!-- from: ef7ec04d-9cdd-40a1-8246-42a4a0200828, 4f04bae4-98e3-48eb-9403-3257268e2d87, ef83beae-6857-4200-b251-a0fcc3c72f9d -->
 
 ## Planning
 
 ### Terms
 
-A new word enters `adrdom/terms.md` under its `# Terms` line: <!-- from: 711a7636-9f4d-402d-ae62-265208adf0ac, 7c306235-6243-4d79-b9aa-08ed19662779, fcc1c1ec-d8e8-428e-9731-9817cdeb8e76, 528fe6f6-6d77-42d5-9086-017048d1448d -->
+A new word enters `adrdom/terms.md` under its `# Terms` line: <!-- from: 711a7636-9f4d-402d-ae62-265208adf0ac, c0677721-1d13-4b83-bdce-7e9c64b65e8c, fcc1c1ec-d8e8-428e-9731-9817cdeb8e76, 528fe6f6-6d77-42d5-9086-017048d1448d -->
 
 ```
 ## <name>
-definition: What the thing is, never what it does.
+definition: What the thing is, never what it does, in twenty words at most.
 aliases: the other forms of the name, comma separated
 ```
 
-A term's name and its definition are of one breadth: a wide name holds a wide meaning, and a narrow meaning takes a narrow name. <!-- from: fcc1c1ec-d8e8-428e-9731-9817cdeb8e76, 7c306235-6243-4d79-b9aa-08ed19662779, 5577f646-a9d4-4785-9193-2317b9aa502d, c584a68d-e54a-4ad2-8a6b-9d64ed098ae5, fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94, aa475aa3-05b2-429a-b33a-46b1dcb52049, da0dc8b1-58cd-4a16-8e64-234e4bfd5320, 528fe6f6-6d77-42d5-9086-017048d1448d -->
+A term's name and its definition are of one breadth: a wide name holds a wide meaning, and a narrow meaning takes a narrow name. <!-- from: fcc1c1ec-d8e8-428e-9731-9817cdeb8e76, c0677721-1d13-4b83-bdce-7e9c64b65e8c, 80275cd3-13f2-4d22-a130-212525ec3608, c584a68d-e54a-4ad2-8a6b-9d64ed098ae5, 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3, aa475aa3-05b2-429a-b33a-46b1dcb52049, da0dc8b1-58cd-4a16-8e64-234e4bfd5320, 528fe6f6-6d77-42d5-9086-017048d1448d -->
 
 ```
 ## apple
@@ -61,13 +62,26 @@ definition: An apple covered in gold.
 aliases: golden apples
 ```
 
-A term's identifier carries its meaning: the name may change, and a former name goes to `aliases:`. A retired term, `retired: yes` in its entry, holds no words. A term is retired only once no question names it: the decisions naming it are superseded first. Terms are approved before any topic file that names them, one entry at a time: `owner runs: adr approve adrdom/terms.md <name>`. <!-- from: fcc1c1ec-d8e8-428e-9731-9817cdeb8e76, 7c306235-6243-4d79-b9aa-08ed19662779, 5577f646-a9d4-4785-9193-2317b9aa502d, c584a68d-e54a-4ad2-8a6b-9d64ed098ae5, fcf9d2c6-009e-4d6a-a3e4-14274bd1ee94, aa475aa3-05b2-429a-b33a-46b1dcb52049, da0dc8b1-58cd-4a16-8e64-234e4bfd5320, 528fe6f6-6d77-42d5-9086-017048d1448d -->
+A term's identifier carries its meaning: the name, the definition and the aliases may change under it, and an alias is a form of the name, never a former name. A retired term, `retired: yes` in its entry, holds no words. A term is retired only once no question names it: the decisions naming it are superseded first. Terms are approved before any topic file that names them, one entry at a time: `owner runs: adr approve adrdom/terms.md <name>`. <!-- from: fcc1c1ec-d8e8-428e-9731-9817cdeb8e76, c0677721-1d13-4b83-bdce-7e9c64b65e8c, 80275cd3-13f2-4d22-a130-212525ec3608, c584a68d-e54a-4ad2-8a6b-9d64ed098ae5, 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3, aa475aa3-05b2-429a-b33a-46b1dcb52049, da0dc8b1-58cd-4a16-8e64-234e4bfd5320, 528fe6f6-6d77-42d5-9086-017048d1448d -->
+
+When a word is wrong, or two terms are one subject, the word changes in the terms file, never in a decision. The entry takes a line for each word that decisions pair, `replaced: <word> = <word put in>`, a word of the same term or of another: <!-- from: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc, c0ad4052-99c4-49cf-8545-5c27a6963592, dad5273c-afe2-4ab1-a451-e2a5d4d9a26d -->
+
+```
+## slice
+definition: A flat piece cut from an apple.
+aliases: slices
+replaced: slice = wedge
+replaced: slices = wedges
+```
+
+Plan writes each decision that pairs the word again in the new word, with its answer and its place; the owner approves the entry, then each topic file plan wrote into. <!-- from: b23d52fe-5300-4097-a043-c8837cb32a0a, e4a046f8-7dbd-4595-8dea-0b69706c0e91, e109f056-2d70-4922-a848-9109221c8a11 -->
+Here `wedge` is another term and takes every decision of `slice`, and `slice` is retired once no question names it. With the entry's own name and aliases changed to `wedge` and `wedges`, the same lines rename the term. A line that ends in `; <heading>, <heading>` reaches those decisions only. <!-- from: c0ad4052-99c4-49cf-8545-5c27a6963592, 5742d0d1-8c34-4787-b334-5c0c4ba9f83d, 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3, c0677721-1d13-4b83-bdce-7e9c64b65e8c -->
 
 ### A question
 
 A topic file, `adrdom/decisions/<topic>.md`, holds the questions of one subject: a `# <Topic>` line, a few lines of prose, then the headings. <!-- from: 9913568f-6b85-4d26-946b-c6e108f9aa51, 625dea67-13a7-4e8e-913f-e997081a120c, 08193e75-dd89-4857-8e9f-b19e1a9e75e6 -->
 A heading is a `###` line and one question: "Does X ..." or "What does X ...". It asks one thing and leaves its answer open. Where the matter is which, where, how many or how much, the heading asks for the thing that does it: "What does bound the slices a customer picks?" for how many slices, "What does keep the slices?" for where. Those words at the opening of a heading assume an answer, and "and" or "or" in one asks two. <!-- from: 9913568f-6b85-4d26-946b-c6e108f9aa51, 149c9a73-16eb-46aa-9806-2950423ee1a2, b3cb190d-d6f1-4930-bdcd-7827e31ac62a, 277a8338-c57a-43cc-8b28-6b42e9347f6a -->
-Every question holds at least one term. <!-- from: 711a7636-9f4d-402d-ae62-265208adf0ac, 7c306235-6243-4d79-b9aa-08ed19662779, fcc1c1ec-d8e8-428e-9731-9817cdeb8e76, 528fe6f6-6d77-42d5-9086-017048d1448d -->
+Every question holds at least one term. <!-- from: 711a7636-9f4d-402d-ae62-265208adf0ac, c0677721-1d13-4b83-bdce-7e9c64b65e8c, fcc1c1ec-d8e8-428e-9731-9817cdeb8e76, 528fe6f6-6d77-42d5-9086-017048d1448d -->
 Under the heading sit its lines, `depends:`, `supersedes:` and `blame:`, entries comma separated; then the body: <!-- from: a065dced-a3b3-467c-b299-17bb70742046, 9afe335c-2a7a-4625-b115-f74d3f091cac, 796a2544-43e5-43db-b5d3-8a4e737ec9c6, 69708a07-469c-406b-9e25-63da1605b432, b0554224-15e4-4e91-a2bb-9ae5667803f4 -->
 
 ```
@@ -107,20 +121,29 @@ depends: Does the customer pick the number of slices?=A
 depends: Does the kitchen cut an apple?=A
 ```
 
-What an apple is, its term says; a tree opens with the first thing the owner picks of it. <!-- from: 7c306235-6243-4d79-b9aa-08ed19662779, b5be5e03-1a5b-4147-9909-b9296f7d3a05, 9afe335c-2a7a-4625-b115-f74d3f091cac, 010901e0-c02d-49eb-98bc-d584756d7f51, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 946263aa-519a-47aa-b743-5cdcf52f5d35, 9d634996-475e-4ddc-8113-05c404ad9d5c -->
+What an apple is, its term says; a tree opens with the first thing the owner picks of it. <!-- from: c0677721-1d13-4b83-bdce-7e9c64b65e8c, b5be5e03-1a5b-4147-9909-b9296f7d3a05, 9afe335c-2a7a-4625-b115-f74d3f091cac, 010901e0-c02d-49eb-98bc-d584756d7f51, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 946263aa-519a-47aa-b743-5cdcf52f5d35, 9d634996-475e-4ddc-8113-05c404ad9d5c -->
 The planner came to ask what bounds the slices a customer picks. That question is written last: first what it stands on, down to the question that opens the tree. <!-- from: b5be5e03-1a5b-4147-9909-b9296f7d3a05, 9afe335c-2a7a-4625-b115-f74d3f091cac, 010901e0-c02d-49eb-98bc-d584756d7f51, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 946263aa-519a-47aa-b743-5cdcf52f5d35, 9d634996-475e-4ddc-8113-05c404ad9d5c -->
 The peel of a slice and the customer's pick both stand on the cut, and neither on the other: a question stands on the question both stand on, never on one beside it whose answer it would survive. <!-- from: b5be5e03-1a5b-4147-9909-b9296f7d3a05, 9afe335c-2a7a-4625-b115-f74d3f091cac, 010901e0-c02d-49eb-98bc-d584756d7f51, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 946263aa-519a-47aa-b743-5cdcf52f5d35, 9d634996-475e-4ddc-8113-05c404ad9d5c -->
 A question that stands on a question of its file sits a tier above it. Tiers have no bound; a tree grows in height. In width it holds four at most: four questions on one question, four of a file on terms alone. Four is a bound, not places to fill. <!-- from: b30c29aa-f2b4-4792-9c9f-acc645a29d4e, f1b4c4cc-97bd-446f-87b4-df5f1b6f4da2, f4819229-0bf1-4ca0-a2a7-bd2f318fbe8c, 9afe335c-2a7a-4625-b115-f74d3f091cac, aef1b384-2b33-47a2-92a8-ec7f8fb258ef -->
 When a fifth comes to a question that holds four, test each of the five: does it lose its meaning without that question? One that does not moves to what it does stand on. When all five belong, write under that question a new one that some of the five stand on and the rest do not, and move those to it. <!-- from: b30c29aa-f2b4-4792-9c9f-acc645a29d4e, f1b4c4cc-97bd-446f-87b4-df5f1b6f4da2, f4819229-0bf1-4ca0-a2a7-bd2f318fbe8c, 9afe335c-2a7a-4625-b115-f74d3f091cac, aef1b384-2b33-47a2-92a8-ec7f8fb258ef -->
 
 Before approval an entry on any line is the term's name or the heading of the question or decision; approve turns them into ids. An entry on an open question carries its answer set, `=A`, `=A|B` or `=*`: the letters under which the question still makes sense. <!-- from: b5be5e03-1a5b-4147-9909-b9296f7d3a05, 9afe335c-2a7a-4625-b115-f74d3f091cac, 010901e0-c02d-49eb-98bc-d584756d7f51, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 946263aa-519a-47aa-b743-5cdcf52f5d35, 9d634996-475e-4ddc-8113-05c404ad9d5c -->
-A question that replaces a current decision names it on `supersedes:`, with every current decision standing on it and those standing on them; each leaves force once the question is answered. <!-- from: 796a2544-43e5-43db-b5d3-8a4e737ec9c6, f4f667ad-8714-4e65-897b-c7002e423c28, 2bae531b-c4df-48a0-89a0-3d52726741ea -->
+A question that stands in the wrong place moves its depends line to what it stands on. A section that belongs in another topic file is moved there whole by the planner, with its `id:` and `**Answer:**` lines: its depends line names a question of its new file or a term, what stood on it moves with it or takes another line, and both files wait for their approvals. <!-- from: 9d443eeb-dcb9-4f67-b975-ebc70a48d187, 1ae15839-2d24-49bd-9d32-ff7204b068f6, 6a85588b-7fb4-4a28-a94f-4498a8690966, 9afe335c-2a7a-4625-b115-f74d3f091cac -->
 
-Putting the record in order is a planner's work, and it is cheap: only what is designed anew is asked. <!-- from: 9d443eeb-dcb9-4f67-b975-ebc70a48d187, 1ae15839-2d24-49bd-9d32-ff7204b068f6, 3aedf314-f25f-49cb-b7b3-d2302e4543ca -->
-- Questions of a topic file that stand in the wrong place move their depends lines to what they stand on. <!-- from: 9d443eeb-dcb9-4f67-b975-ebc70a48d187, b30c29aa-f2b4-4792-9c9f-acc645a29d4e -->
-- A subject scattered over several topic files: write it as a topic of its own, whose questions supersede the scattered decisions. A question that stood on one of them and keeps its meaning without it moves its depends line first and stays current. <!-- from: 5a9d5075-6e44-48ac-8c86-f5e4d7280f74, 9d443eeb-dcb9-4f67-b975-ebc70a48d187 -->
+A question that replaces a current decision names it on `supersedes:`, with every current decision standing on it and those standing on them; each leaves force once the question is answered. One that still holds under the new question carries an answer set on its entry: at an answer in the set it stands on the new decision and stays current. <!-- from: 796a2544-43e5-43db-b5d3-8a4e737ec9c6, f4f667ad-8714-4e65-897b-c7002e423c28, 2bae531b-c4df-48a0-89a0-3d52726741ea, 76d61368-2837-486a-9e62-5448b5a32b11 -->
 
-Never bend a question to fit a place, and never leave one in the wrong place because it is answered. The owner approves each change. <!-- from: 9d443eeb-dcb9-4f67-b975-ebc70a48d187, 1ae15839-2d24-49bd-9d32-ff7204b068f6 -->
+```
+### What does cut an apple?
+depends: apple
+supersedes: Does the kitchen cut an apple?, Does the customer pick the number of slices?=A, What does bound the slices a customer picks?=A, Does a slice keep its peel?=A|B
+
+- A) The kitchen cuts the apple.
+- B) The customer cuts the apple.
+```
+
+A slice keeps its peel whoever cuts; the customer's pick holds only while the kitchen cuts. At the answer A all three stay current, at B the peel alone. <!-- from: 76d61368-2837-486a-9e62-5448b5a32b11 -->
+
+A subject scattered over several topic files is gathered by these: its words go to one term, its sections to one topic file. Every bound holds where an agent wrote: a moved or carried question counts among the four where it now stands. Never bend a question to fit a place, and never leave one in the wrong place because it is answered. <!-- from: 9d443eeb-dcb9-4f67-b975-ebc70a48d187, 6a85588b-7fb4-4a28-a94f-4498a8690966, a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc, 45dde93e-9b20-4c87-a111-f41ece03a44a, b30c29aa-f2b4-4792-9c9f-acc645a29d4e, 1ae15839-2d24-49bd-9d32-ff7204b068f6 -->
 
 ### The steps
 
@@ -140,7 +163,7 @@ The owner reads the whole plan at each approval; a plan changes as a whole, not 
 
 `adr approve <file>` asks every unanswered question of the file at once and prints one line per ledger row it writes; or it prints everything that stops it, each with its move. A question carries no lean; the agent's lean goes in chat. <!-- from: 1d7c758d-1fd5-4e0c-8559-517315b15aaa, 0a742360-83c2-479d-b858-4bea646c9b36, 8846f6d1-cd8c-4b87-b6f2-35bc8adf6763, b0e865b4-9204-4c55-9f5b-dcb755b3a03b, 3762e14b-6dfe-45ee-b407-d2718e817348 -->
 After approve: commit, post the lean for each question, post the `owner runs: adr answer ...` lines `adr show` prints, and stop. The owner answers with a letter or `refuse`. <!-- from: 0a742360-83c2-479d-b858-4bea646c9b36, b782664f-7465-4e1e-99e0-13f6dd2de774, c3127af2-4c96-48d5-a164-bac49a9a09ec, 9ba58b6a-bc85-44a5-a720-d8e7a6ff7b31 -->
-An answer outside the answer set a question carries removes that question and every question standing on it from the file. An answer strikes the section of every superseded question; the next commit carries those files. <!-- from: 462e22c6-8b23-4061-9a2a-bbf8691fce60, f5c242b6-e2f6-45a3-8c61-c743f3ad794f, 9d634996-475e-4ddc-8113-05c404ad9d5c, b5ca161f-c88c-4f02-a9d9-1d406cf3a252, dfd32ef6-c2ac-40ef-b8b3-9c58732516b1 -->
+An answer outside the answer set a question carries removes that question and every question standing on it from the file. An answer strikes the section of every superseded question; the next commit carries those files. <!-- from: 462e22c6-8b23-4061-9a2a-bbf8691fce60, f5c242b6-e2f6-45a3-8c61-c743f3ad794f, 9d634996-475e-4ddc-8113-05c404ad9d5c, 6a85588b-7fb4-4a28-a94f-4498a8690966, eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0, dfd32ef6-c2ac-40ef-b8b3-9c58732516b1 -->
 
 ## Planner notes
 
