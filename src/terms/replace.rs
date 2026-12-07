@@ -128,13 +128,17 @@ pub fn rewrite(
     new_id: &str,
 ) -> Vec<String> {
     let lookup = phrase_lookup(terms);
-    // (word lowercased, term id) -> (word put in lowercased, its term id).
+    // (word lowercased, term id) -> (word put in as the line writes it, its
+    // term id).
     let swaps: HashMap<(String, String), (String, String)> = replacing
         .iter()
         .filter_map(|(t, r)| {
-            let put = r.put.trim().to_lowercase();
-            let to = lookup.get(&put)?;
-            Some(((r.word.to_lowercase(), t.id.clone()?), (put, to.clone())))
+            let put = r.put.trim();
+            let to = lookup.get(&put.to_lowercase())?;
+            Some((
+                (r.word.to_lowercase(), t.id.clone()?),
+                (put.to_string(), to.clone()),
+            ))
         })
         .collect();
     let swap_of = |word: &str, term: &str| swaps.get(&(word.to_string(), term.to_string()));
@@ -171,7 +175,7 @@ pub fn rewrite(
     let new_pairs: std::collections::BTreeSet<(String, String)> = pairs
         .into_iter()
         .map(|(w, t)| match swap_of(&w.to_lowercase(), &t) {
-            Some((put, to)) => (put.clone(), to.clone()),
+            Some((put, to)) => (put.to_lowercase(), to.clone()),
             None => (w, t),
         })
         .collect();
@@ -381,6 +385,24 @@ replaced: pome = fruit\nreplaced: pome = fruit\nreplaced: x = x\n\n\
         assert!(s.contains(&"Standard: a probe is read.".to_string()));
         assert!(s.contains(&"- A) The probe runs.".to_string()));
         assert!(s.contains(&"  Why: a probe runs.".to_string()));
+    }
+
+    // adr: b23d52fe-5300-4097-a043-c8837cb32a0a
+    #[test]
+    fn a_word_put_in_keeps_the_capitals_the_line_writes() {
+        let tf = file(&format!(
+            "# Terms\n\n\
+## API\nid: {T_SCAN}\ndefinition: A program.\naliases: \nreplaced: scanner = API\n\n\
+## sensor\nid: {T_OTHER}\ndefinition: A part.\naliases: \n"
+        ));
+        let terms = format!("scanner={T_SCAN}, sensor={T_OTHER}");
+        let s = rewritten(&tf, "Does a scanner run?", &terms, BODY);
+        assert_eq!(s[0], "### Does a API run?");
+        assert!(
+            s.contains(&"Problem: the API misses a API finding.".to_string()),
+            "{s:?}"
+        );
+        assert_eq!(s[4], format!("terms: api={T_SCAN}, sensor={T_OTHER}"));
     }
 
     // adr: b23d52fe-5300-4097-a043-c8837cb32a0a

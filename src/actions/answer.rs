@@ -587,38 +587,22 @@ fn turn_carried(
         else {
             continue;
         };
-        let sec = &rf.sections[c];
-        let Some(line) = record::depends_line_at(&rf.lines, sec) else {
+        let Some(line) = record::depends_line_at(&rf.lines, &rf.sections[c]) else {
             continue;
         };
-        let names = |d: &record::Dep, id: &str| {
-            let at = rf
-                .sections
-                .iter()
-                .find(|s| s.id.as_deref() == Some(id))
-                .map(|s| (rf.rel.as_str(), s.heading_text.trim()));
-            depends::entry_names_target(d, &rf.rel, id, at)
+        let Some(slots) = depends::carried_line(&rf, c, superseded) else {
+            continue;
         };
-        let mut entries: Vec<String> = Vec::new();
-        let mut replaced = false;
-        for d in &sec.depends {
-            if superseded.iter().any(|old| names(d, old)) {
-                if !replaced {
-                    entries.push(format!(
-                        "{}{}",
-                        q_id,
-                        record::set_suffix(&Some(set.clone()))
-                    ));
-                }
-                replaced = true;
-            } else {
-                entries.push(d.written());
-            }
-        }
-        if replaced {
-            rf.lines[line] = format!("depends: {}", entries.join(", "));
-            turned.push(c);
-        }
+        let q_entry = format!("{}{}", q_id, record::set_suffix(&Some(set.clone())));
+        let entries: Vec<String> = slots
+            .iter()
+            .map(|s| match s {
+                depends::Slot::Kept(d) => d.written(),
+                depends::Slot::Question => q_entry.clone(),
+            })
+            .collect();
+        rf.lines[line] = format!("depends: {}", entries.join(", "));
+        turned.push(c);
     }
     if turned.is_empty() {
         return (rf, Vec::new());
@@ -775,7 +759,20 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
     // (a45bcd34 A): a `replaced:` line that reaches no current decision once
     // this answer's rows stand is taken out of the terms file, and its rows
     // go in the same append.
-    let spent = spent::take_out(&tf, &all, &led, &rows, &write_time);
+    let spent = spent::take_out(&tf, &all, &led, &rows, &write_time).map_err(|e| {
+        stop(
+            Command::Answer,
+            msg::write_failed(
+                crate::repo::TERMS_PATH,
+                e,
+                msg::after_fix_owner_runs(crate::moves::command(&[
+                    "answer",
+                    &format!("{}@{}", id, version),
+                    &letter.to_string(),
+                ])),
+            ),
+        )
+    })?;
     if let Some(spent) = &spent {
         rows.extend(spent.rows.iter().cloned());
     }

@@ -499,28 +499,30 @@ pub(super) fn do_approve_record(
     rows.extend(withdrawn_rows);
     // A `replaced:` line that reaches no decision once this approval's rows
     // stand is taken out of the terms file, with its rows in the same append.
+    // A failure of the terms file puts the files back as they stood.
+    let terms_failed = |e: std::io::Error| {
+        restore_files(&others);
+        if bytes_change {
+            if let Some(original) = &original {
+                let _ = std::fs::write(&work_rf.path, original);
+            }
+        }
+        stop(
+            Command::Approve,
+            msg::write_failed(
+                crate::repo::TERMS_PATH,
+                e,
+                msg::after_fix_owner_runs(crate::moves::command(&["approve", rel])),
+            ),
+        )
+    };
     let spent = if written.rows.is_empty() {
         None
     } else {
-        super::spent::take_out(&tf, &all_records, led, &rows, &write_time)
+        super::spent::take_out(&tf, &all_records, led, &rows, &write_time).map_err(terms_failed)?
     };
     if let Some(spent) = &spent {
-        if let Err(e) = spent.write() {
-            restore_files(&others);
-            if bytes_change {
-                if let Some(original) = &original {
-                    let _ = std::fs::write(&work_rf.path, original);
-                }
-            }
-            return Err(stop(
-                Command::Approve,
-                msg::write_failed(
-                    crate::repo::TERMS_PATH,
-                    e,
-                    msg::after_fix_owner_runs(crate::moves::command(&["approve", rel])),
-                ),
-            ));
-        }
+        spent.write().map_err(terms_failed)?;
         rows.extend(spent.rows.iter().cloned());
     }
     // The file as it stood goes back when the ledger refuses the rows: never
@@ -631,27 +633,30 @@ fn take_written(
         .iter()
         .map(|(new, old, _)| (old.as_str(), new.as_str()))
         .collect();
-    let closed = |rf: &RecordFile, i: usize| {
-        rf.sections[i].id.as_deref().is_some_and(|id| {
+    let closed = |sec: &record::Section| {
+        sec.id.as_deref().is_some_and(|id| {
             led.latest_state(id)
                 .is_some_and(|r| r.event == "answered" || r.event == "refused")
         })
     };
-    let (file, turned_at) = turn_entries(work, &swaps);
+    // The approved file turns open sections too: its approval asks them
+    // again. Another file turns closed sections only: an open question there
+    // is left as written.
+    let (file, turned_at) = turn_entries(work, &swaps, |_| true);
     let turned: Vec<String> = turned_at
         .iter()
-        .filter(|&&i| closed(&file, i))
+        .filter(|&&i| closed(&file.sections[i]))
         .filter_map(|&i| file.sections[i].id.clone())
         .collect();
     let mut others: Vec<RecordFile> = Vec::new();
     let mut rows: Vec<ledger::Row> = Vec::new();
     for other in all.iter().filter(|o| o.rel != rf.rel) {
         let copy = record::build(other.path.clone(), other.rel.clone(), other.lines.clone());
-        let (turned_file, at) = turn_entries(copy, &swaps);
+        let (turned_file, at) = turn_entries(copy, &swaps, closed);
         if at.is_empty() {
             continue;
         }
-        for &i in at.iter().filter(|&&i| closed(&turned_file, i)) {
+        for &i in &at {
             let sec = &turned_file.sections[i];
             let (Some(id), hash) = (&sec.id, record::section_hash(&turned_file.lines, sec)) else {
                 continue;
@@ -688,10 +693,17 @@ fn take_written(
 
 /// `rf` with each depends entry that names the first of a pair of `swaps`
 /// naming the second, its answer set kept, and the indexes of the sections
-/// whose line changed.
-fn turn_entries(mut rf: RecordFile, swaps: &[(&str, &str)]) -> (RecordFile, Vec<usize>) {
+/// whose line changed; only the sections `turns` holds true of are looked at.
+fn turn_entries(
+    mut rf: RecordFile,
+    swaps: &[(&str, &str)],
+    turns: impl Fn(&record::Section) -> bool,
+) -> (RecordFile, Vec<usize>) {
     let mut turned = Vec::new();
     for (i, sec) in rf.sections.clone().iter().enumerate() {
+        if !turns(sec) {
+            continue;
+        }
         let Some(at) = record::depends_line_at(&rf.lines, sec) else {
             continue;
         };

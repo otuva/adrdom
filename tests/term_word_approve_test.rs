@@ -447,3 +447,41 @@ fn show_prints_the_written_decision_against_the_old_one_with_the_readers_word() 
         shown
     );
 }
+
+// adr: e4a046f8-7dbd-4595-8dea-0b69706c0e91
+#[test]
+fn an_open_section_of_another_file_naming_the_old_decision_is_left_as_written() {
+    let (dir, record, other, terms) = setup_with_dependants(None);
+    let first = id_of(&record, FIRST);
+    let settled = id_of(&other, SECOND);
+    // A section of the other file no approval has asked, standing on the
+    // first by its identifier.
+    let mut text = std::fs::read_to_string(&other).unwrap();
+    text.push_str(&format!(
+        "\n### Does the draft follow?\ndepends: {first}\n\nProblem: p.\n\nStandard: s.\n\n- A) Yes.\n  Why: w.\n  Costs: c.\n- B) No.\n  Why: w.\n  Costs: c.\n"
+    ));
+    std::fs::write(&other, &text).unwrap();
+    write_test_comment(&dir, &first);
+    ready(&dir, &terms, "replaced: choice = pick\n");
+    let out = approve_topic(&dir, &record);
+    assert!(out.status.success(), "{}", said(&out));
+    let new_first = adr::record::load(&record).unwrap().sections[0]
+        .id
+        .clone()
+        .unwrap();
+    let after = std::fs::read_to_string(&other).unwrap();
+    let rf = adr::record::load(&other).unwrap();
+    let line_of = |heading: &str| {
+        let sec = rf
+            .sections
+            .iter()
+            .find(|s| s.heading_text == heading)
+            .unwrap();
+        adr::record::depends_entries_text(&rf.lines, sec)
+    };
+    assert_eq!(line_of(SECOND), new_first, "{after}");
+    assert_eq!(line_of("Does the draft follow?"), first, "{after}");
+    assert!(!rows_of(&dir, "depends")
+        .iter()
+        .any(|r| r[2] != settled && r[4] == new_first && r[2] != id_of(&record, THIRD)));
+}

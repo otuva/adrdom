@@ -325,3 +325,24 @@ fn a_word_of_a_term_not_approved_is_written_after_that_entry_is_approved() {
     let out = approve_entry(&dir, "decision");
     assert!(out.status.success(), "{}", stderr(&out));
 }
+
+// adr: b23d52fe-5300-4097-a043-c8837cb32a0a
+// A decision that is the last section of a file with no trailing newline: the
+// section is written after exactly one blank line, and the file ends on its
+// answer line.
+#[test]
+fn a_section_written_after_the_last_decision_of_a_file_has_one_blank_line_before_it() {
+    let (dir, record, terms) = setup("The choice is final.");
+    std::fs::write(&terms, terms_text("pick", "replaced: choice = pick\n", "")).unwrap();
+    let bare = std::fs::read_to_string(&record).unwrap();
+    std::fs::write(&record, bare.trim_end()).unwrap();
+    let out = plan(&dir);
+    assert!(out.status.success(), "{}", said(&out));
+    let after = std::fs::read_to_string(&record).unwrap();
+    assert!(!after.contains("\n\n\n"), "{after}");
+    let heading = after.find("### 1.1 What is the pick?").expect(&after);
+    assert!(after[..heading].ends_with("**Answer:** A\n\n"), "{after}");
+    assert!(after.trim_end().ends_with("**Answer:** A"), "{after}");
+    let rf = adr::record::load(&record).unwrap();
+    assert_eq!(rf.sections.len(), 2, "{after}");
+}

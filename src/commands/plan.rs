@@ -498,14 +498,13 @@ fn write_words(root: &Path, rf: &RecordFile, e: &Env, led: &Ledger) -> Result<Wo
             continue;
         }
         let new_id = uuid::Uuid::new_v4().to_string();
-        let mut section = crate::terms::rewrite(
+        let section = crate::terms::rewrite(
             &rf.lines,
             &rf.sections[r.section],
             &r.reaching,
             &e.terms,
             &new_id,
         );
-        section.push(String::new());
         written.push((rf.sections[r.section].end, section));
     }
     if written.is_empty() {
@@ -515,7 +514,16 @@ fn write_words(root: &Path, rf: &RecordFile, e: &Env, led: &Ledger) -> Result<Wo
     // places of the others stand.
     written.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
     let mut lines = rf.lines.clone();
-    for (at, section) in written {
+    for (at, mut section) in written {
+        // One blank line between the decision and the section and between the
+        // section and what follows, whatever the lines at the place hold.
+        let blank = |l: Option<&String>| l.is_none_or(|l| l.trim().is_empty());
+        if at > 0 && !blank(lines.get(at - 1)) {
+            section.insert(0, String::new());
+        }
+        if at < lines.len() && !blank(lines.get(at)) {
+            section.push(String::new());
+        }
         lines.splice(at..at, section);
     }
     let mut file = rf.clone();

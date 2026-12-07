@@ -312,3 +312,85 @@ fn the_approval_view_lists_the_carried_decision_apart() {
         lines
     );
 }
+
+const E: &str = "Is E do a thing?";
+
+/// `two_answered_decisions` with a third decision E standing on C (`=A`),
+/// answered and committed, then Q planned with `supersedes: O, C=A, E=A` and
+/// `extra` written under it.
+fn chain_repo(extra: &str) -> (PathBuf, Vec<String>) {
+    let dir = init_repo();
+    assert!(adr(&dir, &["install"], &[], "").status.success());
+    approve_terms_with(&dir, &["decision", "other"]);
+    write_record(
+        &dir,
+        STAYS_REL,
+        &format!(
+            "# Topic A\n\n### {O}\ndepends: decision\n\n{}\n### {C}\ndepends: {O}=A\n\n{}\n### {E}\ndepends: {C}=A\n\n{}",
+            numbered_body("1"),
+            numbered_body("2"),
+            numbered_body("5")
+        ),
+    );
+    approve_record(&dir, STAYS_REL);
+    let ids = extract_ids(&text(&dir));
+    for id in &ids {
+        assert!(adr_answer(&dir, id, "A").status.success());
+    }
+    commit(&dir, "chain");
+    let mut t = text(&dir);
+    t.push_str(extra);
+    t.push_str(&format!(
+        "\n### {Q}\ndepends: decision\nsupersedes: {O}, {C}=A, {E}=A\n\n{}",
+        numbered_body("3")
+    ));
+    std::fs::write(dir.join(STAYS_REL), t).unwrap();
+    plan_record(&dir, STAYS_REL);
+    (dir, ids)
+}
+
+// adr: 76d61368-2837-486a-9e62-5448b5a32b11
+//
+// With C standing on O and E standing on C, both carried, an answer in the
+// set turns C onto the answered question and leaves E standing on C.
+#[test]
+fn a_chain_of_carried_decisions_turns_only_the_one_standing_on_the_superseded() {
+    let (dir, ids) = chain_repo("");
+    let out = approve(&dir);
+    assert!(out.status.success(), "approve: {}", stderr(&out));
+    let q = id_under(&text(&dir), Q);
+    let a = adr_answer(&dir, &q, "A");
+    assert!(a.status.success(), "answer: {}", stderr(&a));
+    let after = text(&dir);
+    let line_of = |heading: &str| {
+        let mut lines = after.lines().skip_while(|l| *l != format!("### {heading}"));
+        lines
+            .find(|l| l.starts_with("depends: "))
+            .unwrap()
+            .to_string()
+    };
+    assert_eq!(line_of(C), format!("depends: {q}=A"), "{after}");
+    assert_eq!(line_of(E), format!("depends: {}=A", ids[1]), "{after}");
+    let c = adr(&dir, &["check"], &[], "");
+    assert!(c.status.success(), "check: {}{}", stdout(&c), stderr(&c));
+}
+
+// adr: 76d61368-2837-486a-9e62-5448b5a32b11
+// adr: b30c29aa-f2b4-4792-9c9f-acc645a29d4e
+//
+// A carried decision counts among the questions standing on the answered
+// question only where it comes to stand on it: three questions, C turned
+// onto it and E, which stays on C, are four, not five.
+#[test]
+fn the_cap_counts_a_carried_decision_only_where_it_comes_to_stand_on_the_question() {
+    let mut extra = String::new();
+    for n in 0..3 {
+        extra.push_str(&format!(
+            "\n### Is {n} on another thing?\ndepends: {Q}=A\n\n{}",
+            numbered_body("8")
+        ));
+    }
+    let (dir, _) = chain_repo(&extra);
+    let out = approve(&dir);
+    assert!(out.status.success(), "approve: {}", stderr(&out));
+}

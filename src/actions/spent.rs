@@ -33,14 +33,15 @@ pub(super) struct Spent {
 /// moved by the lines alone. A line that still reaches a decision (one read
 /// and not passed, one not yet superseded) stays. `None` when no line is
 /// spent. The one function `adr approve` of a topic file and `adr answer`
-/// both go through.
+/// both go through. An error is the terms file unread, before anything is
+/// written.
 pub(super) fn take_out(
     tf: &TermsFile,
     records: &[RecordFile],
     led: &Ledger,
     rows: &[Row],
     time: &str,
-) -> Option<Spent> {
+) -> std::io::Result<Option<Spent>> {
     let reaching = |led: &Ledger| -> BTreeSet<usize> {
         terms::reached(records, &tf.terms, led)
             .iter()
@@ -49,7 +50,7 @@ pub(super) fn take_out(
     };
     let before = reaching(led);
     if before.is_empty() {
-        return None;
+        return Ok(None);
     }
     let after = Ledger {
         rows: led.rows.iter().chain(rows).cloned().collect(),
@@ -58,9 +59,9 @@ pub(super) fn take_out(
     let still = reaching(&after);
     let spent: Vec<usize> = before.difference(&still).copied().collect();
     if spent.is_empty() {
-        return None;
+        return Ok(None);
     }
-    let text = std::fs::read_to_string(&tf.path).ok()?;
+    let text = std::fs::read_to_string(&tf.path)?;
     let mut lines = tf.lines.clone();
     for line in spent.iter().rev() {
         lines.remove(line - 1);
@@ -81,11 +82,11 @@ pub(super) fn take_out(
             .is_none_or(|r| r.hash != hash)
             .then(|| row(time, "term", id, &hash, &t.name))
     }));
-    Some(Spent {
+    Ok(Some(Spent {
         tf: new,
         before: text,
         rows: out,
-    })
+    }))
 }
 
 impl Spent {

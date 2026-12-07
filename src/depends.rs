@@ -323,6 +323,108 @@ pub fn supersedes_carries(
         .collect()
 }
 
+/// One slot of a carried decision's depends line once turned onto the
+/// answered question: an entry kept as written, or the one entry on the
+/// question.
+pub enum Slot<'a> {
+    Kept(&'a Dep),
+    Question,
+}
+
+/// The depends line of the carried decision `c` of `rf` once an answer
+/// supersedes `superseded` (per "What does keep current a decision a
+/// supersedes line names for standing on its target?", 76d61368 A): each
+/// entry naming a decision superseded is replaced by one entry on the
+/// answered question, at the place of the first; every other entry stays,
+/// a carried decision standing on a carried one included. `None` when no
+/// entry names one superseded and the line is not turned. The one reading of
+/// the turn: `answer` writes it, the refusals and the cap predict it.
+pub fn carried_line<'a>(
+    rf: &'a RecordFile,
+    c: usize,
+    superseded: &[String],
+) -> Option<Vec<Slot<'a>>> {
+    let names = |d: &Dep, id: &str| {
+        let at = rf
+            .sections
+            .iter()
+            .find(|s| s.id.as_deref() == Some(id))
+            .map(|s| (rf.rel.as_str(), s.heading_text.trim()));
+        entry_names_target(d, &rf.rel, id, at)
+    };
+    let mut slots: Vec<Slot> = Vec::new();
+    let mut replaced = false;
+    for d in &rf.sections[c].depends {
+        if superseded.iter().any(|old| names(d, old)) {
+            if !replaced {
+                slots.push(Slot::Question);
+            }
+            replaced = true;
+        } else {
+            slots.push(Slot::Kept(d));
+        }
+    }
+    replaced.then_some(slots)
+}
+
+/// The questions of `rf` a turned line names, once each, the answered
+/// question counted as one.
+pub fn slots_width(rf: &RecordFile, slots: &[Slot]) -> usize {
+    let mut kept: Vec<usize> = Vec::new();
+    for slot in slots {
+        if let Slot::Kept(d) = slot {
+            if let Some(t) = rf.dep_target(d) {
+                if !kept.contains(&t) {
+                    kept.push(t);
+                }
+            }
+        }
+    }
+    kept.len() + 1
+}
+
+/// The decisions of a `supersedes:` line (`ids`) that an answer at `letter`
+/// supersedes: those not carried under a set holding the letter.
+pub fn superseded_at(
+    ids: &[String],
+    carries: &[(String, crate::record::AnswerSet)],
+    letter: char,
+) -> Vec<String> {
+    ids.iter()
+        .filter(|t| {
+            !carries
+                .iter()
+                .any(|(cid, set)| cid == *t && set.holds(letter))
+        })
+        .cloned()
+        .collect()
+}
+
+/// The worst case of `carried_line` for the carried decision `c` under
+/// `set`, over the letters of `set` (an `Any` set holds the letters of the
+/// options `q_letters`): the turned line of the most questions, `None` when
+/// at no letter of the set it is turned. The refusals and the cap judge
+/// this one, as one question holds four at most standing on it (b30c29aa):
+/// the decision counts on the answered question when at some letter it comes
+/// to stand on it.
+pub fn carried_line_worst<'a>(
+    rf: &'a RecordFile,
+    c: usize,
+    ids: &[String],
+    carries: &[(String, crate::record::AnswerSet)],
+    set: &crate::record::AnswerSet,
+    q_letters: &[char],
+) -> Option<Vec<Slot<'a>>> {
+    let letters: Vec<char> = match set {
+        crate::record::AnswerSet::Letters(l) => l.clone(),
+        crate::record::AnswerSet::Any => q_letters.to_vec(),
+    };
+    letters
+        .into_iter()
+        .filter_map(|l| carried_line(rf, c, &superseded_at(ids, carries, l)))
+        .max_by_key(|slots| slots_width(rf, slots))
+}
+
 /// One `bad_option_letter` message per letter in `letters` that isn't
 /// one of `target`'s options (per "Does a depends entry carry the answers
 /// it holds under?"); empty when `target` has no options

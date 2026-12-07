@@ -4,6 +4,7 @@ use super::hash_matches_latest;
 use crate::ledger::{Ledger, Row};
 use crate::record::{self, RecordFile};
 use crate::terms::{self, TermsFile};
+use std::collections::{HashMap, HashSet};
 
 /// True when a `dropped` row names `id`: the question left its topic file
 /// when an answer's set lacked the letter (per "Does answer remove a
@@ -163,10 +164,29 @@ pub fn context_approved_hash(led: &Ledger, rel: &str, context_hash: &str) -> boo
 /// so the file reads as approved while nothing but that line moved. The one
 /// reconstruction every reader of a file's plan hash goes through.
 pub fn approved_question_hashes(led: &Ledger, rf: &RecordFile, rel: &str) -> Vec<String> {
-    let file_row = led
-        .rows
-        .iter()
-        .rposition(|r| r.event == "approved" && r.id == "-" && r.detail == rel);
+    // One pass over the ledger: the position and row of the latest `depends`
+    // row of each identifier, the latest `approved` row of each identifier
+    // for `rel`, the times of the `approved` rows for `rel`, and the
+    // position of the file's own latest `approved` row.
+    let mut depends: HashMap<&str, (usize, &Row)> = HashMap::new();
+    let mut approved: HashMap<&str, &Row> = HashMap::new();
+    let mut approved_times: HashSet<&str> = HashSet::new();
+    let mut file_row: Option<usize> = None;
+    for (at, r) in led.rows.iter().enumerate() {
+        match r.event.as_str() {
+            "depends" => {
+                depends.insert(r.id.as_str(), (at, r));
+            }
+            "approved" if r.detail == rel => {
+                approved.insert(r.id.as_str(), r);
+                approved_times.insert(r.time.as_str());
+                if r.id == "-" {
+                    file_row = Some(at);
+                }
+            }
+            _ => {}
+        }
+    }
     rf.sections
         .iter()
         .map(|sec| {
@@ -174,26 +194,14 @@ pub fn approved_question_hashes(led: &Ledger, rf: &RecordFile, rel: &str) -> Vec
             let Some(id) = sec.id.as_deref() else {
                 return own;
             };
-            let Some(at) = led
-                .rows
-                .iter()
-                .rposition(|r| r.event == "depends" && r.id == id)
-            else {
+            let Some(&(at, row)) = depends.get(id) else {
                 return own;
             };
-            let row = &led.rows[at];
             let turned = file_row.is_some_and(|f| at > f)
-                && !led
-                    .rows
-                    .iter()
-                    .any(|r| r.event == "approved" && r.detail == rel && r.time == row.time)
+                && !approved_times.contains(row.time.as_str())
                 && row.detail == record::depends_entries_text(&rf.lines, sec)
                 && row.hash == record::section_hash(&rf.lines, sec);
-            let approved = led
-                .rows
-                .iter()
-                .rfind(|r| r.event == "approved" && r.id == id && r.detail == rel);
-            match approved {
+            match approved.get(id) {
                 Some(a) if turned => a.hash.clone(),
                 _ => own,
             }

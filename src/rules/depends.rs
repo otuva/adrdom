@@ -287,8 +287,9 @@ pub fn supersedes_refusals(
 /// with the carried ones counted are held to `STAND_CAP` by `cap_finding`
 /// (b30c29aa), the one count.
 ///
-/// The entries the carry turns are every entry naming a decision of the
-/// line, carried or not.
+/// The entries the carry turns are those naming a decision the answer
+/// supersedes (`depends::carried_line`), judged at the worst letter of the
+/// set (`depends::carried_line_worst`).
 fn carry_refusals(
     rf: &RecordFile,
     q: usize,
@@ -337,24 +338,18 @@ fn carry_refusals(
                 )));
             }
         }
-        // The line once turned: what it names beside the line's decisions,
-        // and the question.
-        let mut kept: Vec<usize> = Vec::new();
-        for d in &rf.sections[c].depends {
-            let stays = !ids.iter().any(|t| names(d, t));
-            if let (true, Some(t)) = (stays, rf.dep_target(d)) {
-                if !kept.contains(&t) {
-                    kept.push(t);
-                }
+        // The line once turned, at the worst letter of the set.
+        let q_letters: Vec<char> = rf.sections[q].options.iter().map(|o| o.letter).collect();
+        if let Some(slots) = depends::carried_line_worst(rf, c, ids, carries, set, &q_letters) {
+            let width = depends::slots_width(rf, &slots);
+            if width > record::DEPENDS_LINE_CAP {
+                out.push(refuse(msg::carry_line_over_limit(
+                    &question,
+                    &carried,
+                    width,
+                    record::DEPENDS_LINE_CAP,
+                )));
             }
-        }
-        if kept.len() + 1 > record::DEPENDS_LINE_CAP {
-            out.push(refuse(msg::carry_line_over_limit(
-                &question,
-                &carried,
-                kept.len() + 1,
-                record::DEPENDS_LINE_CAP,
-            )));
         }
     }
     out
@@ -542,7 +537,8 @@ pub fn depends_line_kind_findings(
 
 /// The `(q, c)` pairs of the carries `rf` writes: each judged section `q`
 /// with a `supersedes:` line (not frozen, not dead, not written by the tool)
-/// and the decision `c` of `rf` its entries keep current under an answer set.
+/// and the decision `c` of `rf` its entries keep current under an answer set
+/// and that comes to stand on `q` at some letter of the set.
 fn carried_pairs(
     rf: &RecordFile,
     cross_file_headings: &HashMap<String, Vec<(String, String)>>,
@@ -557,13 +553,22 @@ fn carried_pairs(
         {
             continue;
         }
-        for (cid, _) in depends::supersedes_carries(&sec.supersedes, cross_file_headings, led) {
+        let ids: Vec<String> =
+            depends::supersedes_entries(&sec.supersedes, cross_file_headings, led)
+                .iter()
+                .filter_map(|e| depends::resolve_supersedes(e, cross_file_headings, led).ok())
+                .collect();
+        let carries = depends::supersedes_carries(&sec.supersedes, cross_file_headings, led);
+        let q_letters: Vec<char> = sec.options.iter().map(|o| o.letter).collect();
+        for (cid, set) in &carries {
             if let Some(c) = rf
                 .sections
                 .iter()
-                .position(|s| s.id.as_deref() == Some(&cid))
+                .position(|s| s.id.as_deref() == Some(cid))
             {
-                out.push((q, c));
+                if depends::carried_line_worst(rf, c, &ids, &carries, set, &q_letters).is_some() {
+                    out.push((q, c));
+                }
             }
         }
     }
