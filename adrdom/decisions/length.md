@@ -110,3 +110,20 @@ Standard: a new lint rule runs on changed lines, and old text is left alone.
   Costs: every decision over the limit is superseded before check passes.
 
 **Answer:** A
+
+### Does approve refuse a definition over the word limit?
+depends: 8f324216-80a3-4012-b689-e27b6eea7714
+id: da2947b8-7bd9-401f-94dc-81ebeff9e7f7
+terms: approval=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, approve=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, definition=607cb55f-c0fa-40af-b290-c17f3ba0f812, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, refuse=0942e445-0163-423e-8ba7-84dd8ac07045, term=f590059d-b681-40ec-8a1c-c8916d71f6bb, terms=f590059d-b681-40ec-8a1c-c8916d71f6bb
+
+Problem: a definition with room in it takes in behaviour and lists, and the owner reads it as one line at the approval of its entry.
+Standard: a glossary entry is one short sentence.
+
+- A) Yes.
+  Why: the owner reads a short line, and a definition that needs more is two terms.
+  Costs: a term with two sides to it is cut to one sentence.
+- B) No.
+  Why: a definition takes the words it needs.
+  Costs: behaviour hides in a long definition, and the owner reads past it.
+
+**Answer:** A

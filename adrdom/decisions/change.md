@@ -114,32 +114,45 @@ Standard: referential integrity: a record that others reference is not removed w
 
 **Answer:** A
 
-### What may leave a topic file by a plan change?
-depends: 2bae531b-c4df-48a0-89a0-3d52726741ea, 0942e445-0163-423e-8ba7-84dd8ac07045, 08193e75-dd89-4857-8e9f-b19e1a9e75e6, dad5273c-afe2-4ab1-a451-e2a5d4d9a26d, 6b3d8e59-e145-49e1-860d-a79d753d745c, 94677ed8-eaf6-46e2-bc71-7392fa0805bf
-supersedes: 1b181f10-97f4-4bbe-8939-d5842192126c
-unrelated: d981f6b0-df0d-428f-8c0e-e220b1651fa1, 912f4f3b-1213-435a-af0d-7617017fcff4, 23f21671-e34c-44aa-8804-6163d975807f, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, d3be71e4-ce7b-43b0-86a8-e86868521f99, 292a10b8-c287-4d71-b2bd-840da0a6de61, 796a2544-43e5-43db-b5d3-8a4e737ec9c6, 4bb5ef1b-da16-4206-a7d2-c7380c36a4cc, 4f04bae4-98e3-48eb-9403-3257268e2d87, 75075c78-fe3c-4fd8-8a33-29a5913d9d34, 05af74a6-36be-4923-b66f-1467b323816a
-id: 79da6500-2246-4a80-baf1-0eaf7cad49ee
-terms: answered=b36113a1-1384-4e4c-a798-8399f4181366, current=e2533580-1486-4dc9-8697-e6c53605fe72, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, plan=94677ed8-eaf6-46e2-bc71-7392fa0805bf, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, refused=0942e445-0163-423e-8ba7-84dd8ac07045, superseded=2bae531b-c4df-48a0-89a0-3d52726741ea, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6, topic files=08193e75-dd89-4857-8e9f-b19e1a9e75e6
+### What does keep current a decision a supersedes line names for standing on its target?
+depends: 796a2544-43e5-43db-b5d3-8a4e737ec9c6
+id: 76d61368-2837-486a-9e62-5448b5a32b11
+terms: answer=b36113a1-1384-4e4c-a798-8399f4181366, answer set=9d634996-475e-4ddc-8113-05c404ad9d5c, answered=b36113a1-1384-4e4c-a798-8399f4181366, answers=b36113a1-1384-4e4c-a798-8399f4181366, approval=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, approves=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, current=e2533580-1486-4dc9-8697-e6c53605fe72, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, depends=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, stands on=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, superseded=2bae531b-c4df-48a0-89a0-3d52726741ea, supersedes=2bae531b-c4df-48a0-89a0-3d52726741ea, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6
 
-Problem: a decision leaves force only when superseded or refused, but if its section must stay forever, topic files fill with text no current decision needs, and a topic file can never be removed.
-Standard: version control keeps old text; a working document drops what is replaced.
+Problem: a decision that stands on a superseded one leaves force with it, though it holds under the newer decision as well.
+Standard: a rebase carries a child change onto the new parent when it still applies (Gerrit, Jujutsu).
 
-- A) The section of a superseded or refused question, and a file with no current or open question left.
-  Why: the file holds what is in force and what is open, and removal stays the owner's act.
-  Costs: reading an old decision's text means git history.
-- B) Nothing: every section stays in its file for good.
-  Why: everything ever answered is readable in the working file.
-  Costs: sections show never prints pile up, and a topic file can never be removed.
-- C) A superseded or refused section, into an archive file the tool owns.
-  Why: out of the way and still in the tree.
-  Costs: a second copy of what git keeps.
+- A) An answer set on its entry; at an answer in it, the newer decision replaces each superseded one under it.
+  Why: the owner approves under which answers each decision holds, and none stands on a question with no decision.
+  Costs: the approval of its topic file judges the answer set as the depends entry it becomes.
+- B) Nothing: it leaves force at the answer with the decision under it.
+  Why: no decision stays current over a question the owner answered after it.
+  Costs: one question and one answer for each decision that would have held.
 
 **Answer:** A
 
-### What strikes the section of a superseded question from its topic file?
-depends: 08193e75-dd89-4857-8e9f-b19e1a9e75e6, b36113a1-1384-4e4c-a798-8399f4181366, 2bae531b-c4df-48a0-89a0-3d52726741ea, 78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, 277a8338-c57a-43cc-8b28-6b42e9347f6a, 79da6500-2246-4a80-baf1-0eaf7cad49ee
-unrelated: 6b3d8e59-e145-49e1-860d-a79d753d745c, f5c242b6-e2f6-45a3-8c61-c743f3ad794f, 9913568f-6b85-4d26-946b-c6e108f9aa51, 9afe335c-2a7a-4625-b115-f74d3f091cac, 23f21671-e34c-44aa-8804-6163d975807f, 912f4f3b-1213-435a-af0d-7617017fcff4, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 292a10b8-c287-4d71-b2bd-840da0a6de61, 7a1e7b81-0967-4ed2-8a8a-c7153056836f, 796a2544-43e5-43db-b5d3-8a4e737ec9c6, 21ae8ae0-6884-4d3c-8464-024a8a5aae2d, 34e81f57-9b3c-4dc4-a2ba-ca227523177d, cd83e277-ebf0-4458-a77a-c526ab4cfeca, fcc5b6fe-9072-42ea-a25b-2be72e094bac, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40
-id: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+### What does leave a topic file by a plan change?
+depends: 6b3d8e59-e145-49e1-860d-a79d753d745c
+supersedes: 79da6500-2246-4a80-baf1-0eaf7cad49ee, b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+id: 6a85588b-7fb4-4a28-a94f-4498a8690966
+terms: approval=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, current=e2533580-1486-4dc9-8697-e6c53605fe72, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, move=d904dc0d-231f-4e93-ac74-7babe888107d, moves=d904dc0d-231f-4e93-ac74-7babe888107d, plan=94677ed8-eaf6-46e2-bc71-7392fa0805bf, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, refused=0942e445-0163-423e-8ba7-84dd8ac07045, supersede=2bae531b-c4df-48a0-89a0-3d52726741ea, superseded=2bae531b-c4df-48a0-89a0-3d52726741ea, supersedes=2bae531b-c4df-48a0-89a0-3d52726741ea, topic=292a10b8-c287-4d71-b2bd-840da0a6de61, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6, topic files=08193e75-dd89-4857-8e9f-b19e1a9e75e6
+
+Problem: a topic gathered into another topic keeps its topic file for good, since a current decision's section leaves only by a supersede.
+Standard: a file moves between directories with its history; version control keeps the old path.
+
+- A) A superseded or refused section, a section moved to another topic file, and a file left with no question.
+  Why: a decision moves to the topic of its subject under its identifier.
+  Costs: one move changes two topic files, and each waits for its approval.
+- B) A superseded or refused section, and a file left with no question.
+  Why: a section leaves a topic file only once nothing current is in it.
+  Costs: a decision reaches another topic file only by a question that supersedes it.
+
+**Answer:** A
+
+### What does strike a superseded question's section from its topic file?
+depends: 6a85588b-7fb4-4a28-a94f-4498a8690966=*
+supersedes: b5ca161f-c88c-4f02-a9d9-1d406cf3a252
+id: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, answer=b36113a1-1384-4e4c-a798-8399f4181366, answered=b36113a1-1384-4e4c-a798-8399f4181366, approve=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, approved=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, approves=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, plan=94677ed8-eaf6-46e2-bc71-7392fa0805bf, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, superseded=2bae531b-c4df-48a0-89a0-3d52726741ea, supersedes=2bae531b-c4df-48a0-89a0-3d52726741ea, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6, topic files=08193e75-dd89-4857-8e9f-b19e1a9e75e6
 
 Problem: a superseded section may leave by a plan change, and no command makes one, so topic files fill with sections show hides.
