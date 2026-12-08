@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 
 mod body;
 mod depends;
-pub use depends::{depends_entries_text, depends_line_at, rejoin, split_set};
+pub use depends::{
+    depends_entries_text, depends_line_at, rejoin, split_set, supersedes_name, supersedes_set,
+};
 mod hash;
 mod parse;
 mod tiers;
@@ -272,6 +274,10 @@ pub struct RecordFile {
     pub tiers: Option<Vec<usize>>,
     /// Why tier derivation failed, when it did.
     pub derive_error: Option<DeriveError>,
+    /// The sections bearing each heading (trimmed), in file order.
+    bearers: HashMap<String, Vec<usize>>,
+    /// Per section: whether a `supersedes:` entry of this file names it.
+    superseded: Vec<bool>,
 }
 
 impl RecordFile {
@@ -320,56 +326,23 @@ impl RecordFile {
     /// every bearer is named, the first, the one the plan supersedes. The
     /// one resolver of such a heading, whatever reads the entry.
     pub fn heading_section(&self, heading: &str) -> Option<usize> {
-        let heading = heading.trim();
         let bearers = self.bearers_of(heading);
-        match bearers.as_slice() {
-            [] => None,
-            [only] => Some(*only),
-            _ => bearers
-                .iter()
-                .copied()
-                .find(|&i| !self.superseded_in_file(i))
-                .or_else(|| bearers.first().copied()),
-        }
+        bearers
+            .iter()
+            .copied()
+            .find(|&i| !self.superseded[i])
+            .or_else(|| bearers.first().copied())
     }
 
     /// The sections of this file bearing `heading`, in file order.
-    pub fn bearers_of(&self, heading: &str) -> Vec<usize> {
-        let heading = heading.trim();
-        (0..self.sections.len())
-            .filter(|&i| self.sections[i].heading_text.trim() == heading)
-            .collect()
-    }
-
-    /// True when a `supersedes:` entry of this file names section `idx`.
-    fn superseded_in_file(&self, idx: usize) -> bool {
-        (0..self.sections.len()).any(|holder| self.supersedes_named(holder).contains(&idx))
+    pub fn bearers_of(&self, heading: &str) -> &[usize] {
+        self.bearers.get(heading.trim()).map_or(&[], Vec::as_slice)
     }
 
     /// The sections of this file the `supersedes:` line of section `holder`
-    /// names: an entry names a section by its identifier, or, before approval
-    /// turns it, by its heading, the section bearing that heading other than
-    /// `holder` itself (a question never supersedes itself).
+    /// names.
     pub fn supersedes_named(&self, holder: usize) -> Vec<usize> {
-        let pieces = &self.sections[holder].supersedes;
-        let names_a_section = |entry: &str| {
-            let name = crate::depends::supersedes_name(entry);
-            self.sections
-                .iter()
-                .any(|s| s.id.as_deref() == Some(name) || s.heading_text.trim() == name)
-        };
-        let mut named = Vec::new();
-        for entry in rejoin(pieces, names_a_section) {
-            let name = crate::depends::supersedes_name(&entry);
-            for (i, sec) in self.sections.iter().enumerate() {
-                let by_id = sec.id.as_deref() == Some(name);
-                let by_heading = i != holder && sec.heading_text.trim() == name;
-                if (by_id || by_heading) && !named.contains(&i) {
-                    named.push(i);
-                }
-            }
-        }
-        named
+        supersedes_named(&self.sections, holder)
     }
 
     /// Sections whose heading `depends:` entry names section `idx`'s
@@ -391,6 +364,31 @@ impl RecordFile {
         }
         out
     }
+}
+
+/// The sections of `sections` the `supersedes:` line of section `holder`
+/// names: an entry names a section by its identifier, or, before approval
+/// turns it, by its heading, the section bearing that heading other than
+/// `holder` itself (a question never supersedes itself).
+fn supersedes_named(sections: &[Section], holder: usize) -> Vec<usize> {
+    let names_a_section = |entry: &str| {
+        let name = supersedes_name(entry);
+        sections
+            .iter()
+            .any(|s| s.id.as_deref() == Some(name) || s.heading_text.trim() == name)
+    };
+    let mut named = Vec::new();
+    for entry in rejoin(&sections[holder].supersedes, names_a_section) {
+        let name = supersedes_name(&entry);
+        for (i, sec) in sections.iter().enumerate() {
+            let by_id = sec.id.as_deref() == Some(name);
+            let by_heading = i != holder && sec.heading_text.trim() == name;
+            if (by_id || by_heading) && !named.contains(&i) {
+                named.push(i);
+            }
+        }
+    }
+    named
 }
 
 pub fn normalize(content: &str) -> String {
@@ -471,6 +469,19 @@ pub fn load_all_via(
 pub(crate) fn build(path: PathBuf, rel: String, lines: Vec<String>) -> RecordFile {
     let sections = parse_sections(&lines);
     let (topic, context_range, shape_errors) = analyze_shape(&lines, &sections);
+    let mut bearers: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, sec) in sections.iter().enumerate() {
+        bearers
+            .entry(sec.heading_text.trim().to_string())
+            .or_default()
+            .push(i);
+    }
+    let mut superseded = vec![false; sections.len()];
+    for holder in 0..sections.len() {
+        for named in supersedes_named(&sections, holder) {
+            superseded[named] = true;
+        }
+    }
     let mut rf = RecordFile {
         path,
         rel,
@@ -481,6 +492,8 @@ pub(crate) fn build(path: PathBuf, rel: String, lines: Vec<String>) -> RecordFil
         shape_errors,
         tiers: None,
         derive_error: None,
+        bearers,
+        superseded,
     };
     match derive_tiers(&rf) {
         Ok(t) => rf.tiers = Some(t),

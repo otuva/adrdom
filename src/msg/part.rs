@@ -99,8 +99,8 @@ pub enum Part {
     /// The entry of this term in the terms file.
     EntryOf(String),
     /// The entry of a depends line that stands on this question, under the
-    /// answer set written after it (empty when it holds none).
-    EntryOn(Entry, String),
+    /// answer set written after it, when it holds one.
+    EntryOn(Entry, Option<crate::record::AnswerSet>),
     /// An answer set on a depends entry.
     AnswerSet,
     /// A term's definition.
@@ -159,10 +159,12 @@ impl Part {
             Part::Retie(k, to) => format!("the {} to {}", k.name(), joined(to, " and ")),
             Part::Entry => "the entry".into(),
             Part::EntryOf(name) => format!("the entry of \"{}\"", name),
-            Part::EntryOn(q, set) if set.is_empty() => {
-                format!("the entry to stand on {}", q.inline())
-            }
-            Part::EntryOn(q, set) => format!("the entry to stand on {} {}", q.inline(), set),
+            Part::EntryOn(q, None) => format!("the entry to stand on {}", q.inline()),
+            Part::EntryOn(q, set) => format!(
+                "the entry to stand on {} {}",
+                q.inline(),
+                crate::record::set_suffix(set)
+            ),
             Part::AnswerSet => "the answer set".into(),
             Part::Definition => "the definition".into(),
             Part::Term => "the term".into(),
@@ -222,11 +224,14 @@ mod tests {
             (Part::Entry, "the entry"),
             (Part::EntryOf(h()), "the entry of \"h\""),
             (
-                Part::EntryOn(entry("a"), String::new()),
+                Part::EntryOn(entry("a"), None),
                 "the entry to stand on a \"H?\" x.md (Yes.)",
             ),
             (
-                Part::EntryOn(entry("a"), "=A".into()),
+                Part::EntryOn(
+                    entry("a"),
+                    Some(crate::record::AnswerSet::Letters(vec!['A'])),
+                ),
                 "the entry to stand on a \"H?\" x.md (Yes.) =A",
             ),
             (Part::AnswerSet, "the answer set"),

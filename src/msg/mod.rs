@@ -933,7 +933,13 @@ mod tests {
             supersedes_leaves_out(&q("H?"), &[q("G?")], SupersedesMoment::Approve).text(),
             supersedes_leaves_out(&q("H?"), &[q("G?")], SupersedesMoment::Asked).text(),
             stands_on_what_it_supersedes(&q("H?"), &q("G?")).text(),
-            stands_on_what_the_plan_supersedes(&q("H?"), &q("G?"), &q("F?"), "=A").text(),
+            stands_on_what_the_plan_supersedes(
+                &q("H?"),
+                &q("G?"),
+                &q("F?"),
+                Some(crate::record::AnswerSet::Letters(vec!['A'])),
+            )
+            .text(),
             ask_supersedes_ambiguous(&q("H?"), "G?", &["y.md".to_string(), "z.md".to_string()])
                 .text(),
             no_terms_file_for_term("widget"),

@@ -128,6 +128,19 @@ pub fn split_set(raw: &str) -> Result<(&str, Option<AnswerSet>), String> {
     Ok((raw, None))
 }
 
+/// The name an entry of a `supersedes:` line gives a decision, its answer set
+/// (`=A`, per "What does keep current a decision a supersedes line names for
+/// standing on its target?", 76d61368 A) left off.
+pub fn supersedes_name(entry: &str) -> &str {
+    split_set(entry).map_or(entry, |(name, _)| name).trim()
+}
+
+/// The answer set an entry of a `supersedes:` line carries, `None` with none
+/// written (a set that is no set is the parser's finding).
+pub fn supersedes_set(entry: &str) -> Option<AnswerSet> {
+    split_set(entry).ok().and_then(|(_, set)| set)
+}
+
 /// Whether two successfully-parsed deps name the same target (ignoring any
 /// answer set): used to catch the same entry repeated within one `depends:`
 /// line, not a repeated `depends:` line (a second one is its own error).

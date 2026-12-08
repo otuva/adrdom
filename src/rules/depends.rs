@@ -168,7 +168,7 @@ pub fn supersedes_refusals(
         let asked = crate::view::asked_text_stands(led, rf, sec);
         let mut ids = Vec::new();
         for entry in &depends::supersedes_entries(&sec.supersedes, cross_file_headings, led) {
-            let old = depends::supersedes_name(entry);
+            let old = record::supersedes_name(entry);
             match depends::resolve_supersedes(old, cross_file_headings, led) {
                 // One decision named twice (by heading and by identifier, or
                 // twice alike): found before approval, never written twice.
@@ -255,7 +255,6 @@ pub fn supersedes_refusals(
             }
             // The move names what it reads (91c63162 A): the question to
             // stand on, under the letters the entry carries.
-            let letters = record::set_suffix(&set.cloned());
             for (j, other) in rf.sections.iter().enumerate() {
                 let open = other
                     .id
@@ -270,7 +269,7 @@ pub fn supersedes_refusals(
                             &question(j),
                             &target_entry,
                             &question(*i),
-                            &letters,
+                            set.cloned(),
                         ),
                     ));
                 }

@@ -200,6 +200,21 @@ fn line_targets(
     out
 }
 
+/// The rows that count: the latest row of each neighbour, in the order its
+/// neighbour was first seen.
+fn latest_per_neighbour<'a>(
+    rows: impl IntoIterator<Item = &'a reader::Row>,
+) -> Vec<&'a reader::Row> {
+    let mut order: Vec<&str> = Vec::new();
+    let mut last: HashMap<&str, &reader::Row> = HashMap::new();
+    for r in rows {
+        if last.insert(r.neighbour.as_str(), r).is_none() {
+            order.push(r.neighbour.as_str());
+        }
+    }
+    order.into_iter().map(|key| last[key]).collect()
+}
+
 /// What a neighbour key names now: its kind, the thing in the one form, and
 /// the target a line would hold for it. `None` when it is no longer in the pool, so it
 /// needs no line.
@@ -461,15 +476,7 @@ impl Shared {
             let Some(at) = self.by_hash.get(&record::body_hash(rf, sec)) else {
                 return Vec::new();
             };
-            let mut order: Vec<&str> = Vec::new();
-            let mut last: HashMap<&str, &reader::Row> = HashMap::new();
-            for &i in at {
-                let r = &self.rows[i];
-                if last.insert(r.neighbour.as_str(), r).is_none() {
-                    order.push(r.neighbour.as_str());
-                }
-            }
-            order.into_iter().map(|key| last[key]).collect()
+            latest_per_neighbour(at.iter().map(|&i| &self.rows[i]))
         };
         let lookup = |h: &str| {
             by_body
@@ -542,17 +549,9 @@ fn load_inner(
         let neighbours =
             |hash: &str, targets: &HashMap<Target, LineKind>| -> Option<Vec<Neighbour>> {
                 let rs = rows_at(hash)?;
-                // The latest row for a neighbour is the one that counts.
-                let mut order: Vec<&str> = Vec::new();
-                let mut last: HashMap<&str, &reader::Row> = HashMap::new();
-                for r in rs {
-                    if last.insert(r.neighbour.as_str(), r).is_none() {
-                        order.push(r.neighbour.as_str());
-                    }
-                }
                 let mut out = Vec::new();
-                for key in order {
-                    let r = last[key];
+                for r in latest_per_neighbour(rs) {
+                    let key = r.neighbour.as_str();
                     let Some((kind, entry, target)) =
                         describe(key, rf, &|h| by_body.get(h).copied(), terms_list, book, led)
                     else {

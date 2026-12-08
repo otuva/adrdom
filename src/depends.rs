@@ -231,7 +231,7 @@ pub fn resolve_supersedes(
     cross_file_headings: &HashMap<String, Vec<(String, String)>>,
     led: &Ledger,
 ) -> Result<String, SupersedesError> {
-    let entry = supersedes_name(entry);
+    let entry = crate::record::supersedes_name(entry);
     if state::is_current(led, entry) {
         return Ok(entry.to_string());
     }
@@ -249,23 +249,6 @@ pub fn resolve_supersedes(
             Err(SupersedesError::Ambiguous(files))
         }
     }
-}
-
-/// The name an entry of a `supersedes:` line gives a decision, its answer set
-/// (`=A`, per "What does keep current a decision a supersedes line names for
-/// standing on its target?", 76d61368 A) left off.
-pub fn supersedes_name(entry: &str) -> &str {
-    crate::record::split_set(entry)
-        .map_or(entry, |(name, _)| name)
-        .trim()
-}
-
-/// The answer set an entry of a `supersedes:` line carries, `None` with none
-/// written (a set that is no set is the parser's finding).
-pub fn supersedes_set(entry: &str) -> Option<crate::record::AnswerSet> {
-    crate::record::split_set(entry)
-        .ok()
-        .and_then(|(_, set)| set)
 }
 
 /// The entries of a `supersedes:` line, from the pieces a split at every
@@ -300,7 +283,7 @@ pub fn supersedes_carries(
     supersedes_entries(pieces, cross_file_headings, led)
         .iter()
         .filter_map(|e| {
-            let set = supersedes_set(e)?;
+            let set = crate::record::supersedes_set(e)?;
             let id = resolve_supersedes(e, cross_file_headings, led).ok()?;
             Some((id, set))
         })

@@ -167,7 +167,7 @@ pub(super) fn do_approve_record(
                     Some(format!(
                         "{}{}",
                         id,
-                        record::set_suffix(&depends::supersedes_set(old))
+                        record::set_suffix(&record::supersedes_set(old))
                     ))
                 })
                 .collect();

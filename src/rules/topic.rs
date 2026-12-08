@@ -610,7 +610,11 @@ pub fn blame_line_refusals(
 /// has one.
 pub fn own_name_and_heading_refusals(rf: &RecordFile, led: &Ledger) -> Vec<Finding> {
     let mut out = own_name_refusals(&rf.rel, rf.topic.as_deref());
-    out.extend(duplicate_heading_refusals(rf, &rf.sections, led));
+    out.extend(duplicate_heading_refusals(
+        rf,
+        &(0..rf.sections.len()).collect::<Vec<_>>(),
+        led,
+    ));
     out
 }
 
@@ -647,20 +651,23 @@ pub fn own_name_refusals(rel: &str, topic: Option<&str>) -> Vec<Finding> {
 /// The in-file duplicate heading half of `own_name_and_heading_refusals`.
 pub fn duplicate_heading_refusals(
     rf: &RecordFile,
-    sections: &[record::Section],
+    indices: &[usize],
     led: &Ledger,
 ) -> Vec<Finding> {
     let mut out = Vec::new();
     // A question that supersedes the decision of its file bearing its own
     // heading is no second copy of it (98eb92d7 A): the pair counts once.
     let restated = restated_decisions(rf, led);
-    let sections: Vec<&record::Section> = sections
+    let kept: Vec<usize> = indices
         .iter()
-        .filter(|s| !restated.iter().any(|&d| rf.sections[d].start == s.start))
+        .copied()
+        .filter(|i| !restated.contains(i))
         .collect();
     let mut counts: HashMap<&str, usize> = HashMap::new();
-    for sec in &sections {
-        *counts.entry(sec.heading_text.as_str()).or_insert(0) += 1;
+    for &i in &kept {
+        *counts
+            .entry(rf.sections[i].heading_text.as_str())
+            .or_insert(0) += 1;
     }
     let mut dups: Vec<&str> = counts
         .into_iter()
@@ -669,8 +676,9 @@ pub fn duplicate_heading_refusals(
         .collect();
     dups.sort();
     for h in dups {
-        let same: Vec<Entry> = sections
+        let same: Vec<Entry> = kept
             .iter()
+            .map(|&i| &rf.sections[i])
             .filter(|s| s.heading_text == h)
             .map(|s| Entry::of_section(led, rf, s))
             .collect();

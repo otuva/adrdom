@@ -151,7 +151,7 @@ fn shape_refusals(rf: &RecordFile, led: &Ledger) -> Vec<crate::rules::Finding> {
     let mut out = crate::rules::parse_findings(&rf.rel, rf, led);
     out.extend(crate::rules::duplicate_heading_refusals(
         rf,
-        &rf.sections,
+        &(0..rf.sections.len()).collect::<Vec<_>>(),
         led,
     ));
     out
