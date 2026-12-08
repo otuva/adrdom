@@ -123,7 +123,7 @@ pub(super) fn letter_found(root: &Path, rf: &RecordFile, led: &Ledger) -> Vec<(u
                 record::Dep::Text { text, .. } => {
                     let t = text.trim();
                     if t.ends_with('?') {
-                        rf.sections.iter().find(|s| s.heading_text.trim() == t)
+                        rf.heading_section(t).map(|i| &rf.sections[i])
                     } else {
                         None
                     }
@@ -654,10 +654,13 @@ pub fn duplicate_heading_refusals(
     led: &Ledger,
 ) -> Vec<Finding> {
     let mut out = Vec::new();
-    // The section the tool wrote beside its decision holds the heading of it
-    // when the word is not in the heading; it is no copy an agent made.
-    let written = |sec: &record::Section| status::written_by_tool(led, rf, sec).is_some();
-    let sections: Vec<&record::Section> = sections.iter().filter(|s| !written(s)).collect();
+    // A question that supersedes the decision of its file bearing its own
+    // heading is no second copy of it (98eb92d7 A): the pair counts once.
+    let restated = restated_decisions(rf, led);
+    let sections: Vec<&record::Section> = sections
+        .iter()
+        .filter(|s| !restated.iter().any(|&d| rf.sections[d].start == s.start))
+        .collect();
     let mut counts: HashMap<&str, usize> = HashMap::new();
     for sec in &sections {
         *counts.entry(sec.heading_text.as_str()).or_insert(0) += 1;
@@ -682,6 +685,35 @@ pub fn duplicate_heading_refusals(
     out
 }
 
+/// The current decisions of `rf` that a question of `rf` bearing the same
+/// heading supersedes (98eb92d7 A): a decision and the question that asks it
+/// again stand under one heading until the answer strikes the older.
+fn restated_decisions(rf: &RecordFile, led: &Ledger) -> Vec<usize> {
+    (0..rf.sections.len())
+        .flat_map(|q| restated_by(rf, q, led))
+        .collect()
+}
+
+/// The current decisions of `rf` that the question `q` supersedes under its
+/// own heading.
+fn restated_by(rf: &RecordFile, q: usize, led: &Ledger) -> Vec<usize> {
+    let heading = rf.sections[q].heading_text.as_str();
+    if rf.sections[q].supersedes.is_empty() || rf.bearers_of(heading).len() < 2 {
+        return Vec::new();
+    }
+    rf.supersedes_named(q)
+        .into_iter()
+        .filter(|&d| {
+            let decision = &rf.sections[d];
+            decision.heading_text == heading
+                && decision
+                    .id
+                    .as_deref()
+                    .is_some_and(|id| state::is_current(led, id))
+        })
+        .collect()
+}
+
 /// Whether a question has force: its text can no longer change because it
 /// is answered, refused, superseded, or asked and unedited since.
 pub fn has_force(rf: &RecordFile, s: &record::Section, led: &Ledger) -> bool {
@@ -701,7 +733,13 @@ pub fn copying_sections<'a>(
 ) -> Vec<&'a record::Section> {
     rf.sections
         .iter()
-        .filter(|s| s.heading_text == heading && !has_force(rf, s, led))
+        .enumerate()
+        .filter(|(i, s)| {
+            s.heading_text == heading
+                && !has_force(rf, s, led)
+                && restated_by(rf, *i, led).is_empty()
+        })
+        .map(|(_, s)| s)
         .filter(|s| {
             let hash = record::question_hash(rf, s);
             !s.id.as_ref().is_some_and(|id| {

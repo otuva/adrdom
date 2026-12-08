@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 mod body;
 mod depends;
-pub use depends::{depends_entries_text, depends_line_at, split_set};
+pub use depends::{depends_entries_text, depends_line_at, rejoin, split_set};
 mod hash;
 mod parse;
 mod tiers;
@@ -298,11 +298,78 @@ impl RecordFile {
                 if !t.ends_with('?') {
                     return None;
                 }
-                self.sections
-                    .iter()
-                    .position(|s| s.heading_text.trim() == t)
+                self.heading_section(t)
             }
         }
+    }
+
+    /// Where the section bearing identifier `id` stands: this file's `rel`
+    /// and the section's index, the form `depends::entry_names_target` reads.
+    pub fn place_of_id(&self, id: &str) -> Option<(&str, usize)> {
+        self.sections
+            .iter()
+            .position(|s| s.id.as_deref() == Some(id))
+            .map(|i| (self.rel.as_str(), i))
+    }
+
+    /// The section a heading written on a `depends:` line names (per "Does a
+    /// question bear the heading of a decision of its topic file that it
+    /// supersedes?": a name means the question on a depends line, the
+    /// decision on a supersedes line): the first section of this file
+    /// bearing `heading` that no `supersedes:` entry of the file names; when
+    /// every bearer is named, the first, the one the plan supersedes. The
+    /// one resolver of such a heading, whatever reads the entry.
+    pub fn heading_section(&self, heading: &str) -> Option<usize> {
+        let heading = heading.trim();
+        let bearers = self.bearers_of(heading);
+        match bearers.as_slice() {
+            [] => None,
+            [only] => Some(*only),
+            _ => bearers
+                .iter()
+                .copied()
+                .find(|&i| !self.superseded_in_file(i))
+                .or_else(|| bearers.first().copied()),
+        }
+    }
+
+    /// The sections of this file bearing `heading`, in file order.
+    pub fn bearers_of(&self, heading: &str) -> Vec<usize> {
+        let heading = heading.trim();
+        (0..self.sections.len())
+            .filter(|&i| self.sections[i].heading_text.trim() == heading)
+            .collect()
+    }
+
+    /// True when a `supersedes:` entry of this file names section `idx`.
+    fn superseded_in_file(&self, idx: usize) -> bool {
+        (0..self.sections.len()).any(|holder| self.supersedes_named(holder).contains(&idx))
+    }
+
+    /// The sections of this file the `supersedes:` line of section `holder`
+    /// names: an entry names a section by its identifier, or, before approval
+    /// turns it, by its heading, the section bearing that heading other than
+    /// `holder` itself (a question never supersedes itself).
+    pub fn supersedes_named(&self, holder: usize) -> Vec<usize> {
+        let pieces = &self.sections[holder].supersedes;
+        let names_a_section = |entry: &str| {
+            let name = crate::depends::supersedes_name(entry);
+            self.sections
+                .iter()
+                .any(|s| s.id.as_deref() == Some(name) || s.heading_text.trim() == name)
+        };
+        let mut named = Vec::new();
+        for entry in rejoin(pieces, names_a_section) {
+            let name = crate::depends::supersedes_name(&entry);
+            for (i, sec) in self.sections.iter().enumerate() {
+                let by_id = sec.id.as_deref() == Some(name);
+                let by_heading = i != holder && sec.heading_text.trim() == name;
+                if (by_id || by_heading) && !named.contains(&i) {
+                    named.push(i);
+                }
+            }
+        }
+        named
     }
 
     /// Sections whose heading `depends:` entry names section `idx`'s

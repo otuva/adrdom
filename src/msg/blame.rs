@@ -231,8 +231,16 @@ pub fn stands_on_what_it_supersedes(q: &Entry, target: &Entry) -> Said {
 }
 
 /// A question of the plan stands on a decision that another question of the
-/// same plan supersedes.
-pub fn stands_on_what_the_plan_supersedes(q: &Entry, target: &Entry, replacer: &Entry) -> Said {
+/// same plan supersedes. The move names what it reads (91c63162 A): the
+/// question to stand on, and the letters the entry of the decision carries on
+/// the supersedes line, when it carries some (`set`, written as a depends
+/// entry writes it).
+pub fn stands_on_what_the_plan_supersedes(
+    q: &Entry,
+    target: &Entry,
+    replacer: &Entry,
+    set: &str,
+) -> Said {
     said(
         &rule::NO_QUESTION_ON_WHAT_PLAN_SUPERSEDES,
         format!(
@@ -241,7 +249,10 @@ pub fn stands_on_what_the_plan_supersedes(q: &Entry, target: &Entry, replacer: &
             target.inline(),
             replacer.inline()
         ),
-        Next::agent(Act::Rewrites(Part::Entry)),
+        Next::agent(Act::Rewrites(Part::EntryOn(
+            replacer.clone(),
+            set.to_string(),
+        ))),
     )
 }
 

@@ -59,12 +59,8 @@ impl Entry {
 
     /// The question of `rf` bearing `heading`; a bare heading when none does.
     pub fn of_heading(led: &Ledger, rf: &RecordFile, heading: &str) -> Entry {
-        match rf
-            .sections
-            .iter()
-            .find(|s| s.heading_text.trim() == heading.trim())
-        {
-            Some(sec) => Entry::of_section(led, rf, sec),
+        match rf.heading_section(heading) {
+            Some(i) => Entry::of_section(led, rf, &rf.sections[i]),
             None => Entry::bare(heading, &rf.rel, QuestionStatus::NotAsked),
         }
     }

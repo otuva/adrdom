@@ -98,6 +98,9 @@ pub enum Part {
     Entry,
     /// The entry of this term in the terms file.
     EntryOf(String),
+    /// The entry of a depends line that stands on this question, under the
+    /// answer set written after it (empty when it holds none).
+    EntryOn(Entry, String),
     /// An answer set on a depends entry.
     AnswerSet,
     /// A term's definition.
@@ -156,6 +159,10 @@ impl Part {
             Part::Retie(k, to) => format!("the {} to {}", k.name(), joined(to, " and ")),
             Part::Entry => "the entry".into(),
             Part::EntryOf(name) => format!("the entry of \"{}\"", name),
+            Part::EntryOn(q, set) if set.is_empty() => {
+                format!("the entry to stand on {}", q.inline())
+            }
+            Part::EntryOn(q, set) => format!("the entry to stand on {} {}", q.inline(), set),
             Part::AnswerSet => "the answer set".into(),
             Part::Definition => "the definition".into(),
             Part::Term => "the term".into(),
@@ -214,6 +221,14 @@ mod tests {
             ),
             (Part::Entry, "the entry"),
             (Part::EntryOf(h()), "the entry of \"h\""),
+            (
+                Part::EntryOn(entry("a"), String::new()),
+                "the entry to stand on a \"H?\" x.md (Yes.)",
+            ),
+            (
+                Part::EntryOn(entry("a"), "=A".into()),
+                "the entry to stand on a \"H?\" x.md (Yes.) =A",
+            ),
             (Part::AnswerSet, "the answer set"),
             (Part::Definition, "the definition"),
             (Part::Term, "the term"),
@@ -250,6 +265,7 @@ mod tests {
                 | Part::Retie(..)
                 | Part::Entry
                 | Part::EntryOf(_)
+                | Part::EntryOn(..)
                 | Part::AnswerSet
                 | Part::Definition
                 | Part::Term

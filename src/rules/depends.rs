@@ -218,15 +218,11 @@ pub fn supersedes_refusals(
     // Only sections of this file: an open question of another file that
     // stands on a replaced decision is left to check's not-current refusal.
     let stands_on = |d: &record::Dep, target: &str| -> bool {
-        let at = rf
-            .sections
-            .iter()
-            .find(|s| s.id.as_deref() == Some(target))
-            .map(|s| (rf.rel.as_str(), s.heading_text.trim()));
-        depends::entry_names_target(d, &rf.rel, target, at)
+        depends::entry_names_target(d, rf, target, rf.place_of_id(target))
     };
-    for (i, asked, ids) in &judged {
+    for ((i, asked, ids), (_, carries)) in judged.iter().zip(&carried) {
         let sec = &rf.sections[*i];
+        let q_letters: Vec<char> = sec.options.iter().map(|o| o.letter).collect();
         let missing: Vec<Entry> = depends::left_out_of_supersedes(all, led, ids)
             .into_iter()
             .map(|(_, _, id)| book.entry(&id))
@@ -250,6 +246,16 @@ pub fn supersedes_refusals(
                     msg::stands_on_what_it_supersedes(&question(*i), &target_entry),
                 ));
             }
+            // A decision carried under a set holding every letter of the
+            // question is current after any answer (76d61368 A): what stands
+            // on it keeps its ground.
+            let set = carries.iter().find(|(c, _)| c == target).map(|(_, s)| s);
+            if set.is_some_and(|s| q_letters.iter().all(|l| s.holds(*l))) {
+                continue;
+            }
+            // The move names what it reads (91c63162 A): the question to
+            // stand on, under the letters the entry carries.
+            let letters = record::set_suffix(&set.cloned());
             for (j, other) in rf.sections.iter().enumerate() {
                 let open = other
                     .id
@@ -264,6 +270,7 @@ pub fn supersedes_refusals(
                             &question(j),
                             &target_entry,
                             &question(*i),
+                            &letters,
                         ),
                     ));
                 }
@@ -313,14 +320,8 @@ fn carry_refusals(
         };
         // What C's entries name: the decisions of the line, other than C
         // itself, and the questions of the file.
-        let names = |d: &record::Dep, id: &str| {
-            let at = rf
-                .sections
-                .iter()
-                .find(|s| s.id.as_deref() == Some(id))
-                .map(|s| (rf.rel.as_str(), s.heading_text.trim()));
-            depends::entry_names_target(d, &rf.rel, id, at)
-        };
+        let names =
+            |d: &record::Dep, id: &str| depends::entry_names_target(d, rf, id, rf.place_of_id(id));
         let on_line = |d: &record::Dep| ids.iter().any(|t| t != cid && names(d, t));
         if !rf.sections[c].depends.iter().any(on_line) {
             out.push(refuse(msg::carry_stands_on_nothing_of_the_line(
@@ -612,11 +613,8 @@ pub fn cap_finding(
 /// The question of `all` that bears `heading`, in the one form: what a line
 /// that names a question by its heading names.
 fn heading_entry(all: &[RecordFile], led: &Ledger, heading: &str) -> Option<Entry> {
-    let heading = heading.trim();
     all.iter().find_map(|rf| {
-        rf.sections
-            .iter()
-            .find(|s| s.heading_text.trim() == heading)
-            .map(|s| Entry::of_section(led, rf, s))
+        rf.heading_section(heading)
+            .map(|i| Entry::of_section(led, rf, &rf.sections[i]))
     })
 }

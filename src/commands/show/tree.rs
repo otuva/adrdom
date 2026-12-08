@@ -194,7 +194,7 @@ fn below<'a>(
         &r.topic_files,
         &r.led,
         sec.id.as_deref(),
-        Some((&rf.rel, sec.heading_text.trim())),
+        Some((&rf.rel, idx)),
         which,
     ) {
         lines.push(Line::node(

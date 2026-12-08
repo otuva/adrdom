@@ -1019,18 +1019,26 @@ pub const QUESTION_NOT_ON_WHAT_IT_SUPERSEDES: Rule = Rule {
 
 /// Decision: What does a depends entry name?
 /// Decision: Does one decision supersede several?
+/// Decision: What does keep current a decision a supersedes line names for standing on its target?
+/// Decision: What does the tool print of a thing in the records that has a move?
 pub const NO_QUESTION_ON_WHAT_PLAN_SUPERSEDES: Rule = Rule {
     name: "no_question_on_what_plan_supersedes",
     decisions: &[
         "9afe335c-2a7a-4625-b115-f74d3f091cac",
         "f4f667ad-8714-4e65-897b-c7002e423c28",
+        "76d61368-2837-486a-9e62-5448b5a32b11",
+        "91c63162-ddba-43de-a5fd-f595b0170209",
     ],
 };
 
 /// Decision: What does a reference in a topic file carry?
+/// Decision: Does a question bear the heading of a decision of its topic file that it supersedes?
 pub const HEADING_ONCE_IN_FILE: Rule = Rule {
     name: "heading_once_in_file",
-    decisions: &["7c0b9fe3-6038-4a23-93fe-88a31c7eaf40"],
+    decisions: &[
+        "7c0b9fe3-6038-4a23-93fe-88a31c7eaf40",
+        "98eb92d7-09c9-4f79-bb73-18f554488845",
+    ],
 };
 
 /// Decision: What does a term's entry hold?

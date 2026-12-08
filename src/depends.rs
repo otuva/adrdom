@@ -145,11 +145,7 @@ pub fn resolve_dep(
         Dep::Text { text, .. } => {
             let t = text.trim();
             if t.ends_with('?') {
-                return Ok(rf
-                    .sections
-                    .iter()
-                    .position(|s| s.heading_text.trim() == t)
-                    .map(DepTarget::Heading));
+                return Ok(rf.heading_section(t).map(DepTarget::Heading));
             }
             match phrase_lookup.get(&t.to_lowercase()) {
                 Some(id) => Ok(Some(DepTarget::Term(id.clone()))),
@@ -283,24 +279,12 @@ pub fn supersedes_entries(
     cross_file_headings: &HashMap<String, Vec<(String, String)>>,
     led: &Ledger,
 ) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < pieces.len() {
-        let mut chosen = i + 1;
-        for j in (i + 2..=pieces.len()).rev() {
-            let joined = pieces[i..j].join(", ");
-            if !matches!(
-                resolve_supersedes(&joined, cross_file_headings, led),
-                Err(SupersedesError::NotCurrent)
-            ) {
-                chosen = j;
-                break;
-            }
-        }
-        out.push(pieces[i..chosen].join(", "));
-        i = chosen;
-    }
-    out
+    crate::record::rejoin(pieces, |joined| {
+        !matches!(
+            resolve_supersedes(joined, cross_file_headings, led),
+            Err(SupersedesError::NotCurrent)
+        )
+    })
 }
 
 /// The decisions an entry of a `supersedes:` line keeps current under an
@@ -344,14 +328,7 @@ pub fn carried_line<'a>(
     c: usize,
     superseded: &[String],
 ) -> Option<Vec<Slot<'a>>> {
-    let names = |d: &Dep, id: &str| {
-        let at = rf
-            .sections
-            .iter()
-            .find(|s| s.id.as_deref() == Some(id))
-            .map(|s| (rf.rel.as_str(), s.heading_text.trim()));
-        entry_names_target(d, &rf.rel, id, at)
-    };
+    let names = |d: &Dep, id: &str| entry_names_target(d, rf, id, rf.place_of_id(id));
     let mut slots: Vec<Slot> = Vec::new();
     let mut replaced = false;
     for d in &rf.sections[c].depends {
@@ -473,7 +450,7 @@ impl Standing {
 }
 
 /// The questions whose `depends:` line names the question `target_id`,
-/// which is `target_at` (its file's `rel` and trimmed heading) when a topic
+/// which is `target_at` (its file's `rel` and its index there) when a topic
 /// file holds it: each as its file and its place there, in the order of the
 /// files. One level, in every topic file; an entry written as a heading
 /// names the target in its own file only (`entry_names_target`). The one
@@ -484,7 +461,7 @@ pub fn directly_on<'a>(
     records: &'a [RecordFile],
     led: &Ledger,
     target_id: Option<&str>,
-    target_at: Option<(&str, &str)>,
+    target_at: Option<(&str, usize)>,
     which: Standing,
 ) -> Vec<(&'a RecordFile, usize)> {
     let mut found = Vec::new();
@@ -494,9 +471,7 @@ pub fn directly_on<'a>(
             // its file while it has none.
             let itself = match target_id {
                 Some(id) => sec.id.as_deref() == Some(id),
-                None => {
-                    target_at.is_some_and(|(rel, h)| rel == rf.rel && sec.heading_text.trim() == h)
-                }
+                None => target_at == Some((rf.rel.as_str(), i)),
             };
             if itself || !which.counts(led, sec) {
                 continue;
@@ -504,7 +479,7 @@ pub fn directly_on<'a>(
             if sec
                 .depends
                 .iter()
-                .any(|d| entry_names_target(d, &rf.rel, target_id.unwrap_or(""), target_at))
+                .any(|d| entry_names_target(d, rf, target_id.unwrap_or(""), target_at))
             {
                 found.push((rf, i));
             }
@@ -546,13 +521,9 @@ pub fn directly_on_term<'a>(
     found
 }
 
-/// Where the question `id` stands: its file's `rel` and its trimmed heading.
-pub fn place_of<'a>(records: &'a [RecordFile], id: &str) -> Option<(&'a str, &'a str)> {
-    records
-        .iter()
-        .flat_map(|rf| rf.sections.iter().map(move |s| (rf.rel.as_str(), s)))
-        .find(|(_, s)| s.id.as_deref() == Some(id))
-        .map(|(rel, s)| (rel, s.heading_text.trim()))
+/// Where the question `id` stands: its file's `rel` and its index there.
+pub fn place_of<'a>(records: &'a [RecordFile], id: &str) -> Option<(&'a str, usize)> {
+    records.iter().find_map(|rf| rf.place_of_id(id))
 }
 
 /// The current decisions standing on `target` (an id), through the current
@@ -587,22 +558,22 @@ pub fn standing_on(
     found
 }
 
-/// True when the `depends:` entry `d`, of a section in the file `holder_rel`,
+/// True when the `depends:` entry `d`, of a section in the file `holder`,
 /// names the decision `target_id`: an id entry that is that id, or a
-/// heading written as text that is the heading of the target, which is
-/// `target_at` (its file's `rel` and trimmed heading) and must sit in the
-/// same file as the entry.
+/// heading written as text that `holder.heading_section` resolves to the
+/// target, which is `target_at` (its file's `rel` and its index there) and
+/// must sit in the same file as the entry.
 pub fn entry_names_target(
     d: &Dep,
-    holder_rel: &str,
+    holder: &RecordFile,
     target_id: &str,
-    target_at: Option<(&str, &str)>,
+    target_at: Option<(&str, usize)>,
 ) -> bool {
     match d {
         Dep::Id { id, .. } => id == target_id,
-        Dep::Text { text, .. } => {
-            target_at.is_some_and(|(rel, heading)| rel == holder_rel && text.trim() == heading)
-        }
+        Dep::Text { text, .. } => target_at.is_some_and(|(rel, idx)| {
+            rel == holder.rel && holder.heading_section(text) == Some(idx)
+        }),
     }
 }
 
@@ -668,14 +639,9 @@ pub fn stays_current_off_supersedes(
 ) -> Vec<StaysCurrent> {
     let cross = cross_file_heading_index(all, led);
     let names = |f: &RecordFile, sec: &Section, target: &str| {
-        let at = f
-            .sections
-            .iter()
-            .find(|s| s.id.as_deref() == Some(target))
-            .map(|s| (f.rel.as_str(), s.heading_text.trim()));
         sec.depends
             .iter()
-            .any(|d| entry_names_target(d, &f.rel, target, at))
+            .any(|d| entry_names_target(d, f, target, f.place_of_id(target)))
     };
     let mut out = Vec::new();
     let changed: Vec<&Section> = rf

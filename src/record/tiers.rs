@@ -51,11 +51,6 @@ fn heading_deps(rf: &RecordFile) -> Result<Vec<Vec<usize>>, DeriveError> {
             id_idx.entry(id.as_str()).or_insert(i);
         }
     }
-    let mut heading_idx: HashMap<&str, usize> = HashMap::new();
-    for (i, sec) in rf.sections.iter().enumerate() {
-        heading_idx.entry(sec.heading_text.trim()).or_insert(i);
-    }
-
     let mut deps: Vec<Vec<usize>> = vec![Vec::new(); n];
     for (i, sec) in rf.sections.iter().enumerate() {
         for d in &sec.depends {
@@ -82,11 +77,11 @@ fn heading_deps(rf: &RecordFile) -> Result<Vec<Vec<usize>>, DeriveError> {
                     if !trimmed.ends_with('?') {
                         continue;
                     }
-                    if trimmed == sec.heading_text.trim() {
-                        return Err(DeriveError::SelfDep(sec.heading_text.clone()));
-                    }
-                    match heading_idx.get(trimmed) {
-                        Some(&j) => deps[i].push(j),
+                    match rf.heading_section(trimmed) {
+                        Some(j) if j == i => {
+                            return Err(DeriveError::SelfDep(sec.heading_text.clone()))
+                        }
+                        Some(j) => deps[i].push(j),
                         None => {
                             return Err(DeriveError::Dangling {
                                 section: sec.heading_text.clone(),
