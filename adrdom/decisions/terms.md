@@ -306,3 +306,20 @@ Standard: a rename applied across files is previewed file by file before it land
   Costs: two paths for one act, and a written decision is current in one file before another.
 
 **Answer:** A
+
+### Does a line of a term's entry reach a decision it names that holds its word unpaired?
+depends: 5742d0d1-8c34-4787-b334-5c0c4ba9f83d
+id: 8fe9ed40-551a-4ccb-b0d9-3f9e7b7b9a0f
+terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, alias=1929dc82-4128-4621-af0e-043ac181459f, answer=b36113a1-1384-4e4c-a798-8399f4181366, answers=b36113a1-1384-4e4c-a798-8399f4181366, asked=3c8d4c9c-abca-4faa-b7c1-aae39951376c, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, record=68536615-d17e-4399-ad6c-2a2cf8622b2b, refused=0942e445-0163-423e-8ba7-84dd8ac07045, term=f590059d-b681-40ec-8a1c-c8916d71f6bb
+
+Problem: a decision holds a form in a term's sense that was no word of the term at its answer, and no line reaches it.
+Standard: a rename applied to chosen sites takes each site the author lists, whatever the index holds of it (a refactoring preview).
+
+- A) Yes.
+  Why: a form made an alias after the answers is replaced in each decision the agent names.
+  Costs: the agent names each such decision, and one whose text does not hold the word is refused.
+- B) No.
+  Why: a line changes only a word the record paired at the answer.
+  Costs: each decision holding the form is asked again, and every decision standing on it falls.
+
+**Answer:** A
