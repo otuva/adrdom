@@ -17,13 +17,19 @@ A decision's id is on the `id:` line under its heading, and opens every line the
 A decision binds by its option sentence; Why and Costs explain it, and on a clash the option holds.
 What decisions give together is decided too, and binds as each of them does. With "the kitchen cuts an apple" and "a slice keeps its peel", the apple goes to the knife unpeeled, and no question asks it. An agent that relies on such a thing names the decisions; where they leave more than one way, it is a question.
 Behaviour no current decision covers is a question for the owner before it is built.
-An answer fixes what the owner picked: not the word of a term in it, not where its question stands, not the file it is in. A decision never changes once answered: a later question supersedes it.
-Putting the record in order is a planner's work, and it is cheap: a word, a place or a file that is wrong is put right with nothing answered again, each change approved by the owner. A question is written only for what is designed anew.
-A decision that looks wrong is said in chat, never edited or worked around.
+
+### What an answer fixes
+
+An answer fixes what the owner picked, and that alone: the word of a term in it, the place its question stands in and the file it is in stay free.
+So every change to the record is one of two kinds:
+- Something new is picked, or what the owner picked changes: a question, which the owner answers. A decision stays as it was answered, and leaves force when a question supersedes it.
+- What the owner picked stays: the record is put in order, a planner's work, with nothing answered again. A word, a place or a file that is wrong is put right when it is seen, in an answered decision as in an open question, and the owner approves each change.
+Putting in order leaves every decision saying what it said. A change that leaves a decision saying another thing is of the first kind.
+A decision that looks wrong is said in chat, and stands until a question replaces it.
 
 ## Sessions and moves
 
-A session that runs `adr plan` is a planner until it ends: it does not build the decisions it planned, and its commits hold only paths under `adrdom/`.
+A session that runs `adr plan` is a planner until it ends: its commits hold only paths under `adrdom/`, and the decisions it planned are another session's to build.
 A builder is another session; it builds from the record alone.
 A subagent runs under the session's identifier and carries its role. With no session identifier in the environment, no role applies.
 The owner's commands are `adr approve`, `adr answer`, `adr unban`, `adr serve` and `adr uninstall`; they refuse an agent. Every other command is the agent's.
@@ -33,9 +39,11 @@ The owner's commands are `adr approve`, `adr answer`, `adr unban`, `adr serve` a
 - `builder`: another session's; leave it.
 - `owner runs: <command>`: post the command in chat and stop.
 - `not yet`: its turn has not come; leave it.
-A refusal names what failed and the move that clears it; make that move and no other. The owner is not a way past a refusal: never change a file so that the owner's command clears it, and never ask for an approval or an answer the refusal did not name.
-Never pass `--no-verify`; never edit or remove the tool's hooks.
-The tool writes `adrdom/state/`; its tracked files are staged with the commit, never edited. Approve writes the `id:` and `terms:` lines, answer the `**Answer:**` line, and plan the decisions a `replaced:` line reaches.
+A refusal names what failed and the move that clears it, and nothing of what the limit is for. A limit that refuses shows something in the plan: find what it is before the move, and make the move so that it puts that right.
+An edit that only clears the refusal keeps the fault and hides it: a heading reworded to differ from one that stands, an option cut to twenty words, a question hung where a place is free. After an edit that clears a refusal, read the sentence again for what it now says.
+The owner has no override: an approval or an answer comes where a move names it, and a refusal that leaves no move is a question.
+Every commit and push runs the tool's hooks: none is made with `--no-verify`, and `adr install` alone writes the hooks.
+The tool writes `adrdom/state/`, and its tracked files are staged with the commit as it wrote them. Approve writes the `id:` and `terms:` lines, answer the `**Answer:**` line, and plan the decisions a `replaced:` line reaches.
 `adr ban` bans a word the owner does not want in the repository; only the owner unbans.
 
 ## Planning
@@ -62,20 +70,9 @@ definition: An apple covered in gold.
 aliases: golden apples
 ```
 
-A term's identifier carries its meaning: the name, the definition and the aliases may change under it, and an alias is a form of the name, never a former name. A retired term, `retired: yes` in its entry, holds no words. A term is retired only once no question names it: the decisions naming it are superseded first. Terms are approved before any topic file that names them, one entry at a time: `owner runs: adr approve adrdom/terms.md <name>`.
-
-When a word is wrong, or two terms are one subject, the word changes in the terms file, never in a decision. The entry takes a line for each word that decisions pair, `replaced: <word> = <word put in>`, a word of the same term or of another:
-
-```
-## slice
-definition: A flat piece cut from an apple.
-aliases: slices
-replaced: slice = wedge
-replaced: slices = wedges
-```
-
-Plan writes again, in the new word, each decision that pairs the word, with its answer and its place; the owner approves the entry, then each topic file plan wrote into.
-Here `wedge` is another term and takes every decision of `slice`, and `slice` is retired once no question names it. With the entry's own name and aliases changed to `wedge` and `wedges`, the same lines rename the term. A line that ends in `; <heading>, <heading>` reaches those decisions only.
+A term's identifier carries its meaning: the name, the definition and the aliases may change under it. An alias is a form of the name; a former name leaves the entry.
+A definition is reworded to say the same meaning better; another meaning is another term, with an entry of its own.
+Terms are approved before any topic file that names them, one entry at a time: `owner runs: adr approve adrdom/terms.md <name>`.
 
 ### A question
 
@@ -127,23 +124,7 @@ The peel of a slice and the customer's pick both stand on the cut, and neither o
 A question that stands on a question of its file sits a tier above it. Tiers have no bound; a tree grows in height. In width it holds four at most: four questions on one question, four of a file on terms alone. Four is a bound, not places to fill.
 When a fifth comes to a question that holds four, test each of the five: does it lose its meaning without that question? One that does not moves to what it does stand on. When all five belong, write under that question a new one that some of the five stand on and the rest do not, and move those to it.
 
-Before approval an entry on any line is the term's name or the heading of the question or decision; approve turns them into ids. An entry on an open question carries its answer set, `=A`, `=A|B` or `=*`: the letters under which the question still makes sense.
-A question that stands in the wrong place moves its depends line to what it stands on. A section that belongs in another topic file is moved there whole by the planner, with its `id:` and `**Answer:**` lines: its depends line names a question of its new file or a term, what stood on it moves with it or takes another line, and both files wait for their approvals.
-
-A question that replaces a current decision names it on `supersedes:`, with every current decision standing on it and those standing on them; each leaves force once the question is answered. One that still holds under the new question carries an answer set on its entry: at an answer in the set it stands on the new decision and stays current.
-
-```
-### What does cut an apple?
-depends: apple
-supersedes: Does the kitchen cut an apple?, Does the customer pick the number of slices?=A, What does bound the slices a customer picks?=A, Does a slice keep its peel?=A|B
-
-- A) The kitchen cuts the apple.
-- B) The customer cuts the apple.
-```
-
-A slice keeps its peel whoever cuts; the customer's pick holds only while the kitchen cuts. At the answer A all three stay current, at B the peel alone.
-
-A subject scattered over several topic files is gathered by these: its words go to one term, its sections to one topic file. Every bound holds where an agent wrote: a moved or carried question counts among the four where it now stands. Never bend a question to fit a place, and never leave one in the wrong place because it is answered.
+Before approval an entry on any line is the term's name or the heading of the question or decision; approve turns them into ids. A depends entry on an open question carries its answer set, `=A`, `=A|B` or `=*`: the letters under which the question still makes sense. One written on a decision carries none: its answer is known, and a set from before the answer stays as it is.
 
 ### The steps
 
@@ -151,7 +132,7 @@ A subject scattered over several topic files is gathered by these: its words go 
 1. Write the headings, then run plan: for each heading it brings the nearest current decisions and terms, its neighbours.
 2. Write a line for each neighbour the question stands on or replaces: `depends:` when the question loses its meaning without it or gains its meaning from it, `supersedes:` when the question replaces that decision. A neighbour on neither gets no line.
 3. Write the bodies. Before an option, read the code and the decisions it meets: what the code has to keep is the option's Costs. A second question found on the way is a new heading.
-4. Run plan again: it brings the neighbours of each body, and those brought for its heading, with the reader's word, `same`, `consistent`, `inconsistent`, `unrelated` or `closes <letter>`, and a reason. Run plan until the move it prints is the owner's.
+4. Run plan again: the reader reads each body against its neighbours and those brought for its heading. Plan prints each pair whose word is `same`, `inconsistent` or `closes <letter>`, with a reason; `adr show --reader <file>` prints every pair. Run plan until the move it prints is the owner's.
 5. Say the plan is ready, post `owner runs: adr approve <file>` and stop.
 
 The reader is a second reading of the same pairs, made apart from the planner's on the owner's behalf; the owner reads its word beside the planner's line. Its word is not a ruling, and not a finding to clear. Where it differs from that line, the planner reads the pair again.
@@ -165,6 +146,58 @@ The owner reads the whole plan at each approval; a plan changes as a whole, not 
 After approve: commit, post the lean for each question, post the `owner runs: adr answer ...` lines `adr show` prints, and stop. The owner answers with a letter or `refuse`.
 An answer outside the answer set a question carries removes that question and every question standing on it from the file. An answer strikes the section of every superseded question; the next commit carries those files.
 
+## Replacing a decision
+
+A question that replaces a current decision names it on `supersedes:`, with every current decision standing on it and those standing on them; each leaves force once the question is answered. One that still holds under the new question carries an answer set on its entry: at an answer in the set it stands on the new decision and stays current.
+
+```
+### What does cut an apple?
+depends: apple
+supersedes: Does the kitchen cut an apple?, Does the customer pick the number of slices?=A, What does bound the slices a customer picks?=A, Does a slice keep its peel?=A|B
+
+- A) The kitchen cuts the apple.
+- B) The customer cuts the apple.
+```
+
+A slice keeps its peel whoever cuts; the customer's pick holds only while the kitchen cuts. At the answer A all three stay current, at B the peel alone.
+A question that asks a decision's question again bears its heading: on a `supersedes:` line the heading names the decision, on a `depends:` line the question.
+Two decisions that say one thing become one by a question that bears the heading to keep and supersedes both.
+
+## Putting the record in order
+
+Once a change of this kind is written, `adr show` prints each next move up to the last approval.
+
+### A word
+
+A word changes in the terms file, and the tool writes it into the decisions. The entry of the term that gives the word up takes a line for each text the decisions hold the word in, `replaced: <text> = <text put in>`. The text holds a word of the term, the text put in a word of a term:
+
+```
+## slice
+definition: A flat piece cut from an apple.
+aliases: slices
+replaced: a slice = a wedge
+replaced: slices = wedges
+```
+
+- The word of a term is wrong: the entry's own name and aliases change to `wedge` and `wedges`, and the lines carry every decision to the new word.
+- Two terms are one subject: `wedge` is another term, the lines give it every decision of `slice`, and `slice` is retired after.
+- One decision is under the wrong term: its line ends in `; <heading>, <heading>` and reaches those decisions only.
+- A decision means the term by a form of its name that is no word of it, a short form after the full name: the form enters the aliases first, since a line holds a word of its term, and the line names the decision.
+
+A line holds a text: `a slice` takes the noun with its article, where a bare `slice` takes every place the word stands in, a verb of the same form too.
+A line changes the word and what goes with it, its article or its ending. One that changes what a sentence says changes what the owner picked.
+The tool writes each decision again in the new text: a new decision under a new id, with the answer and the place of the one it supersedes, and no word limit on what the tool wrote. The reader reads each, and the owner reads the old text against the new at the approvals.
+Where the new word gives two decisions one heading, the two are one decision: the question that supersedes both comes before the word changes.
+A term is retired by `retired: yes` in its entry once no question names it, after the approvals of its lines. A retired term holds no words.
+A decision that holds the word in its plain sense too, a verb beside the noun, names the term still: a term word means the term wherever the records hold it. The word leaves the term, by a rename or a retire, once no decision holds it; a decision that still does is superseded first, by a question that says it in other words.
+
+### A place
+
+- A question stands in the wrong place: its depends line moves to what it stands on. In an answered question that line alone is free, and the owner approves the change.
+- A section belongs in another topic file: the planner moves it there whole, with its `id:` and `**Answer:**` lines. Its depends line names a question of its new file or a term, what stood on it moves with it or takes another line, and both files wait for their approvals.
+- A subject is scattered over several topic files: its words go to one term, its sections to one topic file.
+Every bound holds where an agent wrote: a moved or carried question counts among the four where it now stands.
+
 ## Planner notes
 
 What a planner learns of the code and the field ends with its session; a planner note carries it to the session that makes the next move. A planner that learned what that session needs writes one.
@@ -175,10 +208,10 @@ Planner notes lie untracked in `adrdom/notes`: a handoff in `handoff/`, with a l
 
 ## Build
 
-Build a decision when a move names it, and not before; never one whose question this session wrote.
+A decision is built when a move names it, by a session other than the one that wrote its question.
 A builder that finds a gap names the decisions it read and why none settles it; the planner weighs the gap and writes a question only when the record does not settle it, saying in chat what it found settled and by which decision.
 A decision is built once a test outside `adrdom/` carries the comment `adr: <id>` and shows the code follows it; write the test if none exists. One test may carry several `adr:` comments.
-`adr check` reports each untested current decision until a test names it. A test whose `adr: <id>` names a decision that is not current is reported and fails nothing: change its `adr:` comment to the decision that took its place, or remove the comment.
+A current decision no test names, and a test whose `adr: <id>` names a decision that is not current, fail nothing: check prints a count of each, and `adr show --all` lists them with their moves.
 Code that follows a decision may carry the comment `adr-code: <id>`, found by search; it counts as no test and no rule judges it.
 In a satellite, `adrdom/primary` holds the path to the record; a test there with `adr: <id>` counts for the primary, and a command that writes the record runs in the primary.
 
@@ -201,4 +234,4 @@ blob: <git hash-object docs/adr/old-file.md>
 
 A row is a line range, a tab, and one word: `decision` marks a range the owner settles by picking an option, `detail` every other range. A single line is the range `3-3`. The ranges reach every line of the origin, counted as an editor shows them; a range may appear in more than one row. Whether a decision is in the records, or contradicts one, is found in planning, not in the row.
 Approve writes an `id:` line under `blob:`. While the origin is in the repository, check compares it with `blob:`: when the origin changes, write the rows and `blob:` again, keep `id:`, and the owner approves again. Once approved, the owner may delete the origin.
-Then write the headings from the decision rows, each in the topic file of its subject, with a blame line under the heading: `blame: old-file 10-14 23-30, other 3-9`: the name without `.md`, then the range of each row the question came from; a second blame file after a comma. A blame line says the question was written from the origin. A question that supersedes a decision was written in its place and holds none: never carry over the blame line of the question it replaces. A row that planning merges into another heading, or drops as a copy, needs no heading; `adr show --questions <blame file>` prints how many rows each question names and how many none does. From there the plan goes its steps.
+Then write the headings from the decision rows, each in the topic file of its subject, with a blame line under the heading: `blame: old-file 10-14 23-30, other 3-9`: the name without `.md`, then the range of each row the question came from; a second blame file after a comma. A blame line says the question was written from the origin. A question that supersedes a decision was written in its place, not from the origin, and holds none. A row that planning merges into another heading, or drops as a copy, needs no heading; `adr show --questions <blame file>` prints how many rows each question names and how many none does. From there the plan goes its steps.
