@@ -13,7 +13,7 @@ fn flat() -> String {
 fn the_brief_has_another_agent_build_what_an_agent_asked() {
     let b = flat();
     assert!(
-        b.contains("it does not build the decisions it planned"),
+        b.contains("the decisions it planned are another session's to build"),
         "{}",
         b
     );
