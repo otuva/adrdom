@@ -682,8 +682,12 @@ pub fn duplicate_heading_refusals(
             .filter(|s| s.heading_text == h)
             .map(|s| Entry::of_section(led, rf, s))
             .collect();
+        let written = kept.iter().any(|&i| {
+            rf.sections[i].heading_text == h
+                && status::written_by_tool(led, rf, &rf.sections[i]).is_some()
+        });
         out.push(
-            Finding::said(Class::Plan, msg::duplicate_heading_in_file(&same))
+            Finding::said(Class::Plan, msg::duplicate_heading_in_file(&same, written))
                 .about(Subject::Directory(rf.rel.clone())),
         );
     }
@@ -800,12 +804,27 @@ pub fn cross_file_heading_refusals(
         out.push(
             Finding::said(
                 Class::Plan,
-                msg::duplicate_heading_across_files(&entry_in(paths[0]), &entry_in(paths[1])),
+                msg::duplicate_heading_across_files(
+                    &entry_in(paths[0]),
+                    &entry_in(paths[1]),
+                    written_bears(all, rf, h, led),
+                ),
             )
             .about(Subject::Directory(rel.to_string())),
         );
     }
     out
+}
+
+/// True when a section bearing the heading `h`, in `rf` or in a file of `all`,
+/// is one the tool wrote from a line of the terms file
+/// (`status::written_by_tool`).
+pub fn written_bears(all: &[RecordFile], rf: &RecordFile, h: &str, led: &Ledger) -> bool {
+    all.iter().chain(std::iter::once(rf)).any(|of| {
+        of.sections
+            .iter()
+            .any(|s| s.heading_text == h && status::written_by_tool(led, of, s).is_some())
+    })
 }
 
 /// A current (answered, not superseded) decision id now named by no topic

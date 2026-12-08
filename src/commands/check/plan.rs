@@ -130,8 +130,18 @@ pub(super) fn check_plan(
                     .expect("the file bears the heading");
                 Entry::of_section(led, of, sec)
             };
-            let message =
-                msg::duplicate_heading_across_files(&entry_in(&paths[0]), &entry_in(&paths[1]));
+            let written = paths.iter().any(|rel| {
+                let of = records_by_rel[rel.as_str()];
+                of.sections.iter().any(|s| {
+                    &s.heading_text == heading
+                        && crate::status::written_by_tool(led, of, s).is_some()
+                })
+            });
+            let message = msg::duplicate_heading_across_files(
+                &entry_in(&paths[0]),
+                &entry_in(&paths[1]),
+                written,
+            );
             push_plan(
                 &mut out,
                 &mut notes,

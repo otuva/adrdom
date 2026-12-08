@@ -857,9 +857,19 @@ pub fn brief_comment_stale(
 }
 
 /// `same` are the questions of one file that bear one heading, two or more.
-pub fn duplicate_heading_in_file(same: &[Entry]) -> Said {
+pub fn duplicate_heading_in_file(same: &[Entry], written: bool) -> Said {
     let (first, rest) = same.split_first().expect("a heading used twice");
     let rest: Vec<String> = rest.iter().map(Entry::inline).collect();
+    // A copy the tool wrote from a line of the terms file is no heading an
+    // agent rewrites (`written_section_differs` refuses the hand), and the
+    // other copy is an answered text: the line that wrote the copy is what
+    // the agent changes, and the two decisions become one by a question.
+    let next = if written {
+        Next::agent(Act::Rewrites(Part::LineOf(LineKind::Replaced)))
+            .then(Act::Writes(Part::Question))
+    } else {
+        Next::agent(Act::Rewrites(Part::OneOf(Many::Headings)))
+    };
     said(
         &rule::HEADING_ONCE_IN_FILE,
         format!(
@@ -867,11 +877,19 @@ pub fn duplicate_heading_in_file(same: &[Entry]) -> Said {
             first.inline(),
             rest.join(" and ")
         ),
-        Next::agent(Act::Rewrites(Part::OneOf(Many::Headings))),
+        next,
     )
 }
 
-pub fn duplicate_heading_across_files(first: &Entry, second: &Entry) -> Said {
+pub fn duplicate_heading_across_files(first: &Entry, second: &Entry, written: bool) -> Said {
+    // As in `duplicate_heading_in_file`: a copy the tool wrote from a line of
+    // the terms file is changed by that line, never by hand.
+    let next = if written {
+        Next::agent(Act::Rewrites(Part::LineOf(LineKind::Replaced)))
+            .then(Act::Writes(Part::Question))
+    } else {
+        Next::agent(Act::Rewrites(Part::OneOf(Many::Sections)))
+    };
     said(
         &crate::rule::HEADING_IN_ONE_FILE,
         format!(
@@ -879,7 +897,7 @@ pub fn duplicate_heading_across_files(first: &Entry, second: &Entry) -> Said {
             first.inline(),
             second.inline()
         ),
-        Next::agent(Act::Rewrites(Part::OneOf(Many::Sections))),
+        next,
     )
 }
 

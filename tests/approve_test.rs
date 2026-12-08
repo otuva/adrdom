@@ -1699,9 +1699,11 @@ fn approve_refuses_retiring_a_term_named_only_by_a_current_decisions_depends_lin
         err
     );
     assert!(err.contains("What comes next?"), "{}", err);
+    // The depends line alone names the term: the move is on that line, and
+    // no question is written.
     assert!(
-        err.contains(&"agent rewrites the entry of".to_string())
-            && err.contains("then writes the question"),
+        err.contains("; agent rewrites the depends line")
+            && !err.contains("then writes the question"),
         "{}",
         err
     );
