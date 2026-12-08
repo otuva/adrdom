@@ -202,6 +202,13 @@ pub fn term_retired_but_carried(term: &Entry, source: &Entry, user: RetiredUser)
             Next::agent(Act::Rewrites(Part::EntryOf(name.to_string())))
                 .then(Act::Writes(Part::Question)),
         ),
+        // Its text holds no word of the term: the depends line moves to the
+        // term the decision stands on now, and nothing is answered again.
+        RetiredUser::DecisionStandsOn => said(
+            &crate::rule::TERM_NOT_RETIRED_WHILE_NAMED,
+            found,
+            Next::agent(Act::Rewrites(Part::LineOf(LineKind::Depends))),
+        ),
         RetiredUser::Asked(rel) => said(
             &crate::rule::TERM_NOT_RETIRED_WHILE_NAMED,
             found,
@@ -223,8 +230,10 @@ pub fn term_retired_but_carried(term: &Entry, source: &Entry, user: RetiredUser)
 
 /// What still names a retired term, with the part of it a move needs.
 pub enum RetiredUser<'a> {
-    /// A current decision.
+    /// A current decision whose text pairs a word to the term.
     Decision,
+    /// A current decision that names the term on its depends line alone.
+    DecisionStandsOn,
     /// An asked question, by its topic file.
     Asked(&'a str),
     /// A heading of an approved plan, by its topic file.

@@ -858,8 +858,8 @@ mod tests {
                 Next::agent(Act::Removes(Part::LineOf(LineKind::FromComment))),
             )
             .text(),
-            duplicate_heading_in_file(&[q("heading"), q("heading")]).text(),
-            duplicate_heading_across_files(&q("heading"), &q("heading")).text(),
+            duplicate_heading_in_file(&[q("heading"), q("heading")], false).text(),
+            duplicate_heading_across_files(&q("heading"), &q("heading"), false).text(),
             bad_topic_file_name(
                 "adrdom/decisions/Bad_Name.md",
                 "adrdom/decisions/bad-name.md",

@@ -141,6 +141,9 @@ pub fn terms_refusals(
                 // holds a retire of a term?"): the agent rewords the
                 // definition and the owner re-approves.
                 let user = match &dep.source {
+                    state::DependentSource::Decision(_) if !dep.from_word => {
+                        msg::RetiredUser::DecisionStandsOn
+                    }
                     state::DependentSource::Decision(_) => msg::RetiredUser::Decision,
                     state::DependentSource::Asked(e) => msg::RetiredUser::Asked(&e.file),
                     state::DependentSource::PlanHeading(e) => {

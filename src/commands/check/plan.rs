@@ -121,17 +121,24 @@ pub(super) fn check_plan(
                     awaiting.contains(rel) && !rules::copying_sections(rf, heading, led).is_empty()
                 })
             });
-            let entry_in = |rel: &str| {
+            let bearer_in = |rel: &str| {
                 let of = records_by_rel[rel];
                 let sec = of
                     .sections
                     .iter()
                     .find(|s| &s.heading_text == heading)
                     .expect("the file bears the heading");
+                (of, sec)
+            };
+            let entry_in = |rel: &str| {
+                let (of, sec) = bearer_in(rel);
                 Entry::of_section(led, of, sec)
             };
-            let message =
-                msg::duplicate_heading_across_files(&entry_in(&paths[0]), &entry_in(&paths[1]));
+            let message = msg::duplicate_heading_across_files(
+                &entry_in(&paths[0]),
+                &entry_in(&paths[1]),
+                rules::written_beside_decision(&[bearer_in(&paths[0]), bearer_in(&paths[1])], led),
+            );
             push_plan(
                 &mut out,
                 &mut notes,
