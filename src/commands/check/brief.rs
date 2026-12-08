@@ -1,3 +1,4 @@
+use super::waiting::{Wait, Waiting};
 use super::Failure;
 use crate::commands::install::TIE_OPEN;
 use crate::entry::{Book, Entry};
@@ -22,7 +23,7 @@ pub(super) fn check_brief(
     terms: &[Term],
     led: &Ledger,
     role: crate::session::Role,
-) -> (Vec<Finding>, Vec<Finding>) {
+) -> (Vec<Finding>, Vec<Waiting>) {
     let (mut failures, mut notes) = (Vec::new(), Vec::new());
     let tracked = repo::git_paths(root, &["ls-files"])
         .is_some_and(|l| l.iter().any(|p| p == msg::BRIEF_ASSET));
@@ -99,8 +100,7 @@ pub(super) fn check_brief(
             } else if let Some(t) = term_of.get(tok) {
                 if t.retired {
                     let mv = Move::new(MoveKind::BriefTieRetie { to: Vec::new() }).in_session(role);
-                    notes.push(Finding::said(
-                        Class::Brief,
+                    notes.push(stale(
                         msg::brief_comment_stale(
                             n,
                             tok,
@@ -108,6 +108,7 @@ pub(super) fn check_brief(
                             true,
                             mv.clause(),
                         ),
+                        mv,
                     ));
                 }
             } else if book.of_id(tok).is_some() || led.latest_state(tok).is_some() {
@@ -117,8 +118,7 @@ pub(super) fn check_brief(
                         .filter_map(|s| book.of_id(&s))
                         .collect();
                     let mv = Move::new(MoveKind::BriefTieRetie { to }).in_session(role);
-                    notes.push(Finding::said(
-                        Class::Brief,
+                    notes.push(stale(
                         msg::brief_comment_stale(
                             n,
                             tok,
@@ -126,6 +126,7 @@ pub(super) fn check_brief(
                             false,
                             mv.clause(),
                         ),
+                        mv,
                     ));
                 }
             } else {
@@ -137,4 +138,15 @@ pub(super) fn check_brief(
         }
     }
     (failures, notes)
+}
+
+/// A from-comment naming what is out of force, as one thing that waits for a
+/// builder, filed under the brief.
+fn stale(said: msg::Said, mv: Move) -> Waiting {
+    Waiting {
+        kind: Wait::BriefComment,
+        file: msg::BRIEF_ASSET.to_string(),
+        finding: Some(Finding::said(Class::Brief, said)),
+        mv,
+    }
 }

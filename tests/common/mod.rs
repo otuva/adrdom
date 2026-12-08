@@ -382,6 +382,11 @@ pub fn adr_answer(dir: &Path, id: &str, letter: &str) -> Output {
     adr_owner(dir, &["answer", &id_at_version(dir, id), letter], "")
 }
 
+/// What `adr show --all` prints in `dir`: every thing that has a move.
+pub fn show_all(dir: &Path) -> String {
+    stdout(&adr(dir, &["show", "--all"], &[], ""))
+}
+
 pub fn stdout(out: &Output) -> String {
     String::from_utf8_lossy(&out.stdout).to_string()
 }

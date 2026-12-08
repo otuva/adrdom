@@ -323,10 +323,8 @@ pub fn with_notes(report: &mut Report, rf: &RecordFile, notes: &crate::notes::No
         notes.of_topic(&topic).to_vec()
     };
     for m in &mut report.moves {
-        if let MoveKind::Build { entry } = &m.kind {
-            m.notes = notes
-                .of_decision(entry.id.as_deref().unwrap_or_default())
-                .to_vec();
+        if matches!(m.kind, MoveKind::Build { .. }) {
+            with_build_notes(m, notes);
         } else if m.next().is_some_and(|n| n.is_planning_step(&rf.rel)) {
             m.notes = of_topic(&rf.rel);
         }
@@ -337,6 +335,15 @@ pub fn with_notes(report: &mut Report, rf: &RecordFile, notes: &crate::notes::No
                 f.notes = of_topic(rel);
             }
         }
+    }
+}
+
+/// The build move `m` with the handoffs that name its decision.
+pub fn with_build_notes(m: &mut Move, notes: &crate::notes::Notes) {
+    if let MoveKind::Build { entry } = &m.kind {
+        m.notes = notes
+            .of_decision(entry.id.as_deref().unwrap_or_default())
+            .to_vec();
     }
 }
 

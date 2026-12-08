@@ -11,14 +11,15 @@ use super::findings::{blame_report, removed_report, terms_report};
 use super::listing::{listed_report_judged, unreadable_blame_lines, unreadable_topic_lines};
 use super::topic::{parts_of, reader_lines, reference_and_body_lines};
 use super::{Records, Views};
+use crate::commands::check::Wait;
 use crate::entry::Entry;
-use crate::moves::{Move, MoveKind, Report};
+use crate::moves::{self, Move, MoveKind, Report};
 use crate::msg::{self};
 use crate::out::{self, Line};
 use crate::plan;
 use crate::record;
 use crate::repo;
-use crate::rules::Command;
+use crate::rules::{Command, Finding};
 use crate::status::{self, FileStatus};
 
 /// The most moves a bare run prints unless `--all` lifts it.
@@ -55,7 +56,6 @@ pub(super) fn bare(r: &Records, all: bool, views: Views) -> Vec<Line> {
     let mut findings: Vec<Line> = unreadable_topic_lines(r);
     findings.extend(r.terms_unreadable_finding());
     let mut seen: Vec<String> = Vec::new();
-    let mut tagged: Vec<(String, Move)> = Vec::new();
     for (_, report) in terms_part.iter().chain(&parts) {
         findings.extend(report.stops.iter().cloned());
         for f in &report.findings {
@@ -66,30 +66,82 @@ pub(super) fn bare(r: &Records, all: bool, views: Views) -> Vec<Line> {
             }
         }
     }
+    // What waits for a builder comes from the one collector `check` counts
+    // from (0ccc4bce A), never from a file's report: the builds and the
+    // waits before them, the ties of a test or of the brief on a decision
+    // out of force. The failures of the brief are findings of the list.
+    let work = crate::commands::check::work(
+        &r.root,
+        &r.root,
+        &r.topic_files,
+        &r.terms_list,
+        &r.led,
+        Some(r.ties()),
+        &repo::Source::WorkingTree,
+        crate::session::role(&r.root),
+        r.builds(),
+    );
+    findings.extend(work.brief_failures.into_iter().map(Line::Finding));
+    let mut builds: Vec<(String, Item)> = Vec::new();
+    let mut waits: Vec<(String, Move)> = Vec::new();
+    let mut ties: Vec<(String, Item)> = Vec::new();
+    for w in work.waiting {
+        match w.kind {
+            Wait::Untested => {
+                let mut m = w.mv;
+                moves::with_build_notes(&mut m, r.notes());
+                if matches!(m.kind, MoveKind::Build { .. }) {
+                    builds.push((w.file, Item::Move(m)));
+                } else {
+                    waits.push((w.file, m));
+                }
+            }
+            Wait::StaleTest | Wait::BriefComment => {
+                ties.extend(w.finding.map(|f| (w.file, Item::Finding(f))));
+            }
+        }
+    }
+    let mut tagged: Vec<(String, Item)> = Vec::new();
     if let Some((file, report)) = &terms_part {
-        tagged.extend(report.moves.iter().cloned().map(|m| (file.clone(), m)));
-    }
-    let builds = |m: &&Move| matches!(m.kind, MoveKind::Build { .. });
-    for (file, report) in &parts {
         tagged.extend(
             report
                 .moves
                 .iter()
-                .filter(builds)
                 .cloned()
-                .map(|m| (file.clone(), m)),
+                .map(|m| (file.clone(), Item::Move(m))),
         );
     }
+    tagged.extend(builds);
+    // Of each file: its own moves, the builds that wait, then the answers
+    // that wait.
+    let answer_waits = |m: &Move| matches!(m.kind, MoveKind::AnswerWaits { .. });
     for (file, report) in &parts {
+        let mine = |m: &&Move| !is_untested(m) && !answer_waits(m);
         tagged.extend(
             report
                 .moves
                 .iter()
-                .filter(|m| !builds(m))
+                .filter(mine)
                 .cloned()
-                .map(|m| (file.clone(), m)),
+                .map(|m| (file.clone(), Item::Move(m))),
+        );
+        tagged.extend(
+            waits
+                .iter()
+                .filter(|(f, _)| f == file)
+                .cloned()
+                .map(|(f, m)| (f, Item::Move(m))),
+        );
+        tagged.extend(
+            report
+                .moves
+                .iter()
+                .filter(|m| answer_waits(m))
+                .cloned()
+                .map(|m| (file.clone(), Item::Move(m))),
         );
     }
+    tagged.extend(ties);
     findings.extend(
         r.missing()
             .iter()
@@ -109,16 +161,34 @@ pub(super) fn bare(r: &Records, all: bool, views: Views) -> Vec<Line> {
         tagged.len().min(CAP)
     };
     let mut lines: Vec<Line> = Vec::new();
-    for (_, m) in &tagged[..shown] {
-        lines.extend(reads(r, m, views));
+    for (_, item) in &tagged[..shown] {
+        if let Item::Move(m) = item {
+            lines.extend(reads(r, m, views));
+        }
     }
     lines.extend(findings);
-    lines.extend(tagged[..shown].iter().map(|(_, m)| Line::Move(m.clone())));
+    for (_, item) in &tagged[..shown] {
+        if let Item::Finding(f) = item {
+            lines.push(Line::Finding(f.clone()));
+        }
+    }
+    for (_, item) in &tagged[..shown] {
+        if let Item::Move(m) = item {
+            lines.push(Line::Move(m.clone()));
+        }
+    }
     if shown < tagged.len() {
         let files: Vec<String> = tagged.iter().map(|(f, _)| f.clone()).collect();
         lines.push(cut_line(shown, &files, &[]));
     }
     lines
+}
+
+/// One thing of the list a bare run prints: a move, or a finding whose
+/// move its own line names (a tie out of force).
+enum Item {
+    Move(Move),
+    Finding(Finding),
 }
 
 /// The line that closes a list cut at `shown` of `files.len()`: the count of
@@ -148,7 +218,7 @@ pub(super) fn cut_line(shown: usize, files: &[String], words: &[String]) -> Line
 
 /// A satellite prints the findings and notes of its own report at the working
 /// tree (per "What does check in a satellite read the record from?"): no
-/// untested decision and no move.
+/// untested decision and no move; what waits for a builder is listed whole.
 fn satellite(r: &Records, place: &crate::satellite::Place) -> Vec<Line> {
     let report = crate::commands::check::satellite_report(place, false, None, Some(r.ties()));
     let mut lines: Vec<Line> = report
@@ -161,6 +231,7 @@ fn satellite(r: &Records, place: &crate::satellite::Place) -> Vec<Line> {
             .failures
             .into_iter()
             .chain(report.notes)
+            .chain(report.waiting.into_iter().filter_map(|w| w.finding))
             .map(Line::Finding),
     );
     if lines.is_empty() {
@@ -236,4 +307,16 @@ fn approval_of(r: &Records, path: &str, views: Views) -> Vec<Line> {
         return vec![blame_file_status_line(e)];
     }
     vec![file_status(path, FileStatus::Removed)]
+}
+
+/// Whether `m` is a move of the collector of what waits for a builder
+/// (`check::work`), which a file's own report leaves to it.
+fn is_untested(m: &&Move) -> bool {
+    matches!(
+        m.kind,
+        MoveKind::Build { .. }
+            | MoveKind::BuildWaits { .. }
+            | MoveKind::BuildWaitsRefused { .. }
+            | MoveKind::BuildWaitsTiers { .. }
+    )
 }

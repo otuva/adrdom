@@ -13,10 +13,13 @@ mod reader;
 mod satellite;
 mod terms;
 mod tests;
+mod waiting;
 
 pub(crate) use banned::collect_targets;
 pub(crate) use satellite::report as satellite_report;
 pub(crate) use tests::satellite_missing_finding;
+pub(crate) use waiting::{count_lines, work};
+pub use waiting::{Wait, Waiting};
 
 use crate::depends;
 use crate::ledger::Ledger;
@@ -349,32 +352,27 @@ fn build(
     if staged || message.is_some() {
         push_failures(&mut failures, planner::check_commit(root, root));
     }
-    let (brief_failures, brief_notes) = brief::check_brief(
+    // The satellites of the list with no checkout are named with their url,
+    // and no decision is untested until they are found (per "What does check
+    // in the primary report for a satellite missing at its path?").
+    let missing = crate::satellite::missing(root);
+    notes.extend(missing.iter().map(satellite_missing_finding));
+    let work = waiting::work(
         root,
-        &source,
+        root,
         &records,
         &terms_list,
-        led,
-        crate::session::role(root),
-    );
-    push_failures(&mut failures, brief_failures);
-    notes.extend(brief_notes);
-    let untested = tests::check_tests(
-        root,
-        &records,
         led,
         tests,
         &source,
         crate::session::role(root),
-        false,
+        crate::satellite::builds(false, &missing),
     );
+    push_failures(&mut failures, work.brief_failures);
     let (tells_failures, tells_notes) =
         parse::check_rule(Class::Tells, &records, &per_record_findings, &awaiting, led);
     push_failures(&mut failures, tells_failures);
     push_failures(&mut notes, tells_notes);
-    // Per "What does check do with an untested current decision?": reported
-    // on every run, never a failure, each with the move that builds it.
-    notes.extend(untested);
 
     // While the terms file waits for the owner's approval, the hook refuses
     // a commit: its move is `not yet`.
@@ -386,6 +384,7 @@ fn build(
     view::CheckReport {
         failures,
         notes,
+        waiting: work.waiting,
         stops,
         moves,
     }
@@ -504,6 +503,7 @@ pub fn run(staged: bool, message: Option<PathBuf>, since: Option<String>, push: 
             .chain(report.notes)
             .map(Line::Finding),
     );
+    lines.extend(waiting::count_lines(&report.waiting));
     lines.extend(report.moves.into_iter().map(Line::Move));
     out::print(&lines);
     exit_code
@@ -546,6 +546,7 @@ fn run_in_satellite(place: &Place, staged: bool, message: Option<&Path>) -> i32 
             .chain(report.notes)
             .map(Line::Finding),
     );
+    lines.extend(waiting::count_lines(&report.waiting));
     out::print(&lines);
     exit_code
 }

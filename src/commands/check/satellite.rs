@@ -5,12 +5,12 @@
 //! terms file, ledger, reader rows and blame files are the primary's own
 //! check to judge, not this one.
 use super::terms::terms_brief_ready;
-use super::{banned, brief, install, planner, tests, Failure};
+use super::{banned, install, planner, Failure};
 use crate::ledger;
 use crate::msg;
 use crate::record;
 use crate::repo::{self, Source};
-use crate::rules::{self, Class};
+use crate::rules::Class;
 use crate::satellite::Place;
 use crate::state;
 use crate::terms;
@@ -39,7 +39,6 @@ pub(crate) fn report(
         .unwrap_or_default();
 
     let mut failures: Vec<Failure> = Vec::new();
-    let mut notes: Vec<rules::Finding> = Vec::new();
     let mut stops: Vec<String> = Vec::new();
 
     failures.extend(install::check_install_in(code, &source, true));
@@ -59,10 +58,6 @@ pub(crate) fn report(
         failures.extend(planner::check_commit(code, record_root));
     }
     let role = crate::session::role(record_root);
-    let (brief_failures, brief_notes) =
-        brief::check_brief(code, &source, &records, &terms_list, &led, role);
-    failures.extend(brief_failures);
-    notes.extend(brief_notes);
     let owned;
     let index = match tests {
         Some(t) => t,
@@ -71,18 +66,24 @@ pub(crate) fn report(
             &owned
         }
     };
-    notes.extend(tests::check_tests(
+    // A satellite builds no decision (per "Does check in a satellite report
+    // an untested decision?"): only the ties and the brief wait there.
+    let work = super::waiting::work(
+        code,
         record_root,
         &records,
+        &terms_list,
         &led,
         Some(index),
         &source,
         role,
-        true,
-    ));
+        false,
+    );
+    failures.extend(work.brief_failures);
     view::CheckReport {
         failures,
-        notes,
+        notes: Vec::new(),
+        waiting: work.waiting,
         stops,
         moves: Vec::new(),
     }

@@ -59,12 +59,14 @@ fn build_line(heading: &str, id: &str, who: &str) -> String {
 }
 
 // adr: 9a2ff21b-c20b-4c63-95f2-a7a3cbe236b8
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
+// adr: 0b065754-5de8-45ee-8831-7e73629d830f
 #[test]
 fn a_build_move_opens_with_builder_in_a_planners_session_and_agent_elsewhere() {
     let (dir, _record, id) = repo_with_first();
     make_planner(&dir, "s1");
     let file = "adrdom/decisions/example.md";
-    for args in [vec!["show"], vec!["show", file], vec!["check"]] {
+    for args in [vec!["show"], vec!["show", file], vec!["show", "--all"]] {
         let planner = stdout(&adr_as(&dir, &args, &[], Some("s1"), ""));
         assert!(
             planner.contains(&build_line(FIRST_HEADING, &id, "builder")),
@@ -98,12 +100,24 @@ fn a_build_move_opens_with_builder_in_a_planners_session_and_agent_elsewhere() {
     }
 }
 
+/// What check passes with, and what `show --all` lists in the session: check
+/// counts what waits for a builder, show names each (0ccc4bce).
 fn check_text(dir: &Path, session: Option<&str>) -> (bool, String) {
     let out = adr_as(dir, &["check"], &[], session, "");
-    (out.status.success(), stdout(&out))
+    assert!(
+        stdout(&out)
+            .lines()
+            .all(|l| l.ends_with("; adr show --all")),
+        "check prints counts: {}",
+        stdout(&out)
+    );
+    let listed = adr_as(dir, &["show", "--all"], &[], session, "");
+    (out.status.success(), stdout(&listed))
 }
 
 // adr: 2381d759-f85f-484e-9031-fadbe6ea045a
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
+// adr: 0b065754-5de8-45ee-8831-7e73629d830f
 #[test]
 fn a_tie_to_a_superseded_decision_names_the_current_successor_and_fails_nothing() {
     let (dir, record, old) = repo_with_first();
@@ -142,6 +156,8 @@ fn a_tie_to_a_superseded_decision_names_the_current_successor_and_fails_nothing(
 }
 
 // adr: 2381d759-f85f-484e-9031-fadbe6ea045a
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
+// adr: 0b065754-5de8-45ee-8831-7e73629d830f
 #[test]
 fn a_tie_to_a_decision_superseded_twice_names_the_last_current_one() {
     let (dir, record, first) = repo_with_first();
@@ -177,6 +193,8 @@ fn a_tie_to_a_decision_superseded_twice_names_the_last_current_one() {
 }
 
 // adr: 2381d759-f85f-484e-9031-fadbe6ea045a
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
+// adr: 0b065754-5de8-45ee-8831-7e73629d830f
 #[test]
 fn a_tie_to_a_refused_asked_or_unknown_decision_is_removed_and_fails_nothing() {
     let (dir, record, _id) = repo_with_first();

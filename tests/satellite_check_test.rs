@@ -7,6 +7,8 @@ use common::*;
 use std::path::{Path, PathBuf};
 
 const SECOND: &str = "# Second\n\n### 2.1 What is the second unit of authority called?\ndepends: authority\n\nProblem: naming the second unit.\n\nStandard: plain words.\n\n- A) The second thing is a widget.\n  Why: reasons.\n  Costs: costs.\n- B) The second thing is a gadget.\n  Why: other reasons.\n  Costs: other costs.\n";
+const UNTESTED_ONE: &str = "1 answered decision no tracked file holds the tie of; adr show --all";
+const STALE_ONE: &str = "1 test tied to a decision that is not current; adr show --all";
 const STRAY: &str = "11111111-2222-3333-4444-555555555555";
 
 fn status(dir: &Path) -> String {
@@ -68,6 +70,7 @@ fn a_word_banned_in_the_primary_and_not_committed_refuses_a_satellite_commit() {
 }
 
 // adr: cb15b115-610f-4c82-a8f7-6bae9c131dc0
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn a_decision_answered_in_the_primary_and_not_committed_is_current_in_the_satellite() {
     let (primary, sat, _) = satellite_pair();
@@ -80,7 +83,9 @@ fn a_decision_answered_in_the_primary_and_not_committed_is_current_in_the_satell
     // A tie to an id no decision holds is reported there.
     std::fs::write(sat.join("tied.txt"), format!("adr: {}\n", STRAY)).unwrap();
     let out = adr(&sat, &["check"], &[], "");
-    assert!(stdout(&out).contains(STRAY), "{}", stdout(&out));
+    assert!(stdout(&out).contains(STALE_ONE), "{}", stdout(&out));
+    let shown = adr(&sat, &["show", "--all"], &[], "");
+    assert!(stdout(&shown).contains(STRAY), "{}", stdout(&shown));
 }
 
 // adr: cb15b115-610f-4c82-a8f7-6bae9c131dc0
@@ -131,17 +136,20 @@ fn a_fault_in_the_primary_record_fails_the_primary_check_and_not_the_satellite()
 }
 
 // adr: 13ddec51-ce03-4645-99ae-2bbf4f30712d
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn a_tie_in_a_satellite_clears_the_untested_note_and_the_build_move_of_the_primary() {
     let (primary, sat, id) = satellite_pair();
     let out = adr(&primary, &["check"], &[], "");
+    assert_eq!(stdout(&out), format!("{}\n", UNTESTED_ONE));
+    let listed = adr(&primary, &["show", "--all"], &[], "");
     assert!(
-        stdout(&out).contains(&format!(
-            "no tracked file holds the tie of an answered decision; agent builds {} \"1.1 What is the unit of authority called?\" adrdom/decisions/example.md (The authoritative sentence is a decision.)",
+        stdout(&listed).contains(&format!(
+            "agent builds {} \"1.1 What is the unit of authority called?\" adrdom/decisions/example.md (The authoritative sentence is a decision.)",
             id
         )),
         "{}",
-        stdout(&out)
+        stdout(&listed)
     );
     let shown = adr(&primary, &["show"], &[], "");
     assert!(
@@ -157,7 +165,7 @@ fn a_tie_in_a_satellite_clears_the_untested_note_and_the_build_move_of_the_prima
     let out = adr(&primary, &["check"], &[], "");
     assert!(out.status.success(), "{}", stdout(&out));
     assert!(
-        !stdout(&out).contains("no tracked file holds the tie of an answered decision"),
+        !stdout(&out).contains("no tracked file holds the tie of"),
         "{}",
         stdout(&out)
     );
@@ -173,6 +181,7 @@ fn a_tie_in_a_satellite_clears_the_untested_note_and_the_build_move_of_the_prima
 }
 
 // adr: 13ddec51-ce03-4645-99ae-2bbf4f30712d
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn a_stale_tie_in_a_satellite_is_reported_by_the_primary_with_the_satellite_path() {
     let (primary, sat, _) = satellite_pair();
@@ -182,8 +191,10 @@ fn a_stale_tie_in_a_satellite_is_reported_by_the_primary_with_the_satellite_path
             .success()
     );
     let out = adr(&primary, &["check"], &[], "");
+    assert!(stdout(&out).contains(STALE_ONE), "{}", stdout(&out));
     let want = format!("{}/tied.txt:2", sat_path(&primary, &sat));
-    assert!(stdout(&out).contains(&want), "{}", stdout(&out));
+    let listed = adr(&primary, &["show", "--all"], &[], "");
+    assert!(stdout(&listed).contains(&want), "{}", stdout(&listed));
 }
 
 // adr: 30063002-420c-4309-bae2-4175b993f8f1
@@ -248,12 +259,13 @@ fn show_file_in_a_satellite_takes_a_path_from_the_satellite_or_through_the_prima
 }
 
 // adr: 563ba307-4c7d-4945-9c89-46dfa61cb88d
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn an_untested_decision_is_not_reported_in_a_satellite_and_a_stale_tie_is() {
     let (_repo0, sat, _) = satellite_pair();
     let out = adr(&sat, &["check"], &[], "");
     assert!(out.status.success(), "{}", stdout(&out));
-    assert!(!stdout(&out).contains("no tracked file holds the tie of an answered decision"));
+    assert!(!stdout(&out).contains("no tracked file holds the tie of"));
     let shown = adr(&sat, &["show"], &[], "");
     assert!(
         !stdout(&shown).contains("agent builds \"1.1 What is the unit of authority called?\""),
@@ -261,23 +273,19 @@ fn an_untested_decision_is_not_reported_in_a_satellite_and_a_stale_tie_is() {
         stdout(&shown)
     );
     assert!(
-        !stdout(&shown).contains("no tracked file holds the tie of an answered decision"),
+        !stdout(&shown).contains("no tracked file holds the tie of"),
         "{}",
         stdout(&shown)
     );
     assert!(commit_file(&sat, "tied.txt", &format!("adr: {}\n", STRAY))
         .status
         .success());
-    for cmd in ["check", "show"] {
-        let out = adr(&sat, &[cmd], &[], "");
-        assert!(stdout(&out).contains(STRAY), "{}: {}", cmd, stdout(&out));
-        assert!(
-            stdout(&out).contains("tied.txt:1"),
-            "{}: {}",
-            cmd,
-            stdout(&out)
-        );
-    }
+    // Check counts the tie and show lists it.
+    let out = adr(&sat, &["check"], &[], "");
+    assert!(stdout(&out).contains(STALE_ONE), "{}", stdout(&out));
+    let out = adr(&sat, &["show"], &[], "");
+    assert!(stdout(&out).contains(STRAY), "{}", stdout(&out));
+    assert!(stdout(&out).contains("tied.txt:1"), "{}", stdout(&out));
     // A stale tie is a note: check still passes.
     assert!(adr(&sat, &["check"], &[], "").status.success());
 }
@@ -474,6 +482,7 @@ fn a_linked_worktree_of_a_satellite_finds_the_primary_from_the_main_working_tree
 }
 
 // adr: 0320a987-f8b2-4105-9b27-64bf484026e6
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn a_linked_worktree_of_the_primary_finds_its_satellite_and_counts_the_tie_in_it() {
     let (primary, sat, id) = satellite_pair();
@@ -481,8 +490,9 @@ fn a_linked_worktree_of_the_primary_finds_its_satellite_and_counts_the_tie_in_it
     let out = adr(&wt, &["check"], &[], "");
     let text = stdout(&out);
     assert!(!text.contains("not found"), "{}", text);
+    assert!(text.contains(UNTESTED_ONE), "{}", text);
     assert!(
-        text.contains("no tracked file holds the tie of an answered decision; agent builds"),
+        stdout(&adr(&wt, &["show"], &[], "")).contains("agent builds"),
         "{}",
         text
     );
@@ -495,8 +505,7 @@ fn a_linked_worktree_of_the_primary_finds_its_satellite_and_counts_the_tie_in_it
         assert!(out.status.success(), "{:?}: {}", args, text);
         assert!(!text.contains("not found"), "{:?}: {}", args, text);
         assert!(
-            !text.contains("no tracked file holds the tie of an answered decision")
-                && !text.contains("agent builds"),
+            !text.contains("no tracked file holds the tie of") && !text.contains("agent builds"),
             "{:?}: {}",
             args,
             text
@@ -518,6 +527,7 @@ fn a_commit_in_a_linked_worktree_of_a_satellite_runs_its_hook_against_the_primar
 }
 
 // adr: 0320a987-f8b2-4105-9b27-64bf484026e6
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn a_commit_in_a_linked_worktree_of_the_primary_counts_the_tie_in_the_satellite() {
     let (primary, sat, id) = satellite_pair();
@@ -532,20 +542,23 @@ fn a_commit_in_a_linked_worktree_of_the_primary_counts_the_tie_in_the_satellite(
     let text = format!("{}{}", stdout(&c), stderr(&c));
     assert!(!text.contains("not found"), "{}", text);
     assert!(
-        !text.contains("no tracked file holds the tie of an answered decision"),
+        !text.contains("no tracked file holds the tie of"),
         "{}",
         text
     );
-    // A stale tie in the satellite is reported with the satellite's path.
+    // A stale tie in the satellite is counted at the commit and listed with
+    // the satellite's path.
     assert!(commit_file(&sat, "stale.txt", &format!("adr: {}\n", STRAY))
         .status
         .success());
     let c = commit_file(&wt, "more.txt", "another line\n");
     let text = format!("{}{}", stdout(&c), stderr(&c));
+    assert!(text.contains(STALE_ONE), "{}", text);
+    let listed = adr(&wt, &["show", "--all"], &[], "");
     assert!(
-        text.contains(&format!("{}/stale.txt:1", sat_path(&primary, &sat))),
+        stdout(&listed).contains(&format!("{}/stale.txt:1", sat_path(&primary, &sat))),
         "{}",
-        text
+        stdout(&listed)
     );
 }
 

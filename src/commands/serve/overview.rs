@@ -498,6 +498,8 @@ fn check_card(r: &Records, files: &[File], shown: &[String]) -> String {
     found.extend(fresh(
         report.failures.into_iter().chain(report.notes).collect(),
     ));
+    // What waits for a builder is counted as `check` counts it (0ccc4bce).
+    found.extend(crate::commands::check::count_lines(&report.waiting));
     if found.is_empty() {
         return String::new();
     }

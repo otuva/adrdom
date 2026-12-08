@@ -107,6 +107,7 @@ fn check_passes_a_refusal_line_with_its_matching_row() {
 // demand a tie for it)": `check` never reports the refused id as
 // `untested`, even though nothing ties to it -- and a tie somebody wrote
 // anyway is reported (2381d759): there is no decision left to test.
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn check_a_refused_id_is_never_untested_but_a_tie_to_it_is_reported() {
     let dir = init_repo();
@@ -120,15 +121,17 @@ fn check_a_refused_id_is_never_untested_but_a_tie_to_it_is_reported() {
     write_test_comment(&dir, REFUSABLE_ID);
 
     let out = adr(&dir, &["check"], &[], "");
-    let text = stdout(&out);
     assert!(
-        !text.lines().any(
-            |l| l.contains("no tracked file holds the tie of an answered decision")
-                && (l.contains(REFUSABLE_ID) || l.contains("Q?"))
-        ),
-        "a refused id must never be reported untested: {}",
-        text
+        !stdout(&out).contains("no tracked file holds the tie of"),
+        "a refused id must never be counted untested: {}",
+        stdout(&out)
     );
+    assert!(
+        stdout(&out).contains("1 test tied to a decision that is not current; adr show --all"),
+        "{}",
+        stdout(&out)
+    );
+    let text = show_all(&dir);
     assert!(
         text.lines().any(|l| l.starts_with(&format!(
             "{} \"1.1 Q?\" adrdom/decisions/example.md (refused) tied to a test and not a current decision, at tested.txt:1; agent removes the tie comment",

@@ -731,12 +731,6 @@ pub const ANSWER_SET_FROZEN_AT_ASK: Rule = Rule {
     decisions: &["462e22c6-8b23-4061-9a2a-bbf8691fce60"],
 };
 
-/// Decision: What does check do with an untested current decision?
-pub const DECISION_HAS_TEST_TIE: Rule = Rule {
-    name: "decision_has_test_tie",
-    decisions: &["3460d220-e523-448b-aeff-baa8051b7d06"],
-};
-
 /// Decision: What does check do with a test that names a decision that is not current?
 pub const TEST_TIE_NAMES_CURRENT_DECISION: Rule = Rule {
     name: "test_tie_names_current_decision",
@@ -1222,7 +1216,6 @@ pub const ALL: &[&Rule] = &[
     &BANNED_WORD_ABSENT_FROM_FILES,
     &BAN_LIST_MATCHES_LEDGER,
     &ANSWER_SET_FROZEN_AT_ASK,
-    &DECISION_HAS_TEST_TIE,
     &TEST_TIE_NAMES_CURRENT_DECISION,
     &BRIEF_SENTENCE_HAS_SOURCE,
     &BRIEF_SOURCE_NAMES_CURRENT,

@@ -4,16 +4,47 @@ use super::*;
 
 // --- check notes ------------------------------------------------------------
 
-/// An untested current decision, a note and never a failure (per "What does
-/// check do with an untested current decision?"), with its move (per "What
-/// does a command print of what it reads in the records?", f699dd2d A): `mv` is the move's
-/// text, `moves::of_untested`, which names the decision.
-pub fn untested(mv: Next) -> Said {
-    said(
-        &crate::rule::DECISION_HAS_TEST_TIE,
-        "no tracked file holds the tie of an answered decision".to_string(),
-        mv,
-    )
+/// The line `check` prints in place of the untested decisions (per "What
+/// does check print of a finding that waits for a builder?", 0ccc4bce A):
+/// how many answered decisions no tracked file holds the tie of, and the
+/// command that lists them. A line with no move, the one a count line is
+/// (f699dd2d A).
+pub fn waiting_untested(count: usize) -> String {
+    let what = if count == 1 {
+        "answered decision no tracked file holds the tie of"
+    } else {
+        "answered decisions no tracked file holds the tie of"
+    };
+    format!("{} {}; {}", count, what, show_all())
+}
+
+/// The line `check` prints in place of the tests tied to a decision that is
+/// not current (0ccc4bce A): how many, and the command that lists them.
+pub fn waiting_stale_tests(count: usize) -> String {
+    let what = if count == 1 {
+        "test tied to a decision that is not current"
+    } else {
+        "tests tied to decisions that are not current"
+    };
+    format!("{} {}; {}", count, what, show_all())
+}
+
+/// The line `check` prints in place of the from-comments of the brief that
+/// name a decision that is not current or a retired term (0ccc4bce A): how
+/// many, and the command that lists them.
+pub fn waiting_brief_comments(count: usize) -> String {
+    let what = if count == 1 {
+        "from-comment of the brief naming a decision that is not current or a retired term"
+    } else {
+        "from-comments of the brief naming a decision that is not current or a retired term"
+    };
+    format!("{} {}; {}", count, what, show_all())
+}
+
+/// The command that lists what waits for a builder (0ccc4bce A, 0b065754 A):
+/// `show` with no argument and no bound.
+fn show_all() -> String {
+    command(&["show", "--all"]).to_string()
 }
 
 /// A topic file `check` cannot read: a `parse` finding.
@@ -139,12 +170,24 @@ pub fn message_file_unreadable(path: &str, e: impl Display) -> String {
 mod tests {
     use super::*;
 
+    // adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
     #[test]
-    fn untested_names_what_is_missing_and_its_move() {
-        let line = untested(Next::agent(Act::Builds(Part::Pending))).text();
+    fn a_count_line_names_how_many_and_the_command_that_lists_them() {
         assert_eq!(
-            line,
-            "no tracked file holds the tie of an answered decision; agent builds it"
+            waiting_untested(1),
+            "1 answered decision no tracked file holds the tie of; adr show --all"
+        );
+        assert_eq!(
+            waiting_untested(12),
+            "12 answered decisions no tracked file holds the tie of; adr show --all"
+        );
+        assert_eq!(
+            waiting_stale_tests(2),
+            "2 tests tied to decisions that are not current; adr show --all"
+        );
+        assert_eq!(
+            waiting_brief_comments(1),
+            "1 from-comment of the brief naming a decision that is not current or a retired term; adr show --all"
         );
     }
 }

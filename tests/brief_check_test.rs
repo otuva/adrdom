@@ -101,6 +101,8 @@ fn an_unknown_uuid_a_non_uuid_and_a_misplaced_comment_fail_check() {
 }
 
 // adr: de5ed5b1-3a83-4403-8953-941cb7e94390
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
+// adr: 0b065754-5de8-45ee-8831-7e73629d830f
 #[test]
 fn a_superseded_decision_in_a_from_comment_is_a_note_with_the_successor_move() {
     let (dir, old_id) = repo_with_decision();
@@ -120,16 +122,24 @@ fn a_superseded_decision_in_a_from_comment_is_a_note_with_the_successor_move() {
     let text = stdout(&out);
     assert!(out.status.success(), "{}", text);
     assert!(
-        text.contains(&format!("assets/brief.md:1 names {old_id}")),
+        text.lines().any(|l| l
+            == "1 from-comment of the brief naming a decision that is not current or a retired term; adr show --all"),
         "{}",
         text
+    );
+    assert!(!text.contains("assets/brief.md"), "{}", text);
+    let listed = show_all(&dir);
+    assert!(
+        listed.contains(&format!("assets/brief.md:1 names {old_id}")),
+        "{}",
+        listed
     );
     assert!(
-        text.contains("not a current decision; agent rewrites the from-comment"),
+        listed.contains("not a current decision; agent rewrites the from-comment"),
         "{}",
-        text
+        listed
     );
-    assert!(text.contains(&new_id), "{}", text);
+    assert!(listed.contains(&new_id), "{}", listed);
 }
 
 // adr: de5ed5b1-3a83-4403-8953-941cb7e94390

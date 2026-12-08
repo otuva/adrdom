@@ -1,10 +1,11 @@
+use super::waiting::{Wait, Waiting};
 use crate::entry::{Book, Entry};
 use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::RecordFile;
 use crate::repo::Source;
 use crate::rules::Class;
-use crate::rules::{Finding, Subject};
+use crate::rules::Finding;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -13,16 +14,21 @@ pub(crate) fn satellite_missing_finding(row: &crate::satellite::Row) -> Finding 
     Finding::said(Class::Untested, msg::satellite_missing(&row.path, &row.url))
 }
 
+/// The answered decisions no test names and the tests naming a decision that
+/// is not current, each as one thing that waits for a builder. `code` is
+/// where the ties are read when `tests` is none; `root` holds the record.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn check_tests(
+    code: &Path,
     root: &Path,
     records: &[RecordFile],
     led: &Ledger,
     tests: Option<&HashMap<String, Vec<String>>>,
     source: &Source,
     role: crate::session::Role,
-    in_satellite: bool,
-) -> Vec<Finding> {
-    let mut notes = Vec::new();
+    builds: bool,
+) -> Vec<Waiting> {
+    let mut waiting = Vec::new();
 
     let current: HashSet<String> = records
         .iter()
@@ -34,7 +40,7 @@ pub(super) fn check_tests(
     let test_ids: &HashMap<String, Vec<String>> = match tests {
         Some(t) => t,
         None => {
-            owned = crate::ties::all(root, source);
+            owned = crate::ties::all(code, source);
             &owned
         }
     };
@@ -50,26 +56,19 @@ pub(super) fn check_tests(
         }
     }
 
-    // Per "Does check in a satellite report an untested decision?" (No), and
-    // per "What does check in the primary report for a satellite missing at
-    // its path?": the satellite is named with its url, and no decision is
-    // untested until it is found.
-    let missing = if in_satellite {
-        Vec::new()
-    } else {
-        crate::satellite::missing(root)
-    };
-    for row in &missing {
-        notes.push(satellite_missing_finding(row));
-    }
-
-    // In the order of the identifiers, so two runs print the same lines.
-    let builds = crate::satellite::builds(in_satellite, &missing);
+    // In the order of the topic files and of the questions in them, so two
+    // runs list the same decisions in the order a file reads.
+    let order: HashMap<&str, usize> = records
+        .iter()
+        .flat_map(|rf| rf.sections.iter().filter_map(|s| s.id.as_deref()))
+        .enumerate()
+        .map(|(n, id)| (id, n))
+        .collect();
     let mut untested: Vec<&String> = current
         .iter()
         .filter(|id| builds && !test_ids.contains_key(*id))
         .collect();
-    untested.sort();
+    untested.sort_by_key(|id| order.get(id.as_str()).copied());
     for id in untested {
         // Per "What does check do with an untested current decision?": a
         // note on every run, never a failure, with the move that builds it
@@ -93,11 +92,12 @@ pub(super) fn check_tests(
         } else {
             crate::moves::of_untested(led, rf, i, role)
         };
-        notes.push(
-            Finding::said(Class::Untested, msg::untested(mv.clause()))
-                .about(Subject::TopicFile(rf.rel.clone()))
-                .in_section(i),
-        );
+        waiting.push(Waiting {
+            kind: Wait::Untested,
+            file: rf.rel.clone(),
+            finding: None,
+            mv,
+        });
     }
 
     let removed = crate::rules::removed_versions(root, led, &|rel| source.exists(root, rel));
@@ -122,11 +122,25 @@ pub(super) fn check_tests(
             })
             .collect();
         let mv = crate::moves::Move::new(crate::moves::MoveKind::Retie { to }).in_session(role);
-        notes.push(Finding::said(
-            Class::Tested,
-            msg::stale_test(id, decision.as_ref(), locations, mv.clause()),
-        ));
+        let file = decision
+            .as_ref()
+            .map(|e| e.file.clone())
+            .or_else(|| {
+                locations
+                    .first()
+                    .map(|l| l.split(':').next().unwrap_or(l).to_string())
+            })
+            .unwrap_or_default();
+        waiting.push(Waiting {
+            kind: Wait::StaleTest,
+            file,
+            finding: Some(Finding::said(
+                Class::Tested,
+                msg::stale_test(id, decision.as_ref(), locations, mv.clause()),
+            )),
+            mv,
+        });
     }
 
-    notes
+    waiting
 }
