@@ -559,3 +559,33 @@ fn a_line_that_reaches_a_decision_and_writes_nothing_in_it_is_spent_with_the_oth
     let saved = std::fs::read_to_string(&terms).unwrap();
     assert!(!saved.contains("replaced:"), "{saved}");
 }
+
+// adr: 5742d0d1-8c34-4787-b334-5c0c4ba9f83d
+#[test]
+fn two_lines_naming_a_decision_whose_topic_file_is_gone_print_it_bare_and_do_not_panic() {
+    let (dir, record, terms) = setup(&[mode_question()]);
+    let id = extract_ids(&std::fs::read_to_string(&record).unwrap())
+        .into_iter()
+        .next()
+        .expect("an answered decision");
+    // The ledger holds the decision as current; no topic file holds it.
+    std::fs::remove_file(&record).unwrap();
+    std::fs::write(
+        &terms,
+        terms_text(
+            "scanner modes",
+            &format!(
+                "replaced: scanner mode = integration action; {id}\nreplaced: scanner mode = integration action; {id}\n"
+            ),
+            "scanner runs",
+            "",
+        ),
+    )
+    .unwrap();
+    let out = adr(&dir, &["check"], &[], "");
+    let all = said(&out);
+    assert_ne!(out.status.code(), Some(101), "{all}");
+    assert!(!all.contains("panicked"), "{all}");
+    assert!(all.contains("reaches") && all.contains("too"), "{all}");
+    assert!(all.contains(&id), "{all}");
+}

@@ -103,7 +103,8 @@ impl Reach {
 /// `state::dependent_entries`, only its decisions are read. `cross_file_headings` is
 /// `depends::cross_file_heading_index`, the one reading by which a name is
 /// a heading or an identifier. A named decision that is superseded is
-/// done, no fault: the line stays until its entry is rewritten.
+/// skipped, no fault: the command that superseded it took the line out
+/// once it reached nothing current (`actions::spent`).
 pub fn reach(
     terms: &[Term],
     records: &[RecordFile],

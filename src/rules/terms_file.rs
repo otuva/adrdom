@@ -342,10 +342,12 @@ fn reach_faults(
                         decision,
                         first_line,
                     } => {
-                        let (rf, sec) = sections
+                        // A named decision is current in the ledger; a
+                        // file that no longer holds it prints it bare.
+                        let entry = sections
                             .get(decision.as_str())
-                            .expect("a reached decision is a section of the records");
-                        let entry = Entry::of_section(led, rf, sec);
+                            .map(|(rf, sec)| Entry::of_section(led, rf, sec))
+                            .unwrap_or_else(|| Entry::unheld(decision));
                         msg::replaced_reaches_a_decision_twice(
                             &term,
                             line,
