@@ -184,25 +184,47 @@ fn planning(root: &Path, rf: &RecordFile, e: &Env, led: &ledger::Ledger) -> Plan
     plan::load(root, rf, &e.all, &e.terms, led)
 }
 
-/// What the questions in `idxs` brought at `step`: each question, then each
-/// of its neighbours with, for a body, the reader's word, whether a line
-/// carries it, and the reader's sentence of reason, which the move on its lines
-/// needs.
-fn did(pl: &Planning, idxs: &[usize], step: Step, out: &mut Vec<Line>) {
+/// What the questions in `idxs` brought at the heading step: each question,
+/// then each of its neighbours, ten at most, in the one form of a neighbour.
+fn did_heading(pl: &Planning, idxs: &[usize], out: &mut Vec<Line>) {
     for q in pl.questions.iter().filter(|q| idxs.contains(&q.idx)) {
-        let what = match step {
-            Step::Heading => "heading",
-            Step::Body => "heading with its body",
-        };
         out.push(Line::Record {
             depth: 0,
-            text: msg::plan_question_read(&q.entry, what),
+            text: msg::plan_question_read(&q.entry, "heading"),
         });
         out.extend(
-            plan::neighbour_lines_at(q, step)
+            plan::neighbour_lines_at(q, Step::Heading)
                 .into_iter()
                 .map(|text| Line::Record { depth: 1, text }),
         );
+    }
+}
+
+/// What the questions in `idxs` brought at the body step: each question,
+/// then the rows of the reader's words `show` prints under it, in its row
+/// form (per "What does plan print of a neighbour at the body step?",
+/// 9984884d A). Every other row stays under `adr show --reader`; when the
+/// run left rows out, one line says how many it printed of how many and
+/// where the rest are (per f699dd2d).
+fn did_body(pl: &Planning, idxs: &[usize], rf: &RecordFile, out: &mut Vec<Line>) {
+    let (mut printed, mut total) = (0, 0);
+    for q in pl.questions.iter().filter(|q| idxs.contains(&q.idx)) {
+        out.push(Line::Record {
+            depth: 0,
+            text: msg::plan_question_read(&q.entry, "heading with its body"),
+        });
+        total += q.body_neighbours.len();
+        for row in q.body_neighbours.iter().filter_map(|n| n.shown_row()) {
+            printed += 1;
+            out.push(row);
+        }
+    }
+    if printed < total {
+        let rest = crate::moves::command(&["show", "--reader", &rf.rel]).to_string();
+        out.push(Line::Record {
+            depth: 0,
+            text: msg::show_cut(printed, total, &[], &rest),
+        });
     }
 }
 
@@ -255,7 +277,7 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
             .collect();
         crate::neighbours::record(root, &entries, &live).map_err(stop)?;
         pl = planning(root, rf, &e, &led);
-        did(&pl, &todo, Step::Heading, &mut read);
+        did_heading(&pl, &todo, &mut read);
     }
 
     // Once every heading has its neighbours on record and its body, the
@@ -361,7 +383,7 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
             .filter(|q| todo.contains(&q.idx) && q.body_done)
             .map(|q| q.idx)
             .collect();
-        did(&pl, &made, Step::Body, &mut read);
+        did_body(&pl, &made, rf, &mut read);
     }
     // What the run prints is read after the rows it wrote: the status, the
     // findings and the moves of the file as it stands now. A question with

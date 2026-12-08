@@ -66,6 +66,46 @@ fn repo() -> common::TestRepo {
     dir
 }
 
+/// What `adr show --reader` prints of the file: every row of every word.
+fn show_reader(dir: &Path) -> String {
+    let out = adr(
+        dir,
+        &["show", REL, "--reader"],
+        &[("ADR_NO_MODEL", "1"), ("ADR_NO_READER", "1")],
+        "",
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    stdout(&out)
+}
+
+/// The rows `adr show` prints of the reader's words under the question
+/// `heading`, in their one form.
+fn show_rows(dir: &Path, heading: &str) -> Vec<String> {
+    let out = adr(
+        dir,
+        &["show", REL],
+        &[("ADR_NO_MODEL", "1"), ("ADR_NO_READER", "1")],
+        "",
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    stdout(&out)
+        .lines()
+        .skip_while(|l| l.starts_with(' ') || !l.contains(&format!("\"{}\" ", heading)))
+        .skip(1)
+        .take_while(|l| l.starts_with("  "))
+        .filter(|l| l.starts_with("  ["))
+        .map(str::to_string)
+        .collect()
+}
+
+/// The rows of a reader's word `plan` printed.
+fn plan_rows(out: &str) -> Vec<String> {
+    out.lines()
+        .filter(|l| l.starts_with("  ["))
+        .map(str::to_string)
+        .collect()
+}
+
 fn plan_with(dir: &Path, envs: &[(&str, &str)]) -> Output {
     adr(dir, &["plan", dir.join(REL).to_str().unwrap()], envs, "")
 }
@@ -278,13 +318,20 @@ fn the_steps_in_order_from_headings_to_approval() {
         "{}",
         out
     );
+    // `unrelated` is no word `show` prints: plan prints no row for it, says
+    // it cut, and every row stays under `show --reader`.
+    assert!(!out.contains("body unrelated"), "{}", out);
+    assert!(plan_rows(&out).is_empty(), "{}", out);
     assert!(
-        out.contains(&format!(
-            "  question {}: body unrelated; no line",
-            ent(H2, "not asked")
-        )),
+        has_line(&out, &format!("0 of 8; adr show --reader {}", REL)),
         "{}",
         out
+    );
+    let all = show_reader(&dir);
+    assert!(
+        all.contains(&format!("  [unrelated] {}", ent(H2, "not asked"))),
+        "{}",
+        all
     );
 
     // Step 6: nothing is missing, and the owner approves. Approve needs
@@ -700,11 +747,16 @@ fn the_plans_own_questions_are_neighbours_of_each_other_at_the_body_step() {
         ),
     );
     let out = ok(&plan(&dir));
+    assert!(!out.contains("body same"), "{}", out);
+    assert_eq!(
+        plan_rows(&out),
+        vec![format!("  [same] {}", ent(H2, "not asked"))],
+        "{}",
+        out
+    );
     assert!(
-        out.contains(&format!(
-            "  question {}: body same; no line",
-            ent(H2, "not asked")
-        )),
+        out.lines()
+            .any(|l| l.ends_with(&format!("; adr show --reader {}", REL))),
         "{}",
         out
     );
@@ -843,9 +895,22 @@ fn the_readers_word_never_stops_a_command() {
         "{}",
         out
     );
-    assert!(out.contains(": body inconsistent;"), "{}", out);
-    assert!(out.contains(": body same;"), "{}", out);
-    assert!(out.contains(": body closes B;"), "{}", out);
+    // The marked words are printed in show's row form; the rest of the row
+    // (kind, step, line, reason) is not.
+    let rows = plan_rows(&out);
+    assert_eq!(rows.len(), 3, "{}", out);
+    assert!(
+        rows.contains(&format!("  [inconsistent] {}", base_e(&dir))),
+        "{}",
+        out
+    );
+    assert!(rows.iter().any(|r| r.starts_with("  [same] ")), "{}", out);
+    assert!(
+        rows.iter().any(|r| r.starts_with("  [closes B] ")),
+        "{}",
+        out
+    );
+    assert!(!out.contains(": body "), "{}", out);
     let out = ok(&plan(&dir));
     assert!(
         has_line(&out, &format!("owner runs: adr approve {}", REL)),
@@ -1056,7 +1121,7 @@ fn the_body_step_records_closes_and_a_letter_and_finds_no_word_outside_the_set()
     write(&dir, &format!("# Topic\n{}", section(H1, &b)));
     let out = ok(&plan(&dir));
     assert!(
-        out.contains(&format!("  decision {}: body closes B; ", base_e(&dir))),
+        plan_rows(&out).contains(&format!("  [closes B] {}", base_e(&dir))),
         "{}",
         out
     );
@@ -1205,17 +1270,17 @@ fn a_neighbour_of_the_heading_outside_the_bodys_ten_is_read_once_at_the_body_ste
     assert_eq!(zebra[0].prompt_hash, Kind::Body.prompt_hash());
     // The body's ten are the other terms: the zebra is read in addition.
     assert_eq!(at_body.len(), 10 + 1, "{:?}", at_body);
+    // Read once, and printed only if show prints its word.
     assert_eq!(
-        out.lines()
-            .filter(|l| l.starts_with(&format!(
-                "  term {} \"zebra\" adrdom/terms.md (zebra): body ",
-                ZEBRA_ID
-            )))
+        show_reader(&dir)
+            .lines()
+            .filter(|l| l.contains(&format!("{} \"zebra\" ", ZEBRA_ID)))
             .count(),
         1,
         "{}",
         out
     );
+    assert!(!out.contains(": body "), "{}", out);
 }
 
 // adr: e1cbe055-5638-41ea-853e-13991b945ae1
@@ -1286,5 +1351,46 @@ fn a_question_lacking_the_row_of_a_heading_neighbour_has_rows_missing_and_plan_r
         !shown(&dir).contains("has no reader rows"),
         "{}",
         shown(&dir)
+    );
+}
+
+// adr: 9984884d-4708-4754-80ad-44347af284ea
+#[test]
+fn plan_prints_at_the_body_step_the_rows_show_prints_under_the_question() {
+    let dir = repo();
+    let id = extract_ids(&std::fs::read_to_string(dir.join(BASE)).unwrap())[0].clone();
+    let b1 = body("one").replace(
+        "problem one",
+        &format!(
+            "problem one [word:inconsistent@{}] [word:same@{}]",
+            id, PAINT_ID
+        ),
+    );
+    write(
+        &dir,
+        &format!("# Topic\n{}{}", section(H1, &b1), section(H2, &body("two"))),
+    );
+    let out = ok(&plan(&dir));
+    let rows = plan_rows(&out);
+    assert_eq!(rows.len(), 2, "{}", out);
+    assert_eq!(rows, show_rows(&dir, H1), "{}", out);
+    let (printed, total): (usize, usize) = {
+        let cut = out
+            .lines()
+            .find(|l| l.ends_with(&format!("; adr show --reader {}", REL)))
+            .unwrap_or_else(|| panic!("{}", out));
+        let (a, rest) = cut.split_once(" of ").unwrap();
+        (
+            a.parse().unwrap(),
+            rest.split(';').next().unwrap().parse().unwrap(),
+        )
+    };
+    assert_eq!(printed, 2, "{}", out);
+    assert_eq!(
+        total,
+        show_reader(&dir)
+            .lines()
+            .filter(|l| l.starts_with("  ["))
+            .count()
     );
 }

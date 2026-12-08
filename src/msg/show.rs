@@ -67,13 +67,19 @@ pub fn show_near() -> String {
 
 /// The line that closes a list cut at ten (per "What bounds the questions
 /// show prints?", 7ed5147d A): how many of the total were printed, the count
-/// per file, the command for the rest.
+/// per file (left out when `per_file` is empty), the command for the rest.
+/// `adr plan` closes the reader rows it left out with the same line.
 pub fn show_cut(printed: usize, total: usize, per_file: &[(String, usize)], rest: &str) -> String {
-    let files: Vec<String> = per_file
-        .iter()
-        .map(|(file, n)| format!("{} {}", file, n))
-        .collect();
-    format!("{} of {}; {}; {}", printed, total, files.join(", "), rest)
+    let mut parts = vec![format!("{} of {}", printed, total)];
+    if !per_file.is_empty() {
+        let files: Vec<String> = per_file
+            .iter()
+            .map(|(file, n)| format!("{} {}", file, n))
+            .collect();
+        parts.push(files.join(", "));
+    }
+    parts.push(rest.to_string());
+    parts.join("; ")
 }
 
 /// Under a question not yet asked: no neighbour of its heading and no word of

@@ -379,6 +379,36 @@ pub struct ReaderWord {
     pub on_supersedes: bool,
 }
 
+/// Whether `show` prints a reader's word under a question: the word marks a
+/// pair `inconsistent`, `same` or `closes`, and the question's `supersedes:`
+/// line does not name the neighbour (per "What does show print of the word a
+/// reader gave on a question?", 4e2c1edd A). `adr plan` prints at the body
+/// step the rows this holds for (per 9984884d A).
+pub fn word_is_shown(word: &str, on_supersedes: bool) -> bool {
+    crate::out::word_is_marked(word) && !on_supersedes
+}
+
+impl ReaderWord {
+    /// Whether `show` prints this word.
+    pub fn is_shown(&self) -> bool {
+        word_is_shown(&self.word, self.on_supersedes)
+    }
+}
+
+impl Neighbour {
+    /// The row `show` prints of this neighbour's word, `None` when it
+    /// prints none: the one row form of a reader's word.
+    pub fn shown_row(&self) -> Option<crate::out::Line> {
+        let word = self.word.as_deref()?;
+        word_is_shown(word, self.line == Some(LineKind::Supersedes)).then(|| {
+            crate::out::Line::Word {
+                word: word.to_string(),
+                entry: self.entry.clone(),
+            }
+        })
+    }
+}
+
 /// The sections of one file with a body, by the hash of the body, in file
 /// order. Built once per file for `Shared::reader_words`.
 pub struct BodyIndex(HashMap<String, Vec<usize>>);

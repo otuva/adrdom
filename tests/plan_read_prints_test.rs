@@ -95,11 +95,24 @@ fn is_read(line: &str) -> bool {
     line.ends_with(": heading") || line.ends_with(": heading with its body")
 }
 
+/// The one count line `plan` prints, after the rows of the body step, when
+/// it left rows out: how many it printed of how many, and the command for
+/// the rest (per f699dd2d).
+fn is_cut(line: &str) -> bool {
+    let Some((counts, rest)) = line.split_once("; ") else {
+        return false;
+    };
+    let mut n = counts.split(" of ");
+    matches!((n.next(), n.next(), n.next()), (Some(a), Some(b), None)
+        if a.parse::<usize>().is_ok() && b.parse::<usize>().is_ok())
+        && rest.starts_with("adr show --reader ")
+}
+
 /// The findings and the moves a command printed: every line at the left
 /// edge that is no status line, no topic line and no question `plan` read.
 fn report(out: &str) -> Vec<String> {
     out.lines()
-        .filter(|l| !l.starts_with([' ', '[', '#', '+', '-']) && !is_read(l))
+        .filter(|l| !l.starts_with([' ', '[', '#', '+', '-']) && !is_read(l) && !is_cut(l))
         .map(str::to_string)
         .collect()
 }
@@ -213,12 +226,17 @@ fn plan_names_the_moves_show_names_at_every_step() {
 }
 
 /// Every line `plan` prints is one of: the file's status, a question it
-/// read, a neighbour of it, a finding on the file, or a move.
+/// read, a row of the reader's word on a neighbour, a neighbour of it, the line
+/// that says rows were left out, a finding on the file, or a move.
 fn plan_line_kind(line: &str) -> Option<&'static str> {
     if line.starts_with('[') && line.ends_with(&format!("({})", REL)) {
         Some("status")
     } else if is_read(line) {
         Some("read")
+    } else if line.starts_with("  [") {
+        Some("word")
+    } else if is_cut(line) {
+        Some("cut")
     } else if ["  decision ", "  term ", "  question "]
         .iter()
         .any(|p| line.starts_with(p))
