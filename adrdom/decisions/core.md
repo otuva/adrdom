@@ -482,3 +482,20 @@ Standard: a linter run on a change reports what the change touches, not every ol
   Costs: an agent moves any number of answered questions onto one question.
 
 **Answer:** A
+
+### Does a question bear the heading of a decision of its topic file that it supersedes?
+depends: 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40
+id: 98eb92d7-09c9-4f79-bb73-18f554488845
+terms: answer=b36113a1-1384-4e4c-a798-8399f4181366, asked=3c8d4c9c-abca-4faa-b7c1-aae39951376c, asks=3c8d4c9c-abca-4faa-b7c1-aae39951376c, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, depends=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, record=68536615-d17e-4399-ad6c-2a2cf8622b2b, supersedes=2bae531b-c4df-48a0-89a0-3d52726741ea, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6
+
+Problem: a question that asks a decision's question again takes other words to pass, and its heading is bent for the tool.
+Standard: a new version of a record keeps its title; the version tells the two apart.
+
+- A) Yes.
+  Why: the question keeps its words; a name means the question on a depends line, the decision on a supersedes line.
+  Costs: two sections of one heading stand in the file until the answer strikes the older.
+- B) No.
+  Why: one heading names one section of a file at every moment.
+  Costs: a question asked again is reworded to differ from the decision it replaces.
+
+**Answer:** A
