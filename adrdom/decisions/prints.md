@@ -455,3 +455,20 @@ Standard: a review listing shows a disputed item beside the item, and the full a
   Costs: the owner never sees the reader's word; the agent's line stands alone at approval.
 
 **Answer:** A
+
+### What does plan print of a neighbour at the body step?
+depends: 4e2c1edd-abb0-48a2-a396-6facfcaf2de5
+id: 9984884d-4708-4754-80ad-44347af284ea
+terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, ask=3c8d4c9c-abca-4faa-b7c1-aae39951376c, move=d904dc0d-231f-4e93-ac74-7babe888107d, neighbour=daec9ffd-676f-4111-a359-2827bfd4527c, plan=94677ed8-eaf6-46e2-bc71-7392fa0805bf, reader=be0d6f5c-ae1b-4753-8ec7-0f4b03d84641, supersedes=2bae531b-c4df-48a0-89a0-3d52726741ea
+
+Problem: plan prints every neighbour with the reader's word, and the move stands under rows that ask nothing of the agent.
+Standard: a review tool lists the comments that differ from the author's change, not each line a reviewer passed.
+
+- A) What show prints of it: inconsistent, same or closes beside a neighbour no supersedes line names; nothing of any other.
+  Why: the agent reads the pairs a second reading differs on, and the move beside them.
+  Costs: a word that agrees is read under show --reader alone.
+- B) Every neighbour, with the reader's word and the line the agent wrote.
+  Why: one run shows the whole second reading.
+  Costs: the rows that differ are found by reading every row.
+
+**Answer:** A
