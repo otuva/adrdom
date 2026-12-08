@@ -3,7 +3,6 @@
 //! the file gets its `terms:` line and an `asked` row, and every dependent
 //! with a set an `assumes` row.
 use super::{finding, stop, Outcome, Stops};
-use crate::depends;
 use crate::ledger::{self, Ledger};
 use crate::msg;
 use crate::record::{self, RecordFile};
@@ -120,8 +119,8 @@ fn assumes_rows(rf: &RecordFile, idx: usize, id: &str, write_time: &str) -> Vec<
         .filter_map(|(di, set)| Some((rf.sections[di].id.clone()?, set?.clone())));
     let carried = rf.sections[idx].supersedes.iter().filter_map(|entry| {
         Some((
-            depends::supersedes_name(entry).to_string(),
-            depends::supersedes_set(entry)?,
+            record::supersedes_name(entry).to_string(),
+            record::supersedes_set(entry)?,
         ))
     });
     depending

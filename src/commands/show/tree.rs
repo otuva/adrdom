@@ -194,7 +194,7 @@ fn below<'a>(
         &r.topic_files,
         &r.led,
         sec.id.as_deref(),
-        Some((&rf.rel, sec.heading_text.trim())),
+        Some((&rf.rel, idx)),
         which,
     ) {
         lines.push(Line::node(
@@ -239,7 +239,7 @@ pub(crate) fn superseded(r: &Records, sec: &Section) -> Vec<Line> {
     let open = !st.is_dead() && !super::topic::is_answered(st);
     if !open {
         lines.extend(sec.supersedes.iter().map(|entry| {
-            let id = depends::supersedes_name(entry);
+            let id = crate::record::supersedes_name(entry);
             match r.book().of_id(id) {
                 Some(e) => Line::node(1, e),
                 None => Line::Record {

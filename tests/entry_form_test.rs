@@ -67,14 +67,17 @@ fn line_with_text<'a>(out: &'a str, needle: &str) -> &'a str {
     lines[0]
 }
 
-/// What `adr check` printed, its findings and its notes.
+/// What `adr show --all` printed: check counts what waits for a builder and
+/// show lists each (0ccc4bce).
 fn check_output(dir: &Path) -> String {
-    let out = adr(dir, &["check"], &[], "");
+    let out = adr(dir, &["show", "--all"], &[], "");
     format!("{}{}", stdout(&out), stderr(&out))
 }
 
 // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
 // adr: 91c63162-ddba-43de-a5fd-f595b0170209
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
+// adr: 0b065754-5de8-45ee-8831-7e73629d830f
 #[test]
 fn the_build_move_of_an_untested_decision_names_it_by_identifier_heading_file_and_option() {
     let (dir, id) = repo(false);

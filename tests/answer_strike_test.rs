@@ -399,6 +399,38 @@ fn a_file_approved_while_holding_superseded_sections_reads_approved_after_they_a
     assert!(s.starts_with("[approved]"), "{}", s);
 }
 
+// A section that moved to another file is no section of the file it left: the
+// file it left reads approved after the answer strikes it from its new file.
+// adr: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
+// adr: 6a85588b-7fb4-4a28-a94f-4498a8690966
+#[test]
+fn a_superseded_section_that_moved_away_is_no_section_of_the_file_it_left() {
+    let dir = setup();
+    write_record(
+        &dir,
+        &rel("a"),
+        &format!("# A\n{}{}", sec(Q1, None), sec(Q2, None)),
+    );
+    approve_ok(&dir, "a");
+    answer_ok(&dir, "a", Q1, "A");
+    answer_ok(&dir, "a", Q2, "A");
+    let text = read(&dir, "a");
+    let at = text.find(&format!("### {}\n", Q2)).unwrap();
+    std::fs::write(dir.join(rel("a")), &text[..at]).unwrap();
+    std::fs::write(dir.join(rel("b")), format!("# B\n\n{}", &text[at..])).unwrap();
+    approve_ok(&dir, "a");
+    approve_ok(&dir, "b");
+    let s = show_file(&dir, "a");
+    assert!(s.starts_with("[approved]"), "{}", s);
+    put(&dir, "c", Q4, Some(&format!("{}, {}", Q1, Q2)));
+    answer_ok(&dir, "c", Q4, "A");
+    let s = show_file(&dir, "a");
+    assert!(s.starts_with("[approved]"), "{}", s);
+    let s = show_file(&dir, "b");
+    assert!(s.starts_with("[approved]"), "{}", s);
+    no_superseded_failure(&dir);
+}
+
 // A question standing on a question whose section is struck keeps its depends
 // entry, answers, and carries a new question standing on it, as it did while
 // the section stood in the file.

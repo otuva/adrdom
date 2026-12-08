@@ -6,8 +6,8 @@
 //! d3be71e4-ce7b-43b0-86a8-e86868521f99 A).
 //!
 //! 0. Before anything else, each current decision of the file that a
-//!    `replaced:` line of an entry of the terms file reaches, with no
-//!    section the tool wrote beside it, is written in the word the line
+//!    `replaced:` line of an entry of the terms file writes in, with no
+//!    section the tool wrote beside it, is written in the text the line
 //!    names ("What does write the word a line of a term's entry names?",
 //!    b23d52fe-5300-4097-a043-c8837cb32a0a A): the section follows its
 //!    decision in the file, and the reader reads it against the ten
@@ -151,7 +151,7 @@ fn shape_refusals(rf: &RecordFile, led: &Ledger) -> Vec<crate::rules::Finding> {
     let mut out = crate::rules::parse_findings(&rf.rel, rf, led);
     out.extend(crate::rules::duplicate_heading_refusals(
         rf,
-        &rf.sections,
+        &(0..rf.sections.len()).collect::<Vec<_>>(),
         led,
     ));
     out
@@ -179,30 +179,52 @@ fn env(root: &Path) -> Env {
 /// The planning records of `rf` as they stand, against the records `e`
 /// and the ledger `led` loaded once for the run: `adr plan` writes
 /// neighbours and reader rows, and the decisions a line of the terms file
-/// reaches in the new word (`write_words`), never the terms or the ledger.
+/// writes in (`write_words`), never the terms or the ledger.
 fn planning(root: &Path, rf: &RecordFile, e: &Env, led: &ledger::Ledger) -> Planning {
     plan::load(root, rf, &e.all, &e.terms, led)
 }
 
-/// What the questions in `idxs` brought at `step`: each question, then each
-/// of its neighbours with, for a body, the reader's word, whether a line
-/// carries it, and the reader's sentence of reason, which the move on its lines
-/// needs.
-fn did(pl: &Planning, idxs: &[usize], step: Step, out: &mut Vec<Line>) {
+/// What the questions in `idxs` brought at the heading step: each question,
+/// then each of its neighbours, ten at most, in the one form of a neighbour.
+fn did_heading(pl: &Planning, idxs: &[usize], out: &mut Vec<Line>) {
     for q in pl.questions.iter().filter(|q| idxs.contains(&q.idx)) {
-        let what = match step {
-            Step::Heading => "heading",
-            Step::Body => "heading with its body",
-        };
         out.push(Line::Record {
             depth: 0,
-            text: msg::plan_question_read(&q.entry, what),
+            text: msg::plan_question_read(&q.entry, "heading"),
         });
         out.extend(
-            plan::neighbour_lines_at(q, step)
+            plan::neighbour_lines_at(q, Step::Heading)
                 .into_iter()
                 .map(|text| Line::Record { depth: 1, text }),
         );
+    }
+}
+
+/// What the questions in `idxs` brought at the body step: each question,
+/// then the rows of the reader's words `show` prints under it, in its row
+/// form (per "What does plan print of a neighbour at the body step?",
+/// 9984884d A). Every other row stays under `adr show --reader`; when the
+/// run left rows out, one line says how many it printed of how many and
+/// where the rest are (per f699dd2d).
+fn did_body(pl: &Planning, idxs: &[usize], rf: &RecordFile, out: &mut Vec<Line>) {
+    let (mut printed, mut total) = (0, 0);
+    for q in pl.questions.iter().filter(|q| idxs.contains(&q.idx)) {
+        out.push(Line::Record {
+            depth: 0,
+            text: msg::plan_question_read(&q.entry, "heading with its body"),
+        });
+        total += q.body_neighbours.len();
+        for row in q.body_neighbours.iter().filter_map(|n| n.shown_row()) {
+            printed += 1;
+            out.push(row);
+        }
+    }
+    if printed < total {
+        let rest = crate::moves::command(&["show", "--reader", &rf.rel]).to_string();
+        out.push(Line::Record {
+            depth: 0,
+            text: msg::show_cut(printed, total, None, &rest),
+        });
     }
 }
 
@@ -219,7 +241,7 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
     }
     let mut e = env(root);
 
-    // The decisions a line of the terms file reaches, written in the word
+    // The decisions a line of the terms file writes in, written in the text
     // it names before any heading is read; the file is read again after.
     let words = write_words(root, rf, &e, &led)?;
     let reloaded;
@@ -255,7 +277,7 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
             .collect();
         crate::neighbours::record(root, &entries, &live).map_err(stop)?;
         pl = planning(root, rf, &e, &led);
-        did(&pl, &todo, Step::Heading, &mut read);
+        did_heading(&pl, &todo, &mut read);
     }
 
     // Once every heading has its neighbours on record and its body, the
@@ -361,7 +383,7 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
             .filter(|q| todo.contains(&q.idx) && q.body_done)
             .map(|q| q.idx)
             .collect();
-        did(&pl, &made, Step::Body, &mut read);
+        did_body(&pl, &made, rf, &mut read);
     }
     // What the run prints is read after the rows it wrote: the status, the
     // findings and the moves of the file as it stands now. A question with
@@ -387,7 +409,7 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
     Ok(lines)
 }
 
-/// What the step that writes the decisions a line reaches did.
+/// What the step that writes the decisions a line writes in did.
 struct Words {
     /// The write, as a command prints a file it wrote
     /// ("What does a writing command print?", 8846f6d1 A).
@@ -410,7 +432,7 @@ fn reload(root: &Path, rf: &RecordFile) -> Result<RecordFile, Vec<Line>> {
 }
 
 /// Writes, in `rf`, the section that holds each current decision of it a
-/// `replaced:` line reaches in the word the line puts in, right after the
+/// `replaced:` line writes in, in the text the line puts in, right after the
 /// decision (per "What does write the word a line of a term's entry
 /// names?", b23d52fe A, and "What does the decision written in another
 /// word keep of the one it supersedes?", e4a046f8 A: its section, its letter
@@ -430,7 +452,7 @@ fn write_words(root: &Path, rf: &RecordFile, e: &Env, led: &Ledger) -> Result<Wo
     let Some(file) = e.all.iter().position(|f| f.rel == rf.rel) else {
         return Ok(words);
     };
-    let reached = crate::terms::reached(&e.all, &e.terms, led);
+    let written_in = crate::terms::written_in(&e.all, &e.terms, led);
     let rows = reader::rows_via(root, &repo::Source::WorkingTree);
     let model = reader::model_of(root);
     // What the one standing of a decision (`terms::Standing`) leaves for the
@@ -441,7 +463,7 @@ fn write_words(root: &Path, rf: &RecordFile, e: &Env, led: &Ledger) -> Result<Wo
         .as_ref()
         .map(|tf| crate::terms::unapproved_ids(tf, &e.terms))
         .unwrap_or_default();
-    let ready: Vec<&crate::terms::Reached> = reached
+    let ready: Vec<&crate::terms::WrittenIn> = written_in
         .iter()
         .filter(|r| r.file == file && !r.faulty)
         .filter(|r| r.standing(&rows, model, led, &unapproved) == crate::terms::Standing::Waiting)
@@ -457,6 +479,7 @@ fn write_words(root: &Path, rf: &RecordFile, e: &Env, led: &Ledger) -> Result<Wo
     let near =
         index::nearest_decisions_but(root, led, &queries, index::NEIGHBOURS).map_err(stop)?;
     let book = Book::new(&e.all, &[], &e.terms, led);
+    let phrases = crate::terms::phrases_of(&e.terms);
     let live = reader::Live::of(root);
     let mut written: Vec<(usize, Vec<String>)> = Vec::new();
     for (r, near) in ready.iter().zip(&near) {
@@ -501,8 +524,8 @@ fn write_words(root: &Path, rf: &RecordFile, e: &Env, led: &Ledger) -> Result<Wo
         let section = crate::terms::rewrite(
             &rf.lines,
             &rf.sections[r.section],
-            &r.reaching,
-            &e.terms,
+            &r.writing,
+            &phrases,
             &new_id,
         );
         written.push((rf.sections[r.section].end, section));

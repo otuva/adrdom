@@ -11,14 +11,15 @@ use super::findings::{blame_report, removed_report, terms_report};
 use super::listing::{listed_report_judged, unreadable_blame_lines, unreadable_topic_lines};
 use super::topic::{parts_of, reader_lines, reference_and_body_lines};
 use super::{Records, Views};
+use crate::commands::check::Waiting;
 use crate::entry::Entry;
-use crate::moves::{Move, MoveKind, Report};
+use crate::moves::{self, Move, MoveKind, Report};
 use crate::msg::{self};
 use crate::out::{self, Line};
 use crate::plan;
 use crate::record;
 use crate::repo;
-use crate::rules::Command;
+use crate::rules::{Command, Finding};
 use crate::status::{self, FileStatus};
 
 /// The most moves a bare run prints unless `--all` lifts it.
@@ -41,9 +42,14 @@ pub(super) fn bare(r: &Records, all: bool, views: Views) -> Vec<Line> {
     // A finding on the records as a whole is in every topic file's report;
     // it is printed once.
     let mut printed: Vec<String> = Vec::new();
+    // The reports hold no untested decision (`builds` false): `check::work`
+    // below carries them, with the ties out of force.
     let mut parts: Vec<(String, Report)> = Vec::new();
     for rf in &r.topic_files {
-        parts.push((rf.rel.clone(), listed_report_judged(r, rf, &mut printed).0));
+        parts.push((
+            rf.rel.clone(),
+            listed_report_judged(r, rf, &mut printed, false).0,
+        ));
     }
     for rel in r.removed_topic_files() {
         parts.push((rel.clone(), removed_report(r, &rel)));
@@ -55,7 +61,6 @@ pub(super) fn bare(r: &Records, all: bool, views: Views) -> Vec<Line> {
     let mut findings: Vec<Line> = unreadable_topic_lines(r);
     findings.extend(r.terms_unreadable_finding());
     let mut seen: Vec<String> = Vec::new();
-    let mut tagged: Vec<(String, Move)> = Vec::new();
     for (_, report) in terms_part.iter().chain(&parts) {
         findings.extend(report.stops.iter().cloned());
         for f in &report.findings {
@@ -66,30 +71,23 @@ pub(super) fn bare(r: &Records, all: bool, views: Views) -> Vec<Line> {
             }
         }
     }
-    if let Some((file, report)) = &terms_part {
-        tagged.extend(report.moves.iter().cloned().map(|m| (file.clone(), m)));
-    }
-    let builds = |m: &&Move| matches!(m.kind, MoveKind::Build { .. });
-    for (file, report) in &parts {
-        tagged.extend(
-            report
-                .moves
-                .iter()
-                .filter(builds)
-                .cloned()
-                .map(|m| (file.clone(), m)),
-        );
-    }
-    for (file, report) in &parts {
-        tagged.extend(
-            report
-                .moves
-                .iter()
-                .filter(|m| !builds(m))
-                .cloned()
-                .map(|m| (file.clone(), m)),
-        );
-    }
+    // What waits for a builder comes from the one collector `check` counts
+    // from (0ccc4bce A), never from a file's report: the builds and the
+    // waits before them, the ties of a test or of the brief on a decision
+    // out of force. The failures of the brief are findings of the list.
+    let work = crate::commands::check::work(
+        &r.root,
+        &r.root,
+        &r.topic_files,
+        &r.terms_list,
+        &r.led,
+        Some(r.ties()),
+        &repo::Source::WorkingTree,
+        crate::session::role(&r.root),
+        r.builds(),
+    );
+    findings.extend(work.brief_failures.into_iter().map(Line::Finding));
+    let tagged = ordered(r, terms_part.as_ref(), &parts, work.waiting);
     findings.extend(
         r.missing()
             .iter()
@@ -109,16 +107,97 @@ pub(super) fn bare(r: &Records, all: bool, views: Views) -> Vec<Line> {
         tagged.len().min(CAP)
     };
     let mut lines: Vec<Line> = Vec::new();
-    for (_, m) in &tagged[..shown] {
-        lines.extend(reads(r, m, views));
+    for (_, item) in &tagged[..shown] {
+        if let Item::Move(m) = item {
+            lines.extend(reads(r, m, views));
+        }
     }
     lines.extend(findings);
-    lines.extend(tagged[..shown].iter().map(|(_, m)| Line::Move(m.clone())));
+    for (_, item) in &tagged[..shown] {
+        if let Item::Finding(f) = item {
+            lines.push(Line::Finding(f.clone()));
+        }
+    }
+    for (_, item) in &tagged[..shown] {
+        if let Item::Move(m) = item {
+            lines.push(Line::Move(m.clone()));
+        }
+    }
     if shown < tagged.len() {
         let files: Vec<String> = tagged.iter().map(|(f, _)| f.clone()).collect();
         lines.push(cut_line(shown, &files, &[]));
     }
     lines
+}
+
+/// The list a bare run prints, in the one order: the terms file's moves,
+/// the builds, then of each topic file its own moves, the builds that wait,
+/// and the answers that wait, and last the ties out of force. `parts` hold
+/// the reports of the files without their untested decisions, which
+/// `waiting` (`check::work`) carries.
+fn ordered(
+    r: &Records,
+    terms: Option<&(String, Report)>,
+    parts: &[(String, Report)],
+    waiting: Vec<Waiting>,
+) -> Vec<(String, Item)> {
+    let mut untested: Vec<(String, Move)> = Vec::new();
+    let mut ties: Vec<(String, Item)> = Vec::new();
+    for w in waiting {
+        match w {
+            Waiting::Untested { file, mut mv } => {
+                moves::with_build_notes(&mut mv, r.notes());
+                untested.push((file, mv));
+            }
+            Waiting::StaleTest { file, finding } | Waiting::BriefComment { file, finding } => {
+                ties.push((file, Item::Finding(finding)));
+            }
+        }
+    }
+    let is_build = |m: &Move| matches!(m.kind, MoveKind::Build { .. });
+    let answer_waits = |m: &Move| matches!(m.kind, MoveKind::AnswerWaits { .. });
+    let item = |file: &String, m: &Move| (file.clone(), Item::Move(m.clone()));
+    let mut list: Vec<(String, Item)> = Vec::new();
+    if let Some((file, report)) = terms {
+        list.extend(report.moves.iter().map(|m| item(file, m)));
+    }
+    list.extend(
+        untested
+            .iter()
+            .filter(|(_, m)| is_build(m))
+            .map(|(f, m)| item(f, m)),
+    );
+    for (file, report) in parts {
+        list.extend(
+            report
+                .moves
+                .iter()
+                .filter(|m| !answer_waits(m))
+                .map(|m| item(file, m)),
+        );
+        list.extend(
+            untested
+                .iter()
+                .filter(|(f, m)| f == file && !is_build(m))
+                .map(|(f, m)| item(f, m)),
+        );
+        list.extend(
+            report
+                .moves
+                .iter()
+                .filter(|m| answer_waits(m))
+                .map(|m| item(file, m)),
+        );
+    }
+    list.extend(ties);
+    list
+}
+
+/// One thing of the list a bare run prints: a move, or a finding whose
+/// move its own line names (a tie out of force).
+enum Item {
+    Move(Move),
+    Finding(Finding),
 }
 
 /// The line that closes a list cut at `shown` of `files.len()`: the count of
@@ -140,7 +219,7 @@ pub(super) fn cut_line(shown: usize, files: &[String], words: &[String]) -> Line
         text: msg::show_cut(
             shown,
             files.len(),
-            &per_file,
+            Some(&per_file),
             &crate::moves::command(&given).to_string(),
         ),
     }
@@ -148,7 +227,7 @@ pub(super) fn cut_line(shown: usize, files: &[String], words: &[String]) -> Line
 
 /// A satellite prints the findings and notes of its own report at the working
 /// tree (per "What does check in a satellite read the record from?"): no
-/// untested decision and no move.
+/// untested decision and no move; what waits for a builder is listed whole.
 fn satellite(r: &Records, place: &crate::satellite::Place) -> Vec<Line> {
     let report = crate::commands::check::satellite_report(place, false, None, Some(r.ties()));
     let mut lines: Vec<Line> = report
@@ -160,7 +239,7 @@ fn satellite(r: &Records, place: &crate::satellite::Place) -> Vec<Line> {
         report
             .failures
             .into_iter()
-            .chain(report.notes)
+            .chain(report.waiting.iter().filter_map(Waiting::tie).cloned())
             .map(Line::Finding),
     );
     if lines.is_empty() {

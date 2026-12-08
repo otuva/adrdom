@@ -62,8 +62,9 @@ pub fn plan_approved_hashes(led: &Ledger, rel: &str, question_hashes: &[String])
     }
     // A superseded section struck from the file (per "What does strike a superseded question's section from its topic file?") takes its
     // hash with it and nothing else moves. A candidate is a superseded
-    // question whose latest per-question `approved` row names this file and
-    // which the file does not hold. One superseded after the file's latest
+    // question whose latest `approved` row names this file (as in
+    // `is_struck_from`: a section moved out is no section of it) and which
+    // the file does not hold. One superseded after the file's latest
     // approval was in the file at that approval, so it is put back; one
     // superseded before it was absent from a file approved since the strike
     // and is put back only for a file approved while it still held it.
@@ -77,8 +78,8 @@ pub fn plan_approved_hashes(led: &Ledger, rel: &str, question_hashes: &[String])
     };
     let latest = &led.rows[file_row].hash;
     let (mut after, mut before): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
-    // One pass: the latest state event of each id, the latest per-question
-    // `approved` row naming `rel`, and the latest `superseded` position.
+    // One pass: the latest state event of each id, the latest `approved` row
+    // of each id, and the latest `superseded` position.
     let mut state: std::collections::BTreeMap<&str, &str> = Default::default();
     let mut approved: std::collections::BTreeMap<&str, &Row> = Default::default();
     let mut sup_at: std::collections::BTreeMap<&str, usize> = Default::default();
@@ -89,7 +90,7 @@ pub fn plan_approved_hashes(led: &Ledger, rel: &str, question_hashes: &[String])
                 sup_at.insert(&r.id, i);
             }
         }
-        if r.event == "approved" && r.detail == rel {
+        if r.event == "approved" {
             approved.insert(&r.id, r);
         }
     }
@@ -97,7 +98,9 @@ pub fn plan_approved_hashes(led: &Ledger, rel: &str, question_hashes: &[String])
         if *ev != "superseded" {
             continue;
         }
-        let Some(r) = approved.get(id) else { continue };
+        let Some(r) = approved.get(id).filter(|r| r.detail == rel) else {
+            continue;
+        };
         // A hash holds its question's id line, so no two candidates share one.
         if base.contains(&r.hash) {
             continue;
@@ -132,9 +135,9 @@ pub fn is_superseded(led: &Ledger, id: &str) -> bool {
         .is_some_and(|r| r.event == "superseded")
 }
 
-/// True when `id` is a superseded question whose latest per-question
-/// `approved` row names `rel`: its section was in that topic file and is
-/// struck from it (per "What does strike a superseded question's section from its topic file?").
+/// True when `id` is a superseded question whose latest `approved` row names
+/// `rel`: its section was in that topic file and is struck from it (per "What
+/// does strike a superseded question's section from its topic file?").
 pub fn is_struck_from(led: &Ledger, id: &str, rel: &str) -> bool {
     is_superseded(led, id)
         && led

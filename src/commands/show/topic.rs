@@ -272,7 +272,7 @@ pub(super) fn reader_lines(
                 depth: 2,
                 text: w.reason,
             });
-        } else if crate::out::word_is_marked(&w.word) && !w.on_supersedes {
+        } else if w.is_shown() {
             lines.push(Line::Word {
                 word: w.word,
                 entry: w.entry,

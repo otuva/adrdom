@@ -206,7 +206,7 @@ impl Live {
     /// body, of an answered question's heading and picked option (what
     /// `adr read` gives the reader), or of the same text of a decision
     /// written in the word a line of the terms file names, written or not
-    /// (`terms::reached`). A neighbour is the id of a question,
+    /// (`terms::written_in`). A neighbour is the id of a question,
     /// the id (or name) of a term, retired or not, or `text:` and the hash
     /// of a question's heading and body.
     pub fn of(root: &Path) -> Live {
@@ -248,7 +248,7 @@ impl Live {
                 // word of another term?", 8f2855b6 A).
                 let led = crate::ledger::read(&root.join(repo::LEDGER_PATH));
                 let minted = crate::terms::minted_copy(&tf);
-                for r in crate::terms::reached(&records, &minted.terms, &led) {
+                for r in crate::terms::written_in(&records, &minted.terms, &led) {
                     texts.insert(r.text_hash());
                 }
             }

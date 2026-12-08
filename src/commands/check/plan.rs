@@ -93,17 +93,12 @@ pub(super) fn check_plan(
         dup_headings.sort();
         dup_headings.dedup();
         for h in dup_headings {
-            let bearing: Vec<_> = rf
-                .sections
-                .iter()
-                .filter(|s| s.heading_text == h)
-                .cloned()
-                .collect();
+            let bearing = rf.bearers_of(h);
             if bearing.len() < 2 {
                 continue;
             }
             let copied = !rules::copying_sections(rf, h, led).is_empty();
-            for m in rules::duplicate_heading_refusals(rf, &bearing, led) {
+            for m in rules::duplicate_heading_refusals(rf, bearing, led) {
                 push_plan(&mut out, &mut notes, draft && copied, m);
             }
         }

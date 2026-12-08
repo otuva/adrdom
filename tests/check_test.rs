@@ -2,6 +2,11 @@ mod common;
 
 use common::*;
 
+/// The line check prints of one untested decision, and of one test tied to a
+/// decision that is not current (0ccc4bce).
+const UNTESTED_ONE: &str = "1 answered decision no tracked file holds the tie of; adr show --all";
+const STALE_ONE: &str = "1 test tied to a decision that is not current; adr show --all";
+
 const ONE_QUESTION: &str = r#"# Example
 
 ### 3.1 Is this pass?
@@ -389,6 +394,7 @@ fn check_reports_a_banned_word_inside_terms_md_exactly_once() {
 //
 // An untested current decision is a note: check names it on every run and
 // exits 0, then stops naming it once an `adr: <id>` comment exists for it.
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn check_tests_note_when_untested() {
     let dir = init_repo();
@@ -399,16 +405,16 @@ fn check_tests_note_when_untested() {
     let out = adr(&dir, &["check"], &[], "");
     let out_text = stdout(&out);
     assert!(out.status.success(), "{}", out_text);
+    assert_eq!(out_text, format!("{}\n", UNTESTED_ONE), "check counts it");
     let untested_line = |t: &str| {
-        t.lines().any(|l| {
-            l.contains("no tracked file holds the tie of an answered decision; agent builds")
-                && l.contains("\"3.1 Is this pass?\"")
-        })
+        t.lines()
+            .any(|l| l.starts_with("agent builds") && l.contains("\"3.1 Is this pass?\""))
     };
+    let listed = show_all(&dir);
     assert!(
-        untested_line(&out_text),
-        "check must name the untested decision by heading: {}",
-        out_text
+        untested_line(&listed),
+        "show names the untested decision by heading: {}",
+        listed
     );
 
     write_test_comment(&dir, &id);
@@ -419,7 +425,7 @@ fn check_tests_note_when_untested() {
         "check should pass once the decision is tied to a test: {}",
         stdout(&out)
     );
-    assert!(!untested_line(&stdout(&out)), "{}", stdout(&out));
+    assert!(!untested_line(&show_all(&dir)), "{}", show_all(&dir));
 }
 
 // adr: cd83e277-ebf0-4458-a77a-c526ab4cfeca
@@ -573,6 +579,7 @@ fn check_fails_on_a_renamed_answered_option_never_as_answer_without_row() {
 // placed under adrdom/, or left untracked, does not, so `check` still
 // notes the decision untested until it is tracked outside adrdom/.
 // adr: 4319a653-6901-446c-94ab-6420ef472134
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn check_tests_ignores_a_tie_under_adrdom_and_an_untracked_tie() {
     let dir = init_repo();
@@ -586,7 +593,8 @@ fn check_tests_ignores_a_tie_under_adrdom_and_an_untracked_tie() {
     let out = adr(&dir, &["check"], &[], "");
     assert!(out.status.success(), "{}", stdout(&out));
     assert!(
-        stdout(&out).contains(&format!("agent builds {} \"3.1 Is this pass?\"", id)),
+        stdout(&out).contains(UNTESTED_ONE)
+            && show_all(&dir).contains(&format!("agent builds {} \"3.1 Is this pass?\"", id)),
         "a tie under adrdom/ must not count: {}",
         stdout(&out)
     );
@@ -597,7 +605,8 @@ fn check_tests_ignores_a_tie_under_adrdom_and_an_untracked_tie() {
     let out2 = adr(&dir, &["check"], &[], "");
     assert!(out2.status.success(), "{}", stdout(&out2));
     assert!(
-        stdout(&out2).contains(&format!("agent builds {} \"3.1 Is this pass?\"", id)),
+        stdout(&out2).contains(UNTESTED_ONE)
+            && show_all(&dir).contains(&format!("agent builds {} \"3.1 Is this pass?\"", id)),
         "an untracked tie must not count: {}",
         stdout(&out2)
     );
@@ -607,7 +616,7 @@ fn check_tests_ignores_a_tie_under_adrdom_and_an_untracked_tie() {
     let out3 = adr(&dir, &["check"], &[], "");
     assert!(out3.status.success(), "{}", stdout(&out3));
     assert!(
-        !stdout(&out3).contains("no tracked file holds the tie of an answered decision"),
+        !stdout(&out3).contains("no tracked file holds the tie of"),
         "{}",
         stdout(&out3)
     );
@@ -1093,7 +1102,7 @@ fn check_tests_ignores_adr_prefix_that_is_not_a_uuid() {
     let out = adr(&dir, &["check"], &[], "");
     assert!(out.status.success(), "check should pass: {}", stdout(&out));
     assert!(
-        !stdout(&out).contains("no tracked file holds the tie of an answered decision"),
+        !stdout(&out).contains("no tracked file holds the tie of"),
         "{}",
         stdout(&out)
     );
@@ -2328,6 +2337,7 @@ fn check_staged_treats_a_staged_deleted_topic_file_as_gone() {
 // only in the working tree, outside a commit, is what plain `adr check`
 // reads instead.
 // adr: 4319a653-6901-446c-94ab-6420ef472134
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn check_staged_reads_a_newly_staged_test_files_tie_from_the_index() {
     let dir = init_repo();
@@ -2346,7 +2356,7 @@ fn check_staged_reads_a_newly_staged_test_files_tie_from_the_index() {
     let out = adr(&dir, &["check", "--staged"], &[], "");
     assert!(out.status.success(), "{}", stdout(&out));
     assert!(
-        !stdout(&out).contains("no tracked file holds the tie of an answered decision"),
+        !stdout(&out).contains("no tracked file holds the tie of"),
         "{}",
         stdout(&out)
     );
@@ -2356,7 +2366,8 @@ fn check_staged_reads_a_newly_staged_test_files_tie_from_the_index() {
     let out2 = adr(&dir, &["check"], &[], "");
     assert!(out2.status.success(), "{}", stdout(&out2));
     assert!(
-        stdout(&out2).contains(&format!("agent builds {} \"3.1 Is this pass?\"", id)),
+        stdout(&out2).contains(UNTESTED_ONE)
+            && show_all(&dir).contains(&format!("agent builds {} \"3.1 Is this pass?\"", id)),
         "{}",
         stdout(&out2)
     );
@@ -2438,6 +2449,7 @@ aliases: \n";
 // first is one way a tie goes stale: `old_id` was genuinely current (and tested) when the tie was
 // written, then a second, real decision named `supersedes: <old_id>` and
 // took it out of force.
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 // adr: 2381d759-f85f-484e-9031-fadbe6ea045a
 fn check_reports_a_test_tied_to_a_decision_that_was_later_superseded() {
@@ -2485,19 +2497,22 @@ fn check_reports_a_test_tied_to_a_decision_that_was_later_superseded() {
         "check should not fail: {}",
         stdout(&out)
     );
+    assert!(stdout(&out).contains(STALE_ONE), "{}", stdout(&out));
+    let listed = show_all(&dir);
     assert!(
-        stdout(&out).lines().any(|l| l.starts_with(&format!(
+        listed.lines().any(|l| l.starts_with(&format!(
             "{} \"1.1 What is the unit of authority called?\" adrdom/decisions/example.md (superseded) tied to a test and not a current decision",
             old_id
         ))),
         "{}",
-        stdout(&out)
+        listed
     );
 }
 
 // The other way a tie goes stale (2381d759 A): the question it names was
 // answered with a refusal, never a lettered decision, so it never becomes
 // current at all -- a tie to it is reported from the moment it is written.
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 // adr: 2381d759-f85f-484e-9031-fadbe6ea045a
 fn check_reports_a_test_tied_to_a_refused_decision() {
@@ -2518,13 +2533,15 @@ fn check_reports_a_test_tied_to_a_refused_decision() {
         "check should not fail: {}",
         stdout(&out)
     );
+    assert!(stdout(&out).contains(STALE_ONE), "{}", stdout(&out));
+    let listed = show_all(&dir);
     assert!(
-        stdout(&out).lines().any(|l| l.starts_with(&format!(
+        listed.lines().any(|l| l.starts_with(&format!(
             "{} \"1.1 What color is the widget?\" adrdom/decisions/example.md (refused) tied to a test and not a current decision",
             id
         ))),
         "{}",
-        stdout(&out)
+        listed
     );
 }
 
@@ -2650,6 +2667,7 @@ fn ask_two_in_one_tier(dir: &std::path::Path) -> (String, String) {
 // An untested current decision is a note whether or not its tier is open:
 // with one of two answered, one note; with both answered and no tests, two
 // notes; check exits 0 each time.
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn check_an_untested_decision_is_a_note_whether_or_not_its_tier_is_open() {
     let dir = init_repo();
@@ -2660,21 +2678,15 @@ fn check_an_untested_decision_is_a_note_whether_or_not_its_tier_is_open() {
     let out = adr(&dir, &["check"], &[], "");
     let text = stdout(&out);
     assert!(out.status.success(), "{}", text);
+    assert_eq!(text, format!("{}\n", UNTESTED_ONE), "{}", text);
+    let listed = show_all(&dir);
     assert!(
-        text.lines().any(|l| l.starts_with(&format!(
-            "no tracked file holds the tie of an answered decision; not yet: {} \"Is this pass?\" adrdom/decisions/example.md (Yes it passes.) is built once {} \"Is that pass?\" adrdom/decisions/example.md (asked @",
+        listed.lines().any(|l| l.starts_with(&format!(
+            "not yet: {} \"Is this pass?\" adrdom/decisions/example.md (Yes it passes.) is built once {} \"Is that pass?\" adrdom/decisions/example.md (asked @",
             first, second
         )) && l.ends_with(") is answered")),
         "{}",
-        text
-    );
-    assert_eq!(
-        text.lines()
-            .filter(|l| l.contains("no tracked file holds the tie of an answered decision"))
-            .count(),
-        1,
-        "{}",
-        text
+        listed
     );
     run_git(&dir, &["add", "-A"]);
     let staged = adr(&dir, &["check", "--staged"], &[], "");
@@ -2689,23 +2701,20 @@ fn check_an_untested_decision_is_a_note_whether_or_not_its_tier_is_open() {
     let out = adr(&dir, &["check"], &[], "");
     let text = stdout(&out);
     assert!(out.status.success(), "{}", text);
-    assert!(
-        text.contains(&format!("agent builds {} \"Is this pass?\"", first)),
-        "{}",
-        text
-    );
-    assert!(
-        text.contains(&format!("agent builds {} \"Is that pass?\"", second)),
-        "{}",
-        text
-    );
     assert_eq!(
-        text.lines()
-            .filter(|l| l.contains("no tracked file holds the tie of an answered decision"))
-            .count(),
-        2,
+        text,
+        "2 answered decisions no tracked file holds the tie of; adr show --all\n"
+    );
+    let listed = show_all(&dir);
+    assert!(
+        listed.contains(&format!("agent builds {} \"Is this pass?\"", first)),
         "{}",
-        text
+        listed
+    );
+    assert!(
+        listed.contains(&format!("agent builds {} \"Is that pass?\"", second)),
+        "{}",
+        listed
     );
     assert!(!text.contains("waiting:"), "{}", text);
 
@@ -2713,17 +2722,14 @@ fn check_an_untested_decision_is_a_note_whether_or_not_its_tier_is_open() {
     write_test_comment(&dir, &second);
     let out = adr(&dir, &["check"], &[], "");
     assert!(out.status.success(), "{}", stdout(&out));
-    assert!(
-        !stdout(&out).contains("no tracked file holds the tie of an answered decision"),
-        "{}",
-        stdout(&out)
-    );
+    assert_eq!(stdout(&out), "", "{}", stdout(&out));
 }
 
 // adr: 3460d220-e523-448b-aeff-baa8051b7d06
 //
 // A refused sibling changes nothing for the untested decision: it is still a
 // note, and check exits 0.
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn check_an_untested_decision_is_a_note_beside_a_refused_sibling() {
     let dir = init_repo();
@@ -2736,24 +2742,26 @@ fn check_an_untested_decision_is_a_note_beside_a_refused_sibling() {
     let out = adr(&dir, &["check"], &[], "");
     let text = stdout(&out);
     assert!(out.status.success(), "{}", text);
+    assert_eq!(text, format!("{}\n", UNTESTED_ONE), "{}", text);
+    let listed = show_all(&dir);
     assert!(
-        text.lines().any(|l| l.starts_with(&format!(
-            "no tracked file holds the tie of an answered decision; not yet: {} \"Is this pass?\" adrdom/decisions/example.md (Yes it passes.) is built once ",
+        listed.lines().any(|l| l.starts_with(&format!(
+            "not yet: {} \"Is this pass?\" adrdom/decisions/example.md (Yes it passes.) is built once ",
             first
         )) && l.ends_with(&format!(
             "{} \"Is that pass?\" adrdom/decisions/example.md (refused) beside it is refused",
             second
         ))),
         "{}",
-        text
+        listed
     );
-    assert!(!text.contains("waiting:"), "{}", text);
 }
 
 // "A comment `adr-code: <id>`, found by text search, never a test tie,
 // judged by no rule": the scanner matches `adr: ` only, so the code comment
 // neither ties a decision nor is judged stale.
 // adr: 1259323f-cdec-4101-9d47-a165a286089f
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn check_never_counts_an_adr_code_comment_as_a_tie() {
     let dir = init_repo();
@@ -2766,13 +2774,15 @@ fn check_never_counts_an_adr_code_comment_as_a_tie() {
     let out = adr(&dir, &["check"], &[], "");
     assert!(out.status.success(), "{}", stdout(&out));
     assert!(
-        stdout(&out).contains(&format!("agent builds {} \"3.1 Is this pass?\"", id)),
+        stdout(&out).contains(UNTESTED_ONE)
+            && show_all(&dir).contains(&format!("agent builds {} \"3.1 Is this pass?\"", id)),
         "an adr-code comment must not tie the decision: {}",
         stdout(&out)
     );
 }
 
 // adr: 1259323f-cdec-4101-9d47-a165a286089f
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn check_judges_an_adr_code_comment_of_an_unknown_decision_by_no_rule() {
     let dir = init_repo();
@@ -2791,7 +2801,8 @@ fn check_judges_an_adr_code_comment_of_an_unknown_decision_by_no_rule() {
     run_git(&dir, &["add", "code.txt"]);
     let out = adr(&dir, &["check"], &[], "");
     assert!(out.status.success(), "{}", stdout(&out));
-    let all = format!("{}{}", stdout(&out), String::from_utf8_lossy(&out.stderr));
+    assert!(stdout(&out).contains(STALE_ONE), "{}", stdout(&out));
+    let all = show_all(&dir);
     assert!(all.contains(unknown), "{}", all);
 }
 
@@ -2814,7 +2825,7 @@ fn check_counts_an_adr_tie_that_follows_an_adr_code_comment_on_one_line() {
     let out = adr(&dir, &["check"], &[], "");
     assert!(out.status.success(), "{}", stdout(&out));
     assert!(
-        !stdout(&out).contains(&format!("agent builds {} \"3.1 Is this pass?\"", id)),
+        !show_all(&dir).contains(&format!("agent builds {} \"3.1 Is this pass?\"", id)),
         "{}",
         stdout(&out)
     );

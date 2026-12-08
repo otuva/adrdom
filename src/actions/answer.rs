@@ -700,7 +700,7 @@ pub fn do_answer(root: &Path, id: &str, version: &str, letter: char) -> Result<O
                 .iter()
                 .map(|old| {
                     depends::resolve_supersedes(old, &cross_file_headings, &led)
-                        .unwrap_or_else(|_| depends::supersedes_name(old).to_string())
+                        .unwrap_or_else(|_| record::supersedes_name(old).to_string())
                 })
                 .collect();
         let carries = depends::supersedes_carries(&supersedes_val, &cross_file_headings, &led);

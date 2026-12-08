@@ -55,7 +55,7 @@ fn question(r: &Records, rf: &RecordFile, idx: usize, views: Views) -> Vec<Line>
         lines.extend(tree::stands_on_it(r, rf, idx));
     } else {
         lines.extend(references(r, rf, sec));
-        lines.extend(stands_on_it(r, rf, sec));
+        lines.extend(stands_on_it(r, rf, idx));
     }
     lines.extend(replaced_by(r, sec));
     if views.reader || !is_answered(st) {
@@ -213,7 +213,7 @@ fn references(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
             text: msg::show_supersedes(),
         });
         for entry in &sec.supersedes {
-            let id = crate::depends::supersedes_name(entry);
+            let id = crate::record::supersedes_name(entry);
             let line = match r.book().of_id(id) {
                 Some(e) => Line::entry(1, e),
                 None => Line::Record {
@@ -223,7 +223,7 @@ fn references(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
             };
             lines.push(with_set(
                 line,
-                crate::depends::supersedes_set(entry).as_ref(),
+                crate::record::supersedes_set(entry).as_ref(),
             ));
         }
     }
@@ -259,8 +259,8 @@ pub(super) fn stood_on_by_name(r: &Records, rf: &RecordFile, text: &str) -> Line
     if let Some(t) = term {
         return Line::entry(1, Entry::of_term(t));
     }
-    match rf.sections.iter().find(|s| s.heading_text.trim() == text) {
-        Some(s) => Line::entry(1, Entry::of_section(&r.led, rf, s)),
+    match rf.heading_section(text) {
+        Some(i) => Line::entry(1, Entry::of_section(&r.led, rf, &rf.sections[i])),
         None => Line::Record {
             depth: 1,
             text: text.to_string(),
@@ -268,18 +268,20 @@ pub(super) fn stood_on_by_name(r: &Records, rf: &RecordFile, text: &str) -> Line
     }
 }
 
-/// The current and open questions whose depends line names `sec`, in the
+/// The current and open questions whose depends line names the question
+/// `idx` of `rf`, in the
 /// order of the topic files, as entries. A refused, superseded or withdrawn
 /// question is left out: its depends line is a record of what it stood on,
-/// nothing rests on `sec` through it any more. An entry written as a heading
-/// text names `sec` in its own file only; an identifier names it wherever the
+/// nothing rests on it through it any more. An entry written as a heading
+/// text names it in its own file only; an identifier names it wherever the
 /// line stands (per "What does a depends entry name?").
-fn stands_on_it(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
+fn stands_on_it(r: &Records, rf: &RecordFile, idx: usize) -> Vec<Line> {
+    let sec = &rf.sections[idx];
     let found = crate::depends::directly_on(
         &r.topic_files,
         &r.led,
         sec.id.as_deref(),
-        Some((&rf.rel, sec.heading_text.trim())),
+        Some((&rf.rel, idx)),
         crate::depends::Standing::Live,
     )
     .into_iter()

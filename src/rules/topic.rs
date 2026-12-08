@@ -123,7 +123,7 @@ pub(super) fn letter_found(root: &Path, rf: &RecordFile, led: &Ledger) -> Vec<(u
                 record::Dep::Text { text, .. } => {
                     let t = text.trim();
                     if t.ends_with('?') {
-                        rf.sections.iter().find(|s| s.heading_text.trim() == t)
+                        rf.heading_section(t).map(|i| &rf.sections[i])
                     } else {
                         None
                     }
@@ -207,11 +207,11 @@ pub fn closed_findings(root: &Path, rf: &RecordFile, led: &Ledger) -> Vec<Findin
 
 /// The sections of `rf` the tool wrote in another word of a decision
 /// (`status::written_by_tool`) that are not what `terms::rewrite` gives now
-/// from the lines of the entries of `terms_list` that reach their decision
+/// from the lines of the entries of `terms_list` that write in their decision
 /// (per "What does write the word a line of a term's entry names?",
 /// b23d52fe A, and "What does the decision written in another word keep of
 /// the one it supersedes?", e4a046f8 A): one finding each, lines compared
-/// trimmed. A section whose decision no line reaches any more differs from
+/// trimmed. A section whose decision no line writes in any more differs from
 /// anything the tool writes. The one judgement of these sections, since no
 /// other rule reads them (45dde93e A). The rule of an answered question's
 /// text, so `check` fails it on a draft too (`closed_findings`).
@@ -230,21 +230,18 @@ pub fn written_section_findings(
     if written.is_empty() {
         return Vec::new();
     }
-    let reached = terms::reached(all, terms_list, led);
+    let written_in = terms::written_in(all, terms_list, led);
+    let phrases = terms::phrases_of(terms_list);
     written
         .into_iter()
         .filter(|&(i, o)| {
             let (sec, old) = (&rf.sections[i], &rf.sections[o]);
-            reached
+            written_in
                 .iter()
                 .find(|r| Some(r.id.as_str()) == old.id.as_deref())
                 .is_none_or(|r| {
                     !terms::written_is_what_the_tool_writes(
-                        &rf.lines,
-                        old,
-                        sec,
-                        &r.reaching,
-                        terms_list,
+                        &rf.lines, old, sec, &r.writing, &phrases,
                     )
                 })
         })
@@ -613,7 +610,11 @@ pub fn blame_line_refusals(
 /// has one.
 pub fn own_name_and_heading_refusals(rf: &RecordFile, led: &Ledger) -> Vec<Finding> {
     let mut out = own_name_refusals(&rf.rel, rf.topic.as_deref());
-    out.extend(duplicate_heading_refusals(rf, &rf.sections, led));
+    out.extend(duplicate_heading_refusals(
+        rf,
+        &(0..rf.sections.len()).collect::<Vec<_>>(),
+        led,
+    ));
     out
 }
 
@@ -650,17 +651,23 @@ pub fn own_name_refusals(rel: &str, topic: Option<&str>) -> Vec<Finding> {
 /// The in-file duplicate heading half of `own_name_and_heading_refusals`.
 pub fn duplicate_heading_refusals(
     rf: &RecordFile,
-    sections: &[record::Section],
+    indices: &[usize],
     led: &Ledger,
 ) -> Vec<Finding> {
     let mut out = Vec::new();
-    // The section the tool wrote beside its decision holds the heading of it
-    // when the word is not in the heading; it is no copy an agent made.
-    let written = |sec: &record::Section| status::written_by_tool(led, rf, sec).is_some();
-    let sections: Vec<&record::Section> = sections.iter().filter(|s| !written(s)).collect();
+    // A question that supersedes the decision of its file bearing its own
+    // heading is no second copy of it (98eb92d7 A): the pair counts once.
+    let restated = restated_decisions(rf, led);
+    let kept: Vec<usize> = indices
+        .iter()
+        .copied()
+        .filter(|i| !restated.contains(i))
+        .collect();
     let mut counts: HashMap<&str, usize> = HashMap::new();
-    for sec in &sections {
-        *counts.entry(sec.heading_text.as_str()).or_insert(0) += 1;
+    for &i in &kept {
+        *counts
+            .entry(rf.sections[i].heading_text.as_str())
+            .or_insert(0) += 1;
     }
     let mut dups: Vec<&str> = counts
         .into_iter()
@@ -669,8 +676,9 @@ pub fn duplicate_heading_refusals(
         .collect();
     dups.sort();
     for h in dups {
-        let same: Vec<Entry> = sections
+        let same: Vec<Entry> = kept
             .iter()
+            .map(|&i| &rf.sections[i])
             .filter(|s| s.heading_text == h)
             .map(|s| Entry::of_section(led, rf, s))
             .collect();
@@ -680,6 +688,35 @@ pub fn duplicate_heading_refusals(
         );
     }
     out
+}
+
+/// The current decisions of `rf` that a question of `rf` bearing the same
+/// heading supersedes (98eb92d7 A): a decision and the question that asks it
+/// again stand under one heading until the answer strikes the older.
+fn restated_decisions(rf: &RecordFile, led: &Ledger) -> Vec<usize> {
+    (0..rf.sections.len())
+        .flat_map(|q| restated_by(rf, q, led))
+        .collect()
+}
+
+/// The current decisions of `rf` that the question `q` supersedes under its
+/// own heading.
+fn restated_by(rf: &RecordFile, q: usize, led: &Ledger) -> Vec<usize> {
+    let heading = rf.sections[q].heading_text.as_str();
+    if rf.sections[q].supersedes.is_empty() || rf.bearers_of(heading).len() < 2 {
+        return Vec::new();
+    }
+    rf.supersedes_named(q)
+        .into_iter()
+        .filter(|&d| {
+            let decision = &rf.sections[d];
+            decision.heading_text == heading
+                && decision
+                    .id
+                    .as_deref()
+                    .is_some_and(|id| state::is_current(led, id))
+        })
+        .collect()
 }
 
 /// Whether a question has force: its text can no longer change because it
@@ -701,7 +738,13 @@ pub fn copying_sections<'a>(
 ) -> Vec<&'a record::Section> {
     rf.sections
         .iter()
-        .filter(|s| s.heading_text == heading && !has_force(rf, s, led))
+        .enumerate()
+        .filter(|(i, s)| {
+            s.heading_text == heading
+                && !has_force(rf, s, led)
+                && restated_by(rf, *i, led).is_empty()
+        })
+        .map(|(_, s)| s)
         .filter(|s| {
             let hash = record::question_hash(rf, s);
             !s.id.as_ref().is_some_and(|id| {

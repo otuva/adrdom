@@ -4,10 +4,11 @@ use crate::depends;
 use crate::entry::Entry;
 use crate::ledger::Ledger;
 use crate::msg;
-use crate::record::RecordFile;
+use crate::record::{RecordFile, Section};
 use crate::repo;
 use crate::state;
 use crate::terms;
+use std::collections::HashMap;
 use std::path::Path;
 
 /// A finding about the terms file from what a message function said.
@@ -98,32 +99,18 @@ pub fn terms_refusals(
         state::dependent_entries(records, led, &tf.terms, true, true);
     dependents.extend(state::unsettled_entries(records, led, tf, approved_plans));
 
-    // What the `replaced:` lines of every entry reach (per "What does
-    // let a word leave a term while a decision pairs it?", a45bcd34 A): a
-    // decision pairing a word that no longer names its term stays held
-    // unless a line of that term's entry reaches the pair.
-    let reaches = terms::reach(
+    // What the `replaced:` lines of every entry reach and write (per "What
+    // does let a word leave a term while a decision pairs it?", a45bcd34
+    // A): a decision pairing a word that no longer names its term stays held
+    // unless the decision written in its place keeps no pair of the word.
+    let reach = terms::reach(
         &tf.terms,
+        records,
         &dependents,
         &depends::cross_file_heading_index(records, led),
         led,
     );
-    refusals.extend(reach_faults(tf, &reaches, &dependents));
-    let reached: std::collections::HashSet<(&str, &str, String)> = reaches
-        .iter()
-        .flat_map(|tr| {
-            let t = &tf.terms[tr.term];
-            tr.lines.iter().flat_map(move |lr| {
-                lr.reached.iter().map(move |d| {
-                    (
-                        t.id.as_deref().unwrap_or_default(),
-                        d.as_str(),
-                        t.replaced[lr.index].word.to_lowercase(),
-                    )
-                })
-            })
-        })
-        .collect();
+    refusals.extend(reach_faults(tf, &reach.entries, records, led));
 
     // Step 4: every pair on a dependent must still hold in the new file.
     // `lookup` answers "what does this exact word/phrase resolve to" for
@@ -178,10 +165,14 @@ pub fn terms_refusals(
             );
             if dep.from_word && is_decision_or_term {
                 let still_resolves = lookup.get(word) == Some(uuid);
-                let covered = source.id.as_deref().is_some_and(|id| {
-                    dep.source.is_decision()
-                        && reached.contains(&(uuid.as_str(), id, word.to_lowercase()))
-                });
+                // Covered when a line wrote in the decision and the text
+                // written keeps no pair of the word with its term (a45bcd34
+                // A: the line names another word for that word; 2aeb2a98
+                // A), not merely when a line reached it.
+                let covered = source
+                    .id
+                    .as_deref()
+                    .is_some_and(|id| reach.writes_out(id, word, uuid));
                 if !still_resolves && !covered {
                     // A decision dependent here is always current, since
                     // only `is_current` sections become one above -- so it
@@ -261,7 +252,7 @@ fn definition_written(root: &Path, led: &Ledger, tf: &terms::TermsFile, t: &term
 }
 
 /// One finding for each entry of `terms_list` (minted, so every entry has
-/// an identifier) whose lines reach a decision the tool has not written
+/// an identifier) whose lines write in a decision the tool has not written
 /// (`terms::waiting_files`), by the entry's name: what keeps the owner's
 /// approval of that entry, and of no other, while the agent runs `adr plan`
 /// on the topic files it names (per "What does write the word a line of a
@@ -277,13 +268,13 @@ pub fn entry_gates(
     terms_list: &[terms::Term],
     led: &Ledger,
 ) -> Vec<(String, Finding)> {
-    let reached = terms::reached(records, terms_list, led);
-    if reached.is_empty() {
+    let written = terms::written_in(records, terms_list, led);
+    if written.is_empty() {
         return Vec::new();
     }
     let rows = crate::reader::rows_via(root, source);
     terms::waiting_files(
-        &reached,
+        &written,
         records,
         terms_list,
         &rows,
@@ -300,14 +291,24 @@ pub fn entry_gates(
 }
 
 /// A finding for each fault of each `replaced:` line (per "What does a
-/// line of a term's entry put in the place of a word?", c0ad4052 A, and
-/// "What does bound the decisions a line of a term's entry reaches?",
-/// 5742d0d1 A).
+/// line of a term's entry hold?", 2aeb2a98 A, "Does a line of a term's
+/// entry reach a decision it names that holds its word unpaired?",
+/// 8fe9ed40 A, and "What does bound the decisions a line of a term's entry
+/// reaches?", 5742d0d1 A).
 fn reach_faults(
     tf: &terms::TermsFile,
     reaches: &[terms::TermReach],
-    dependents: &[state::DependentEntry],
+    records: &[RecordFile],
+    led: &Ledger,
 ) -> Vec<Finding> {
+    let sections: HashMap<&str, (&RecordFile, &Section)> = records
+        .iter()
+        .flat_map(|rf| {
+            rf.sections
+                .iter()
+                .filter_map(move |s| Some((s.id.as_deref()?, (rf, s))))
+        })
+        .collect();
     let mut out = Vec::new();
     for tr in reaches {
         let t = &tf.terms[tr.term];
@@ -317,6 +318,9 @@ fn reach_faults(
             let (line, raw) = (r.line, r.raw.as_str());
             for fault in &lr.faults {
                 out.push(terms_finding(match fault {
+                    terms::Fault::LeftHoldsNoWord => {
+                        msg::replaced_holds_no_word_of_the_term(&term, line, raw, &r.word)
+                    }
                     terms::Fault::PutInNoTerm => {
                         msg::replaced_puts_in_no_term(&term, line, raw, &r.put)
                     }
@@ -331,19 +335,26 @@ fn reach_faults(
                             &term, line, raw, named, files,
                         )
                     }
-                    terms::Fault::NamedNotPairing(named) => {
-                        msg::replaced_names_a_decision_not_pairing(&term, line, raw, named, &r.word)
+                    terms::Fault::NamedNotHolding(named) => {
+                        msg::replaced_names_a_decision_not_holding(&term, line, raw, named, &r.word)
                     }
                     terms::Fault::ReachedTwice {
                         decision,
                         first_line,
                     } => {
-                        let entry = dependents
-                            .iter()
-                            .map(|d| d.source.entry())
-                            .find(|e| e.id.as_deref() == Some(decision.as_str()))
-                            .expect("a reached decision is a dependent");
-                        msg::replaced_reaches_a_decision_twice(&term, line, raw, entry, *first_line)
+                        // A named decision is current in the ledger; a
+                        // file that no longer holds it prints it bare.
+                        let entry = sections
+                            .get(decision.as_str())
+                            .map(|(rf, sec)| Entry::of_section(led, rf, sec))
+                            .unwrap_or_else(|| Entry::unheld(decision));
+                        msg::replaced_reaches_a_decision_twice(
+                            &term,
+                            line,
+                            raw,
+                            &entry,
+                            *first_line,
+                        )
                     }
                     terms::Fault::ReachesNothing => msg::replaced_reaches_nothing(&term, line, raw),
                 }));

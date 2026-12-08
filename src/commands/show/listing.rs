@@ -1,6 +1,6 @@
 //! What the listing with no argument reads of the records beside the topic files: the files that cannot be read, the removed topic files and the blame files, and the findings of a topic file once.
 use super::file::file_status;
-use super::findings::{blame_report, removed_report, topic_file_report_judged};
+use super::findings::{blame_report, removed_report, topic_file_report_with};
 use super::Records;
 use crate::moves::{self, Report};
 use crate::msg::{self};
@@ -29,13 +29,15 @@ pub(crate) fn unreadable_topic_lines(r: &Records) -> Vec<Line> {
 /// The findings and moves of `rf` as the listing prints them, and the file's
 /// own judgement as `moves::of_topic_file_judged` returns it: a finding on
 /// the terms file (while that file's own lines stand) and a finding an
-/// earlier file printed (`printed`) are left out.
+/// earlier file printed (`printed`) are left out. `builds` is whether an
+/// untested decision has a build move in it (`moves::untested`).
 pub(crate) fn listed_report_judged(
     r: &Records,
     rf: &RecordFile,
     printed: &mut Vec<String>,
+    builds: bool,
 ) -> (Report, Vec<Finding>) {
-    let (mut report, judged) = topic_file_report_judged(r, rf);
+    let (mut report, judged) = topic_file_report_with(r, rf, r.ties(), builds);
     report.findings.retain(|f| {
         let text = f.text();
         if f.subject == rules::Subject::TermsFile && r.terms_file.is_some()

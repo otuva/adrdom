@@ -192,6 +192,7 @@ fn the_topic_approval_comes_after_the_approval_of_the_entry() {
 
 // adr: e4a046f8-7dbd-4595-8dea-0b69706c0e91
 // adr: 2381d759-f85f-484e-9031-fadbe6ea045a
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn the_approval_takes_the_written_decision_in_the_place_of_the_old_one() {
     let (dir, record, other, terms) = setup_with_dependants(None);
@@ -281,17 +282,26 @@ fn the_approval_takes_the_written_decision_in_the_place_of_the_old_one() {
     let text = said(&out);
     assert!(out.status.success(), "{}", text);
     assert!(
-        text.contains(&format!("{first} \"1.1 What is the choice?\""))
-            && text.contains("tied to a test and not a current decision"),
+        text.contains("1 test tied to a decision that is not current; adr show --all"),
         "{}",
         text
     );
     assert!(
-        text.contains(&format!(
-            "no tracked file holds the tie of an answered decision; agent builds {new_first}"
-        )),
+        text.contains("answered decisions no tracked file holds the tie of; adr show --all"),
         "{}",
         text
+    );
+    let listed = said(&adr(&dir, &["show", "--all"], &[], ""));
+    assert!(
+        listed.contains(&format!("{first} \"1.1 What is the choice?\""))
+            && listed.contains("tied to a test and not a current decision"),
+        "{}",
+        listed
+    );
+    assert!(
+        listed.contains(&format!("agent builds {new_first}")),
+        "{}",
+        listed
     );
 }
 

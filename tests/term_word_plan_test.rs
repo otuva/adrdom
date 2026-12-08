@@ -134,7 +134,7 @@ fn a_topic_file_is_refused_its_approval_while_the_entry_waits() {
 }
 
 // adr: 8f2855b6-a6f7-418c-9b7a-e6d7f2d299a3
-// adr: c0ad4052-99c4-49cf-8545-5c27a6963592
+// adr: 2aeb2a98-90d9-4c53-a6c4-7c0ad45cdf84
 #[test]
 fn a_word_of_another_term_the_reader_does_not_pass_is_not_written_and_check_notes_it() {
     let (dir, record, terms) = setup("The choice is final [word:inconsistent].");

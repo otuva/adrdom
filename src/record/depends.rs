@@ -56,21 +56,30 @@ fn parse_answer_set(s: &str) -> Option<AnswerSet> {
 /// comma-separated list with no embedded commas.
 pub(super) fn parse_depends_line(value: &str, headings: &[String]) -> Vec<Result<Dep, String>> {
     let pieces: Vec<String> = value.split(',').map(|s| s.trim().to_string()).collect();
+    rejoin(&pieces, |joined| {
+        matches!(
+            parse_depends_entry(joined),
+            Ok(Dep::Text { text, .. }) if headings.iter().any(|h| h.trim() == text.trim())
+        )
+    })
+    .iter()
+    .map(|entry| parse_depends_entry(entry))
+    .collect()
+}
+
+/// The entries of a line whose `pieces` were split at every comma: a heading
+/// may hold a comma itself, so from each piece the longest run of two or more
+/// whose join (`", "` between) `accepts` is one entry, else the piece alone.
+/// The one rejoin of every line that holds headings.
+pub fn rejoin(pieces: &[String], accepts: impl Fn(&str) -> bool) -> Vec<String> {
     let mut out = Vec::new();
     let mut i = 0;
     while i < pieces.len() {
-        let mut chosen = i + 1;
-        for j in (i + 2..=pieces.len()).rev() {
-            let joined = pieces[i..j].join(", ");
-            if let Ok(Dep::Text { text, .. }) = parse_depends_entry(&joined) {
-                if headings.iter().any(|h| h.trim() == text.trim()) {
-                    chosen = j;
-                    break;
-                }
-            }
-        }
-        let joined = pieces[i..chosen].join(", ");
-        out.push(parse_depends_entry(&joined));
+        let chosen = (i + 2..=pieces.len())
+            .rev()
+            .find(|&j| accepts(&pieces[i..j].join(", ")))
+            .unwrap_or(i + 1);
+        out.push(pieces[i..chosen].join(", "));
         i = chosen;
     }
     out
@@ -117,6 +126,19 @@ pub fn split_set(raw: &str) -> Result<(&str, Option<AnswerSet>), String> {
         }
     }
     Ok((raw, None))
+}
+
+/// The name an entry of a `supersedes:` line gives a decision, its answer set
+/// (`=A`, per "What does keep current a decision a supersedes line names for
+/// standing on its target?", 76d61368 A) left off.
+pub fn supersedes_name(entry: &str) -> &str {
+    split_set(entry).map_or(entry, |(name, _)| name).trim()
+}
+
+/// The answer set an entry of a `supersedes:` line carries, `None` with none
+/// written (a set that is no set is the parser's finding).
+pub fn supersedes_set(entry: &str) -> Option<AnswerSet> {
+    split_set(entry).ok().and_then(|(_, set)| set)
 }
 
 /// Whether two successfully-parsed deps name the same target (ignoring any

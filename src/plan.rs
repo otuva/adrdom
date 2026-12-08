@@ -200,6 +200,21 @@ fn line_targets(
     out
 }
 
+/// The rows that count: the latest row of each neighbour, in the order its
+/// neighbour was first seen.
+fn latest_per_neighbour<'a>(
+    rows: impl IntoIterator<Item = &'a reader::Row>,
+) -> Vec<&'a reader::Row> {
+    let mut order: Vec<&str> = Vec::new();
+    let mut last: HashMap<&str, &reader::Row> = HashMap::new();
+    for r in rows {
+        if last.insert(r.neighbour.as_str(), r).is_none() {
+            order.push(r.neighbour.as_str());
+        }
+    }
+    order.into_iter().map(|key| last[key]).collect()
+}
+
 /// What a neighbour key names now: its kind, the thing in the one form, and
 /// the target a line would hold for it. `None` when it is no longer in the pool, so it
 /// needs no line.
@@ -379,6 +394,36 @@ pub struct ReaderWord {
     pub on_supersedes: bool,
 }
 
+/// Whether `show` prints a reader's word under a question: the word marks a
+/// pair `inconsistent`, `same` or `closes`, and the question's `supersedes:`
+/// line does not name the neighbour (per "What does show print of the word a
+/// reader gave on a question?", 4e2c1edd A). `adr plan` prints at the body
+/// step the rows this holds for (per 9984884d A).
+pub fn word_is_shown(word: &str, on_supersedes: bool) -> bool {
+    crate::out::word_is_marked(word) && !on_supersedes
+}
+
+impl ReaderWord {
+    /// Whether `show` prints this word.
+    pub fn is_shown(&self) -> bool {
+        word_is_shown(&self.word, self.on_supersedes)
+    }
+}
+
+impl Neighbour {
+    /// The row `show` prints of this neighbour's word, `None` when it
+    /// prints none: the one row form of a reader's word.
+    pub fn shown_row(&self) -> Option<crate::out::Line> {
+        let word = self.word.as_deref()?;
+        word_is_shown(word, self.line == Some(LineKind::Supersedes)).then(|| {
+            crate::out::Line::Word {
+                word: word.to_string(),
+                entry: self.entry.clone(),
+            }
+        })
+    }
+}
+
 /// The sections of one file with a body, by the hash of the body, in file
 /// order. Built once per file for `Shared::reader_words`.
 pub struct BodyIndex(HashMap<String, Vec<usize>>);
@@ -431,15 +476,7 @@ impl Shared {
             let Some(at) = self.by_hash.get(&record::body_hash(rf, sec)) else {
                 return Vec::new();
             };
-            let mut order: Vec<&str> = Vec::new();
-            let mut last: HashMap<&str, &reader::Row> = HashMap::new();
-            for &i in at {
-                let r = &self.rows[i];
-                if last.insert(r.neighbour.as_str(), r).is_none() {
-                    order.push(r.neighbour.as_str());
-                }
-            }
-            order.into_iter().map(|key| last[key]).collect()
+            latest_per_neighbour(at.iter().map(|&i| &self.rows[i]))
         };
         let lookup = |h: &str| {
             by_body
@@ -512,17 +549,9 @@ fn load_inner(
         let neighbours =
             |hash: &str, targets: &HashMap<Target, LineKind>| -> Option<Vec<Neighbour>> {
                 let rs = rows_at(hash)?;
-                // The latest row for a neighbour is the one that counts.
-                let mut order: Vec<&str> = Vec::new();
-                let mut last: HashMap<&str, &reader::Row> = HashMap::new();
-                for r in rs {
-                    if last.insert(r.neighbour.as_str(), r).is_none() {
-                        order.push(r.neighbour.as_str());
-                    }
-                }
                 let mut out = Vec::new();
-                for key in order {
-                    let r = last[key];
+                for r in latest_per_neighbour(rs) {
+                    let key = r.neighbour.as_str();
                     let Some((kind, entry, target)) =
                         describe(key, rf, &|h| by_body.get(h).copied(), terms_list, book, led)
                     else {

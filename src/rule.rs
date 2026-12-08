@@ -407,14 +407,21 @@ pub const WORD_LEAVES_TERM_BY_A_LINE: Rule = Rule {
     decisions: &["a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc"],
 };
 
-/// Decisions: What does a line of a term's entry put in the place of a
-/// word? and What does let a word leave a term while a decision pairs it?
-pub const REPLACED_PUTS_IN_ANOTHER_WORD_OF_A_TERM: Rule = Rule {
-    name: "replaced_puts_in_another_word_of_a_term",
+/// Decisions: What does a line of a term's entry hold? and What does let a
+/// word leave a term while a decision pairs it?
+pub const REPLACED_TEXTS_HOLD_A_WORD_OF_A_TERM: Rule = Rule {
+    name: "replaced_texts_hold_a_word_of_a_term",
     decisions: &[
-        "c0ad4052-99c4-49cf-8545-5c27a6963592",
+        "2aeb2a98-90d9-4c53-a6c4-7c0ad45cdf84",
         "a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc",
     ],
+};
+
+/// Decision: Does a line of a term's entry reach a decision it names that
+/// holds its word unpaired?
+pub const REPLACED_NAMED_DECISION_HOLDS_THE_TEXT: Rule = Rule {
+    name: "replaced_named_decision_holds_the_text",
+    decisions: &["8fe9ed40-551a-4ccb-b0d9-3f9e7b7b9a0f"],
 };
 
 /// Decision: What does bound the decisions a line of a term's entry
@@ -724,12 +731,6 @@ pub const ANSWER_SET_FROZEN_AT_ASK: Rule = Rule {
     decisions: &["462e22c6-8b23-4061-9a2a-bbf8691fce60"],
 };
 
-/// Decision: What does check do with an untested current decision?
-pub const DECISION_HAS_TEST_TIE: Rule = Rule {
-    name: "decision_has_test_tie",
-    decisions: &["3460d220-e523-448b-aeff-baa8051b7d06"],
-};
-
 /// Decision: What does check do with a test that names a decision that is not current?
 pub const TEST_TIE_NAMES_CURRENT_DECISION: Rule = Rule {
     name: "test_tie_names_current_decision",
@@ -1019,18 +1020,26 @@ pub const QUESTION_NOT_ON_WHAT_IT_SUPERSEDES: Rule = Rule {
 
 /// Decision: What does a depends entry name?
 /// Decision: Does one decision supersede several?
+/// Decision: What does keep current a decision a supersedes line names for standing on its target?
+/// Decision: What does the tool print of a thing in the records that has a move?
 pub const NO_QUESTION_ON_WHAT_PLAN_SUPERSEDES: Rule = Rule {
     name: "no_question_on_what_plan_supersedes",
     decisions: &[
         "9afe335c-2a7a-4625-b115-f74d3f091cac",
         "f4f667ad-8714-4e65-897b-c7002e423c28",
+        "76d61368-2837-486a-9e62-5448b5a32b11",
+        "91c63162-ddba-43de-a5fd-f595b0170209",
     ],
 };
 
 /// Decision: What does a reference in a topic file carry?
+/// Decision: Does a question bear the heading of a decision of its topic file that it supersedes?
 pub const HEADING_ONCE_IN_FILE: Rule = Rule {
     name: "heading_once_in_file",
-    decisions: &["7c0b9fe3-6038-4a23-93fe-88a31c7eaf40"],
+    decisions: &[
+        "7c0b9fe3-6038-4a23-93fe-88a31c7eaf40",
+        "98eb92d7-09c9-4f79-bb73-18f554488845",
+    ],
 };
 
 /// Decision: What does a term's entry hold?
@@ -1159,7 +1168,8 @@ pub const ALL: &[&Rule] = &[
     &TERM_NOT_RETIRED_WHILE_NAMED,
     &DEFINITION_USES_LIVE_TERMS,
     &WORD_LEAVES_TERM_BY_A_LINE,
-    &REPLACED_PUTS_IN_ANOTHER_WORD_OF_A_TERM,
+    &REPLACED_TEXTS_HOLD_A_WORD_OF_A_TERM,
+    &REPLACED_NAMED_DECISION_HOLDS_THE_TEXT,
     &REPLACED_REACHES_EACH_NAMED_DECISION_ONCE,
     &WRITTEN_SECTION_IS_WHAT_THE_TOOL_WRITES,
     &ENTRY_WAITS_FOR_ITS_WRITTEN_DECISIONS,
@@ -1206,7 +1216,6 @@ pub const ALL: &[&Rule] = &[
     &BANNED_WORD_ABSENT_FROM_FILES,
     &BAN_LIST_MATCHES_LEDGER,
     &ANSWER_SET_FROZEN_AT_ASK,
-    &DECISION_HAS_TEST_TIE,
     &TEST_TIE_NAMES_CURRENT_DECISION,
     &BRIEF_SENTENCE_HAS_SOURCE,
     &BRIEF_SOURCE_NAMES_CURRENT,

@@ -19,7 +19,7 @@ pub(crate) fn topic_file_report(r: &Records, rf: &RecordFile) -> Report {
 /// each move and finding with the planner notes its move is for
 /// (`moves::with_notes`), and the file's own judgement.
 pub(crate) fn topic_file_report_judged(r: &Records, rf: &RecordFile) -> (Report, Vec<Finding>) {
-    topic_file_report_with(r, rf, r.ties())
+    topic_file_report_with(r, rf, r.ties(), r.builds())
 }
 
 /// `topic_file_report_judged` with the test ties `ties` in place of every
@@ -30,6 +30,7 @@ pub(super) fn topic_file_report_with(
     r: &Records,
     rf: &RecordFile,
     ties: &HashMap<String, Vec<String>>,
+    builds: bool,
 ) -> (Report, Vec<Finding>) {
     let (mut report, judged) = moves::of_topic_file_judged(
         &r.root,
@@ -39,7 +40,7 @@ pub(super) fn topic_file_report_with(
         &r.led,
         ties,
         r.index(),
-        r.builds(),
+        builds,
     );
     moves::with_notes(&mut report, rf, r.notes());
     (report, judged)

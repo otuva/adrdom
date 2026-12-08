@@ -1,10 +1,11 @@
+use super::waiting::Waiting;
 use crate::entry::{Book, Entry};
 use crate::ledger::Ledger;
 use crate::msg;
 use crate::record::RecordFile;
 use crate::repo::Source;
 use crate::rules::Class;
-use crate::rules::{Finding, Subject};
+use crate::rules::Finding;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -13,16 +14,21 @@ pub(crate) fn satellite_missing_finding(row: &crate::satellite::Row) -> Finding 
     Finding::said(Class::Untested, msg::satellite_missing(&row.path, &row.url))
 }
 
+/// The answered decisions no test names and the tests naming a decision that
+/// is not current, each as one thing that waits for a builder. `code` is
+/// where the ties are read when `tests` is none; `root` holds the record.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn check_tests(
+    code: &Path,
     root: &Path,
     records: &[RecordFile],
     led: &Ledger,
     tests: Option<&HashMap<String, Vec<String>>>,
     source: &Source,
     role: crate::session::Role,
-    in_satellite: bool,
-) -> Vec<Finding> {
-    let mut notes = Vec::new();
+    builds: bool,
+) -> Vec<Waiting> {
+    let mut waiting = Vec::new();
 
     let current: HashSet<String> = records
         .iter()
@@ -34,7 +40,7 @@ pub(super) fn check_tests(
     let test_ids: &HashMap<String, Vec<String>> = match tests {
         Some(t) => t,
         None => {
-            owned = crate::ties::all(root, source);
+            owned = crate::ties::all(code, source);
             &owned
         }
     };
@@ -50,54 +56,17 @@ pub(super) fn check_tests(
         }
     }
 
-    // Per "Does check in a satellite report an untested decision?" (No), and
-    // per "What does check in the primary report for a satellite missing at
-    // its path?": the satellite is named with its url, and no decision is
-    // untested until it is found.
-    let missing = if in_satellite {
-        Vec::new()
-    } else {
-        crate::satellite::missing(root)
-    };
-    for row in &missing {
-        notes.push(satellite_missing_finding(row));
-    }
-
-    // In the order of the identifiers, so two runs print the same lines.
-    let builds = crate::satellite::builds(in_satellite, &missing);
-    let mut untested: Vec<&String> = current
-        .iter()
-        .filter(|id| builds && !test_ids.contains_key(*id))
-        .collect();
-    untested.sort();
-    for id in untested {
-        // Per "What does check do with an untested current decision?": a
-        // note on every run, never a failure, with the move that builds it
-        // (per "What does a command print of what it reads in the records?",
-        // f699dd2d A).
-        let Some(&(rf, i)) = place.get(id.as_str()) else {
-            continue;
-        };
-        // Two standing answers: nothing stands to build; the conflict's own
-        // finding names the move, as `show` names it.
-        if crate::state::conflicting_rulings(led, id).is_some() {
-            continue;
+    // Per "What does check do with an untested current decision?": a note on
+    // every run, never a failure, with the move that builds it (per "What
+    // does a command print of what it reads in the records?", f699dd2d A),
+    // in the order of the topic files and of the questions in them.
+    for rf in records {
+        for mv in crate::moves::untested(rf, led, test_ids, role, builds) {
+            waiting.push(Waiting::Untested {
+                file: rf.rel.clone(),
+                mv,
+            });
         }
-        // A file whose tiers do not derive has no tier to wait on yet: its
-        // own finding names the move, and `show` names no build for it;
-        // the untested line says so.
-        let mv = if rf.tiers.is_none() {
-            crate::moves::Move::new(crate::moves::MoveKind::BuildWaitsTiers {
-                entry: Entry::of_section(led, rf, &rf.sections[i]),
-            })
-        } else {
-            crate::moves::of_untested(led, rf, i, role)
-        };
-        notes.push(
-            Finding::said(Class::Untested, msg::untested(mv.clause()))
-                .about(Subject::TopicFile(rf.rel.clone()))
-                .in_section(i),
-        );
     }
 
     let removed = crate::rules::removed_versions(root, led, &|rel| source.exists(root, rel));
@@ -122,11 +91,23 @@ pub(super) fn check_tests(
             })
             .collect();
         let mv = crate::moves::Move::new(crate::moves::MoveKind::Retie { to }).in_session(role);
-        notes.push(Finding::said(
-            Class::Tested,
-            msg::stale_test(id, decision.as_ref(), locations, mv.clause()),
-        ));
+        let file = decision
+            .as_ref()
+            .map(|e| e.file.clone())
+            .or_else(|| {
+                locations
+                    .first()
+                    .map(|l| l.split(':').next().unwrap_or(l).to_string())
+            })
+            .unwrap_or_default();
+        waiting.push(Waiting::StaleTest {
+            file,
+            finding: Finding::said(
+                Class::Tested,
+                msg::stale_test(id, decision.as_ref(), locations, mv.clause()),
+            ),
+        });
     }
 
-    notes
+    waiting
 }

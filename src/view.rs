@@ -13,6 +13,9 @@ pub use crate::status::QuestionStatus;
 pub struct CheckReport {
     pub failures: Vec<crate::rules::Finding>,
     pub notes: Vec<crate::rules::Finding>,
+    /// What waits for a builder: findings that fail nothing and whose move
+    /// is a build. `check` counts them (0ccc4bce), `show` lists them.
+    pub waiting: Vec<crate::commands::check::Waiting>,
     /// What stopped `check` reading a file or a commit, apart from the
     /// findings: each prints as `check: <what>; <move>`.
     pub stops: Vec<String>,

@@ -475,6 +475,7 @@ fn the_terms_page_shows_what_the_terminal_prints_of_the_terms_file() {
     }
 }
 
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn every_page_shows_what_the_terminal_prints_at_each_status() {
     // adr: a9e9e370-7768-4a79-b67b-7fe0926b5670
@@ -502,14 +503,14 @@ fn every_page_shows_what_the_terminal_prints_at_each_status() {
         page.lines("/next")
     );
 
-    // Answered and untested: check's line with its move is on the page.
+    // Answered and untested: check's count line is on the page.
     let id = extract_ids(&std::fs::read_to_string(dir.join(REL)).unwrap())[0].clone();
     assert!(adr_answer(&dir, &id, "A").status.success());
     let check = cli(&dir, &["check"], false, false);
     assert!(
         check
             .iter()
-            .any(|l| l.contains("no tracked file holds the tie of an answered decision")),
+            .any(|l| l == "1 answered decision no tracked file holds the tie of; adr show --all"),
         "{:?}",
         check
     );

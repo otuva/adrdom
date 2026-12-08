@@ -25,6 +25,12 @@ fn names_a_move(line: &str) -> bool {
     line.contains("; agent ") || line.contains("; owner runs: ") || line.contains("; not yet: ")
 }
 
+/// True when `line` is the count of what waits for a builder: the one line
+/// with no move that f699dd2d allows (0ccc4bce).
+fn is_a_count_line(line: &str) -> bool {
+    line.ends_with("; adr show --all")
+}
+
 fn assert_check_reports(dir: &Path, refused: &[String], case: &str) {
     assert!(!refused.is_empty(), "{}: the command must refuse", case);
     let (_, out, _) = check(dir);
@@ -105,11 +111,14 @@ fn every_line_check_prints_names_a_move() {
     let (ok, out, _) = check(&dir);
     assert!(!ok, "the approved file with no depends line fails: {}", out);
     assert!(
-        out.contains(&format!(
-            "agent builds {} \"Does the widget hold?\" adrdom/decisions/gate.md (Yes.)",
-            id
-        )),
-        "the untested decision is printed: {}",
+        out.lines()
+            .any(|l| l == "1 answered decision no tracked file holds the tie of; adr show --all"),
+        "the untested decision is counted: {}",
+        out
+    );
+    assert!(
+        !out.contains("agent builds"),
+        "check names no single decision of them: {}",
         out
     );
     assert!(
@@ -119,7 +128,7 @@ fn every_line_check_prints_names_a_move() {
     );
     for line in out.lines() {
         assert!(
-            names_a_move(line),
+            names_a_move(line) || is_a_count_line(line),
             "a line with no move: {}\n--- all:\n{}",
             line,
             out
@@ -128,8 +137,9 @@ fn every_line_check_prints_names_a_move() {
 }
 
 #[test]
-fn an_untested_decision_carries_the_move_that_builds_it() {
+fn an_untested_decision_is_counted_by_check_and_carries_its_build_move_in_show() {
     // adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
+    // adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
     let dir = repo();
     let rec = write_record(
         &dir,
@@ -144,13 +154,19 @@ fn an_untested_decision_carries_the_move_that_builds_it() {
     assert!(adr_answer(&dir, &id, "A").status.success());
     let (ok, out, _) = check(&dir);
     assert!(ok, "an untested decision fails nothing: {}", out);
+    assert_eq!(
+        out, "1 answered decision no tracked file holds the tie of; adr show --all\n",
+        "{}",
+        out
+    );
+    let listed = show_all(&dir);
     assert!(
-        out.contains(&format!(
+        listed.contains(&format!(
             "agent builds {} \"Does the widget hold?\" adrdom/decisions/gate.md (Yes.)",
             id
         )),
         "{}",
-        out
+        listed
     );
     write_test_comment(&dir, &id);
     let (ok, out, _) = check(&dir);
@@ -412,7 +428,7 @@ fn a_commit_prints_each_finding_once_and_the_message_hook_reads_the_message_alon
     assert!(out.status.success(), "{}", stderr(&out));
     let said = stdout(&out) + &stderr(&out);
     assert_eq!(
-        said.matches(&format!("agent builds {} \"Does the widget hold?\"", id))
+        said.matches("1 answered decision no tracked file holds the tie of; adr show --all")
             .count(),
         1,
         "{}",

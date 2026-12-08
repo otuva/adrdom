@@ -240,6 +240,7 @@ fn answered(dir: &std::path::Path, rel: &str, content: &str, index: usize) -> St
 // A line that names an identifier names the question beside it, and a
 // stale tag is named with the file and line it sits at: the tool holds
 // both, the reader does not look them up.
+// adr: 0ccc4bce-6254-46cf-9880-1a61973bccf0
 #[test]
 fn a_refusal_names_the_question_beside_its_identifier() {
     let dir = setup();
@@ -256,12 +257,19 @@ fn a_refusal_names_the_question_beside_its_identifier() {
     // Answered, no test tied to it.
     let out = adr(&dir, &["check"], &[], "");
     assert!(
-        stdout(&out).contains(&format!(
-            "no tracked file holds the tie of an answered decision; agent builds {} \"{}\" {} (Yes the widget holds.)",
+        stdout(&out)
+            .contains("1 answered decision no tracked file holds the tie of; adr show --all"),
+        "{}",
+        stdout(&out)
+    );
+    let listed = show_all(&dir);
+    assert!(
+        listed.contains(&format!(
+            "agent builds {} \"{}\" {} (Yes the widget holds.)",
             alpha, ALPHA, A
         )),
         "{}",
-        stdout(&out)
+        listed
     );
 
     // Beta stands on alpha; then gamma takes alpha's place.
@@ -298,8 +306,7 @@ fn a_refusal_names_the_question_beside_its_identifier() {
     let gamma = answered(&dir, A, &a, 2);
     write_test_comment(&dir, &gamma);
 
-    let out = adr(&dir, &["check"], &[], "");
-    let text = stdout(&out);
+    let text = show_all(&dir);
     assert!(
         text.contains(&format!(
             "{} \"{}\" {} (superseded) tied to a test and not a current decision, at tested.txt:1; agent rewrites the tie comment to {} \"{}\" {} (Yes the widget holds.)",
