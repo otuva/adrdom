@@ -11,7 +11,7 @@ pub use command::{command, hold_words, removal_next, shell_word, Cmd};
 pub use topic::{
     of_blame_file, of_marked_pairs, of_planning, of_removed_topic_file, of_terms_file,
     of_topic_file, of_topic_file_in, of_topic_file_judged, of_topic_file_with, of_unasked_question,
-    of_unasked_question_in, of_untested, with_build_notes, with_notes, Judging,
+    of_unasked_question_in, untested, with_build_notes, with_notes, Judging,
 };
 pub use waits::{answer_waits, Waits};
 

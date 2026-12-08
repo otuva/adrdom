@@ -99,7 +99,7 @@ pub(super) fn of_printed(r: &Records, questions: &[Printed], terms: &[&Term]) ->
             }
             done.push(&rf.rel);
             let mine: Vec<&Printed> = questions.iter().filter(|(f, _)| f.rel == rf.rel).collect();
-            let (report, _) = topic_file_report_with(r, rf, &ties);
+            let (report, _) = topic_file_report_with(r, rf, &ties, r.builds());
             merged.moves.extend(report.moves.into_iter().filter(|m| {
                 mine.iter().any(|(f, i)| {
                     let sec = &f.sections[*i];

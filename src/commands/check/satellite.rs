@@ -66,8 +66,9 @@ pub(crate) fn report(
             &owned
         }
     };
-    // A satellite builds no decision (per "Does check in a satellite report
-    // an untested decision?"): only the ties and the brief wait there.
+    // `builds` is false: a satellite reports no untested decision (per "Does
+    // check in a satellite report an untested decision?"), so only the ties
+    // and the brief wait there. It has no notes of its own, only failures.
     let work = super::waiting::work(
         code,
         record_root,

@@ -244,7 +244,7 @@ fn a_question_standing_on_a_decision_carried_under_some_letters_is_stopped_with_
         err
     );
     assert!(
-        err.contains(&format!("agent rewrites the entry to stand on"))
+        err.contains("agent rewrites the entry to stand on")
             && err.contains(&format!("\"{Q}\"")),
         "{}",
         err

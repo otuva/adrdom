@@ -458,7 +458,7 @@ fn derive_what(
             &rule::DEPENDS_ENTRY_RESOLVES,
             format!(
                 "{} depends on \"{}\" which is no heading in this file",
-                q(section),
+                q(&rf.sections[*section].heading_text),
                 entry
             ),
             Next::agent(Act::Rewrites(Part::Entry)),

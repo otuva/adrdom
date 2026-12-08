@@ -393,10 +393,7 @@ pub fn derive_finding(
 ) -> Option<Finding> {
     let err = rf.derive_error.as_ref()?;
     let other_file = match err {
-        record::DeriveError::Dangling { section, entry } => rf
-            .sections
-            .iter()
-            .find(|s| s.heading_text.trim() == section.trim())
+        record::DeriveError::Dangling { section, entry } => Some(&rf.sections[*section])
             .filter(|s| state::depends_line_judged(root, led, rf, s))
             .filter(|_| names_decision_of_other_file(rel, entry, cross_file_headings))
             .map(|s| {
@@ -413,21 +410,26 @@ pub fn derive_finding(
     // The sections the error is about (`check` reads them to tell a
     // question that can still change from one that cannot): the one
     // holding the entry, the self-dependent one, or every one in the cycle.
-    let named: Vec<&str> = match err {
-        record::DeriveError::Dangling { section, .. } => vec![section.as_str()],
-        record::DeriveError::SelfDep(h) => vec![h.as_str()],
-        record::DeriveError::Cycle(hs) => hs.iter().map(String::as_str).collect(),
+    let at: Vec<usize> = match err {
+        record::DeriveError::Dangling { section, .. } => vec![*section],
+        record::DeriveError::SelfDep(h) => sections_headed(rf, &[h.as_str()]),
+        record::DeriveError::Cycle(hs) => {
+            sections_headed(rf, &hs.iter().map(String::as_str).collect::<Vec<_>>())
+        }
     };
-    let at: Vec<usize> = rf
-        .sections
+    let f =
+        other_file.unwrap_or_else(|| Finding::said(Class::Plan, msg::derive_error(rf, led, err)));
+    Some(f.in_sections(at))
+}
+
+/// The indexes of the sections of `rf` whose heading text is one of `named`.
+fn sections_headed(rf: &RecordFile, named: &[&str]) -> Vec<usize> {
+    rf.sections
         .iter()
         .enumerate()
         .filter(|(_, s)| named.contains(&s.heading_text.as_str()))
         .map(|(i, _)| i)
-        .collect();
-    let f =
-        other_file.unwrap_or_else(|| Finding::said(Class::Plan, msg::derive_error(rf, led, err)));
-    Some(f.in_sections(at))
+        .collect()
 }
 
 /// Whether `entry` is the heading of a current decision of a topic file other

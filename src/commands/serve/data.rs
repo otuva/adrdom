@@ -101,7 +101,7 @@ pub(super) fn files(r: &Records, once: bool) -> Vec<File<'_>> {
         .iter()
         .map(|rf| {
             let (report, judged) = if once {
-                show::listed_report_judged(r, rf, &mut printed)
+                show::listed_report_judged(r, rf, &mut printed, r.builds())
             } else {
                 show::topic_file_report_judged(r, rf)
             };

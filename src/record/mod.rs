@@ -157,8 +157,9 @@ pub(crate) fn range_token(token: &str) -> Option<(usize, usize)> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DeriveError {
     /// A heading `depends:` entry (`entry`) named no heading in the file,
-    /// found on the section whose heading text is `section`.
-    Dangling { section: String, entry: String },
+    /// found on the section at index `section` (two sections may bear one
+    /// heading text).
+    Dangling { section: usize, entry: String },
     /// The heading texts of a cycle, in traversal order (not closed: the
     /// first name is not repeated at the end).
     Cycle(Vec<String>),

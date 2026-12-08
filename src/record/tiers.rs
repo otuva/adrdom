@@ -84,7 +84,7 @@ fn heading_deps(rf: &RecordFile) -> Result<Vec<Vec<usize>>, DeriveError> {
                         Some(j) => deps[i].push(j),
                         None => {
                             return Err(DeriveError::Dangling {
-                                section: sec.heading_text.clone(),
+                                section: i,
                                 entry: text.clone(),
                             })
                         }
@@ -184,7 +184,7 @@ mod tests {
         assert!(rf.tiers.is_none());
         match &rf.derive_error {
             Some(DeriveError::Dangling { section, entry }) => {
-                assert_eq!(section, "A?");
+                assert_eq!(*section, 0);
                 assert_eq!(entry, "Missing?");
             }
             other => panic!("expected Dangling, got {:?}", other),

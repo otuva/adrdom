@@ -28,18 +28,50 @@ pub enum Wait {
     BriefComment,
 }
 
-/// One thing that waits for a builder.
+/// One thing that waits for a builder: an untested decision with the move
+/// that clears it, or a tie out of force with the finding that names its
+/// move.
 #[derive(Debug, Clone)]
-pub struct Waiting {
-    pub kind: Wait,
-    /// The file it concerns: the topic file of the decision, or the brief.
-    pub file: String,
-    /// The finding as `check` printed it before it counted, what was found
-    /// and the move that clears it: a tie out of force. An untested decision
-    /// is its move alone.
-    pub finding: Option<Finding>,
-    /// The move that clears it.
-    pub mv: Move,
+pub enum Waiting {
+    /// An answered decision no test names, in the topic file of the
+    /// decision.
+    Untested { file: String, mv: Move },
+    /// A test tied to a decision that is not current, filed under the
+    /// decision's topic file.
+    StaleTest { file: String, finding: Finding },
+    /// A from-comment of the brief naming what is out of force, filed under
+    /// the brief.
+    BriefComment { file: String, finding: Finding },
+}
+
+impl Waiting {
+    pub fn kind(&self) -> Wait {
+        match self {
+            Waiting::Untested { .. } => Wait::Untested,
+            Waiting::StaleTest { .. } => Wait::StaleTest,
+            Waiting::BriefComment { .. } => Wait::BriefComment,
+        }
+    }
+
+    /// The file it concerns.
+    pub fn file(&self) -> &str {
+        match self {
+            Waiting::Untested { file, .. }
+            | Waiting::StaleTest { file, .. }
+            | Waiting::BriefComment { file, .. } => file,
+        }
+    }
+
+    /// The finding of a tie out of force, as `check` printed it before it
+    /// counted: what was found and the move that clears it.
+    pub fn tie(&self) -> Option<&Finding> {
+        match self {
+            Waiting::Untested { .. } => None,
+            Waiting::StaleTest { finding, .. } | Waiting::BriefComment { finding, .. } => {
+                Some(finding)
+            }
+        }
+    }
 }
 
 /// What the builder's findings of one run hold: the failures of the brief
@@ -97,7 +129,7 @@ pub(crate) fn count_lines(waiting: &[Waiting]) -> Vec<Line> {
     kinds
         .iter()
         .filter_map(|(kind, text)| {
-            let n = waiting.iter().filter(|w| w.kind == *kind).count();
+            let n = waiting.iter().filter(|w| w.kind() == *kind).count();
             (n > 0).then(|| Line::Record {
                 depth: 0,
                 text: text(n),

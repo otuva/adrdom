@@ -539,13 +539,7 @@ fn run_in_satellite(place: &Place, staged: bool, message: Option<&Path>) -> i32 
         1
     };
     let mut lines: Vec<Line> = report.stops.into_iter().map(stopped).collect();
-    lines.extend(
-        report
-            .failures
-            .into_iter()
-            .chain(report.notes)
-            .map(Line::Finding),
-    );
+    lines.extend(report.failures.into_iter().map(Line::Finding));
     lines.extend(waiting::count_lines(&report.waiting));
     out::print(&lines);
     exit_code

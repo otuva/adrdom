@@ -1,4 +1,4 @@
-use super::waiting::{Wait, Waiting};
+use super::waiting::Waiting;
 use crate::entry::{Book, Entry};
 use crate::ledger::Ledger;
 use crate::msg;
@@ -56,48 +56,17 @@ pub(super) fn check_tests(
         }
     }
 
-    // In the order of the topic files and of the questions in them, so two
-    // runs list the same decisions in the order a file reads.
-    let order: HashMap<&str, usize> = records
-        .iter()
-        .flat_map(|rf| rf.sections.iter().filter_map(|s| s.id.as_deref()))
-        .enumerate()
-        .map(|(n, id)| (id, n))
-        .collect();
-    let mut untested: Vec<&String> = current
-        .iter()
-        .filter(|id| builds && !test_ids.contains_key(*id))
-        .collect();
-    untested.sort_by_key(|id| order.get(id.as_str()).copied());
-    for id in untested {
-        // Per "What does check do with an untested current decision?": a
-        // note on every run, never a failure, with the move that builds it
-        // (per "What does a command print of what it reads in the records?",
-        // f699dd2d A).
-        let Some(&(rf, i)) = place.get(id.as_str()) else {
-            continue;
-        };
-        // Two standing answers: nothing stands to build; the conflict's own
-        // finding names the move, as `show` names it.
-        if crate::state::conflicting_rulings(led, id).is_some() {
-            continue;
+    // Per "What does check do with an untested current decision?": a note on
+    // every run, never a failure, with the move that builds it (per "What
+    // does a command print of what it reads in the records?", f699dd2d A),
+    // in the order of the topic files and of the questions in them.
+    for rf in records {
+        for mv in crate::moves::untested(rf, led, test_ids, role, builds) {
+            waiting.push(Waiting::Untested {
+                file: rf.rel.clone(),
+                mv,
+            });
         }
-        // A file whose tiers do not derive has no tier to wait on yet: its
-        // own finding names the move, and `show` names no build for it;
-        // the untested line says so.
-        let mv = if rf.tiers.is_none() {
-            crate::moves::Move::new(crate::moves::MoveKind::BuildWaitsTiers {
-                entry: Entry::of_section(led, rf, &rf.sections[i]),
-            })
-        } else {
-            crate::moves::of_untested(led, rf, i, role)
-        };
-        waiting.push(Waiting {
-            kind: Wait::Untested,
-            file: rf.rel.clone(),
-            finding: None,
-            mv,
-        });
     }
 
     let removed = crate::rules::removed_versions(root, led, &|rel| source.exists(root, rel));
@@ -131,14 +100,12 @@ pub(super) fn check_tests(
                     .map(|l| l.split(':').next().unwrap_or(l).to_string())
             })
             .unwrap_or_default();
-        waiting.push(Waiting {
-            kind: Wait::StaleTest,
+        waiting.push(Waiting::StaleTest {
             file,
-            finding: Some(Finding::said(
+            finding: Finding::said(
                 Class::Tested,
                 msg::stale_test(id, decision.as_ref(), locations, mv.clause()),
-            )),
-            mv,
+            ),
         });
     }
 

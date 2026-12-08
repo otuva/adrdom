@@ -223,7 +223,7 @@ fn did_body(pl: &Planning, idxs: &[usize], rf: &RecordFile, out: &mut Vec<Line>)
         let rest = crate::moves::command(&["show", "--reader", &rf.rel]).to_string();
         out.push(Line::Record {
             depth: 0,
-            text: msg::show_cut(printed, total, &[], &rest),
+            text: msg::show_cut(printed, total, None, &rest),
         });
     }
 }

@@ -52,8 +52,6 @@ pub fn of_topic_file(
     let mut to_ask = Vec::new();
     let mut answers = Vec::new();
     let mut held = Vec::new();
-    let mut build = Vec::new();
-    let mut build_waits = Vec::new();
     let mut waiting = Vec::new();
 
     for (i, sec) in rf.sections.iter().enumerate() {
@@ -92,27 +90,10 @@ pub fn of_topic_file(
             QuestionStatus::Refused => held.push(Move::new(MoveKind::Refused {
                 entry: Entry::of_section(led, rf, sec),
             })),
-            QuestionStatus::Answered => {
-                let Some(id) = &sec.id else { continue };
-                if !builds {
-                    continue;
-                }
-                if tests.get(id).is_some_and(|locations| !locations.is_empty()) {
-                    continue;
-                }
-                // Two standing answers for different options: no decision
-                // stands to build until the owner answers it again, the
-                // move its finding names (`rules::closed_findings`).
-                if state::conflicting_rulings(led, id).is_some() {
-                    continue;
-                }
-                let m = of_untested(led, rf, i, role);
-                match m.kind {
-                    MoveKind::Build { .. } => build.push(m),
-                    _ => build_waits.push(m),
-                }
-            }
-            QuestionStatus::Superseded | QuestionStatus::Withdrawn | QuestionStatus::Dropped => {}
+            QuestionStatus::Answered
+            | QuestionStatus::Superseded
+            | QuestionStatus::Withdrawn
+            | QuestionStatus::Dropped => {}
         }
     }
 
@@ -120,6 +101,9 @@ pub fn of_topic_file(
     // committed as given and check reports an untested decision; the build
     // still waits until the tier is answered, per "Does the agent build on a
     // decision before its tier is fully answered?" (f8d92841 A).
+    let (build, build_waits): (Vec<Move>, Vec<Move>) = untested(rf, led, tests, role, builds)
+        .into_iter()
+        .partition(|m| matches!(m.kind, MoveKind::Build { .. }));
     let mut out = build;
     let refused = !findings.is_empty();
     if plan_ok {
@@ -347,28 +331,57 @@ pub fn with_build_notes(m: &mut Move, notes: &crate::notes::Notes) {
     }
 }
 
-/// The move of the answered decision, section `i` of `rf`, that no test
-/// names yet: the agent builds it, or nobody yet while a question beside it
-/// waits for an answer or is refused (per "Does the agent build on a
-/// decision before its tier is fully answered?"). The same move
-/// `of_topic_file` names for it; what `check` prints beside an untested
-/// decision.
-pub fn of_untested(led: &Ledger, rf: &RecordFile, i: usize, role: crate::session::Role) -> Move {
-    let entry = Entry::of_section(led, rf, &rf.sections[i]);
-    // A question beside it that still waits for an answer is named ahead of
-    // a refused one: the refused one has its own line, and the answer is
-    // what the build waits for longest.
-    match state::unresolved_sibling(rf, i) {
-        Some(s) if s.is_refused() => Move::new(MoveKind::BuildWaitsRefused {
-            entry,
-            beside: Entry::of_section(led, rf, s),
-        }),
-        Some(s) => Move::new(MoveKind::BuildWaits {
-            entry,
-            beside: Entry::of_section(led, rf, s),
-        }),
-        None => Move::new(MoveKind::Build { entry }).in_session(role),
+/// The answered decisions of `rf` no test names, in the order of the file,
+/// each with the move that builds it, or the wait before the build while a
+/// question beside it waits for an answer or is refused, or while the tiers
+/// of the file do not derive (per "Does the agent build on a decision before
+/// its tier is fully answered?"). A decision two standing answers hold has
+/// none: the finding on the conflict names its move. With `builds` false no
+/// decision has a move. The one reading of what is untested: `of_topic_file`
+/// and `check` and `show` all take it from here. A decision is answered
+/// when it is current (`state::is_current`).
+pub fn untested(
+    rf: &RecordFile,
+    led: &Ledger,
+    tests: &HashMap<String, Vec<String>>,
+    role: crate::session::Role,
+    builds: bool,
+) -> Vec<Move> {
+    if !builds {
+        return Vec::new();
     }
+    let mut out = Vec::new();
+    for (i, sec) in rf.sections.iter().enumerate() {
+        let Some(id) = sec.id.as_deref() else {
+            continue;
+        };
+        if !state::is_current(led, id)
+            || tests.get(id).is_some_and(|locations| !locations.is_empty())
+            || state::conflicting_rulings(led, id).is_some()
+        {
+            continue;
+        }
+        let entry = Entry::of_section(led, rf, sec);
+        // A question beside it that still waits for an answer is named ahead
+        // of a refused one: the refused one has its own line, and the answer
+        // is what the build waits for longest.
+        out.push(if rf.tiers.is_none() {
+            Move::new(MoveKind::BuildWaitsTiers { entry })
+        } else {
+            match state::unresolved_sibling(rf, i) {
+                Some(s) if s.is_refused() => Move::new(MoveKind::BuildWaitsRefused {
+                    entry,
+                    beside: Entry::of_section(led, rf, s),
+                }),
+                Some(s) => Move::new(MoveKind::BuildWaits {
+                    entry,
+                    beside: Entry::of_section(led, rf, s),
+                }),
+                None => Move::new(MoveKind::Build { entry }).in_session(role),
+            }
+        });
+    }
+    out
 }
 
 /// The moves for one question that is not asked or was edited since
