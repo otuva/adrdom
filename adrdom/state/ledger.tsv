@@ -1783,3 +1783,8 @@
 2026-12-08T10:37:03Z	asked	8fe9ed40-551a-4ccb-b0d9-3f9e7b7b9a0f	71989dae87ac3ce2ca84addf052c979f5cb7abcb59d9256726a4e9d9e6fe5ca9	Does a line of a term's entry reach a decision it names that holds its word unpaired?	0.6.9
 2026-12-08T10:37:05Z	answered	8fe9ed40-551a-4ccb-b0d9-3f9e7b7b9a0f	71989dae87ac3ce2ca84addf052c979f5cb7abcb59d9256726a4e9d9e6fe5ca9	A	0.6.9
 2026-12-08T10:37:05Z	depends	8fe9ed40-551a-4ccb-b0d9-3f9e7b7b9a0f	71989dae87ac3ce2ca84addf052c979f5cb7abcb59d9256726a4e9d9e6fe5ca9	5742d0d1-8c34-4787-b334-5c0c4ba9f83d	0.6.9
+2026-12-08T10:42:47Z	approved	98eb92d7-09c9-4f79-bb73-18f554488845	52c87e6846e955cee277779a3fda8d90672c2e48b93c9779ff9bfbb9fee97af0	adrdom/decisions/core.md	0.6.9
+2026-12-08T10:42:47Z	approved	-	9cc680fa3d564cd282d3d4ed01eb39c809373ade55cd71dec906d09b9be55ebb	adrdom/decisions/core.md	0.6.9
+2026-12-08T10:42:47Z	asked	98eb92d7-09c9-4f79-bb73-18f554488845	5e2b3caecb8b27f8bf8252a04e984533d2ea6a905f69b261a71ab6cab4bf7f66	Does a question bear the heading of a decision of its topic file that it supersedes?	0.6.9
+2026-12-08T10:42:50Z	answered	98eb92d7-09c9-4f79-bb73-18f554488845	5e2b3caecb8b27f8bf8252a04e984533d2ea6a905f69b261a71ab6cab4bf7f66	A	0.6.9
+2026-12-08T10:42:50Z	depends	98eb92d7-09c9-4f79-bb73-18f554488845	5e2b3caecb8b27f8bf8252a04e984533d2ea6a905f69b261a71ab6cab4bf7f66	7c0b9fe3-6038-4a23-93fe-88a31c7eaf40	0.6.9
