@@ -205,23 +205,6 @@ Standard: a retired label points to the one that replaces it, and records using 
 
 **Answer:** A
 
-### What does a line of a term's entry put in the place of a word?
-depends: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc=A
-id: c0ad4052-99c4-49cf-8545-5c27a6963592
-terms: answered=b36113a1-1384-4e4c-a798-8399f4181366, asking=3c8d4c9c-abca-4faa-b7c1-aae39951376c, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, moves=d904dc0d-231f-4e93-ac74-7babe888107d, term=f590059d-b681-40ec-8a1c-c8916d71f6bb
-
-Problem: a term taken up by another, or split in two, moves its decisions to a term they were not answered under.
-Standard: a merge of two concepts redirects each use of the one to the other (a thesaurus USE reference).
-
-- A) A word of the same term or of another term.
-  Why: one line renames a term, hands it to another, or splits it.
-  Costs: a word of another term changes what each decision pairing it covers.
-- B) A word of the same term alone.
-  Why: no line changes the term a decision pairs.
-  Costs: a term taken up by another is done by asking each of its decisions again.
-
-**Answer:** A
-
 ### What does bound the decisions a line of a term's entry reaches?
 depends: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc=A
 id: 5742d0d1-8c34-4787-b334-5c0c4ba9f83d
@@ -274,7 +257,7 @@ Standard: a requirement that changes is a new version, and its verification is t
 **Answer:** A
 
 ### What does pass a decision to a word of another term?
-depends: c0ad4052-99c4-49cf-8545-5c27a6963592=A
+depends: 2aeb2a98-90d9-4c53-a6c4-7c0ad45cdf84=A|B
 id: 8f2855b6-a6f7-418c-9b7a-e6d7f2d299a3
 terms: answer=b36113a1-1384-4e4c-a798-8399f4181366, answers=b36113a1-1384-4e4c-a798-8399f4181366, approval=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, current=e2533580-1486-4dc9-8697-e6c53605fe72, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, moves=d904dc0d-231f-4e93-ac74-7babe888107d, neighbour=daec9ffd-676f-4111-a359-2827bfd4527c, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, reader=be0d6f5c-ae1b-4753-8ec7-0f4b03d84641, supersedes=2bae531b-c4df-48a0-89a0-3d52726741ea, term=f590059d-b681-40ec-8a1c-c8916d71f6bb
 
@@ -321,5 +304,40 @@ Standard: a rename applied to chosen sites takes each site the author lists, wha
 - B) No.
   Why: a line changes only a word the record paired at the answer.
   Costs: each decision holding the form is asked again, and every decision standing on it falls.
+
+**Answer:** A
+
+### What does a line of a term's entry hold?
+depends: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc
+supersedes: c0ad4052-99c4-49cf-8545-5c27a6963592, 8f2855b6-a6f7-418c-9b7a-e6d7f2d299a3=A|B
+id: 2aeb2a98-90d9-4c53-a6c4-7c0ad45cdf84
+terms: asked=3c8d4c9c-abca-4faa-b7c1-aae39951376c, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, term=f590059d-b681-40ec-8a1c-c8916d71f6bb
+
+Problem: a line that holds one word puts it in wherever it stands, so a verb of the same form changes with the noun, and the article before it stays.
+Standard: a search and replace takes a phrase, not a word alone (a thesaurus USE reference for a compound).
+
+- A) A text holding a word of the term, and the text for its place, holding a word of a term.
+  Why: "a run" changes and "to run" stays; the article and the ending change with the word.
+  Costs: an entry holds a line for each form of words, and the owner reads more lines.
+- B) A word of the term, and a word of a term for its place.
+  Why: one line for a word; the tool finds every place.
+  Costs: a decision holding the word in two senses is asked again, and an article stays wrong.
+
+**Answer:** A
+
+### What does a line take where two texts of one entry meet in a decision?
+depends: 2aeb2a98-90d9-4c53-a6c4-7c0ad45cdf84=A
+id: d6a58d0f-ed15-4faa-9300-038d149e9203
+terms: approve=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f
+
+Problem: "the run" and "the run's" stand in one decision, and each line would take the same place.
+Standard: where two patterns match at one place, the longer wins (leftmost-longest matching).
+
+- A) The longer text.
+  Why: a line for the longer form is written beside the line for the shorter.
+  Costs: the order of the lines in an entry says nothing.
+- B) Nothing: approve stops an entry whose lines meet in one decision.
+  Why: no place is read two ways.
+  Costs: a form that opens another has no line of its own.
 
 **Answer:** A
