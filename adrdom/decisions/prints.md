@@ -455,3 +455,37 @@ Standard: a review listing shows a disputed item beside the item, and the full a
   Costs: the owner never sees the reader's word; the agent's line stands alone at approval.
 
 **Answer:** A
+
+### What does plan print of a neighbour at the body step?
+depends: 4e2c1edd-abb0-48a2-a396-6facfcaf2de5
+id: 9984884d-4708-4754-80ad-44347af284ea
+terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, ask=3c8d4c9c-abca-4faa-b7c1-aae39951376c, move=d904dc0d-231f-4e93-ac74-7babe888107d, neighbour=daec9ffd-676f-4111-a359-2827bfd4527c, plan=94677ed8-eaf6-46e2-bc71-7392fa0805bf, reader=be0d6f5c-ae1b-4753-8ec7-0f4b03d84641, supersedes=2bae531b-c4df-48a0-89a0-3d52726741ea
+
+Problem: plan prints every neighbour with the reader's word, and the move stands under rows that ask nothing of the agent.
+Standard: a review tool lists the comments that differ from the author's change, not each line a reviewer passed.
+
+- A) What show prints of it: inconsistent, same or closes beside a neighbour no supersedes line names; nothing of any other.
+  Why: the agent reads the pairs a second reading differs on, and the move beside them.
+  Costs: a word that agrees is read under show --reader alone.
+- B) Every neighbour, with the reader's word and the line the agent wrote.
+  Why: one run shows the whole second reading.
+  Costs: the rows that differ are found by reading every row.
+
+**Answer:** A
+
+### What does check print of a finding that waits for a builder?
+depends: 7ed5147d-a851-4353-a3d4-f5eea88f1d6d
+id: 0ccc4bce-6254-46cf-9880-1a61973bccf0
+terms: builder=c49997ee-10e7-48e0-b66b-43f8b09758a6, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, finding=ce1bfaa9-0ae8-4065-b8f5-4dc8a67fa862
+
+Problem: check prints each untested decision and each test tied to a decision out of force at every commit and push, and a finding that fails is found among them.
+Standard: a gate prints what failed and a count of its warnings; the list is a query of its own (a linter's summary line).
+
+- A) One line for each kind: how many there are, and the show command that lists them.
+  Why: a run that passes prints a few lines, and what fails stands alone.
+  Costs: a builder reads the list from show, and check names no single decision of them.
+- B) Each finding on a line of its own.
+  Why: every waiting decision is named at every commit.
+  Costs: the output grows with every decision that waits, and a finding that fails is searched for.
+
+**Answer:** A
