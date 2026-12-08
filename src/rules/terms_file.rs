@@ -104,21 +104,26 @@ pub fn terms_refusals(
     // unless a line of that term's entry reaches the pair.
     let reaches = terms::reach(
         &tf.terms,
+        records,
         &dependents,
         &depends::cross_file_heading_index(records, led),
         led,
     );
-    refusals.extend(reach_faults(tf, &reaches, &dependents));
-    let reached: std::collections::HashSet<(&str, &str, String)> = reaches
+    refusals.extend(reach_faults(tf, &reaches, records, led));
+    // A decision pairing a word is covered when a line of the entry of the
+    // word's term whose text holds the word wrote in the decision (a45bcd34
+    // A: the line names another word for that word; 2aeb2a98 A), not merely
+    // reached it.
+    let wrote_in: Vec<(&str, &str, &str)> = reaches
         .iter()
         .flat_map(|tr| {
             let t = &tf.terms[tr.term];
             tr.lines.iter().flat_map(move |lr| {
-                lr.reached.iter().map(move |d| {
+                lr.wrote.iter().map(move |d| {
                     (
                         t.id.as_deref().unwrap_or_default(),
                         d.as_str(),
-                        t.replaced[lr.index].word.to_lowercase(),
+                        t.replaced[lr.index].word.as_str(),
                     )
                 })
             })
@@ -180,7 +185,15 @@ pub fn terms_refusals(
                 let still_resolves = lookup.get(word) == Some(uuid);
                 let covered = source.id.as_deref().is_some_and(|id| {
                     dep.source.is_decision()
-                        && reached.contains(&(uuid.as_str(), id, word.to_lowercase()))
+                        && wrote_in.iter().any(|(term, decision, text)| {
+                            *term == uuid
+                                && *decision == id
+                                && !terms::spans(
+                                    &text.trim().to_lowercase(),
+                                    &[(word.to_lowercase(), ())],
+                                )
+                                .is_empty()
+                        })
                 });
                 if !still_resolves && !covered {
                     // A decision dependent here is always current, since
@@ -300,13 +313,15 @@ pub fn entry_gates(
 }
 
 /// A finding for each fault of each `replaced:` line (per "What does a
-/// line of a term's entry put in the place of a word?", c0ad4052 A, and
-/// "What does bound the decisions a line of a term's entry reaches?",
-/// 5742d0d1 A).
+/// line of a term's entry hold?", 2aeb2a98 A, "Does a line of a term's
+/// entry reach a decision it names that holds its word unpaired?",
+/// 8fe9ed40 A, and "What does bound the decisions a line of a term's entry
+/// reaches?", 5742d0d1 A).
 fn reach_faults(
     tf: &terms::TermsFile,
     reaches: &[terms::TermReach],
-    dependents: &[state::DependentEntry],
+    records: &[RecordFile],
+    led: &Ledger,
 ) -> Vec<Finding> {
     let mut out = Vec::new();
     for tr in reaches {
@@ -317,6 +332,9 @@ fn reach_faults(
             let (line, raw) = (r.line, r.raw.as_str());
             for fault in &lr.faults {
                 out.push(terms_finding(match fault {
+                    terms::Fault::LeftHoldsNoWord => {
+                        msg::replaced_holds_no_word_of_the_term(&term, line, raw, &r.word)
+                    }
                     terms::Fault::PutInNoTerm => {
                         msg::replaced_puts_in_no_term(&term, line, raw, &r.put)
                     }
@@ -331,19 +349,29 @@ fn reach_faults(
                             &term, line, raw, named, files,
                         )
                     }
-                    terms::Fault::NamedNotPairing(named) => {
-                        msg::replaced_names_a_decision_not_pairing(&term, line, raw, named, &r.word)
+                    terms::Fault::NamedNotHolding(named) => {
+                        msg::replaced_names_a_decision_not_holding(&term, line, raw, named, &r.word)
                     }
                     terms::Fault::ReachedTwice {
                         decision,
                         first_line,
                     } => {
-                        let entry = dependents
+                        let entry = records
                             .iter()
-                            .map(|d| d.source.entry())
-                            .find(|e| e.id.as_deref() == Some(decision.as_str()))
-                            .expect("a reached decision is a dependent");
-                        msg::replaced_reaches_a_decision_twice(&term, line, raw, entry, *first_line)
+                            .find_map(|rf| {
+                                rf.sections
+                                    .iter()
+                                    .find(|s| s.id.as_deref() == Some(decision.as_str()))
+                                    .map(|s| Entry::of_section(led, rf, s))
+                            })
+                            .expect("a reached decision is a section of the records");
+                        msg::replaced_reaches_a_decision_twice(
+                            &term,
+                            line,
+                            raw,
+                            &entry,
+                            *first_line,
+                        )
                     }
                     terms::Fault::ReachesNothing => msg::replaced_reaches_nothing(&term, line, raw),
                 }));

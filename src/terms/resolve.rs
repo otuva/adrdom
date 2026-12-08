@@ -42,6 +42,16 @@ pub fn phrase_lookup(terms: &[Term]) -> HashMap<String, String> {
     map
 }
 
+/// The places of `text` that hold a word of `lookup` (`phrase_lookup`): its
+/// `spans`, each with the identifier of the term owning the word.
+pub fn words_in(text: &str, lookup: &HashMap<String, String>) -> Vec<Span> {
+    let phrases: Vec<(String, String)> = lookup
+        .iter()
+        .map(|(word, id)| (word.clone(), id.clone()))
+        .collect();
+    spans(text, &phrases)
+}
+
 /// True when `text` (trimmed, case-insensitive) equals the name or an alias
 /// of a retired term: the same normalisation `phrase_lookup` applies.
 pub fn is_retired_phrase(terms: &[Term], text: &str) -> bool {
@@ -58,11 +68,11 @@ pub fn is_retired_phrase(terms: &[Term], text: &str) -> bool {
 /// `start..end` of the text as written, the phrase (lowercased) and the
 /// identifier it stands for.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Span {
+pub struct Span<T = String> {
     pub start: usize,
     pub end: usize,
     pub phrase: String,
-    pub id: String,
+    pub id: T,
 }
 
 /// The `(phrase lowercased, id)` of every name and alias of a current term
@@ -98,10 +108,10 @@ fn phrases_of(terms: &[Term]) -> Vec<(String, String)> {
 /// lexicographically for determinism. A phrase matches only where it equals
 /// the text exactly (per "Does a term word keep its plain sense in the
 /// records?"): there is no implicit plural or other stemming.
-pub fn spans(text: &str, phrases: &[(String, String)]) -> Vec<Span> {
-    let mut phrases: Vec<(Vec<char>, &str)> = phrases
+pub fn spans<T: Clone>(text: &str, phrases: &[(String, T)]) -> Vec<Span<T>> {
+    let mut phrases: Vec<(Vec<char>, &T)> = phrases
         .iter()
-        .map(|(p, id)| (p.chars().collect(), id.as_str()))
+        .map(|(p, id)| (p.chars().collect(), id))
         .collect();
     phrases.sort_by(|a, b| {
         b.0.len()
@@ -135,7 +145,7 @@ pub fn spans(text: &str, phrases: &[(String, String)]) -> Vec<Span> {
                     start: origin[i],
                     end: origin[i + phrase.len() - 1] + 1,
                     phrase: phrase.iter().collect(),
-                    id: id.to_string(),
+                    id: (*id).clone(),
                 });
                 i += phrase.len();
             }

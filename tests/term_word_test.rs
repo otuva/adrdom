@@ -144,7 +144,7 @@ fn show_prints_the_replaced_line_in_the_changed_entry() {
 }
 
 // adr: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc
-// adr: c0ad4052-99c4-49cf-8545-5c27a6963592
+// adr: 2aeb2a98-90d9-4c53-a6c4-7c0ad45cdf84
 #[test]
 fn a_word_that_leaves_its_term_needs_a_line_for_every_decision_pairing_it() {
     let (dir, terms, ids) = setup();
@@ -220,12 +220,12 @@ fn a_line_putting_in_the_word_it_replaces_is_refused() {
     );
     let err = stderr(&out);
     assert!(!out.status.success(), "{}", err);
-    assert!(err.contains("puts in the word it replaces"), "{}", err);
+    assert!(err.contains("puts in the text it replaces"), "{}", err);
 }
 
-// adr: c0ad4052-99c4-49cf-8545-5c27a6963592
+// adr: 2aeb2a98-90d9-4c53-a6c4-7c0ad45cdf84
 #[test]
-fn a_put_in_word_of_no_term_is_refused() {
+fn a_put_in_text_holding_no_word_of_a_term_is_refused() {
     let (dir, terms, _) = setup();
     let out = approve_terms(
         &dir,
@@ -234,7 +234,45 @@ fn a_put_in_word_of_no_term_is_refused() {
     );
     let err = stderr(&out);
     assert!(!out.status.success(), "{}", err);
-    assert!(err.contains("\"nothing\" is a word of no term"), "{}", err);
+    assert!(
+        err.contains("\"nothing\" holds no word of a term"),
+        "{}",
+        err
+    );
+
+    // A text of several words holding a word of a term passes.
+    let out = approve_terms(
+        &dir,
+        &terms,
+        &terms_text(
+            "",
+            "replaced: choice = a verdict\nreplaced: pick = verdict\n",
+            "",
+        ),
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+}
+
+// adr: 2aeb2a98-90d9-4c53-a6c4-7c0ad45cdf84
+#[test]
+fn a_text_on_the_left_holding_no_word_of_the_term_is_refused() {
+    let (dir, terms, _) = setup();
+    let out = approve_terms(
+        &dir,
+        &terms,
+        &terms_text(
+            "",
+            "replaced: choice = verdict\nreplaced: pick = verdict\nreplaced: a verdict = verdict\n",
+            "",
+        ),
+    );
+    let err = stderr(&out);
+    assert!(!out.status.success(), "{}", err);
+    assert!(
+        err.contains("\"a verdict\" holds no word of the term"),
+        "{}",
+        err
+    );
 }
 
 // adr: 5742d0d1-8c34-4787-b334-5c0c4ba9f83d
@@ -262,9 +300,9 @@ fn named_decisions_bound_the_reach_of_a_line() {
     );
 }
 
-// adr: 5742d0d1-8c34-4787-b334-5c0c4ba9f83d
+// adr: 8fe9ed40-551a-4ccb-b0d9-3f9e7b7b9a0f
 #[test]
-fn a_named_decision_that_does_not_pair_the_word_is_refused() {
+fn a_named_decision_whose_text_does_not_hold_the_text_of_the_line_is_refused() {
     let (dir, terms, _) = setup();
     let out = approve_terms(
         &dir,
@@ -281,7 +319,7 @@ fn a_named_decision_that_does_not_pair_the_word_is_refused() {
     let err = stderr(&out);
     assert!(!out.status.success(), "{}", err);
     assert!(
-        err.contains(&format!("\"{}\" does not pair \"pick\" to the term", FIRST)),
+        err.contains(&format!("\"{}\" does not hold \"pick\"", FIRST)),
         "{}",
         err
     );

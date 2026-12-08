@@ -21,23 +21,24 @@ fn split_csv(s: &str) -> Vec<String> {
         .collect()
 }
 
-/// The `replaced:` line `<word> = <word put in>`, then `; <decision>, ...`
+/// The `replaced:` line `<text> = <text put in>`, then `; <decision>, ...`
 /// when it names decisions (per "What does a term's entry hold?", c0677721
-/// A, and "What does bound the decisions a line of a term's entry
-/// reaches?", 5742d0d1 A); `value` is what follows the key. The word cut
-/// at the first `;` is the pair; everything after it is the decisions, a
-/// heading among them possibly holding a `;` itself.
+/// A, "What does a line of a term's entry hold?", 2aeb2a98 A, and "What
+/// does bound the decisions a line of a term's entry reaches?", 5742d0d1
+/// A); `value` is what follows the key. The text cut at the first `;` is
+/// the pair; everything after it is the decisions, a heading among them
+/// possibly holding a `;` itself.
 fn parse_replaced(value: &str, line: usize, raw: &str) -> Result<Replaced, String> {
     let (pair, named) = match value.split_once(';') {
         Some((pair, rest)) => (pair, Some(rest)),
         None => (value, None),
     };
     let Some((word, put)) = pair.split_once(" = ") else {
-        return Err("malformed \"replaced\" line: no \" = \" between the two words".to_string());
+        return Err("malformed \"replaced\" line: no \" = \" between the two texts".to_string());
     };
     let (word, put) = (word.trim(), put.trim());
     if word.is_empty() || put.is_empty() {
-        return Err("malformed \"replaced\" line: an empty word".to_string());
+        return Err("malformed \"replaced\" line: an empty text".to_string());
     }
     let named = named.map(split_csv).unwrap_or_default();
     if value.contains(';') && named.is_empty() {

@@ -407,14 +407,21 @@ pub const WORD_LEAVES_TERM_BY_A_LINE: Rule = Rule {
     decisions: &["a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc"],
 };
 
-/// Decisions: What does a line of a term's entry put in the place of a
-/// word? and What does let a word leave a term while a decision pairs it?
-pub const REPLACED_PUTS_IN_ANOTHER_WORD_OF_A_TERM: Rule = Rule {
-    name: "replaced_puts_in_another_word_of_a_term",
+/// Decisions: What does a line of a term's entry hold? and What does let a
+/// word leave a term while a decision pairs it?
+pub const REPLACED_TEXTS_HOLD_A_WORD_OF_A_TERM: Rule = Rule {
+    name: "replaced_texts_hold_a_word_of_a_term",
     decisions: &[
-        "c0ad4052-99c4-49cf-8545-5c27a6963592",
+        "2aeb2a98-90d9-4c53-a6c4-7c0ad45cdf84",
         "a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc",
     ],
+};
+
+/// Decision: Does a line of a term's entry reach a decision it names that
+/// holds its word unpaired?
+pub const REPLACED_NAMED_DECISION_HOLDS_THE_TEXT: Rule = Rule {
+    name: "replaced_named_decision_holds_the_text",
+    decisions: &["8fe9ed40-551a-4ccb-b0d9-3f9e7b7b9a0f"],
 };
 
 /// Decision: What does bound the decisions a line of a term's entry
@@ -1167,7 +1174,8 @@ pub const ALL: &[&Rule] = &[
     &TERM_NOT_RETIRED_WHILE_NAMED,
     &DEFINITION_USES_LIVE_TERMS,
     &WORD_LEAVES_TERM_BY_A_LINE,
-    &REPLACED_PUTS_IN_ANOTHER_WORD_OF_A_TERM,
+    &REPLACED_TEXTS_HOLD_A_WORD_OF_A_TERM,
+    &REPLACED_NAMED_DECISION_HOLDS_THE_TEXT,
     &REPLACED_REACHES_EACH_NAMED_DECISION_ONCE,
     &WRITTEN_SECTION_IS_WHAT_THE_TOOL_WRITES,
     &ENTRY_WAITS_FOR_ITS_WRITTEN_DECISIONS,

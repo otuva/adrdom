@@ -272,13 +272,35 @@ fn replaced_at(term: &Entry, line: usize, raw: &str) -> String {
     )
 }
 
-/// What the word of a `replaced:` line is put in place of is no word of a
-/// term (c0ad4052 A: a word of the same term or of another term).
+/// The text of a `replaced:` line holds no word of its term (2aeb2a98 A: a
+/// text holding a word of the term).
+pub fn replaced_holds_no_word_of_the_term(
+    term: &Entry,
+    line: usize,
+    raw: &str,
+    text: &str,
+) -> Said {
+    said(
+        &crate::rule::REPLACED_TEXTS_HOLD_A_WORD_OF_A_TERM,
+        format!(
+            "{}: \"{}\" holds no word of the term",
+            replaced_at(term, line, raw),
+            text
+        ),
+        Next::agent(Act::Rewrites(Part::LineOfEntry(
+            LineKind::Replaced,
+            term.name.clone(),
+        ))),
+    )
+}
+
+/// What a `replaced:` line is put in place of the text holds no word of a
+/// term (2aeb2a98 A: a text holding a word of a term).
 pub fn replaced_puts_in_no_term(term: &Entry, line: usize, raw: &str, put: &str) -> Said {
     said(
-        &crate::rule::REPLACED_PUTS_IN_ANOTHER_WORD_OF_A_TERM,
+        &crate::rule::REPLACED_TEXTS_HOLD_A_WORD_OF_A_TERM,
         format!(
-            "{}: \"{}\" is a word of no term",
+            "{}: \"{}\" holds no word of a term",
             replaced_at(term, line, raw),
             put
         ),
@@ -289,13 +311,13 @@ pub fn replaced_puts_in_no_term(term: &Entry, line: usize, raw: &str, put: &str)
     )
 }
 
-/// A `replaced:` line puts in the word it replaces (a45bcd34 A: another
+/// A `replaced:` line puts in the text it replaces (a45bcd34 A: another
 /// word).
 pub fn replaced_puts_in_its_own_word(term: &Entry, line: usize, raw: &str) -> Said {
     said(
-        &crate::rule::REPLACED_PUTS_IN_ANOTHER_WORD_OF_A_TERM,
+        &crate::rule::REPLACED_TEXTS_HOLD_A_WORD_OF_A_TERM,
         format!(
-            "{}: puts in the word it replaces",
+            "{}: puts in the text it replaces",
             replaced_at(term, line, raw)
         ),
         Next::agent(Act::Rewrites(Part::LineOfEntry(
@@ -346,21 +368,22 @@ pub fn replaced_names_a_heading_of_several_files(
     )
 }
 
-/// A decision a `replaced:` line names does not pair its word to the term.
-pub fn replaced_names_a_decision_not_pairing(
+/// A decision a `replaced:` line names holds no place the line writes in
+/// (8fe9ed40 A: one whose text does not hold the text is refused).
+pub fn replaced_names_a_decision_not_holding(
     term: &Entry,
     line: usize,
     raw: &str,
     named: &str,
-    word: &str,
+    text: &str,
 ) -> Said {
     said(
-        &crate::rule::REPLACED_REACHES_EACH_NAMED_DECISION_ONCE,
+        &crate::rule::REPLACED_NAMED_DECISION_HOLDS_THE_TEXT,
         format!(
-            "{}: \"{}\" does not pair \"{}\" to the term",
+            "{}: \"{}\" does not hold \"{}\"",
             replaced_at(term, line, raw),
             named,
-            word
+            text
         ),
         Next::agent(Act::Rewrites(Part::LineOfEntry(
             LineKind::Replaced,
@@ -369,7 +392,7 @@ pub fn replaced_names_a_decision_not_pairing(
     )
 }
 
-/// Two `replaced:` lines of one word reach one decision (5742d0d1 A: a
+/// Two `replaced:` lines of one text reach one decision (5742d0d1 A: a
 /// line reaches the decisions it names, or every decision pairing the word
 /// when it names none).
 pub fn replaced_reaches_a_decision_twice(

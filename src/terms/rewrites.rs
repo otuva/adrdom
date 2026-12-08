@@ -12,7 +12,9 @@
 //! term?" (8f2855b6 A) a word of another term passes by the reader's word,
 //! consistent or unrelated, on every neighbour.
 
-use super::{phrase_lookup, reach, rewrite, LineReach, Reaching, Term, TermReach, TermsFile};
+use super::{
+    phrase_lookup, reach, rewrite, words_in, LineReach, Reaching, Term, TermReach, TermsFile,
+};
 use crate::depends;
 use crate::ledger::Ledger;
 use crate::reader::{Kind, Row};
@@ -80,8 +82,9 @@ pub enum Standing {
     Waiting,
 }
 
-/// The lines of `reaches` that reach the decision `id`, with the entry
-/// holding each (`Reaching`), and the line's own reach.
+/// The lines of `reaches` that reach the decision `id` (in which they
+/// write or not), with the entry holding each (`Reaching`), and the
+/// line's own reach.
 fn lines_reaching<'a, 'r>(
     reaches: &'r [TermReach],
     terms_list: &'a [Term],
@@ -110,6 +113,35 @@ fn set_text_of(lines: &[String]) -> String {
         .unwrap_or_default()
 }
 
+/// What the lines of `terms_list` reach and write in the current decisions of
+/// `records`.
+fn reaches_of(records: &[RecordFile], terms_list: &[Term], led: &Ledger) -> Vec<TermReach> {
+    let dependents = state::dependent_entries(records, led, terms_list, false, false);
+    let cross = depends::cross_file_heading_index(records, led);
+    reach(terms_list, records, &dependents, &cross, led)
+}
+
+/// The line numbers in the terms file of the lines that reach a current
+/// decision, whether they write in it or not: a line is spent once it
+/// reaches none (per "What does let a word leave a term while a decision
+/// pairs it?", a45bcd34 A).
+pub fn reaching_lines(
+    records: &[RecordFile],
+    terms_list: &[Term],
+    led: &Ledger,
+) -> BTreeSet<usize> {
+    reaches_of(records, terms_list, led)
+        .iter()
+        .flat_map(|tr| {
+            let t = &terms_list[tr.term];
+            tr.lines
+                .iter()
+                .filter(|lr| !lr.reached.is_empty())
+                .map(move |lr| t.replaced[lr.index].line)
+        })
+        .collect()
+}
+
 /// Every current decision of `records` a line of `terms_list` reaches, in
 /// file order, over the terms with an identifier on every entry
 /// (`terms::minted_copy`): a word put in that names an entry still waiting
@@ -122,19 +154,22 @@ pub fn reached<'a>(
     if terms_list.iter().all(|t| t.replaced.is_empty()) {
         return Vec::new();
     }
-    let dependents = state::dependent_entries(records, led, terms_list, false, false);
-    let cross = depends::cross_file_heading_index(records, led);
-    let reaches = reach(terms_list, &dependents, &cross, led);
+    let reaches = reaches_of(records, terms_list, led);
     let ids: HashSet<&str> = reaches
         .iter()
         .flat_map(|tr| tr.lines.iter())
-        .flat_map(|lr| lr.reached.iter().map(String::as_str))
+        .flat_map(|lr| lr.wrote.iter().map(String::as_str))
         .collect();
     if ids.is_empty() {
         return Vec::new();
     }
     let all_files: HashSet<String> = records.iter().map(|rf| rf.rel.clone()).collect();
-    let open = depends::replaced_base(records, &all_files, &cross, led);
+    let open = depends::replaced_base(
+        records,
+        &all_files,
+        &depends::cross_file_heading_index(records, led),
+        led,
+    );
     let lookup = phrase_lookup(terms_list);
     let mut out = Vec::new();
     for (file, rf) in records.iter().enumerate() {
@@ -143,15 +178,23 @@ pub fn reached<'a>(
                 continue;
             };
             let lines = lines_reaching(&reaches, terms_list, id);
-            let put_terms: Vec<String> = lines
-                .iter()
-                .filter_map(|((_, r), _)| lookup.get(&r.put.trim().to_lowercase()).cloned())
-                .collect();
-            let other_term = lines
-                .iter()
-                .any(|((t, r), _)| lookup.get(&r.put.trim().to_lowercase()) != t.id.as_ref());
             let faulty = lines.iter().any(|(_, lr)| !lr.faults.is_empty());
-            let reaching: Vec<Reaching> = lines.into_iter().map(|(r, _)| r).collect();
+            let reaching: Vec<Reaching> = lines
+                .into_iter()
+                .filter(|(_, lr)| lr.wrote.iter().any(|d| d == id))
+                .map(|(r, _)| r)
+                .collect();
+            // The terms of the words each text put in holds.
+            let put_words: Vec<(&Term, String)> = reaching
+                .iter()
+                .flat_map(|(t, r)| {
+                    words_in(&r.put.trim().to_lowercase(), &lookup)
+                        .into_iter()
+                        .map(move |s| (*t, s.id))
+                })
+                .collect();
+            let put_terms: Vec<String> = put_words.iter().map(|(_, id)| id.clone()).collect();
+            let other_term = put_words.iter().any(|(t, id)| Some(id) != t.id.as_ref());
             let text = set_text_of(&rewrite(&rf.lines, sec, &reaching, terms_list, READ_AS));
             let written = rf
                 .sections

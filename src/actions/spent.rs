@@ -42,12 +42,8 @@ pub(super) fn take_out(
     rows: &[Row],
     time: &str,
 ) -> std::io::Result<Option<Spent>> {
-    let reaching = |led: &Ledger| -> BTreeSet<usize> {
-        terms::reached(records, &tf.terms, led)
-            .iter()
-            .flat_map(|r| r.reaching.iter().map(|(_, line)| line.line))
-            .collect()
-    };
+    let reaching =
+        |led: &Ledger| -> BTreeSet<usize> { terms::reaching_lines(records, &tf.terms, led) };
     let before = reaching(led);
     if before.is_empty() {
         return Ok(None);

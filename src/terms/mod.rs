@@ -12,10 +12,12 @@ pub use lines::{
 };
 pub use parse::{parse, sentence_count};
 pub use replace::{name_decisions_by_id, reach, rewrite, Fault, LineReach, Reaching, TermReach};
-pub use resolve::{definition_pairs, is_retired_phrase, phrase_lookup, resolve, spans, Span};
+pub use resolve::{
+    definition_pairs, is_retired_phrase, phrase_lookup, resolve, spans, words_in, Span,
+};
 pub use rewrites::{
-    reached, set_words, unapproved_ids, waiting_files, written_is_what_the_tool_writes, Reached,
-    Standing, Waits, PASSING,
+    reached, reaching_lines, set_words, unapproved_ids, waiting_files,
+    written_is_what_the_tool_writes, Reached, Standing, Waits, PASSING,
 };
 
 use crate::record::{normalize, sha256_hex};
@@ -48,14 +50,16 @@ pub struct Term {
     pub replaced: Vec<Replaced>,
 }
 
-/// One `replaced: <word leaving> = <word put in>` line of an entry, with
-/// the decisions it names after a `;` when it names any (per "What does
-/// bound the decisions a line of a term's entry reaches?", 5742d0d1 A).
+/// One `replaced: <text> = <text put in>` line of an entry, each a text of
+/// one or more words, with the decisions it names after a `;` when it names
+/// any (per "What does a line of a term's entry hold?", 2aeb2a98 A, and
+/// "What does bound the decisions a line of a term's entry reaches?",
+/// 5742d0d1 A).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Replaced {
-    /// The word that leaves the term.
+    /// The text that holds a word of the term.
     pub word: String,
-    /// The word put in its place.
+    /// The text put in its place, holding a word of a term.
     pub put: String,
     /// The decisions named, each as written: a heading or an identifier,
     /// split at every comma (a heading may hold one itself, so the pieces
