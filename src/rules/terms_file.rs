@@ -4,10 +4,11 @@ use crate::depends;
 use crate::entry::Entry;
 use crate::ledger::Ledger;
 use crate::msg;
-use crate::record::RecordFile;
+use crate::record::{RecordFile, Section};
 use crate::repo;
 use crate::state;
 use crate::terms;
+use std::collections::HashMap;
 use std::path::Path;
 
 /// A finding about the terms file from what a message function said.
@@ -98,37 +99,18 @@ pub fn terms_refusals(
         state::dependent_entries(records, led, &tf.terms, true, true);
     dependents.extend(state::unsettled_entries(records, led, tf, approved_plans));
 
-    // What the `replaced:` lines of every entry reach (per "What does
-    // let a word leave a term while a decision pairs it?", a45bcd34 A): a
-    // decision pairing a word that no longer names its term stays held
-    // unless a line of that term's entry reaches the pair.
-    let reaches = terms::reach(
+    // What the `replaced:` lines of every entry reach and write (per "What
+    // does let a word leave a term while a decision pairs it?", a45bcd34
+    // A): a decision pairing a word that no longer names its term stays held
+    // unless the decision written in its place keeps no pair of the word.
+    let reach = terms::reach(
         &tf.terms,
         records,
         &dependents,
         &depends::cross_file_heading_index(records, led),
         led,
     );
-    refusals.extend(reach_faults(tf, &reaches, records, led));
-    // A decision pairing a word is covered when a line of the entry of the
-    // word's term whose text holds the word wrote in the decision (a45bcd34
-    // A: the line names another word for that word; 2aeb2a98 A), not merely
-    // reached it.
-    let wrote_in: Vec<(&str, &str, &str)> = reaches
-        .iter()
-        .flat_map(|tr| {
-            let t = &tf.terms[tr.term];
-            tr.lines.iter().flat_map(move |lr| {
-                lr.wrote.iter().map(move |d| {
-                    (
-                        t.id.as_deref().unwrap_or_default(),
-                        d.as_str(),
-                        t.replaced[lr.index].word.as_str(),
-                    )
-                })
-            })
-        })
-        .collect();
+    refusals.extend(reach_faults(tf, &reach.entries, records, led));
 
     // Step 4: every pair on a dependent must still hold in the new file.
     // `lookup` answers "what does this exact word/phrase resolve to" for
@@ -183,18 +165,14 @@ pub fn terms_refusals(
             );
             if dep.from_word && is_decision_or_term {
                 let still_resolves = lookup.get(word) == Some(uuid);
-                let covered = source.id.as_deref().is_some_and(|id| {
-                    dep.source.is_decision()
-                        && wrote_in.iter().any(|(term, decision, text)| {
-                            *term == uuid
-                                && *decision == id
-                                && !terms::spans(
-                                    &text.trim().to_lowercase(),
-                                    &[(word.to_lowercase(), ())],
-                                )
-                                .is_empty()
-                        })
-                });
+                // Covered when a line wrote in the decision and the text
+                // written keeps no pair of the word with its term (a45bcd34
+                // A: the line names another word for that word; 2aeb2a98
+                // A), not merely when a line reached it.
+                let covered = source
+                    .id
+                    .as_deref()
+                    .is_some_and(|id| reach.writes_out(id, word, uuid));
                 if !still_resolves && !covered {
                     // A decision dependent here is always current, since
                     // only `is_current` sections become one above -- so it
@@ -274,7 +252,7 @@ fn definition_written(root: &Path, led: &Ledger, tf: &terms::TermsFile, t: &term
 }
 
 /// One finding for each entry of `terms_list` (minted, so every entry has
-/// an identifier) whose lines reach a decision the tool has not written
+/// an identifier) whose lines write in a decision the tool has not written
 /// (`terms::waiting_files`), by the entry's name: what keeps the owner's
 /// approval of that entry, and of no other, while the agent runs `adr plan`
 /// on the topic files it names (per "What does write the word a line of a
@@ -290,13 +268,13 @@ pub fn entry_gates(
     terms_list: &[terms::Term],
     led: &Ledger,
 ) -> Vec<(String, Finding)> {
-    let reached = terms::reached(records, terms_list, led);
-    if reached.is_empty() {
+    let written = terms::written_in(records, terms_list, led);
+    if written.is_empty() {
         return Vec::new();
     }
     let rows = crate::reader::rows_via(root, source);
     terms::waiting_files(
-        &reached,
+        &written,
         records,
         terms_list,
         &rows,
@@ -323,6 +301,14 @@ fn reach_faults(
     records: &[RecordFile],
     led: &Ledger,
 ) -> Vec<Finding> {
+    let sections: HashMap<&str, (&RecordFile, &Section)> = records
+        .iter()
+        .flat_map(|rf| {
+            rf.sections
+                .iter()
+                .filter_map(move |s| Some((s.id.as_deref()?, (rf, s))))
+        })
+        .collect();
     let mut out = Vec::new();
     for tr in reaches {
         let t = &tf.terms[tr.term];
@@ -356,15 +342,10 @@ fn reach_faults(
                         decision,
                         first_line,
                     } => {
-                        let entry = records
-                            .iter()
-                            .find_map(|rf| {
-                                rf.sections
-                                    .iter()
-                                    .find(|s| s.id.as_deref() == Some(decision.as_str()))
-                                    .map(|s| Entry::of_section(led, rf, s))
-                            })
+                        let (rf, sec) = sections
+                            .get(decision.as_str())
                             .expect("a reached decision is a section of the records");
+                        let entry = Entry::of_section(led, rf, sec);
                         msg::replaced_reaches_a_decision_twice(
                             &term,
                             line,

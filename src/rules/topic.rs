@@ -207,11 +207,11 @@ pub fn closed_findings(root: &Path, rf: &RecordFile, led: &Ledger) -> Vec<Findin
 
 /// The sections of `rf` the tool wrote in another word of a decision
 /// (`status::written_by_tool`) that are not what `terms::rewrite` gives now
-/// from the lines of the entries of `terms_list` that reach their decision
+/// from the lines of the entries of `terms_list` that write in their decision
 /// (per "What does write the word a line of a term's entry names?",
 /// b23d52fe A, and "What does the decision written in another word keep of
 /// the one it supersedes?", e4a046f8 A): one finding each, lines compared
-/// trimmed. A section whose decision no line reaches any more differs from
+/// trimmed. A section whose decision no line writes in any more differs from
 /// anything the tool writes. The one judgement of these sections, since no
 /// other rule reads them (45dde93e A). The rule of an answered question's
 /// text, so `check` fails it on a draft too (`closed_findings`).
@@ -230,21 +230,18 @@ pub fn written_section_findings(
     if written.is_empty() {
         return Vec::new();
     }
-    let reached = terms::reached(all, terms_list, led);
+    let written_in = terms::written_in(all, terms_list, led);
+    let phrases = terms::phrases_of(terms_list);
     written
         .into_iter()
         .filter(|&(i, o)| {
             let (sec, old) = (&rf.sections[i], &rf.sections[o]);
-            reached
+            written_in
                 .iter()
                 .find(|r| Some(r.id.as_str()) == old.id.as_deref())
                 .is_none_or(|r| {
                     !terms::written_is_what_the_tool_writes(
-                        &rf.lines,
-                        old,
-                        sec,
-                        &r.reaching,
-                        terms_list,
+                        &rf.lines, old, sec, &r.writing, &phrases,
                     )
                 })
         })

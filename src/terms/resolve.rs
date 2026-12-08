@@ -10,12 +10,11 @@ fn is_boundary_ok(chars: &[char], start: usize, len: usize) -> bool {
 }
 
 /// Every name and alias in `terms`, lowercased, mapped to the id of the term
-/// that owns it. A word pairs to a term only when it equals the term's name
-/// or one of its aliases exactly -- no implicit plural or other stemming
-/// (per "Does a term word keep its plain sense in the records?"): every form
-/// that should pair is written as an explicit alias. Terms without an id,
-/// and retired terms, are skipped (per "Does a retired term keep its words?"): a lookup never lands on a retired term, so a new pairing sees
-/// current terms only.
+/// that owns it (`phrases_of`, the first term of a phrase keeping it). A
+/// word pairs to a term only when it equals the term's name or one of its
+/// aliases exactly -- no implicit plural or other stemming (per "Does a term
+/// word keep its plain sense in the records?"): every form that should pair
+/// is written as an explicit alias.
 ///
 /// A single lookup against this map answers whether a whole word/phrase
 /// still resolves to a given id exactly as `resolve(word, terms)` would
@@ -24,32 +23,10 @@ fn is_boundary_ok(chars: &[char], start: usize, len: usize) -> bool {
 /// many words instead of rebuilding `resolve`'s phrase list per word.
 pub fn phrase_lookup(terms: &[Term]) -> HashMap<String, String> {
     let mut map: HashMap<String, String> = HashMap::new();
-    for t in terms {
-        if t.retired {
-            continue;
-        }
-        let Some(id) = &t.id else { continue };
-        let mut names = vec![t.name.clone()];
-        names.extend(t.aliases.iter().cloned());
-        for n in names {
-            let nl = n.trim().to_lowercase();
-            if nl.is_empty() {
-                continue;
-            }
-            map.entry(nl).or_insert_with(|| id.clone());
-        }
+    for (phrase, id) in phrases_of(terms) {
+        map.entry(phrase).or_insert(id);
     }
     map
-}
-
-/// The places of `text` that hold a word of `lookup` (`phrase_lookup`): its
-/// `spans`, each with the identifier of the term owning the word.
-pub fn words_in(text: &str, lookup: &HashMap<String, String>) -> Vec<Span> {
-    let phrases: Vec<(String, String)> = lookup
-        .iter()
-        .map(|(word, id)| (word.clone(), id.clone()))
-        .collect();
-    spans(text, &phrases)
 }
 
 /// True when `text` (trimmed, case-insensitive) equals the name or an alias
@@ -79,8 +56,9 @@ pub struct Span<T = String> {
 /// with an id: what `resolve` matches. Retired terms are never matched (per
 /// "Does a retired term keep its words?"): every new pairing sees current
 /// terms only, so a word that only a retired term owns resolves to nothing
-/// (a current term is free to take that same name or alias).
-fn phrases_of(terms: &[Term]) -> Vec<(String, String)> {
+/// (a current term is free to take that same name or alias). Built once
+/// where a text is read over it (`spans`), not per text.
+pub fn phrases_of(terms: &[Term]) -> Vec<(String, String)> {
     let mut phrases = Vec::new();
     for t in terms {
         if t.retired {

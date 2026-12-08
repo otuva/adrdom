@@ -6,8 +6,8 @@
 //! d3be71e4-ce7b-43b0-86a8-e86868521f99 A).
 //!
 //! 0. Before anything else, each current decision of the file that a
-//!    `replaced:` line of an entry of the terms file reaches, with no
-//!    section the tool wrote beside it, is written in the word the line
+//!    `replaced:` line of an entry of the terms file writes in, with no
+//!    section the tool wrote beside it, is written in the text the line
 //!    names ("What does write the word a line of a term's entry names?",
 //!    b23d52fe-5300-4097-a043-c8837cb32a0a A): the section follows its
 //!    decision in the file, and the reader reads it against the ten
@@ -179,7 +179,7 @@ fn env(root: &Path) -> Env {
 /// The planning records of `rf` as they stand, against the records `e`
 /// and the ledger `led` loaded once for the run: `adr plan` writes
 /// neighbours and reader rows, and the decisions a line of the terms file
-/// reaches in the new word (`write_words`), never the terms or the ledger.
+/// writes in (`write_words`), never the terms or the ledger.
 fn planning(root: &Path, rf: &RecordFile, e: &Env, led: &ledger::Ledger) -> Planning {
     plan::load(root, rf, &e.all, &e.terms, led)
 }
@@ -241,7 +241,7 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
     }
     let mut e = env(root);
 
-    // The decisions a line of the terms file reaches, written in the word
+    // The decisions a line of the terms file writes in, written in the text
     // it names before any heading is read; the file is read again after.
     let words = write_words(root, rf, &e, &led)?;
     let reloaded;
@@ -409,7 +409,7 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
     Ok(lines)
 }
 
-/// What the step that writes the decisions a line reaches did.
+/// What the step that writes the decisions a line writes in did.
 struct Words {
     /// The write, as a command prints a file it wrote
     /// ("What does a writing command print?", 8846f6d1 A).
@@ -432,7 +432,7 @@ fn reload(root: &Path, rf: &RecordFile) -> Result<RecordFile, Vec<Line>> {
 }
 
 /// Writes, in `rf`, the section that holds each current decision of it a
-/// `replaced:` line reaches in the word the line puts in, right after the
+/// `replaced:` line writes in, in the text the line puts in, right after the
 /// decision (per "What does write the word a line of a term's entry
 /// names?", b23d52fe A, and "What does the decision written in another
 /// word keep of the one it supersedes?", e4a046f8 A: its section, its letter
@@ -452,7 +452,7 @@ fn write_words(root: &Path, rf: &RecordFile, e: &Env, led: &Ledger) -> Result<Wo
     let Some(file) = e.all.iter().position(|f| f.rel == rf.rel) else {
         return Ok(words);
     };
-    let reached = crate::terms::reached(&e.all, &e.terms, led);
+    let written_in = crate::terms::written_in(&e.all, &e.terms, led);
     let rows = reader::rows_via(root, &repo::Source::WorkingTree);
     let model = reader::model_of(root);
     // What the one standing of a decision (`terms::Standing`) leaves for the
@@ -463,7 +463,7 @@ fn write_words(root: &Path, rf: &RecordFile, e: &Env, led: &Ledger) -> Result<Wo
         .as_ref()
         .map(|tf| crate::terms::unapproved_ids(tf, &e.terms))
         .unwrap_or_default();
-    let ready: Vec<&crate::terms::Reached> = reached
+    let ready: Vec<&crate::terms::WrittenIn> = written_in
         .iter()
         .filter(|r| r.file == file && !r.faulty)
         .filter(|r| r.standing(&rows, model, led, &unapproved) == crate::terms::Standing::Waiting)
@@ -479,6 +479,7 @@ fn write_words(root: &Path, rf: &RecordFile, e: &Env, led: &Ledger) -> Result<Wo
     let near =
         index::nearest_decisions_but(root, led, &queries, index::NEIGHBOURS).map_err(stop)?;
     let book = Book::new(&e.all, &[], &e.terms, led);
+    let phrases = crate::terms::phrases_of(&e.terms);
     let live = reader::Live::of(root);
     let mut written: Vec<(usize, Vec<String>)> = Vec::new();
     for (r, near) in ready.iter().zip(&near) {
@@ -523,8 +524,8 @@ fn write_words(root: &Path, rf: &RecordFile, e: &Env, led: &Ledger) -> Result<Wo
         let section = crate::terms::rewrite(
             &rf.lines,
             &rf.sections[r.section],
-            &r.reaching,
-            &e.terms,
+            &r.writing,
+            &phrases,
             &new_id,
         );
         written.push((rf.sections[r.section].end, section));

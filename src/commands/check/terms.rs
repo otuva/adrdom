@@ -17,8 +17,8 @@ pub(super) fn terms_brief_ready(led: &Ledger, tf: &terms::TermsFile) -> bool {
     state::terms_approved(led, tf) && tf.missing_ids().is_empty()
 }
 
-/// A note for each current decision a line reaches that the tool did not
-/// write in the word put in because the reader gave a neighbour a word other
+/// A note for each current decision a line writes in that the tool did not
+/// write in the text put in because the reader gave a neighbour a word other
 /// than consistent or unrelated (per "What does pass a decision to a word of
 /// another term?", 8f2855b6 A): it keeps its word and its identifier until a
 /// question supersedes it, and no command stops on it (per "Does a reader's
@@ -32,8 +32,8 @@ pub(super) fn held_notes(
     source: &Source,
     book: &crate::entry::Book,
 ) -> Vec<rules::Finding> {
-    let reached = terms::reached(records, terms_list, led);
-    if reached.is_empty() {
+    let written = terms::written_in(records, terms_list, led);
+    if written.is_empty() {
         return Vec::new();
     }
     let rows = crate::reader::rows_via(root, source);
@@ -41,7 +41,7 @@ pub(super) fn held_notes(
     let unapproved = crate::state::load_terms_via(root, source)
         .map(|on_disk| terms::unapproved_ids(&on_disk, terms_list))
         .unwrap_or_default();
-    reached
+    written
         .iter()
         .filter(|r| !r.faulty)
         .filter_map(|r| {
@@ -49,7 +49,7 @@ pub(super) fn held_notes(
                 return None;
             };
             let rf = &records[r.file];
-            let put: Vec<String> = r.reaching.iter().map(|(_, l)| l.put.clone()).collect();
+            let put: Vec<String> = r.writing.iter().map(|(_, l)| l.put.clone()).collect();
             let unpassed: Vec<(Entry, String)> = unpassed
                 .into_iter()
                 .map(|(id, word)| (book.entry(&id), word))

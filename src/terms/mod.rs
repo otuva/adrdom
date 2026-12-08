@@ -11,13 +11,15 @@ pub use lines::{
     ProblemKind,
 };
 pub use parse::{parse, sentence_count};
-pub use replace::{name_decisions_by_id, reach, rewrite, Fault, LineReach, Reaching, TermReach};
+pub use replace::{
+    name_decisions_by_id, reach, rewrite, Fault, LineReach, Reach, TermReach, Writing,
+};
 pub use resolve::{
-    definition_pairs, is_retired_phrase, phrase_lookup, resolve, spans, words_in, Span,
+    definition_pairs, is_retired_phrase, phrase_lookup, phrases_of, resolve, spans, Span,
 };
 pub use rewrites::{
-    reached, reaching_lines, set_words, unapproved_ids, waiting_files,
-    written_is_what_the_tool_writes, Reached, Standing, Waits, PASSING,
+    reaching_lines, set_words, unapproved_ids, waiting_files, written_in,
+    written_is_what_the_tool_writes, Standing, Waits, WrittenIn, PASSING,
 };
 
 use crate::record::{normalize, sha256_hex};

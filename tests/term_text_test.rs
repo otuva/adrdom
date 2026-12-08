@@ -464,6 +464,70 @@ fn a_line_writing_a_different_text_does_not_cover_the_leaving_word() {
 
 // adr: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc
 #[test]
+fn a_line_writing_one_place_of_the_word_does_not_cover_a_place_it_leaves() {
+    let dir = init_repo();
+    assert!(adr(&dir, &["install"], &[], "").status.success());
+    let terms = write_record(
+        &dir,
+        "adrdom/terms.md",
+        &terms_text("scanner modes, scan mode", "", "scanner runs", ""),
+    );
+    assert!(adr_owner(&dir, &["approve", terms.to_str().unwrap()], "")
+        .status
+        .success());
+    // The decision pairs `scan mode` and holds `a scan mode` and the bare
+    // `Scan mode wins`.
+    let both = question(
+        "1.1 What is the scan mode?",
+        "the scan mode is unclear.",
+        "A scan mode is picked.",
+        "Reasons.",
+        "Scan mode wins.",
+    );
+    let record = write_record(&dir, REL, &format!("# Example\n\nContext prose.\n\n{both}"));
+    assert!(adr_owner(&dir, &["approve", record.to_str().unwrap()], "")
+        .status
+        .success());
+    for id in extract_ids(&std::fs::read_to_string(&record).unwrap()) {
+        assert!(adr_answer(&dir, &id, "A").status.success());
+    }
+
+    // `scan mode` leaves. The line writes `a scan mode` and leaves the bare
+    // place: the written decision would still pair `scan mode` with the
+    // term the word left, so the decision is not covered.
+    let out = approve_terms(
+        &dir,
+        &terms,
+        &terms_text(
+            "scanner modes",
+            "replaced: a scan mode = an integration action\n",
+            "scanner runs",
+            "",
+        ),
+    );
+    let err = stderr(&out);
+    assert!(!out.status.success(), "{err}");
+    assert!(
+        err.contains("word \"scan mode\" no longer names term"),
+        "{err}"
+    );
+
+    // A second line for the bare place covers it.
+    let out = approve_terms(
+        &dir,
+        &terms,
+        &terms_text(
+            "scanner modes",
+            "replaced: a scan mode = an integration action\nreplaced: scan mode = integration action\n",
+            "scanner runs",
+            "",
+        ),
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+}
+
+// adr: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc
+#[test]
 fn a_line_that_reaches_a_decision_and_writes_nothing_in_it_is_spent_with_the_others() {
     let only_the = question(
         "1.1 What is the scanner mode?",

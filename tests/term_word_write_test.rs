@@ -99,8 +99,13 @@ fn with_written_sections(record: &Path, terms: &Path, of: &[(&str, &str)]) -> St
                 .iter()
                 .find(|s| s.heading_text == *heading)
                 .unwrap();
-            let mut written =
-                adr::terms::rewrite(&rf.lines, sec, &[(&tf.terms[0], line)], &tf.terms, id);
+            let mut written = adr::terms::rewrite(
+                &rf.lines,
+                sec,
+                &[(&tf.terms[0], line)],
+                &adr::terms::phrases_of(&tf.terms),
+                id,
+            );
             written.push(String::new());
             (sec.end, written)
         })

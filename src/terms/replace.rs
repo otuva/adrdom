@@ -4,14 +4,13 @@
 //! and writes nothing.
 
 use super::{
-    format_terms_line, parse_terms_line, phrase_lookup, spans, words_in, Replaced, Span, Term,
-    TermsFile,
+    format_terms_line, parse_terms_line, phrases_of, spans, Replaced, Span, Term, TermsFile,
 };
 use crate::depends::{resolve_supersedes, supersedes_entries, SupersedesError};
 use crate::ledger::Ledger;
 use crate::record::{self, RecordFile, Section};
 use crate::state::{self, DependentEntry, DependentSource};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// What is wrong with one `replaced:` line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,6 +73,30 @@ pub struct TermReach {
     pub lines: Vec<LineReach>,
 }
 
+/// What the lines of the entries of a terms file reach and write.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Reach {
+    /// Every entry that holds a `replaced:` line, in file order.
+    pub entries: Vec<TermReach>,
+    /// For each decision some line writes in, the pairs `(word lowercased,
+    /// term identifier)` of its `terms:` line that the text written there
+    /// keeps (`rewrite` keeps the same).
+    kept: HashMap<String, BTreeSet<(String, String)>>,
+}
+
+impl Reach {
+    /// True when the decision `decision` is written by a line and the text
+    /// written keeps no pair of `word` with the term `term`: the pair is
+    /// left behind with the text that held it (per "What does let a word
+    /// leave a term while a decision pairs it?", a45bcd34 A). False for a
+    /// decision no line writes in.
+    pub fn writes_out(&self, decision: &str, word: &str, term: &str) -> bool {
+        self.kept
+            .get(decision)
+            .is_some_and(|kept| !kept.contains(&(word.to_lowercase(), term.to_string())))
+    }
+}
+
 /// The reach of every entry of `terms` that holds a `replaced:` line, in file
 /// order. `records` hold the text of each decision a line reaches (what it
 /// writes there is read of it, `SectionPass`); `dependents` is
@@ -87,8 +110,8 @@ pub fn reach(
     dependents: &[DependentEntry],
     cross_file_headings: &HashMap<String, Vec<(String, String)>>,
     led: &Ledger,
-) -> Vec<TermReach> {
-    let lookup = phrase_lookup(terms);
+) -> Reach {
+    let phrases = phrases_of(terms);
     // The pairs `(word lowercased, term id)` of each current decision, in
     // the order `dependents` lists the decisions.
     let pairings: Vec<(&str, Vec<(String, &str)>)> = dependents
@@ -110,7 +133,7 @@ pub fn reach(
         .enumerate()
         .filter(|(_, t)| !t.replaced.is_empty())
         .map(|(term, t)| {
-            let (lines, named) = lines_of(t, &lookup, &pairings, cross_file_headings, led);
+            let (lines, named) = lines_of(t, &phrases, &pairings, cross_file_headings, led);
             (TermReach { term, lines }, named)
         })
         .collect();
@@ -125,6 +148,7 @@ pub fn reach(
                 .filter_map(move |s| Some((s.id.as_deref()?, (rf, s))))
         })
         .collect();
+    let mut kept: HashMap<String, BTreeSet<(String, String)>> = HashMap::new();
     let mut reaching: BTreeMap<String, Vec<(usize, usize)>> = BTreeMap::new();
     for (e, (tr, _)) in entries.iter().enumerate() {
         for (l, lr) in tr.lines.iter().enumerate() {
@@ -145,12 +169,15 @@ pub fn reach(
             })
             .collect();
         let pass = SectionPass::of(&rf.lines, sec, &texts);
+        let mut firsts: HashMap<&str, usize> = HashMap::new();
+        let mut any_wrote = false;
         for (k, &(e, l)) in who.iter().enumerate() {
             // A line of a text an earlier line holds too is the earlier
             // line's place (`ReachedTwice`).
-            let first = texts.iter().position(|t| *t == texts[k]).unwrap_or(k);
+            let first = *firsts.entry(texts[k].as_str()).or_insert(k);
             let (tr, named) = &mut entries[e];
-            if pass.writes(first) {
+            if pass.written.contains(&first) {
+                any_wrote = true;
                 tr.lines[l].wrote.push(id.clone());
             } else if let Some((_, text)) = named[l].iter().find(|(n, _)| *n == id) {
                 tr.lines[l]
@@ -158,16 +185,22 @@ pub fn reach(
                     .push(Fault::NamedNotHolding(text.clone()));
             }
         }
+        if any_wrote {
+            kept.insert(id, pass.kept());
+        }
     }
-    entries.into_iter().map(|(tr, _)| tr).collect()
+    Reach {
+        entries: entries.into_iter().map(|(tr, _)| tr).collect(),
+        kept,
+    }
 }
 
 /// A decision a line names: its identifier and the name as written.
 type Named = Vec<(String, String)>;
 
-/// A `replaced:` line that reaches a decision, with the term whose entry
+/// A `replaced:` line that writes in a decision, with the term whose entry
 /// holds it: what `rewrite` reads of `reach`.
-pub type Reaching<'a> = (&'a Term, &'a Replaced);
+pub type Writing<'a> = (&'a Term, &'a Replaced);
 
 /// The text of a line, trimmed and lowercased: the phrase it stands for.
 fn text_of(r: &Replaced) -> String {
@@ -196,6 +229,8 @@ struct SectionPass {
     pairs: Vec<(String, String)>,
     chars: Vec<char>,
     spans: Vec<Span<Tag>>,
+    /// The indices of the texts that stand as a place of the text.
+    written: HashSet<usize>,
 }
 
 impl SectionPass {
@@ -217,24 +252,33 @@ impl SectionPass {
                 .map(|(w, t)| (w.to_lowercase(), Tag::Word(t.clone()))),
         );
         let text = state::section_text_excluding_terms_line(lines, sec);
+        let spans = spans(&text, &phrases);
+        let written = spans
+            .iter()
+            .filter_map(|s| match s.id {
+                Tag::Line(k) => Some(k),
+                Tag::Word(_) => None,
+            })
+            .collect();
         SectionPass {
-            spans: spans(&text, &phrases),
+            spans,
             chars: text.chars().collect(),
             pairs,
+            written,
         }
     }
 
-    /// The line a span is the text of, an index into the texts.
-    fn line_of(span: &Span<Tag>) -> Option<usize> {
-        match span.id {
-            Tag::Line(k) => Some(k),
-            Tag::Word(_) => None,
-        }
-    }
-
-    /// True when the line `k` writes a place.
-    fn writes(&self, k: usize) -> bool {
-        self.spans.iter().any(|s| Self::line_of(s) == Some(k))
+    /// The pairs of the decision's `terms:` line whose word still stands as
+    /// a place of the text written, `(word lowercased, term identifier)`:
+    /// the one reading of which pairs the written decision keeps.
+    fn kept(&self) -> BTreeSet<(String, String)> {
+        self.spans
+            .iter()
+            .filter_map(|s| match &s.id {
+                Tag::Word(term) => Some((s.phrase.clone(), term.clone())),
+                Tag::Line(_) => None,
+            })
+            .collect()
     }
 }
 
@@ -262,25 +306,20 @@ impl SectionPass {
 pub fn rewrite(
     lines: &[String],
     sec: &Section,
-    replacing: &[Reaching],
-    terms: &[Term],
+    replacing: &[Writing],
+    phrases: &[(String, String)],
     new_id: &str,
 ) -> Vec<String> {
-    let lookup = phrase_lookup(terms);
     let texts: Vec<String> = replacing.iter().map(|(_, r)| text_of(r)).collect();
     let pass = SectionPass::of(lines, sec, &texts);
     let chars = &pass.chars;
     let mut written = String::new();
     let mut at = 0;
-    let mut kept: BTreeSet<(String, String)> = BTreeSet::new();
     let mut added: BTreeSet<(String, String)> = BTreeSet::new();
     for span in &pass.spans {
         let k = match &span.id {
             Tag::Line(k) => *k,
-            Tag::Word(term) => {
-                kept.insert((span.phrase.clone(), term.clone()));
-                continue;
-            }
+            Tag::Word(_) => continue,
         };
         let put = replacing[k].1.put.trim();
         written.extend(&chars[at..span.start]);
@@ -293,10 +332,11 @@ pub fn rewrite(
             _ => written.push_str(put),
         }
         at = span.end;
-        added.extend(words_in(put, &lookup).into_iter().map(|s| (s.phrase, s.id)));
+        added.extend(spans(put, phrases).into_iter().map(|s| (s.phrase, s.id)));
     }
     written.extend(&chars[at..]);
 
+    let kept = pass.kept();
     let new_pairs: BTreeSet<(String, String)> = pass
         .pairs
         .iter()
@@ -362,7 +402,7 @@ pub fn name_decisions_by_id(
 /// and name as written), before what each writes is read.
 fn lines_of(
     t: &Term,
-    lookup: &HashMap<String, String>,
+    phrases: &[(String, String)],
     pairings: &[(&str, Vec<(String, &str)>)],
     cross: &HashMap<String, Vec<(String, String)>>,
     led: &Ledger,
@@ -412,7 +452,7 @@ fn lines_of(
         }
         if r.put.trim().to_lowercase() == text {
             faults.push(Fault::PutInIsWord);
-        } else if words_in(&r.put.trim().to_lowercase(), lookup).is_empty() {
+        } else if spans(&r.put.trim().to_lowercase(), phrases).is_empty() {
             faults.push(Fault::PutInNoTerm);
         }
         let mut reached: Vec<String> = Vec::new();
@@ -481,6 +521,7 @@ mod tests {
             &HashMap::new(),
             &Ledger::default(),
         )
+        .entries
     }
 
     const TWO: &str = "# Terms\n\n\
@@ -551,7 +592,13 @@ replaced: pome = fruit\nreplaced: a pome = a fruit\nreplaced: x = x\nreplaced: p
     fn rewritten(tf: &TermsFile, heading: &str, terms: &str, body: &str) -> Vec<String> {
         let (lines, sec) = answered(heading, terms, body);
         let replaced = &tf.terms[0].replaced[0];
-        rewrite(&lines, &sec, &[(&tf.terms[0], replaced)], &tf.terms, S_ID)
+        rewrite(
+            &lines,
+            &sec,
+            &[(&tf.terms[0], replaced)],
+            &phrases_of(&tf.terms),
+            S_ID,
+        )
     }
 
     // adr: b23d52fe-5300-4097-a043-c8837cb32a0a
@@ -666,7 +713,7 @@ replaced: pome = fruit\nreplaced: a pome = a fruit\nreplaced: x = x\nreplaced: p
                 (&tf.terms[0], &tf.terms[0].replaced[0]),
                 (&tf.terms[1], &tf.terms[1].replaced[0]),
             ],
-            &tf.terms,
+            &phrases_of(&tf.terms),
             S_ID,
         );
         assert!(s.contains(&"  Costs: a sonde.".to_string()));
@@ -686,11 +733,11 @@ replaced: pome = fruit\nreplaced: a pome = a fruit\nreplaced: x = x\nreplaced: p
 
     fn written_in(tf: &TermsFile, which: &[usize], terms: &str, body: &str) -> Vec<String> {
         let (lines, sec) = answered("Does a scanner mode run?", terms, body);
-        let replacing: Vec<Reaching> = which
+        let replacing: Vec<Writing> = which
             .iter()
             .map(|&i| (&tf.terms[0], &tf.terms[0].replaced[i]))
             .collect();
-        rewrite(&lines, &sec, &replacing, &tf.terms, S_ID)
+        rewrite(&lines, &sec, &replacing, &phrases_of(&tf.terms), S_ID)
     }
 
     const MODE_BODY: &str = "Problem: a mode runs.\nStandard: the scanner mode is read.\n\n- A) A scanner mode is chosen to run a mode.\n  Why: Scanner mode wins.\n  Costs: the mode.\n- B) Not.\n  Why: w.\n  Costs: c.";
