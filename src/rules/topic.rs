@@ -682,10 +682,12 @@ pub fn duplicate_heading_refusals(
             .filter(|s| s.heading_text == h)
             .map(|s| Entry::of_section(led, rf, s))
             .collect();
-        let written = kept.iter().any(|&i| {
-            rf.sections[i].heading_text == h
-                && status::written_by_tool(led, rf, &rf.sections[i]).is_some()
-        });
+        let bearers: Vec<(&RecordFile, &record::Section)> = kept
+            .iter()
+            .map(|&i| (rf, &rf.sections[i]))
+            .filter(|(_, s)| s.heading_text == h)
+            .collect();
+        let written = written_beside_decision(&bearers, led);
         out.push(
             Finding::said(Class::Plan, msg::duplicate_heading_in_file(&same, written))
                 .about(Subject::Directory(rf.rel.clone())),
@@ -792,13 +794,17 @@ pub fn cross_file_heading_refusals(
         paths.push(rel);
         paths.sort();
         paths.dedup();
-        let entry_in = |path: &str| {
+        let bearer_in = |path: &str| {
             let of = all.iter().find(|o| o.rel == path).unwrap_or(rf);
             let sec = of
                 .sections
                 .iter()
                 .find(|s| s.heading_text == h)
                 .expect("the file bears the heading");
+            (of, sec)
+        };
+        let entry_in = |path: &str| {
+            let (of, sec) = bearer_in(path);
             Entry::of_section(led, of, sec)
         };
         out.push(
@@ -807,7 +813,7 @@ pub fn cross_file_heading_refusals(
                 msg::duplicate_heading_across_files(
                     &entry_in(paths[0]),
                     &entry_in(paths[1]),
-                    written_bears(all, rf, h, led),
+                    written_beside_decision(&[bearer_in(paths[0]), bearer_in(paths[1])], led),
                 ),
             )
             .about(Subject::Directory(rel.to_string())),
@@ -816,15 +822,22 @@ pub fn cross_file_heading_refusals(
     out
 }
 
-/// True when a section bearing the heading `h`, in `rf` or in a file of `all`,
-/// is one the tool wrote from a line of the terms file
-/// (`status::written_by_tool`).
-pub fn written_bears(all: &[RecordFile], rf: &RecordFile, h: &str, led: &Ledger) -> bool {
-    all.iter().chain(std::iter::once(rf)).any(|of| {
-        of.sections
-            .iter()
-            .any(|s| s.heading_text == h && status::written_by_tool(led, of, s).is_some())
-    })
+/// True when, among the sections that bear one heading, one is a section the
+/// tool wrote from a line of the terms file (`status::written_by_tool`) and
+/// another is a current decision: no hand rewrites either, so the line that
+/// wrote the copy is what changes. Beside a heading an agent wrote, the agent
+/// rewrites its own.
+pub fn written_beside_decision(bearers: &[(&RecordFile, &record::Section)], led: &Ledger) -> bool {
+    let wrote =
+        |(of, s): &(&RecordFile, &record::Section)| status::written_by_tool(led, of, s).is_some();
+    bearers.iter().any(wrote)
+        && bearers.iter().any(|b| {
+            !wrote(b)
+                && b.1
+                    .id
+                    .as_deref()
+                    .is_some_and(|id| state::is_current(led, id))
+        })
 }
 
 /// A current (answered, not superseded) decision id now named by no topic

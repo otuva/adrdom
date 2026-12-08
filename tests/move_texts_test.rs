@@ -249,3 +249,28 @@ fn a_retire_held_by_a_word_in_the_text_keeps_its_move() {
         line
     );
 }
+
+#[test]
+fn a_heading_the_tool_wrote_beside_one_an_agent_wrote_keeps_its_move() {
+    let file = format!(
+        "# Apple\n\nThe kitchen and its apples.\n\n{}{}",
+        cut(),
+        slice_peel()
+    );
+    let dir = repo(&file);
+    let p = dir.join(F);
+    let mut t = std::fs::read_to_string(&p).unwrap();
+    t += "\n### Does a wedge keep its peel?\n";
+    std::fs::write(&p, t).unwrap();
+    add_line(&dir, "aliases: slices", "replaced: a slice = a wedge");
+    let text = said(&dir, "agent", &["plan", F]);
+    let line = text
+        .lines()
+        .find(|l| l.contains("appears twice"))
+        .unwrap_or_else(|| panic!("{}", text));
+    assert!(
+        line.ends_with("; agent rewrites one of the headings"),
+        "{}",
+        line
+    );
+}

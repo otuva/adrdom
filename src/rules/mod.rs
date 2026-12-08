@@ -31,7 +31,8 @@ pub use topic::{
     blame_line_refusals, closed_findings, closed_text_said, copying_sections,
     cross_file_heading_refusals, depends_line_changes, duplicate_heading_refusals, has_force,
     missing_answered_refusals, missing_answered_refusals_except, own_name_and_heading_refusals,
-    own_name_refusals, parse_findings, record_refusals, written_section_findings,
+    own_name_refusals, parse_findings, record_refusals, written_beside_decision,
+    written_section_findings,
 };
 
 use crate::msg;
