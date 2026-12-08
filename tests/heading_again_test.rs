@@ -294,3 +294,24 @@ fn answer_stops_while_a_question_stands_on_what_it_supersedes() {
     );
     assert!(err.contains(&x_id) || err.contains(X), "{}", err);
 }
+
+// adr: 98eb92d7-09c9-4f79-bb73-18f554488845
+#[test]
+fn a_dangling_entry_on_a_question_bearing_a_decisions_heading_marks_that_question_only() {
+    let dir = setup();
+    let a = with_decision(&dir);
+    append(&a, &sec(H, "Does nothing exist?=A", Some(H)));
+    let rf = adr::record::load(&a).unwrap();
+    assert_eq!(
+        (
+            rf.sections[0].heading_text.as_str(),
+            rf.sections[1].heading_text.as_str()
+        ),
+        (H, H)
+    );
+    let led = adr::ledger::read(&dir.join(adr::repo::LEDGER_PATH));
+    let f = adr::rules::derive_finding(&dir, &rel("a"), &rf, &Default::default(), &led)
+        .expect("a dangling entry earns a finding");
+    assert!(f.text().contains("Does nothing exist?"), "{}", f.text());
+    assert_eq!(f.sections, vec![1], "only the question holds the entry");
+}
