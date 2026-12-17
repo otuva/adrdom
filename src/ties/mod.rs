@@ -5,9 +5,13 @@
 //! the records for what it does not print?", 39745cad A): `of` greps for the
 //! ids a command prints, `all` reads every tie for the command that judges
 //! them (`check`, a move that needs to know which decisions are tested).
+//! Between runs `cache` keeps what each file held, so a run reads the files
+//! that changed since.
+mod cache;
+
 use crate::repo::{self, Source};
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Every id that appears after `adr: ` in a tracked, non-`adrdom/` file, as
 /// a full uuid token (`git grep` looks for the fixed text `adr: `, which it
@@ -37,8 +41,12 @@ pub fn of(root: &Path, source: &Source, ids: &[&str]) -> HashMap<String, Vec<Str
     read(root, source, &patterns, Some(ids))
 }
 
-/// The ties found by `git grep` with `patterns` in the repository at `root`
-/// and in each satellite checkout, kept to `only` when it is given.
+/// One tie: the path of its file in its repository, its line and its id.
+type Tie = (String, usize, String);
+
+/// The ties of the repository at `root` and of each satellite checkout, kept
+/// to `only` when it is given. `patterns` are what `git grep` looks for where
+/// nothing is kept between runs (`cache`).
 fn read(
     root: &Path,
     source: &Source,
@@ -46,85 +54,88 @@ fn read(
     only: Option<&[&str]>,
 ) -> HashMap<String, Vec<String>> {
     let base = repo::main_root(root);
-    let satellites: Vec<(std::path::PathBuf, String)> = crate::satellite::rows(root)
-        .into_iter()
-        .map(|row| (base.join(&row.path), format!("{}/", row.path)))
-        .filter(|(dir, _)| dir.join(".git").exists())
-        .collect();
-    // One `git grep` per repository, all at once; what each found is added in
-    // the order of the list, so the locations of a tie keep their order.
-    std::thread::scope(|s| {
-        let greps: Vec<_> = satellites
+    let mut repos: Vec<(PathBuf, String, &Source)> =
+        vec![(root.to_path_buf(), String::new(), source)];
+    for row in crate::satellite::rows(root) {
+        let dir = base.join(&row.path);
+        if dir.join(".git").exists() {
+            repos.push((dir, format!("{}/", row.path), &Source::WorkingTree));
+        }
+    }
+    let kept = cache::load(root);
+    // Every repository at once; what each holds is added in the order of the
+    // list, so the locations of a tie keep their order.
+    let got: Vec<(Vec<Tie>, Option<cache::Files>)> = std::thread::scope(|s| {
+        let runs: Vec<_> = repos
             .iter()
-            .map(|(dir, prefix)| {
+            .map(|(dir, _, source)| {
+                let kept = kept.as_ref();
                 s.spawn(move || {
-                    let mut found = HashMap::new();
-                    grep(
-                        dir,
-                        &Source::WorkingTree,
-                        prefix,
-                        patterns,
-                        only,
-                        &mut found,
-                    );
-                    found
+                    // The index is read from git alone: what is kept is the
+                    // state of files in a working tree.
+                    if **source == Source::WorkingTree {
+                        if let Some((ties, files)) = kept.and_then(|k| k.ties(dir)) {
+                            return (ties, Some(files));
+                        }
+                    }
+                    let found = grep(dir, source, patterns, &[".", ":!adrdom"]);
+                    (found.unwrap_or_default(), None)
                 })
             })
             .collect();
-        let mut found: HashMap<String, Vec<String>> = HashMap::new();
-        grep(root, source, "", patterns, only, &mut found);
-        for g in greps {
-            for (id, at) in g.join().unwrap_or_else(|e| std::panic::resume_unwind(e)) {
-                found.entry(id).or_default().extend(at);
+        runs.into_iter()
+            .map(|r| r.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .collect()
+    });
+    let mut found: HashMap<String, Vec<String>> = HashMap::new();
+    let mut read = Vec::new();
+    for ((dir, prefix, _), (ties, files)) in repos.iter().zip(got) {
+        for (path, n, id) in ties {
+            if only.is_some_and(|o| !o.contains(&id.as_str())) {
+                continue;
             }
+            found
+                .entry(id)
+                .or_default()
+                .push(crate::msg::location(&format!("{}{}", prefix, path), n));
         }
-        found
-    })
+        read.push((dir.as_path(), files));
+    }
+    if let Some(kept) = kept {
+        kept.save(root, read);
+    }
+    found
 }
 
-/// Adds the ties of the tracked files of the repository at `root` to
-/// `found`, each location led by `prefix`. A repository with no match
-/// (git grep ends with 1) adds nothing.
-fn grep(
-    root: &Path,
-    source: &Source,
-    prefix: &str,
-    patterns: &[&str],
-    only: Option<&[&str]>,
-    found: &mut HashMap<String, Vec<String>>,
-) {
-    let mut args: Vec<&str> = vec!["grep", "--no-color", "-n", "-I", "-z"];
+/// The ties `git grep` finds with `patterns` in the tracked files `paths`
+/// names of the repository at `root`, in git's order; `None` when git failed.
+fn grep(root: &Path, source: &Source, patterns: &[&str], paths: &[&str]) -> Option<Vec<Tie>> {
+    let mut args: Vec<&str> = vec!["--no-color", "-n", "-I", "-z"];
     if *source == Source::Index {
         args.push("--cached");
     }
     args.extend_from_slice(patterns);
-    args.extend(["--", ".", ":!adrdom"]);
-    let Some(out) = repo::git_bytes(root, &args) else {
-        return;
-    };
+    args.push("--");
+    args.extend_from_slice(paths);
+    let out = repo::git_grep(root, &args)?;
     // `path NUL line NUL content` per match: a path with a colon in it is
     // read whole.
-    for record in String::from_utf8_lossy(&out).lines() {
+    let tie = |record: &str| {
         let mut parts = record.splitn(3, '\0');
-        let (Some(path), Some(n), Some(content)) = (parts.next(), parts.next(), parts.next())
-        else {
-            continue;
-        };
-        let (Some(pos), Ok(n)) = (content.find("adr: "), n.parse::<usize>()) else {
-            continue;
-        };
+        let (path, n, content) = (parts.next()?, parts.next()?, parts.next()?);
+        let pos = content.find("adr: ")?;
         let id: String = content[pos + 5..]
             .chars()
             .take_while(|c| !c.is_whitespace())
             .collect();
-        if !crate::record::is_uuid(&id) || only.is_some_and(|o| !o.contains(&id.as_str())) {
-            continue;
-        }
-        found
-            .entry(id)
-            .or_default()
-            .push(crate::msg::location(&format!("{}{}", prefix, path), n));
-    }
+        crate::record::is_uuid(&id).then_some((path.to_string(), n.parse().ok()?, id))
+    };
+    Some(
+        String::from_utf8_lossy(&out)
+            .lines()
+            .filter_map(tie)
+            .collect(),
+    )
 }
 
 #[cfg(test)]

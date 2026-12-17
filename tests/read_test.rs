@@ -307,8 +307,8 @@ fn a_commit_never_runs_the_reader() {
         rows_before
     );
     assert!(
-        !dir.join("adrdom/cache").exists(),
-        "the commit created a cache"
+        !dir.join("adrdom/cache/index.tsv").exists(),
+        "the commit made an embedding index"
     );
 }
 
