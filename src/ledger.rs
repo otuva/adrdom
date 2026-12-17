@@ -44,6 +44,10 @@ pub struct Ledger {
     /// Without it every lookup reads the whole ledger, for every question of
     /// every topic file.
     pub(crate) places: std::sync::OnceLock<Places>,
+    /// What `state::plan_approved_hashes` found, by path and by the hash of
+    /// the questions it was asked of: a command asks it of the same file many
+    /// times.
+    pub(crate) plans: std::sync::Mutex<std::collections::HashMap<(String, String), bool>>,
 }
 
 /// The positions in `Ledger::rows` by identifier and by `detail`.

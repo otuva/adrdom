@@ -634,7 +634,13 @@ pub fn stays_current_off_supersedes(
                 && state::depends_line_changed(root, led, rf, s)
         })
         .collect();
-    if let Some(head) = crate::approval::head_topic(root, &rf.rel).filter(|_| !changed.is_empty()) {
+    // HEAD's copy is read only for a file that has such a section.
+    let head = if changed.is_empty() {
+        None
+    } else {
+        crate::approval::head_topic(root, &rf.rel)
+    };
+    if let Some(head) = head {
         let replaced = replaced_ids(&std::collections::HashSet::new(), rf, &cross, led);
         for sec in changed {
             let Some(id) = sec.id.as_deref() else {
