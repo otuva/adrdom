@@ -46,32 +46,22 @@ fn ruling_of(row: &Row) -> Option<Ruling> {
 /// otherwise every `answered`/`refused` row of the question. `None` when
 /// `id` was never asked at all -- there is no `r` to reckon from.
 pub fn standing_rulings(led: &Ledger, id: &str) -> Option<Vec<Ruling>> {
-    let r_pos = led
-        .rows
-        .iter()
-        .rposition(|row| row.id == id && row.event == "asked")?;
+    let r_pos = led.latest_asked_pos(id)?;
 
     let mut distinct_rulings_before: Vec<Ruling> = Vec::new();
-    for row in &led.rows[..r_pos] {
-        if row.id == id {
-            if let Some(ruling) = ruling_of(row) {
-                if !distinct_rulings_before.contains(&ruling) {
-                    distinct_rulings_before.push(ruling);
-                }
+    for (_, row) in led.rows_of(id).take_while(|(at, _)| *at < r_pos) {
+        if let Some(ruling) = ruling_of(row) {
+            if !distinct_rulings_before.contains(&ruling) {
+                distinct_rulings_before.push(ruling);
             }
         }
     }
     let asked_again = distinct_rulings_before.len() >= 2;
 
-    let range: &[Row] = if asked_again {
-        &led.rows[r_pos + 1..]
-    } else {
-        &led.rows[..]
-    };
-    let rulings: Vec<Ruling> = range
-        .iter()
-        .filter(|row| row.id == id)
-        .filter_map(ruling_of)
+    let rulings: Vec<Ruling> = led
+        .rows_of(id)
+        .filter(|(at, _)| !asked_again || *at > r_pos)
+        .filter_map(|(_, row)| ruling_of(row))
         .collect();
     Some(rulings)
 }
@@ -95,10 +85,9 @@ pub fn current_successors(led: &Ledger, id: &str) -> Vec<String> {
             }
             Some("superseded") => {
                 let mut next: Vec<String> = led
-                    .rows
-                    .iter()
-                    .filter(|r| r.event == "superseded" && r.id == at)
-                    .map(|r| r.detail.clone())
+                    .rows_of(&at)
+                    .filter(|(_, r)| r.event == "superseded")
+                    .map(|(_, r)| r.detail.clone())
                     .collect();
                 next.reverse();
                 stack.extend(next);
@@ -161,6 +150,7 @@ mod tests {
             Ledger {
                 rows,
                 malformed: vec![],
+                ..Default::default()
             }
         }
 

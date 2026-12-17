@@ -306,9 +306,10 @@ fn a_commit_never_runs_the_reader() {
         std::fs::read_to_string(dir.join("adrdom/state/reader.tsv")).unwrap_or_default(),
         rows_before
     );
-    assert!(
-        !dir.join("adrdom/cache").exists(),
-        "the commit created a cache"
+    assert_eq!(
+        cache_but_ties(&dir),
+        Vec::<String>::new(),
+        "the commit made more than the kept ties"
     );
 }
 

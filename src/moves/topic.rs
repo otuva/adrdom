@@ -563,6 +563,7 @@ mod tests {
                     .into_iter()
                     .collect(),
                 malformed: vec![],
+                ..Default::default()
             };
             let index = Index::of(vec![bf], &led);
             of_blame_file(&root, &index.entries()[0], &index, Command::Show)

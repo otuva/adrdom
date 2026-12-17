@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 /// question whose answer set lacks the answer?"). A reference on another
 /// question's line to such an id is a known, dropped question.
 pub fn is_dropped(led: &Ledger, id: &str) -> bool {
-    led.rows.iter().any(|r| r.event == "dropped" && r.id == id)
+    led.latest_for_id("dropped", id).is_some()
 }
 
 /// The hashes of the questions dropped from the file `rel` since its
@@ -30,9 +30,8 @@ pub fn dropped_hashes(led: &Ledger, rel: &str) -> Vec<String> {
         .iter()
         .filter(|d| d.event == "dropped")
         .filter(|d| {
-            led.rows.iter().any(|a| {
-                a.event == "approved" && a.id == d.id && a.hash == d.hash && a.detail == rel
-            })
+            led.rows_of(&d.id)
+                .any(|(_, a)| a.event == "approved" && a.hash == d.hash && a.detail == rel)
         })
         .map(|d| d.hash.clone())
         .collect()
@@ -45,14 +44,22 @@ pub fn dropped_hashes(led: &Ledger, rel: &str) -> Vec<String> {
 /// removed question takes its hash with it and nothing else moves). See
 /// `hash_matches_latest`.
 pub fn plan_approved_hashes(led: &Ledger, rel: &str, question_hashes: &[String]) -> bool {
-    if hash_matches_latest(
-        led,
-        "approved",
-        rel,
-        &record::derive_file_hash(question_hashes),
-    ) {
+    let hash = record::derive_file_hash(question_hashes);
+    if hash_matches_latest(led, "approved", rel, &hash) {
         return true;
     }
+    let plans = || led.plans.lock().unwrap_or_else(|e| e.into_inner());
+    let key = (rel.to_string(), hash);
+    if let Some(&found) = plans().get(&key) {
+        return found;
+    }
+    let found = plan_approved_put_back(led, rel, question_hashes);
+    plans().insert(key, found);
+    found
+}
+
+/// `plan_approved_hashes` with the questions that left the file put back.
+fn plan_approved_put_back(led: &Ledger, rel: &str, question_hashes: &[String]) -> bool {
     let mut base: Vec<String> = question_hashes.to_vec();
     let dropped = dropped_hashes(led, rel);
     let has_dropped = !dropped.is_empty();
@@ -268,6 +275,7 @@ mod tests {
         let led = Ledger {
             rows: vec![],
             malformed: vec![],
+            ..Default::default()
         };
         assert!(!blame_approved(&led, "adrdom/blame/x.md", content));
 
@@ -282,6 +290,7 @@ mod tests {
                 version: "0.1.0".to_string(),
             }],
             malformed: vec![],
+            ..Default::default()
         };
         assert!(blame_approved(&led, "adrdom/blame/x.md", content));
         assert!(!blame_approved(&led, "adrdom/blame/other.md", content));

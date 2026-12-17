@@ -191,13 +191,9 @@ pub fn closed_findings(root: &Path, rf: &RecordFile, led: &Ledger) -> Vec<Findin
                 push(said);
             }
         } else if !open_again {
-            if led
-                .rows
-                .iter()
-                .any(|r| r.event == "answered" && &r.id == id)
-            {
+            if led.latest_for_id("answered", id).is_some() {
                 push(msg::answered_row_without_line(&question));
-            } else if led.rows.iter().any(|r| r.event == "refused" && &r.id == id) {
+            } else if led.latest_for_id("refused", id).is_some() {
                 push(msg::refused_row_without_line(&question));
             }
         }
@@ -754,9 +750,7 @@ pub fn copying_sections<'a>(
         .filter(|s| {
             let hash = record::question_hash(rf, s);
             !s.id.as_ref().is_some_and(|id| {
-                led.rows
-                    .iter()
-                    .rfind(|r| r.event == "approved" && &r.id == id)
+                led.latest_for_id("approved", id)
                     .is_some_and(|r| r.hash == hash && r.detail == rf.rel)
             })
         })

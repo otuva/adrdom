@@ -1256,3 +1256,16 @@ pub fn change_second_line(
 pub fn off_first(old: &str, ids: &[String]) -> String {
     old.replacen(&format!("{}=A", ids[0]), "decision", 1)
 }
+
+/// The names in `adrdom/cache` other than the kept test ties, which any
+/// command that reads ties writes: empty when nothing embedded a text.
+#[allow(dead_code)]
+pub fn cache_but_ties(dir: &Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(dir.join("adrdom/cache")) else {
+        return Vec::new();
+    };
+    entries
+        .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+        .filter(|n| n != "ties.tsv")
+        .collect()
+}

@@ -38,6 +38,23 @@ pub struct Row {
 pub struct Ledger {
     pub rows: Vec<Row>,
     pub malformed: Vec<(usize, String)>,
+    /// Where the rows of each identifier and of each `detail` stand in
+    /// `rows`, built at the first lookup and kept: `rows` does not change
+    /// once the ledger is built, a run with more rows builds another ledger.
+    /// Without it every lookup reads the whole ledger, for every question of
+    /// every topic file.
+    pub(crate) places: std::sync::OnceLock<Places>,
+    /// What `state::plan_approved_hashes` found, by path and by the hash of
+    /// the questions it was asked of: a command asks it of the same file many
+    /// times.
+    pub(crate) plans: std::sync::Mutex<std::collections::HashMap<(String, String), bool>>,
+}
+
+/// The positions in `Ledger::rows` by identifier and by `detail`.
+#[derive(Default)]
+pub(crate) struct Places {
+    by_id: std::collections::HashMap<String, Vec<usize>>,
+    by_detail: std::collections::HashMap<String, Vec<usize>>,
 }
 
 pub fn now_rfc3339() -> String {
@@ -145,7 +162,11 @@ pub fn parse(content: &str) -> Ledger {
         ));
     }
     let rows = order_by_time(parsed);
-    Ledger { rows, malformed }
+    Ledger {
+        rows,
+        malformed,
+        ..Default::default()
+    }
 }
 
 /// Always 6 tab-separated fields (per "Does every ledger row carry the
@@ -186,15 +207,43 @@ pub const STATE_EVENTS: [&str; 6] = [
 ];
 
 impl Ledger {
+    /// `places`, built at the first call.
+    fn places(&self) -> &Places {
+        self.places.get_or_init(|| {
+            let mut p = Places::default();
+            for (i, r) in self.rows.iter().enumerate() {
+                p.by_id.entry(r.id.clone()).or_default().push(i);
+                p.by_detail.entry(r.detail.clone()).or_default().push(i);
+            }
+            p
+        })
+    }
+
+    /// The rows of the identifier `id` with their positions, in order.
+    pub fn rows_of(&self, id: &str) -> impl DoubleEndedIterator<Item = (usize, &Row)> {
+        let at = self.places().by_id.get(id).map_or(&[][..], Vec::as_slice);
+        at.iter().map(|&i| (i, &self.rows[i]))
+    }
+
+    /// The rows whose `detail` is `detail`, in order.
+    fn rows_at(&self, detail: &str) -> impl DoubleEndedIterator<Item = &Row> {
+        let at = self
+            .places()
+            .by_detail
+            .get(detail)
+            .map_or(&[][..], Vec::as_slice);
+        at.iter().map(|&i| &self.rows[i])
+    }
+
     /// The latest row that puts an id in a state: `asked`, `answered`,
     /// `refused`, `superseded`, `withdrawn`, or `dropped` are all state rows;
     /// the most recent one wins. A `dropped` row ends an id for good (per
     /// "Does answer remove a question whose answer set lacks the answer?"):
     /// the question left its file, asked or not, and never returns.
     pub fn latest_state(&self, id: &str) -> Option<&Row> {
-        self.rows
-            .iter()
-            .rfind(|r| r.id == id && STATE_EVENTS.contains(&r.event.as_str()))
+        self.rows_of(id)
+            .map(|(_, r)| r)
+            .rfind(|r| STATE_EVENTS.contains(&r.event.as_str()))
     }
 
     /// Every identifier a state row names, each once, sorted: the
@@ -208,7 +257,7 @@ impl Ledger {
     }
 
     pub fn latest_asked(&self, id: &str) -> Option<&Row> {
-        self.rows.iter().rfind(|r| r.id == id && r.event == "asked")
+        self.latest_for_id("asked", id)
     }
 
     /// The position in `rows` -- ordered by time, per "Does the tool take
@@ -224,9 +273,9 @@ impl Ledger {
     /// this position agrees with the time order -- but the position is what
     /// the comparison actually reads.
     pub fn latest_asked_pos(&self, id: &str) -> Option<usize> {
-        self.rows
-            .iter()
-            .rposition(|r| r.id == id && r.event == "asked")
+        self.rows_of(id)
+            .rfind(|(_, r)| r.event == "asked")
+            .map(|(i, _)| i)
     }
 
     /// The position in `rows` -- ordered by time, never by file place, same
@@ -235,32 +284,29 @@ impl Ledger {
     /// `latest_asked_pos` to tell whether a supersedes target was
     /// superseded before or after a question asking it was itself asked.
     pub fn latest_superseded_pos(&self, id: &str) -> Option<usize> {
-        self.rows
-            .iter()
-            .rposition(|r| r.id == id && r.event == "superseded")
+        self.rows_of(id)
+            .rfind(|(_, r)| r.event == "superseded")
+            .map(|(i, _)| i)
     }
 
     /// The latest row of `event` whose `detail` column equals `path` and
     /// whose id is `-`: the file's own row, never one of the per-question
     /// `approved` rows that name the same path.
     pub fn latest_for_path(&self, event: &str, path: &str) -> Option<&Row> {
-        self.rows
-            .iter()
-            .rfind(|r| r.event == event && r.detail == path && r.id == "-")
+        self.rows_at(path)
+            .rfind(|r| r.event == event && r.id == "-")
     }
 
     /// The latest `blame` row whose `detail` column equals `path`, whatever
     /// its identifier: a blame file's approval carries the file's own
     /// identifier (d2851ea1 A), `-` in the rows of older ledgers.
     pub fn latest_blame(&self, path: &str) -> Option<&Row> {
-        self.rows
-            .iter()
-            .rfind(|r| r.event == "blame" && r.detail == path)
+        self.rows_at(path).rfind(|r| r.event == "blame")
     }
 
     /// The latest row of `event` for the identifier `id`.
     pub fn latest_for_id(&self, event: &str, id: &str) -> Option<&Row> {
-        self.rows.iter().rfind(|r| r.event == event && r.id == id)
+        self.rows_of(id).map(|(_, r)| r).rfind(|r| r.event == event)
     }
 
     /// Every `assumes` row for `id` (the asked question's id), one per
@@ -270,8 +316,8 @@ impl Ledger {
     pub fn assumes_for(&self, id: &str) -> Vec<&Row> {
         let mut order: Vec<String> = Vec::new();
         let mut latest: std::collections::HashMap<String, &Row> = std::collections::HashMap::new();
-        for r in &self.rows {
-            if r.event == "assumes" && r.id == id {
+        for (_, r) in self.rows_of(id) {
+            if r.event == "assumes" {
                 if !latest.contains_key(&r.detail) {
                     order.push(r.detail.clone());
                 }
@@ -388,6 +434,7 @@ mod tests {
                 row("refused", "id-1", "h1", "Q?", "0.1.0"),
             ],
             malformed: vec![],
+            ..Default::default()
         };
         let latest = led.latest_state("id-1").unwrap();
         assert_eq!(latest.event, "refused");
@@ -405,6 +452,7 @@ mod tests {
                 row("assumes", "id-1", "hash-a2", "Dependent A?", "0.1.0"),
             ],
             malformed: vec![],
+            ..Default::default()
         };
         let rows = led.assumes_for("id-1");
         assert_eq!(rows.len(), 2);
@@ -425,6 +473,7 @@ mod tests {
                 row("superseded", "x", "-", "q1", "0.1.0"),
             ],
             malformed: vec![],
+            ..Default::default()
         };
         assert_eq!(led.latest_asked_pos("q1"), Some(0));
         assert_eq!(led.latest_asked_pos("q2"), Some(1));
@@ -444,10 +493,68 @@ mod tests {
                 row("asked", "id-1", "h", "A?", "0.1.0"),
             ],
             malformed: vec![],
+            ..Default::default()
         };
         let rows = led.assumes_for("id-1");
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].detail, "A?");
+    }
+
+    // The lookups by identifier and by path find what a pass over every row
+    // finds, for each event, whatever rows of others stand between.
+    #[test]
+    fn a_lookup_finds_the_row_a_pass_over_every_row_finds() {
+        let mut rows = Vec::new();
+        for n in 0..60 {
+            let id = ["id-1", "id-2", "-"][n % 3];
+            let detail = ["a.md", "b.md"][n % 2];
+            rows.push(row(
+                EVENTS[(n * 7) % EVENTS.len()],
+                id,
+                &n.to_string(),
+                detail,
+                "",
+            ));
+        }
+        let led = Ledger {
+            rows,
+            ..Default::default()
+        };
+        let hash = |r: Option<&Row>| r.map(|r| r.hash.clone());
+        let pass = |f: &dyn Fn(&Row) -> bool| led.rows.iter().rposition(f);
+        let at = |f: &dyn Fn(&Row) -> bool| hash(pass(f).map(|i| &led.rows[i]));
+        for id in ["id-1", "id-2", "-", "none"] {
+            assert_eq!(
+                hash(led.latest_state(id)),
+                at(&|r| r.id == id && STATE_EVENTS.contains(&r.event.as_str()))
+            );
+            assert_eq!(
+                led.latest_asked_pos(id),
+                pass(&|r| r.id == id && r.event == "asked")
+            );
+            assert_eq!(
+                led.latest_superseded_pos(id),
+                pass(&|r| r.id == id && r.event == "superseded")
+            );
+            for event in EVENTS {
+                assert_eq!(
+                    hash(led.latest_for_id(event, id)),
+                    at(&|r| r.event == event && r.id == id)
+                );
+            }
+        }
+        for path in ["a.md", "b.md", "none.md"] {
+            assert_eq!(
+                hash(led.latest_blame(path)),
+                at(&|r| r.event == "blame" && r.detail == path)
+            );
+            for event in EVENTS {
+                assert_eq!(
+                    hash(led.latest_for_path(event, path)),
+                    at(&|r| r.event == event && r.detail == path && r.id == "-")
+                );
+            }
+        }
     }
 
     // adr: 385a57d5-5f76-454a-ae5d-9b0d6f5c1492

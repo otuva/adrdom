@@ -326,6 +326,7 @@ pub(super) fn do_approve_record(
     let after_take = Ledger {
         rows: led.rows.iter().chain(&written.rows).cloned().collect(),
         malformed: Vec::new(),
+        ..Default::default()
     };
     let asked_rows =
         super::ask::ask_open_questions(&mut work_rf, terms_list, &after_take, &write_time)?;

@@ -156,6 +156,22 @@ pub fn git(root: &Path, args: &[&str]) -> Option<String> {
 /// What git prints, as bytes: `None` on a failure to run it or a non-zero
 /// exit.
 pub fn git_bytes(root: &Path, args: &[&str]) -> Option<Vec<u8>> {
+    let out = git_output(root, args)?;
+    out.status.success().then_some(out.stdout)
+}
+
+/// What `git grep <args>` prints, empty when nothing matches (git grep ends
+/// with 1): `None` is a failure alone, never "no match".
+pub fn git_grep(root: &Path, args: &[&str]) -> Option<Vec<u8>> {
+    let args: Vec<&str> = std::iter::once("grep")
+        .chain(args.iter().copied())
+        .collect();
+    let out = git_output(root, &args)?;
+    matches!(out.status.code(), Some(0 | 1)).then_some(out.stdout)
+}
+
+/// One run of git in `root`, whatever its exit.
+fn git_output(root: &Path, args: &[&str]) -> Option<std::process::Output> {
     let mut cmd = Command::new("git");
     cmd.current_dir(root).args(args);
     // A hook in a linked worktree gets GIT_DIR and an absolute
@@ -178,8 +194,7 @@ pub fn git_bytes(root: &Path, args: &[&str]) -> Option<Vec<u8>> {
             cmd.env_remove("GIT_INDEX_FILE");
         }
     }
-    let out = cmd.output().ok()?;
-    out.status.success().then_some(out.stdout)
+    cmd.output().ok()
 }
 
 /// Every path the index holds, read once per repository for the process:

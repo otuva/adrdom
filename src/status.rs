@@ -387,6 +387,7 @@ mod tests {
                 })
                 .collect(),
             malformed: Vec::new(),
+            ..Default::default()
         }
     }
 

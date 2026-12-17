@@ -281,6 +281,7 @@ mod tests {
                 })
                 .collect(),
             malformed: vec![],
+            ..Default::default()
         }
     }
     // adr: d2851ea1-fcb6-476a-b321-c813a594d5e5

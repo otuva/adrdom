@@ -395,10 +395,9 @@ fn inner_lines(lines: &[String]) -> Vec<String> {
 
 /// The latest hash approve wrote for the question `id` of `rel`.
 fn approved_hash<'a>(led: &'a Ledger, rel: &str, id: &str) -> Option<&'a str> {
-    led.rows
-        .iter()
-        .rfind(|r| r.event == "approved" && r.id == id && r.detail == rel)
-        .map(|r| r.hash.as_str())
+    led.rows_of(id)
+        .rfind(|(_, r)| r.event == "approved" && r.detail == rel)
+        .map(|(_, r)| r.hash.as_str())
 }
 
 /// The approved lines of the question `id` of `rel`: from `plan` when it

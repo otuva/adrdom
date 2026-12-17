@@ -51,6 +51,7 @@ pub(super) fn take_out(
     let after = Ledger {
         rows: led.rows.iter().chain(rows).cloned().collect(),
         malformed: Vec::new(),
+        ..Default::default()
     };
     let still = reaching(&after);
     let spent: Vec<usize> = before.difference(&still).copied().collect();
