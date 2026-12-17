@@ -382,6 +382,7 @@ mod tests {
             &Ledger {
                 rows: Vec::new(),
                 malformed: Vec::new(),
+                ..Default::default()
             },
             &terms,
         );

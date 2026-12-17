@@ -45,24 +45,41 @@ fn read(
     patterns: &[&str],
     only: Option<&[&str]>,
 ) -> HashMap<String, Vec<String>> {
-    let mut found: HashMap<String, Vec<String>> = HashMap::new();
-    grep(root, source, "", patterns, only, &mut found);
     let base = repo::main_root(root);
-    for row in crate::satellite::rows(root) {
-        let dir = base.join(&row.path);
-        if !dir.join(".git").exists() {
-            continue;
+    let satellites: Vec<(std::path::PathBuf, String)> = crate::satellite::rows(root)
+        .into_iter()
+        .map(|row| (base.join(&row.path), format!("{}/", row.path)))
+        .filter(|(dir, _)| dir.join(".git").exists())
+        .collect();
+    // One `git grep` per repository, all at once; what each found is added in
+    // the order of the list, so the locations of a tie keep their order.
+    std::thread::scope(|s| {
+        let greps: Vec<_> = satellites
+            .iter()
+            .map(|(dir, prefix)| {
+                s.spawn(move || {
+                    let mut found = HashMap::new();
+                    grep(
+                        dir,
+                        &Source::WorkingTree,
+                        prefix,
+                        patterns,
+                        only,
+                        &mut found,
+                    );
+                    found
+                })
+            })
+            .collect();
+        let mut found: HashMap<String, Vec<String>> = HashMap::new();
+        grep(root, source, "", patterns, only, &mut found);
+        for g in greps {
+            for (id, at) in g.join().unwrap_or_else(|e| std::panic::resume_unwind(e)) {
+                found.entry(id).or_default().extend(at);
+            }
         }
-        grep(
-            &dir,
-            &Source::WorkingTree,
-            &format!("{}/", row.path),
-            patterns,
-            only,
-            &mut found,
-        );
-    }
-    found
+        found
+    })
 }
 
 /// Adds the ties of the tracked files of the repository at `root` to

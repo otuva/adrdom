@@ -66,9 +66,8 @@ pub fn asked_text_stands(led: &Ledger, id: &str, cur_hash: &str) -> bool {
 pub fn is_open_again(led: &Ledger, id: &str) -> bool {
     matches!(led.latest_state(id), Some(row) if row.event == "asked")
         && led
-            .rows
-            .iter()
-            .any(|r| r.id == id && matches!(r.event.as_str(), "answered" | "refused"))
+            .rows_of(id)
+            .any(|(_, r)| matches!(r.event.as_str(), "answered" | "refused"))
 }
 
 /// The groups the stand cap counts (per "What bounds the questions standing
@@ -259,9 +258,9 @@ const CLOSED_TEXT_EVENTS: [&str; 3] = ["answered", "refused", "depends"];
 /// `refused` or `depends` row. The rows are in time order, so a question
 /// asked again and answered since is held to its new answer.
 pub fn in_force_hash<'a>(led: &'a Ledger, id: &str) -> Option<&'a str> {
-    led.rows
-        .iter()
-        .rfind(|r| r.id == id && CLOSED_TEXT_EVENTS.contains(&r.event.as_str()))
+    led.rows_of(id)
+        .map(|(_, r)| r)
+        .rfind(|r| CLOSED_TEXT_EVENTS.contains(&r.event.as_str()))
         .map(|r| r.hash.as_str())
 }
 
@@ -318,9 +317,9 @@ pub fn only_depends_line_changed(
     };
     let old = &old;
     let old_hash = record::section_hash(&head.lines, old);
-    let held = led.rows.iter().any(|r| {
-        r.id == id && CLOSED_TEXT_EVENTS.contains(&r.event.as_str()) && r.hash == old_hash
-    });
+    let held = led
+        .rows_of(id)
+        .any(|(_, r)| CLOSED_TEXT_EVENTS.contains(&r.event.as_str()) && r.hash == old_hash);
     held && record::lines_but_depends(&head.lines, old) == record::lines_but_depends(&rf.lines, sec)
 }
 
@@ -369,16 +368,16 @@ pub fn closed_match(
     } else {
         return ClosedMatch::NotClosed;
     };
-    if !led.rows.iter().any(|r| r.event == event && r.id == id) {
+    if !led.rows_of(id).any(|(_, r)| r.event == event) {
         return ClosedMatch::NotClosed;
     }
     // The ruling in force is the latest `answered` or `refused` row of the
     // id: the file's answer line names that ruling, or the text it closed is
     // not the one in force.
     let ruling = led
-        .rows
-        .iter()
-        .rfind(|r| r.id == id && (r.event == "answered" || r.event == "refused"));
+        .rows_of(id)
+        .map(|(_, r)| r)
+        .rfind(|r| r.event == "answered" || r.event == "refused");
     let ruled = ruling.is_some_and(|r| {
         r.event == event
             && (sec.is_refused()

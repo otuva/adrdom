@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 /// question whose answer set lacks the answer?"). A reference on another
 /// question's line to such an id is a known, dropped question.
 pub fn is_dropped(led: &Ledger, id: &str) -> bool {
-    led.rows.iter().any(|r| r.event == "dropped" && r.id == id)
+    led.latest_for_id("dropped", id).is_some()
 }
 
 /// The hashes of the questions dropped from the file `rel` since its
@@ -30,9 +30,8 @@ pub fn dropped_hashes(led: &Ledger, rel: &str) -> Vec<String> {
         .iter()
         .filter(|d| d.event == "dropped")
         .filter(|d| {
-            led.rows.iter().any(|a| {
-                a.event == "approved" && a.id == d.id && a.hash == d.hash && a.detail == rel
-            })
+            led.rows_of(&d.id)
+                .any(|(_, a)| a.event == "approved" && a.hash == d.hash && a.detail == rel)
         })
         .map(|d| d.hash.clone())
         .collect()
@@ -268,6 +267,7 @@ mod tests {
         let led = Ledger {
             rows: vec![],
             malformed: vec![],
+            ..Default::default()
         };
         assert!(!blame_approved(&led, "adrdom/blame/x.md", content));
 
@@ -282,6 +282,7 @@ mod tests {
                 version: "0.1.0".to_string(),
             }],
             malformed: vec![],
+            ..Default::default()
         };
         assert!(blame_approved(&led, "adrdom/blame/x.md", content));
         assert!(!blame_approved(&led, "adrdom/blame/other.md", content));

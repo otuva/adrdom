@@ -132,9 +132,8 @@ pub fn resolve_dep(
                     return Err(DepError::OtherFile(id.clone()));
                 }
                 if led
-                    .rows
-                    .iter()
-                    .any(|r| r.event == "approved" && r.id == *id && r.detail == rf.rel)
+                    .rows_of(id)
+                    .any(|(_, r)| r.event == "approved" && r.detail == rf.rel)
                 {
                     return Err(DepError::MovedOut(id.clone()));
                 }
