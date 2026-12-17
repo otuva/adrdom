@@ -3,7 +3,10 @@
 //! whenever it is gone ("Does git track a file the tool can get again without
 //! the owner?"). A file whose size, times and inode are those of the last read
 //! is not read again; every other file is given to `git grep`, so what counts
-//! as a tie is decided there alone.
+//! as a tie is decided there alone. Which files git takes for binary is read
+//! again when a tracked `.gitattributes` changes; attributes set outside the
+//! tracked files (`.git/info/attributes`, `core.attributesFile`) count for a
+//! file from its next change on.
 //!
 //! The first line is `HEADER`. Then, for each repository, `repo<TAB>path` and
 //! a line `file<TAB>path<TAB>stamp<TAB>line:id line:id ...` per file. A file

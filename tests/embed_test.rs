@@ -241,8 +241,9 @@ fn every_command_but_planning_runs_without_the_model() {
         stdout(&check),
         stderr(&check)
     );
-    // No embedding index was made: nothing but planning touches the model.
-    assert!(!dir.join("adrdom/cache/index.tsv").exists());
+    // The cache holds the test ties alone: nothing but planning touches the
+    // model.
+    assert_eq!(cache_but_ties(&dir), Vec::<String>::new());
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
