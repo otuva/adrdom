@@ -43,7 +43,7 @@ Standard: a glossary lists each word once, with its other forms and its meaning.
 **Answer:** A
 
 ### Does approve write the terms brief?
-depends: ec0b9293-916e-4ced-a3d7-3b862ab7b069=A, e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, 7d44030a-3589-4f29-aaa6-12fa09908ab8
+depends: ec0b9293-916e-4ced-a3d7-3b862ab7b069
 id: fcab4bf9-c02d-4094-b3cb-688c4ec312dc
 terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, approval=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, approve=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, approved=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, definitions=607cb55f-c0fa-40af-b290-c17f3ba0f812, install=1b98cdea-dc1b-4789-8f67-68d130d7a49d, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, terms brief=7d44030a-3589-4f29-aaa6-12fa09908ab8, terms file=528fe6f6-6d77-42d5-9086-017048d1448d
 
@@ -60,7 +60,7 @@ Standard: a generated file is written by the step that changes its source.
 **Answer:** A
 
 ### Does check hold the terms brief to the terms file?
-depends: ec0b9293-916e-4ced-a3d7-3b862ab7b069=A, 78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, 7d44030a-3589-4f29-aaa6-12fa09908ab8, 528fe6f6-6d77-42d5-9086-017048d1448d
+depends: ec0b9293-916e-4ced-a3d7-3b862ab7b069
 id: ec3f875c-a0f8-4085-8da1-fec9dcb14377
 terms: check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, terms brief=7d44030a-3589-4f29-aaa6-12fa09908ab8, terms file=528fe6f6-6d77-42d5-9086-017048d1448d
 
@@ -80,7 +80,7 @@ Standard: a generated file is verified by generating it again and comparing.
 **Answer:** A
 
 ### Does the brief name the terms brief?
-depends: ec0b9293-916e-4ced-a3d7-3b862ab7b069=A, 4f925b13-ad16-48b8-acd1-3e30d6e308b6, 7d44030a-3589-4f29-aaa6-12fa09908ab8
+depends: ec0b9293-916e-4ced-a3d7-3b862ab7b069
 id: adee66f2-c8ff-477f-8ac4-a497f694c912
 terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, agents=f90dbd5b-8fbe-4899-8588-f8762795c2e2, approval=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, definitions=607cb55f-c0fa-40af-b290-c17f3ba0f812, terms=f590059d-b681-40ec-8a1c-c8916d71f6bb, terms brief=7d44030a-3589-4f29-aaa6-12fa09908ab8, terms file=528fe6f6-6d77-42d5-9086-017048d1448d
 

@@ -19,23 +19,6 @@ Standard: ISO/IEC Directives Part 2 keep requirements out of terminological entr
 
 **Answer:** A
 
-### Does check read the words of an answered question again?
-depends: f571a454-3e6c-46c1-b754-0822a5d1d667
-id: 6108b8b2-911e-443b-abe0-4c6f8b407384
-terms: answered=b36113a1-1384-4e4c-a798-8399f4181366, asked=3c8d4c9c-abca-4faa-b7c1-aae39951376c, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, identifiers=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, questions=277a8338-c57a-43cc-8b28-6b42e9347f6a, retired=c584a68d-e54a-4ad2-8a6b-9d64ed098ae5, stands on=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, terms=f590059d-b681-40ec-8a1c-c8916d71f6bb, terms file=528fe6f6-6d77-42d5-9086-017048d1448d
-
-Problem: if the words of an answered question are matched against the terms file as it stands on every run, a later edit to the terms file changes what an old decision means without any byte of it changing.
-Standard: frozen references; a record stores the identifiers it resolved when written, and later reads use those identifiers, not a fresh lookup.
-
-- A) No: check reads only the question's terms line; every identifier on it must exist and not be retired, and the words off the line are never looked at again.
-  Why: an answered question means what it meant when asked, whatever the terms file becomes.
-  Costs: a word that should have paired and did not stays unpaired for good.
-- B) Yes: the words are paired again against the terms file on every run, and any difference fails.
-  Why: the records always agree with the terms file.
-  Costs: every edit to the terms file can fail answered questions nobody may edit.
-
-**Answer:** A
-
 ### Does a term word keep its plain sense in the records?
 depends: f590059d-b681-40ec-8a1c-c8916d71f6bb, 1929dc82-4128-4621-af0e-043ac181459f
 id: 521e6211-344a-4b56-a1aa-07be956b3b29
@@ -70,8 +53,25 @@ Standard: terminology tools scan the whole document, not one sentence of it.
 
 **Answer:** A
 
+### Does check read the words of an answered question again?
+depends: f571a454-3e6c-46c1-b754-0822a5d1d667
+id: 6108b8b2-911e-443b-abe0-4c6f8b407384
+terms: answered=b36113a1-1384-4e4c-a798-8399f4181366, asked=3c8d4c9c-abca-4faa-b7c1-aae39951376c, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, identifiers=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, questions=277a8338-c57a-43cc-8b28-6b42e9347f6a, retired=c584a68d-e54a-4ad2-8a6b-9d64ed098ae5, stands on=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, terms=f590059d-b681-40ec-8a1c-c8916d71f6bb, terms file=528fe6f6-6d77-42d5-9086-017048d1448d
+
+Problem: if the words of an answered question are matched against the terms file as it stands on every run, a later edit to the terms file changes what an old decision means without any byte of it changing.
+Standard: frozen references; a record stores the identifiers it resolved when written, and later reads use those identifiers, not a fresh lookup.
+
+- A) No: check reads only the question's terms line; every identifier on it must exist and not be retired, and the words off the line are never looked at again.
+  Why: an answered question means what it meant when asked, whatever the terms file becomes.
+  Costs: a word that should have paired and did not stays unpaired for good.
+- B) Yes: the words are paired again against the terms file on every run, and any difference fails.
+  Why: the records always agree with the terms file.
+  Costs: every edit to the terms file can fail answered questions nobody may edit.
+
+**Answer:** A
+
 ### Does ask refuse a question with no term?
-depends: f571a454-3e6c-46c1-b754-0822a5d1d667, 3c8d4c9c-abca-4faa-b7c1-aae39951376c, 277a8338-c57a-43cc-8b28-6b42e9347f6a, f590059d-b681-40ec-8a1c-c8916d71f6bb
+depends: f571a454-3e6c-46c1-b754-0822a5d1d667
 id: 711a7636-9f4d-402d-ae62-265208adf0ac
 terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, answer=b36113a1-1384-4e4c-a798-8399f4181366, answered=b36113a1-1384-4e4c-a798-8399f4181366, approves=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, ask=3c8d4c9c-abca-4faa-b7c1-aae39951376c, asked=3c8d4c9c-abca-4faa-b7c1-aae39951376c, asks=3c8d4c9c-abca-4faa-b7c1-aae39951376c, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, refuse=0942e445-0163-423e-8ba7-84dd8ac07045, refuses=0942e445-0163-423e-8ba7-84dd8ac07045, stands on=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, term=f590059d-b681-40ec-8a1c-c8916d71f6bb, terms=f590059d-b681-40ec-8a1c-c8916d71f6bb
 
@@ -106,7 +106,7 @@ Standard: a single source of truth; a pending change is either approved or block
 **Answer:** A
 
 ### What does approve take for a terms file holding several entries that wait?
-depends: e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, 528fe6f6-6d77-42d5-9086-017048d1448d, aa475aa3-05b2-429a-b33a-46b1dcb52049
+depends: aa475aa3-05b2-429a-b33a-46b1dcb52049
 supersedes: d16be877-9422-4f2e-a6a1-e099be9e3b2b
 unrelated: fcab4bf9-c02d-4094-b3cb-688c4ec312dc, 7cf81ded-be48-4777-b83e-f8a2998c1ab5, 912f4f3b-1213-435a-af0d-7617017fcff4, ec3f875c-a0f8-4085-8da1-fec9dcb14377, 91f9652a-f053-4b32-9534-c9c39e7639a4, 1cdec741-98e1-4715-a7a5-94f7a73cd425, 0487a1cf-eb61-4bf8-bd16-eed899d22d2c, 4f04bae4-98e3-48eb-9403-3257268e2d87, e879fe72-ec07-48cd-9902-2b158aaae726, ec0b9293-916e-4ced-a3d7-3b862ab7b069, 05141f49-d9d2-407c-b60c-ebb195a05864
 id: da0dc8b1-58cd-4a16-8e64-234e4bfd5320
@@ -222,6 +222,23 @@ Standard: a rename applied to chosen sites leaves the rest, each site listed bef
 
 **Answer:** A
 
+### Does a line of a term's entry reach a decision it names that holds its word unpaired?
+depends: 5742d0d1-8c34-4787-b334-5c0c4ba9f83d
+id: 8fe9ed40-551a-4ccb-b0d9-3f9e7b7b9a0f
+terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, alias=1929dc82-4128-4621-af0e-043ac181459f, answer=b36113a1-1384-4e4c-a798-8399f4181366, answers=b36113a1-1384-4e4c-a798-8399f4181366, asked=3c8d4c9c-abca-4faa-b7c1-aae39951376c, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, record=68536615-d17e-4399-ad6c-2a2cf8622b2b, refused=0942e445-0163-423e-8ba7-84dd8ac07045, term=f590059d-b681-40ec-8a1c-c8916d71f6bb
+
+Problem: a decision holds a form in a term's sense that was no word of the term at its answer, and no line reaches it.
+Standard: a rename applied to chosen sites takes each site the author lists, whatever the index holds of it (a refactoring preview).
+
+- A) Yes.
+  Why: a form made an alias after the answers is replaced in each decision the agent names.
+  Costs: the agent names each such decision, and one whose text does not hold the word is refused.
+- B) No.
+  Why: a line changes only a word the record paired at the answer.
+  Costs: each decision holding the form is asked again, and every decision standing on it falls.
+
+**Answer:** A
+
 ### What does write the word a line of a term's entry names?
 depends: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc=A
 id: b23d52fe-5300-4097-a043-c8837cb32a0a
@@ -236,40 +253,6 @@ Standard: a rename refactoring is applied by the tool from the symbol table, not
 - B) The agent, as a plan change; approve refuses text that differs by more than the named words.
   Why: the agent fits the grammar of each sentence.
   Costs: a hand writes a decision's text, and approve compares every changed sentence word by word.
-
-**Answer:** A
-
-### What does the decision written in another word keep of the one it supersedes?
-depends: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc=A
-id: e4a046f8-7dbd-4595-8dea-0b69706c0e91
-terms: answer=b36113a1-1384-4e4c-a798-8399f4181366, answered=b36113a1-1384-4e4c-a798-8399f4181366, answers=b36113a1-1384-4e4c-a798-8399f4181366, approval=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, asked=3c8d4c9c-abca-4faa-b7c1-aae39951376c, blame line=108053a8-c2c3-4561-874c-2f573a5409f2, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, current=e2533580-1486-4dc9-8697-e6c53605fe72, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, stands on=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, supersedes=2bae531b-c4df-48a0-89a0-3d52726741ea, term=f590059d-b681-40ec-8a1c-c8916d71f6bb
-
-Problem: an answered decision never changes, so a decision in another word is a new one; asked again, it repeats an answer the owner gave, and each decision standing on the old one falls.
-Standard: a requirement that changes is a new version, and its verification is tied again (requirements baselines).
-
-- A) Its section, its letter and its place; each decision standing on the old one stands on it from the approval.
-  Why: the owner answers nothing again, and check reports the new decision untested until a test names it.
-  Costs: every test names the new identifier, and the new decision holds no blame line.
-- B) Its section and its place; the owner answers it again, and each decision standing on the old one falls.
-  Why: no decision is current under a word the owner did not answer it in.
-  Costs: one answer per decision for each word a term gives up, most of them the letter given before.
-
-**Answer:** A
-
-### What does pass a decision to a word of another term?
-depends: 2aeb2a98-90d9-4c53-a6c4-7c0ad45cdf84=A|B
-id: 8f2855b6-a6f7-418c-9b7a-e6d7f2d299a3
-terms: answer=b36113a1-1384-4e4c-a798-8399f4181366, answers=b36113a1-1384-4e4c-a798-8399f4181366, approval=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, current=e2533580-1486-4dc9-8697-e6c53605fe72, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, moves=d904dc0d-231f-4e93-ac74-7babe888107d, neighbour=daec9ffd-676f-4111-a359-2827bfd4527c, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, reader=be0d6f5c-ae1b-4753-8ec7-0f4b03d84641, supersedes=2bae531b-c4df-48a0-89a0-3d52726741ea, term=f590059d-b681-40ec-8a1c-c8916d71f6bb
-
-Problem: a decision under another term may say what the owner never picked, and the answer it carries was given under the old term.
-Standard: a bulk change passes review as one, and a reviewer's flag pulls a single item out for its own ruling.
-
-- A) The reader's word, consistent or unrelated on every neighbour; check reports any other until a question supersedes it.
-  Why: the owner answers again only where a second reading differs, by a question as any other.
-  Costs: a model's word picks which decisions pass; one it misreads passes with the approval.
-- B) The approval alone; the reader's word shows beside each decision.
-  Why: one act of the owner moves a term.
-  Costs: a decision that reads wrong under the other term stays current unless the owner catches it.
 
 **Answer:** A
 
@@ -290,20 +273,20 @@ Standard: a rename applied across files is previewed file by file before it land
 
 **Answer:** A
 
-### Does a line of a term's entry reach a decision it names that holds its word unpaired?
-depends: 5742d0d1-8c34-4787-b334-5c0c4ba9f83d
-id: 8fe9ed40-551a-4ccb-b0d9-3f9e7b7b9a0f
-terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, alias=1929dc82-4128-4621-af0e-043ac181459f, answer=b36113a1-1384-4e4c-a798-8399f4181366, answers=b36113a1-1384-4e4c-a798-8399f4181366, asked=3c8d4c9c-abca-4faa-b7c1-aae39951376c, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, record=68536615-d17e-4399-ad6c-2a2cf8622b2b, refused=0942e445-0163-423e-8ba7-84dd8ac07045, term=f590059d-b681-40ec-8a1c-c8916d71f6bb
+### What does the decision written in another word keep of the one it supersedes?
+depends: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc=A
+id: e4a046f8-7dbd-4595-8dea-0b69706c0e91
+terms: answer=b36113a1-1384-4e4c-a798-8399f4181366, answered=b36113a1-1384-4e4c-a798-8399f4181366, answers=b36113a1-1384-4e4c-a798-8399f4181366, approval=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, asked=3c8d4c9c-abca-4faa-b7c1-aae39951376c, blame line=108053a8-c2c3-4561-874c-2f573a5409f2, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, current=e2533580-1486-4dc9-8697-e6c53605fe72, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, stands on=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, supersedes=2bae531b-c4df-48a0-89a0-3d52726741ea, term=f590059d-b681-40ec-8a1c-c8916d71f6bb
 
-Problem: a decision holds a form in a term's sense that was no word of the term at its answer, and no line reaches it.
-Standard: a rename applied to chosen sites takes each site the author lists, whatever the index holds of it (a refactoring preview).
+Problem: an answered decision never changes, so a decision in another word is a new one; asked again, it repeats an answer the owner gave, and each decision standing on the old one falls.
+Standard: a requirement that changes is a new version, and its verification is tied again (requirements baselines).
 
-- A) Yes.
-  Why: a form made an alias after the answers is replaced in each decision the agent names.
-  Costs: the agent names each such decision, and one whose text does not hold the word is refused.
-- B) No.
-  Why: a line changes only a word the record paired at the answer.
-  Costs: each decision holding the form is asked again, and every decision standing on it falls.
+- A) Its section, its letter and its place; each decision standing on the old one stands on it from the approval.
+  Why: the owner answers nothing again, and check reports the new decision untested until a test names it.
+  Costs: every test names the new identifier, and the new decision holds no blame line.
+- B) Its section and its place; the owner answers it again, and each decision standing on the old one falls.
+  Why: no decision is current under a word the owner did not answer it in.
+  Costs: one answer per decision for each word a term gives up, most of them the letter given before.
 
 **Answer:** A
 
@@ -322,6 +305,23 @@ Standard: a search and replace takes a phrase, not a word alone (a thesaurus USE
 - B) A word of the term, and a word of a term for its place.
   Why: one line for a word; the tool finds every place.
   Costs: a decision holding the word in two senses is asked again, and an article stays wrong.
+
+**Answer:** A
+
+### What does pass a decision to a word of another term?
+depends: 2aeb2a98-90d9-4c53-a6c4-7c0ad45cdf84=A|B
+id: 8f2855b6-a6f7-418c-9b7a-e6d7f2d299a3
+terms: answer=b36113a1-1384-4e4c-a798-8399f4181366, answers=b36113a1-1384-4e4c-a798-8399f4181366, approval=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, current=e2533580-1486-4dc9-8697-e6c53605fe72, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, moves=d904dc0d-231f-4e93-ac74-7babe888107d, neighbour=daec9ffd-676f-4111-a359-2827bfd4527c, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, reader=be0d6f5c-ae1b-4753-8ec7-0f4b03d84641, supersedes=2bae531b-c4df-48a0-89a0-3d52726741ea, term=f590059d-b681-40ec-8a1c-c8916d71f6bb
+
+Problem: a decision under another term may say what the owner never picked, and the answer it carries was given under the old term.
+Standard: a bulk change passes review as one, and a reviewer's flag pulls a single item out for its own ruling.
+
+- A) The reader's word, consistent or unrelated on every neighbour; check reports any other until a question supersedes it.
+  Why: the owner answers again only where a second reading differs, by a question as any other.
+  Costs: a model's word picks which decisions pass; one it misreads passes with the approval.
+- B) The approval alone; the reader's word shows beside each decision.
+  Why: one act of the owner moves a term.
+  Costs: a decision that reads wrong under the other term stays current unless the owner catches it.
 
 **Answer:** A
 
