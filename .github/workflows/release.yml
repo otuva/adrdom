@@ -16,6 +16,7 @@ concurrency:
 
 env:
   DIST_VERSION: 0.32.0
+  GIT_CLIFF_VERSION: 2.14.2
 
 jobs:
   prepare:
@@ -119,7 +120,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      # The whole history and its tags: git-cliff reads the commits since the
+      # release before this one.
       - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Install dist
         run: |
@@ -149,11 +154,25 @@ jobs:
           dist build --artifacts=global --tag "v$VERSION"
           rm -f target/distrib/*-dist-manifest.json
 
-      # dist cannot make GitHub's generated release notes, so gh makes the release.
+      # The notes are the commits since the release before this one, laid out
+      # by cliff.toml. The tag does not exist yet, so git-cliff is told its name.
+      - name: Write the release notes
+        id: notes
+        uses: orhun/git-cliff-action@v4.9.1
+        with:
+          version: v${{ env.GIT_CLIFF_VERSION }}
+          config: cliff.toml
+          args: --offline --unreleased
+        env:
+          GIT_CLIFF_TAG: v${{ needs.prepare.outputs.version }}
+          OUTPUT: ${{ runner.temp }}/release-notes.md
+
+      # gh makes the release, with the notes git-cliff wrote.
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.prepare.outputs.version }}
+          NOTES: ${{ steps.notes.outputs.changelog }}
         run: |
           tag="v$VERSION"
           # A version with a suffix (0.2.0-rc1) is a pre-release; any other is the latest.
@@ -162,7 +181,7 @@ jobs:
             *) kind=--latest ;;
           esac
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "$tag" --generate-notes "$kind" \
+            --title "$tag" --notes-file "$NOTES" "$kind" \
             target/distrib/adrdom-*.tar.xz \
             target/distrib/adrdom-*.zip \
             target/distrib/adrdom-*.sha256 \
