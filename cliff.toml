@@ -1,0 +1,61 @@
+# git-cliff writes the notes of a GitHub release from the commits since the
+# release before it. The release workflow runs it: .github/workflows/release.yml.
+# To read the notes of the next release before pushing VERSION:
+#   git cliff --unreleased --tag v<version>
+
+[changelog]
+# A merge into main is a line under the heading of its prefix, named by its
+# branch, and every other commit is a line of the folded list under them.
+# With no merge among the commits, each commit is a line under its heading.
+body = """
+{%- set merges = commits | filter(attribute="merge_commit", value=true) -%}
+{%- set singles = commits | filter(attribute="merge_commit", value=false) -%}
+{%- if merges | length > 0 %}{% set shown = merges %}{% else %}{% set shown = commits %}{% endif -%}
+{%- for group, list in shown | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+
+{% for commit in list -%}
+- {% if commit.scope %}**{{ commit.scope }}**: {{ commit.message }}{% else %}{{ commit.message | upper_first }}{% endif %} ([{{ commit.id | truncate(length=7, end="") }}](<REPO>/commit/{{ commit.id }}))
+{% endfor -%}
+{% endfor -%}
+{%- if merges | length > 0 and singles | length > 0 %}
+<details>
+<summary>Commits ({{ singles | length }})</summary>
+
+{% for commit in singles -%}
+- {{ commit.raw_message | split(pat="\n") | first }} ([{{ commit.id | truncate(length=7, end="") }}](<REPO>/commit/{{ commit.id }}))
+{% endfor %}
+</details>
+{% endif -%}
+{%- if previous.version and version %}
+**Full changelog**: [{{ previous.version }}...{{ version }}](<REPO>/compare/{{ previous.version }}...{{ version }})
+{% endif -%}
+"""
+trim = true
+postprocessors = [
+    { pattern = '<REPO>', replace = "https://github.com/otuva/adrdom" },
+]
+
+[git]
+conventional_commits = true
+# A commit with no prefix ("bump vers") is in no list.
+filter_unconventional = true
+commit_preprocessors = [
+    # "fix: merge ledger-index, faster lookups" reads as the fix "faster
+    # lookups" of the branch ledger-index.
+    { pattern = '^(\w+): merge ([^,\s]+), ', replace = "$1($2): " },
+]
+commit_parsers = [
+    { message = "^feat", group = "<!-- 0 -->✨ Features" },
+    { message = "^fix", group = "<!-- 1 -->🐛 Fixes" },
+    { message = "^perf", group = "<!-- 2 -->⚡ Performance" },
+    { message = "^refactor", group = "<!-- 3 -->🔧 Refactors" },
+    { message = "^docs", group = "<!-- 4 -->📚 Documentation" },
+    { message = "^test", group = "<!-- 5 -->🧪 Tests" },
+    { message = "^(chore|infra|ci|build)", group = "<!-- 6 -->⚙️ Maintenance" },
+    { message = ".*", group = "<!-- 7 -->📦 Other" },
+]
+filter_commits = false
+tag_pattern = "^v[0-9]"
+topo_order_commits = true
+sort_commits = "newest"
