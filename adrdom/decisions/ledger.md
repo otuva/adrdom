@@ -1,6 +1,6 @@
 # Ledger
 
-What one ledger row holds, what identifies a question, and what keeps the ledger append-only.
+What one ledger row holds, where the order of the rows comes from, and what keeps a row from being edited or lost at a commit, a push and a merge.
 
 ### What does a ledger row hold?
 depends: e18b82d8-5271-4385-bbab-2b89e5da278f
@@ -22,25 +22,8 @@ Standard: append-only audit logs write one line per event with a timestamp, an e
 
 **Answer:** A
 
-### Does a question keep its identifier when its heading is reworded?
-depends: 277a8338-c57a-43cc-8b28-6b42e9347f6a, e877e4a9-2caf-4fe6-9f82-5476a2abb00b
-id: 7a1e7b81-0967-4ed2-8a8a-c7153056836f
-terms: identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, question=277a8338-c57a-43cc-8b28-6b42e9347f6a
-
-Problem: a question known by a slug or by its heading loses its identity on every rename, and every reference to it breaks.
-Standard: stable keys; a record's identity is a value assigned once, apart from its title and location.
-
-- A) Yes: the identifier is assigned once, never reused, and independent of the file, the heading and the wording; the text is hashed separately, so an edit is still caught.
-  Why: identity survives renames and moves, and the hash still catches an edit.
-  Costs: the identifier is unreadable in conversation, so every mention needs the heading beside it.
-- B) No: the owner picks a slug for each question, and a rename is an owner act.
-  Why: readable names.
-  Costs: a rename is a change of state, and a slug invites its meaning to drift.
-
-**Answer:** A
-
 ### Does every ledger row carry the tool version?
-depends: e18b82d8-5271-4385-bbab-2b89e5da278f
+depends: f3e64c4e-21ab-442f-8c40-6060591e2b77
 id: 99619e27-19b6-47ef-83b9-c79ac30ee2f0
 terms: ledger=e18b82d8-5271-4385-bbab-2b89e5da278f
 
@@ -56,25 +39,8 @@ Standard: records written by versioned software carry the writer's version, take
 
 **Answer:** A
 
-### Does check fail a ledger row that was edited?
-depends: e18b82d8-5271-4385-bbab-2b89e5da278f, 78f2f2d0-cbef-40ef-ae75-cc2ff3f953de
-id: bf6697e3-8832-4b90-b036-8fecedb55406
-terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, agents=f90dbd5b-8fbe-4899-8588-f8762795c2e2, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d
-
-Problem: the ledger is a text file an agent can edit; an edited row rewrites history the owner made.
-Standard: append-only logs are verified against their last committed state; anything but new lines at the end is tampering.
-
-- A) Yes: every row present at HEAD must be present, byte for byte, in the working copy; only new rows pass.
-  Why: an edit or a deletion of a past event fails the next commit.
-  Costs: a hand-forged new row still passes; only the deny rules keep agents from writing it.
-- B) No: git history shows any edit, and review catches it.
-  Why: nothing new in the tool.
-  Costs: history the owner made can be rewritten in one commit.
-
-**Answer:** A
-
 ### Does the tool take the order of ledger rows from their time?
-depends: e18b82d8-5271-4385-bbab-2b89e5da278f, f3e64c4e-21ab-442f-8c40-6060591e2b77=A|B
+depends: f3e64c4e-21ab-442f-8c40-6060591e2b77
 id: 385a57d5-5f76-454a-ae5d-9b0d6f5c1492
 terms: depends=aef1b384-2b33-47a2-92a8-ec7f8fb258ef, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f
 
@@ -90,25 +56,8 @@ Standard: logs merged from several writers order their events by the time each e
 
 **Answer:** A
 
-### Does check at a merge look for the ledger rows of both branches?
-depends: 78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, e18b82d8-5271-4385-bbab-2b89e5da278f, bf6697e3-8832-4b90-b036-8fecedb55406=A
-id: 1c27f2d6-ab62-4c5a-91b2-1488722f3c48
-terms: check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d
-
-Problem: check compares the ledger with one side of a merge only, so a row of the other branch can be dropped while the merge is resolved and nothing reports it.
-Standard: a merge of append-only logs is verified against every parent; the entries of each parent must all be present in the result.
-
-- A) Yes: at a merge commit check fails unless every ledger row of each of the two branches is in the merged ledger.
-  Why: no row is lost in a merge, whoever resolves it.
-  Costs: check reads a second commit at every merge.
-- B) No: check compares the ledger with the branch the merge runs on only.
-  Why: check has one rule fewer.
-  Costs: a row the owner wrote on the other branch can vanish at a merge with no failure.
-
-**Answer:** A
-
 ### Does a command write a time later than the last ledger row?
-depends: e18b82d8-5271-4385-bbab-2b89e5da278f, 385a57d5-5f76-454a-ae5d-9b0d6f5c1492=A
+depends: 385a57d5-5f76-454a-ae5d-9b0d6f5c1492
 id: aefa7f3c-70c3-412e-8d73-16ff9e2b703a
 terms: ledger=e18b82d8-5271-4385-bbab-2b89e5da278f
 
@@ -124,8 +73,25 @@ Standard: logs ordered by time keep the time rising; a writer takes the later of
 
 **Answer:** A
 
+### Does check fail two ledger rows on one subject with the same time?
+depends: aefa7f3c-70c3-412e-8d73-16ff9e2b703a
+id: ce19c883-c61d-477b-a6d4-fee5134c6e9a
+terms: ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f
+
+Problem: two branches each write a ledger row on one subject in the same second, such as a ban and the lifting of that ban; both rows carry one time, and the time cannot say which is the later.
+Standard: two writes to one record with the same time are a collision; they are reported and one of them is written again, not ordered by a rule that guesses.
+
+- A) Yes: check fails two rows that carry one time and compete for one subject, and the command run again writes a later row that stands; rows of one command that share a time do not compete.
+  Why: the row that stands is always the later one by the clock.
+  Costs: a merge of two branches that wrote in the same second waits for one command to be run again.
+- B) No: rows with one time are ordered by their text.
+  Why: nothing waits, and the order is the same whichever way the merge ran.
+  Costs: the row that stands is picked by its wording, not by which act came later.
+
+**Answer:** A
+
 ### Does check fail a ledger whose rows changed place?
-depends: 78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, e18b82d8-5271-4385-bbab-2b89e5da278f, 385a57d5-5f76-454a-ae5d-9b0d6f5c1492=*
+depends: 385a57d5-5f76-454a-ae5d-9b0d6f5c1492
 id: c10c3a49-e993-4c9f-a46b-4a1ba3646dcf
 terms: asks=3c8d4c9c-abca-4faa-b7c1-aae39951376c, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f, refused=0942e445-0163-423e-8ba7-84dd8ac07045, refuses=0942e445-0163-423e-8ba7-84dd8ac07045
 
@@ -144,42 +110,25 @@ Standard: a log whose order comes from its entries is verified as a set: every o
 
 **Answer:** A
 
-### Does install write a merge rule for the ledger?
-depends: 1b98cdea-dc1b-4789-8f67-68d130d7a49d, e18b82d8-5271-4385-bbab-2b89e5da278f, 385a57d5-5f76-454a-ae5d-9b0d6f5c1492=A
-id: db56a285-946f-48b1-b073-bb1e90192185
-terms: ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, install=1b98cdea-dc1b-4789-8f67-68d130d7a49d, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f
+### Does check fail a ledger row that was edited?
+depends: f3e64c4e-21ab-442f-8c40-6060591e2b77
+id: bf6697e3-8832-4b90-b036-8fecedb55406
+terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, agents=f90dbd5b-8fbe-4899-8588-f8762795c2e2, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d
 
-Problem: two branches that each add ledger rows conflict at every merge, and resolving the conflict is a hand edit of a file under adrdom/state.
-Standard: for a file that only grows, git has a union merge, set in a git attributes file, that keeps the lines of both sides.
+Problem: the ledger is a text file an agent can edit; an edited row rewrites history the owner made.
+Standard: append-only logs are verified against their last committed state; anything but new lines at the end is tampering.
 
-- A) Yes: install writes a git attributes file under adrdom that keeps the ledger rows of both branches at a merge; the ban list has no such rule.
-  Why: a merge on the machine needs no hand edit of the ledger.
-  Costs: hosting sites ignore the rule, and a merge made there still conflicts.
-- B) No: the conflict stays, and whoever merges keeps the rows of both sides by hand.
-  Why: install writes one file fewer.
-  Costs: every merge of two branches with new rows needs a hand edit of the ledger.
-
-**Answer:** A
-
-### Does check hold the merge rule install writes for the ledger?
-depends: 78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, 1b98cdea-dc1b-4789-8f67-68d130d7a49d, db56a285-946f-48b1-b073-bb1e90192185=A
-id: 76c6adc6-c018-4df4-b49a-ddcd0a03a48c
-terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, install=1b98cdea-dc1b-4789-8f67-68d130d7a49d, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f
-
-Problem: an agent can edit or remove the git attributes file, and a merge then conflicts again or keeps lines by a rule the tool never wrote.
-Standard: generated files are compared with their generator, and drift fails.
-
-- A) Yes: check fails when the git attributes file under adrdom differs from what install writes; the move is running install again.
-  Why: the rule a merge runs by stays the text of the tool.
-  Costs: a repository that adds its own lines to that file fails every commit.
-- B) No: install writes the file once and nothing looks again.
-  Why: the repository may add its own rules to the file.
-  Costs: the rule can vanish, and nothing reports it until a merge conflicts.
+- A) Yes: every row present at HEAD must be present, byte for byte, in the working copy; only new rows pass.
+  Why: an edit or a deletion of a past event fails the next commit.
+  Costs: a hand-forged new row still passes; only the deny rules keep agents from writing it.
+- B) No: git history shows any edit, and review catches it.
+  Why: nothing new in the tool.
+  Costs: history the owner made can be rewritten in one commit.
 
 **Answer:** A
 
 ### Does check look at the ledger before a push?
-depends: 78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, e18b82d8-5271-4385-bbab-2b89e5da278f, bf6697e3-8832-4b90-b036-8fecedb55406=A
+depends: bf6697e3-8832-4b90-b036-8fecedb55406
 id: 19e1c023-a678-4842-a414-bb0e45c41601
 terms: check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, install=1b98cdea-dc1b-4789-8f67-68d130d7a49d, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f
 
@@ -196,7 +145,7 @@ Standard: git runs a hook before a push with the commits of both sides; a check 
 **Answer:** A
 
 ### Does check in CI compare the ledger with the commit before the push?
-depends: 78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, e18b82d8-5271-4385-bbab-2b89e5da278f, bf6697e3-8832-4b90-b036-8fecedb55406=A
+depends: bf6697e3-8832-4b90-b036-8fecedb55406
 id: a26876ba-5789-4d05-965e-853d00d9edd2
 terms: check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f
 
@@ -212,8 +161,59 @@ Standard: a check on the server compares the pushed commit with the commit the b
 
 **Answer:** A
 
+### Does check at a merge look for the ledger rows of both branches?
+depends: bf6697e3-8832-4b90-b036-8fecedb55406
+id: 1c27f2d6-ab62-4c5a-91b2-1488722f3c48
+terms: check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d
+
+Problem: check compares the ledger with one side of a merge only, so a row of the other branch can be dropped while the merge is resolved and nothing reports it.
+Standard: a merge of append-only logs is verified against every parent; the entries of each parent must all be present in the result.
+
+- A) Yes: at a merge commit check fails unless every ledger row of each of the two branches is in the merged ledger.
+  Why: no row is lost in a merge, whoever resolves it.
+  Costs: check reads a second commit at every merge.
+- B) No: check compares the ledger with the branch the merge runs on only.
+  Why: check has one rule fewer.
+  Costs: a row the owner wrote on the other branch can vanish at a merge with no failure.
+
+**Answer:** A
+
+### Does install write a merge rule for the ledger?
+depends: 1c27f2d6-ab62-4c5a-91b2-1488722f3c48, 385a57d5-5f76-454a-ae5d-9b0d6f5c1492
+id: db56a285-946f-48b1-b073-bb1e90192185
+terms: ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, install=1b98cdea-dc1b-4789-8f67-68d130d7a49d, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f
+
+Problem: two branches that each add ledger rows conflict at every merge, and resolving the conflict is a hand edit of a file under adrdom/state.
+Standard: for a file that only grows, git has a union merge, set in a git attributes file, that keeps the lines of both sides.
+
+- A) Yes: install writes a git attributes file under adrdom that keeps the ledger rows of both branches at a merge; the ban list has no such rule.
+  Why: a merge on the machine needs no hand edit of the ledger.
+  Costs: hosting sites ignore the rule, and a merge made there still conflicts.
+- B) No: the conflict stays, and whoever merges keeps the rows of both sides by hand.
+  Why: install writes one file fewer.
+  Costs: every merge of two branches with new rows needs a hand edit of the ledger.
+
+**Answer:** A
+
+### Does check hold the merge rule install writes for the ledger?
+depends: db56a285-946f-48b1-b073-bb1e90192185
+id: 76c6adc6-c018-4df4-b49a-ddcd0a03a48c
+terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, install=1b98cdea-dc1b-4789-8f67-68d130d7a49d, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f
+
+Problem: an agent can edit or remove the git attributes file, and a merge then conflicts again or keeps lines by a rule the tool never wrote.
+Standard: generated files are compared with their generator, and drift fails.
+
+- A) Yes: check fails when the git attributes file under adrdom differs from what install writes; the move is running install again.
+  Why: the rule a merge runs by stays the text of the tool.
+  Costs: a repository that adds its own lines to that file fails every commit.
+- B) No: install writes the file once and nothing looks again.
+  Why: the repository may add its own rules to the file.
+  Costs: the rule can vanish, and nothing reports it until a merge conflicts.
+
+**Answer:** A
+
 ### Does check fail a question answered with two different options?
-depends: 78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, 277a8338-c57a-43cc-8b28-6b42e9347f6a, 43778946-d44c-4acf-a766-0a4915fce199, 1c27f2d6-ab62-4c5a-91b2-1488722f3c48=A
+depends: 1c27f2d6-ab62-4c5a-91b2-1488722f3c48
 id: e3200081-9995-4bbe-983f-2f430dc341e7
 terms: answer=b36113a1-1384-4e4c-a798-8399f4181366, answered=b36113a1-1384-4e4c-a798-8399f4181366, answers=b36113a1-1384-4e4c-a798-8399f4181366, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f, option=43778946-d44c-4acf-a766-0a4915fce199, options=43778946-d44c-4acf-a766-0a4915fce199, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6
 
@@ -226,22 +226,5 @@ Standard: two writes to one record that disagree are not settled by the merge; t
 - B) No: the option in the topic file stands, and the other answer stays in the ledger with no report.
   Why: nothing waits for the owner.
   Costs: whoever resolved the merge picked the decision.
-
-**Answer:** A
-
-### Does check fail two ledger rows on one subject with the same time?
-depends: 78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, e18b82d8-5271-4385-bbab-2b89e5da278f, aefa7f3c-70c3-412e-8d73-16ff9e2b703a=A
-id: ce19c883-c61d-477b-a6d4-fee5134c6e9a
-terms: ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f
-
-Problem: two branches each write a ledger row on one subject in the same second, such as a ban and the lifting of that ban; both rows carry one time, and the time cannot say which is the later.
-Standard: two writes to one record with the same time are a collision; they are reported and one of them is written again, not ordered by a rule that guesses.
-
-- A) Yes: check fails two rows that carry one time and compete for one subject, and the command run again writes a later row that stands; rows of one command that share a time do not compete.
-  Why: the row that stands is always the later one by the clock.
-  Costs: a merge of two branches that wrote in the same second waits for one command to be run again.
-- B) No: rows with one time are ordered by their text.
-  Why: nothing waits, and the order is the same whichever way the merge ran.
-  Costs: the row that stands is picked by its wording, not by which act came later.
 
 **Answer:** A
