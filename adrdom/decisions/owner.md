@@ -1,6 +1,6 @@
 # Owner
 
-What guards an owner command, what the owner's acts do beyond the answer itself, what a refusal leaves the owner, and the page the owner performs the acts on.
+What guards an owner command, what an owner command leaves to the next commit, that no stop has an override, and the page the owner performs the acts on.
 
 ### Does the tool guard against an agent that works around it on purpose?
 depends: 1d7e59ea-99e3-4d4b-9928-5dabca62723d, f90dbd5b-8fbe-4899-8588-f8762795c2e2
@@ -76,23 +76,6 @@ Standard: every stop message names the move that clears it; an escape hatch answ
 - C) Owner commands never stop the owner; they only warn.
   Why: the owner is never stopped.
   Costs: a warning the owner walks past on every guard.
-
-**Answer:** A
-
-### Does a refusal name the command that clears it?
-depends: 48f4647d-8c81-4e8a-a936-6b32f5fb0699
-id: b0e865b4-9204-4c55-9f5b-dcb755b3a03b
-terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, refusal=0942e445-0163-423e-8ba7-84dd8ac07045
-
-Problem: a refusal that names only what failed leaves the agent to guess the next move, and a guess can route around a decision or take a step that belongs to the owner.
-Standard: actionable error messages state what failed and what to do next.
-
-- A) Yes: every refusal names what failed, the command that clears it and who runs that command, the agent or the owner.
-  Why: the agent's next move is given, and a line ending in the owner's command tells the agent to stop and hand that command over.
-  Costs: every new refusal needs a known next move before it can be written.
-- B) No: a refusal names what failed, and the agent works out the fix.
-  Why: messages stay short and prescribe nothing for cases nobody foresaw.
-  Costs: the agent guesses, and nothing marks a step as the owner's.
 
 **Answer:** A
 

@@ -23,6 +23,40 @@ Standard: secret scanners keep plaintext patterns out of the scanned repository 
 
 **Answer:** A
 
+### Does a term carry its own banned words?
+depends: fcc5b6fe-9072-42ea-a25b-2be72e094bac
+id: c6da863d-5085-402f-815a-9bb832b4df7e
+terms: ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, banned=ef83beae-6857-4200-b251-a0fcc3c72f9d, identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, term=f590059d-b681-40ec-8a1c-c8916d71f6bb, terms file=528fe6f6-6d77-42d5-9086-017048d1448d
+
+Problem: with banned words kept per term and a separate list for names, two mechanisms scan for the same thing and can disagree.
+Standard: one deny list and one scanner.
+
+- A) No: one hashed ban list, each line optionally carrying the identifier of a term, and one scan over it.
+  Why: one list, one scanner, one place to lift a ban.
+  Costs: the terms file no longer shows which words each term rules out.
+- B) Yes: each term lists the words it rules out, beside the hashed list for names.
+  Why: the words a term rules out sit next to it.
+  Costs: two mechanisms to keep in step.
+
+**Answer:** A
+
+### Does the tool write the ban list in one fixed order?
+depends: c6da863d-5085-402f-815a-9bb832b4df7e
+id: bf27b020-4e60-48e0-8d3b-5f818e6bf6d8
+terms: ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, banned=ef83beae-6857-4200-b251-a0fcc3c72f9d, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f
+
+Problem: ban adds a hash at the end of the ban list and unban rewrites the whole list, so two branches that touch it conflict at every merge.
+Standard: list files under version control are kept sorted, so that lines added and removed on two branches fall in different places and merge cleanly.
+
+- A) Yes: ban and unban both write the ban list sorted by hash.
+  Why: most changes from two branches to the ban list merge with no conflict.
+  Costs: the ban list no longer shows the order in which words were banned; the ledger still does.
+- B) No: ban adds at the end and unban rewrites the list.
+  Why: ban writes one line and touches nothing else.
+  Costs: every merge of two branches that ban or unban conflicts.
+
+**Answer:** A
+
 ### What does the ban scan read?
 depends: ef83beae-6857-4200-b251-a0fcc3c72f9d
 id: d8a9dfff-de89-442c-a08c-8276efab3f36
@@ -74,40 +108,6 @@ Standard: a new lint rule lands on a clean tree, with every violation fixed befo
 - B) No: ban writes the hash at once and lists the files and lines that hold the word.
   Why: the ban takes effect at once.
   Costs: CI fails until every hit is cleaned, and a hit nobody can clean keeps it failing until the owner lifts the ban.
-
-**Answer:** A
-
-### Does a term carry its own banned words?
-depends: ef83beae-6857-4200-b251-a0fcc3c72f9d, f590059d-b681-40ec-8a1c-c8916d71f6bb
-id: c6da863d-5085-402f-815a-9bb832b4df7e
-terms: ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, banned=ef83beae-6857-4200-b251-a0fcc3c72f9d, identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, term=f590059d-b681-40ec-8a1c-c8916d71f6bb, terms file=528fe6f6-6d77-42d5-9086-017048d1448d
-
-Problem: with banned words kept per term and a separate list for names, two mechanisms scan for the same thing and can disagree.
-Standard: one deny list and one scanner.
-
-- A) No: one hashed ban list, each line optionally carrying the identifier of a term, and one scan over it.
-  Why: one list, one scanner, one place to lift a ban.
-  Costs: the terms file no longer shows which words each term rules out.
-- B) Yes: each term lists the words it rules out, beside the hashed list for names.
-  Why: the words a term rules out sit next to it.
-  Costs: two mechanisms to keep in step.
-
-**Answer:** A
-
-### Does the tool write the ban list in one fixed order?
-depends: c6da863d-5085-402f-815a-9bb832b4df7e
-id: bf27b020-4e60-48e0-8d3b-5f818e6bf6d8
-terms: ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, banned=ef83beae-6857-4200-b251-a0fcc3c72f9d, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f
-
-Problem: ban adds a hash at the end of the ban list and unban rewrites the whole list, so two branches that touch it conflict at every merge.
-Standard: list files under version control are kept sorted, so that lines added and removed on two branches fall in different places and merge cleanly.
-
-- A) Yes: ban and unban both write the ban list sorted by hash.
-  Why: most changes from two branches to the ban list merge with no conflict.
-  Costs: the ban list no longer shows the order in which words were banned; the ledger still does.
-- B) No: ban adds at the end and unban rewrites the list.
-  Why: ban writes one line and touches nothing else.
-  Costs: every merge of two branches that ban or unban conflicts.
 
 **Answer:** A
 

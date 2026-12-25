@@ -20,7 +20,7 @@ Standard: a test report states what was run and what was seen, apart from the re
 **Answer:** A
 
 ### What does hold a planner note to its form?
-depends: 4ba98e6d-0dd7-47fd-9c8e-185517e7d4c0=A
+depends: 4ba98e6d-0dd7-47fd-9c8e-185517e7d4c0
 id: f839c27f-822b-4ed4-8f88-92e05a691bf4
 terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, brief=1d9df88a-40f6-4235-a083-e063fde634fe, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, finding=ce1bfaa9-0ae8-4065-b8f5-4dc8a67fa862, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, planner note=fdcfbfa2-6184-4283-8bff-185462713098, session=3afef03f-9017-4638-9759-e010d44d536b
 
@@ -54,7 +54,7 @@ Standard: a work note carries the identifier of the item it belongs to.
 **Answer:** A
 
 ### What does show print of a planner note?
-depends: 524f844e-2209-4574-8fd8-388a35df30e2=A
+depends: 524f844e-2209-4574-8fd8-388a35df30e2
 id: 123402f4-314a-4b16-9cb9-47444db8f4b2
 terms: builder=c49997ee-10e7-48e0-b66b-43f8b09758a6, move=d904dc0d-231f-4e93-ac74-7babe888107d, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, planner note=fdcfbfa2-6184-4283-8bff-185462713098, record=68536615-d17e-4399-ad6c-2a2cf8622b2b, session=3afef03f-9017-4638-9759-e010d44d536b
 

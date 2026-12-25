@@ -270,7 +270,7 @@ Standard: a tool that links sibling repositories by relative path resolves it fr
 **Answer:** A
 
 ### Does show in a satellite print the directory it read the record from?
-depends: 30063002-420c-4309-bae2-4175b993f8f1, 0320a987-f8b2-4105-9b27-64bf484026e6=*
+depends: 30063002-420c-4309-bae2-4175b993f8f1, 0320a987-f8b2-4105-9b27-64bf484026e6
 unrelated: 0e16fbf3-1401-4538-bd12-25303994af10, 937bc0a6-691d-4d67-91c6-cc9e956ebc96, d1d6fed2-4e1a-44bd-b9cb-22f779a00bce, 91f9652a-f053-4b32-9534-c9c39e7639a4, a9e9e370-7768-4a79-b67b-7fe0926b5670, 1af76f91-5644-42ef-97ea-8f70f934c26c, cb15b115-610f-4c82-a8f7-6bae9c131dc0, b0acc95b-3dd5-4158-ac5c-65a2159972a9, c5e10ae8-258d-4f29-b9fe-13cb7ad2a550, 9a2ff21b-c20b-4c63-95f2-a7a3cbe236b8, 34e81f57-9b3c-4dc4-a2ba-ca227523177d, d2851ea1-fcb6-476a-b321-c813a594d5e5, 59e73422-5d55-4b4c-9793-25f78f5f9586, 490cdbb6-0482-41ba-8f57-36a6136b166f
 id: 7e248514-25f8-46ed-936e-2849cd27cf86
 terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, record=68536615-d17e-4399-ad6c-2a2cf8622b2b, satellite=dd50488e-a8cd-4778-aecc-72295ffd8671
