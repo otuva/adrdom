@@ -15,8 +15,8 @@ Before a question, code or a reply on a subject, look the subject up by its word
 When they do not hold it either, ask for the topic file nearest the subject: `adr show adrdom/decisions/<topic>.md` prints its topic summary, then its questions. The topic summary tells the subject as a whole; find where your case falls in it, and read the decision there.
 A decision's id is on the `id:` line under its heading, and opens every line the tool prints of it.
 
-A decision binds by its option sentence; Why, Costs and the topic summary explain it, and on a clash the option holds.
-What decisions give together is decided too, and binds as each of them does. With "the kitchen cuts an apple" and "a slice keeps its peel", the apple goes to the knife unpeeled, and no question asks it. An agent that relies on such a thing names the decisions; where they leave more than one way, it is a question.
+A decision is its option sentence. Why, Costs and the topic summary explain it; where one of them says something else, follow the option.
+What decisions give together is decided too: follow it as you follow each of them. With "the kitchen cuts an apple" and "a slice keeps its peel", the apple goes to the knife unpeeled, and no question asks it. An agent that relies on such a thing names the decisions; where they leave more than one way, it is a question.
 Behaviour no current decision covers is a question for the owner before it is built.
 
 ### What an answer fixes
