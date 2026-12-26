@@ -47,3 +47,4 @@
 - primary (primaries): The repository that holds a satellite's record.
 - handoff (handoffs): A planner's file for the builder of one build.
 - planner note (planner notes): A planner's file for the session that makes a move.
+- topic summary (topic summaries): The text at the top of a topic file that tells what its decisions say together.
