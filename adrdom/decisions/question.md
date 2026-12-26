@@ -1,23 +1,17 @@
 # Question
 
-A topic file is one first-level heading, its topic summary, then the questions as third-level headings.
-decisions: 58483c6b-d339-4a6f-91ad-b76beedeff93
-No question heading stands in two topic files.
-decisions: 23f21671-e34c-44aa-8804-6163d975807f
-Under a question's heading stand a one-line Problem and Standard, then two or three lettered options, each one sentence with Why and Costs lines.
-decisions: 178a232e-b51c-4122-a1a9-9e9ed6970748
+A topic file is one first-level heading, its topic summary, then the questions as third-level headings, and no question heading stands in two topic files.
+decisions: 58483c6b-d339-4a6f-91ad-b76beedeff93, 23f21671-e34c-44aa-8804-6163d975807f
+The topic summary holds two hundred words at most, and every sentence of it comes from a decision.
+decisions: dbed7677-d319-4b6a-926f-7a3b9dd4033e, 11e89c94-826e-4820-883b-b49f1d0bccc2
+Under its heading a question holds a one-line Problem and Standard, then two or three lettered options, each one sentence with Why and Costs lines, and no lean of the agent.
+decisions: 178a232e-b51c-4122-a1a9-9e9ed6970748, 0a742360-83c2-479d-b858-4bea646c9b36
 An option, its Why line and its Costs line hold twenty words at most, and under a heading that opens with Does an option holds one word.
 decisions: d808917b-0717-45ad-ab83-9fa274b9a9d4, 8f324216-80a3-4012-b689-e27b6eea7714, 0487a1cf-eb61-4bf8-bd16-eed899d22d2c, c96518bf-470d-45c0-8b86-eaf8f54cb490, b3cb190d-d6f1-4930-bdcd-7827e31ac62a
-A question carries no lean of the agent.
-decisions: 0a742360-83c2-479d-b858-4bea646c9b36
-A topic summary holds two hundred words at most, and every sentence of it comes from a decision.
-decisions: dbed7677-d319-4b6a-926f-7a3b9dd4033e, 11e89c94-826e-4820-883b-b49f1d0bccc2
-A question keeps its identifier when its heading is reworded.
-decisions: 7a1e7b81-0967-4ed2-8a8a-c7153056836f
-A depends line holds terms alone or questions of the same topic file alone, two questions at most, and every question carries one.
-decisions: 9afe335c-2a7a-4625-b115-f74d3f091cac, b5be5e03-1a5b-4147-9909-b9296f7d3a05, 010901e0-c02d-49eb-98bc-d584756d7f51, 9bf76db8-4821-4257-ac49-4c22c2a0e538
-A reference carries the identifier of its target: the agent writes the name and approve turns it.
-decisions: 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40
+A question keeps its identifier when its heading is reworded, and a reference carries the identifier of its target.
+decisions: 7a1e7b81-0967-4ed2-8a8a-c7153056836f, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40
+Every question carries a depends line, which holds terms alone or questions of the same topic file alone, two at most.
+decisions: 9bf76db8-4821-4257-ac49-4c22c2a0e538, 9afe335c-2a7a-4625-b115-f74d3f091cac, b5be5e03-1a5b-4147-9909-b9296f7d3a05, 010901e0-c02d-49eb-98bc-d584756d7f51
 A depends entry on a question carries an answer set, and answer removes a question whose answer set lacks the answer.
 decisions: 946263aa-519a-47aa-b743-5cdcf52f5d35, 462e22c6-8b23-4061-9a2a-bbf8691fce60
 The tiers come from the depends lines alone, and four questions at most stand on one question or on terms alone.

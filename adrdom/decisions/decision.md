@@ -1,23 +1,19 @@
 # Decision
 
-Ask stops a question whose heading is not in the plan the owner approved.
-decisions: da59b448-1afb-4469-b40e-69eda8f253c2
+A question reaches the owner through its plan: approve asks every unanswered question of the file at once, whatever its tier, and ask stops a question whose heading is not in the approved plan.
+decisions: da59b448-1afb-4469-b40e-69eda8f253c2, 1d7c758d-1fd5-4e0c-8559-517315b15aaa, 3762e14b-6dfe-45ee-b407-d2718e817348
 Check prints a fault on a topic file awaiting approval as a note and fails nothing.
 decisions: 912f4f3b-1213-435a-af0d-7617017fcff4, 05141f49-d9d2-407c-b60c-ebb195a05864
-Approve asks every unanswered question of the file at once, whatever its tier, and writes one event of its own for a topic summary.
-decisions: 3762e14b-6dfe-45ee-b407-d2718e817348, 1d7c758d-1fd5-4e0c-8559-517315b15aaa, c882254e-3213-4e51-bbdd-dda88ff7f82c
-The owner answers with a letter or a refusal, and a refused question closes with no decision and holds the tiers above it.
-decisions: b782664f-7465-4e1e-99e0-13f6dd2de774, 506b3c6d-3d0a-4a02-98de-3b8a573d2fe9
-The option sentence the owner picked binds, and Why and Costs explain it.
-decisions: 28b5837d-46ae-459e-ba4c-12265ef07ac1
-An answered decision never changes and leaves force only when a newer decision supersedes it, and check fails an answered question whose text changed.
-decisions: dad5273c-afe2-4ab1-a451-e2a5d4d9a26d, cd83e277-ebf0-4458-a77a-c526ab4cfeca
-At a commit, check reads the staged content of every file it judges.
-decisions: 34e81f57-9b3c-4dc4-a2ba-ca227523177d
-An answer leaves the depends line alone free to change, and an approval of the topic file changes it.
+Approve writes an event of its own for a topic summary, and a withdrawn event for an asked question struck from the plan.
+decisions: c882254e-3213-4e51-bbdd-dda88ff7f82c, 21ae8ae0-6884-4d3c-8464-024a8a5aae2d
+The owner answers with a letter or a refusal; a refused question closes with no decision, and holds the tiers above it until a plan change drops it.
+decisions: b782664f-7465-4e1e-99e0-13f6dd2de774, 506b3c6d-3d0a-4a02-98de-3b8a573d2fe9, 6b3d8e59-e145-49e1-860d-a79d753d745c
+The option sentence the owner picked binds, and an answered decision never changes: check fails an answered question whose text changed.
+decisions: 28b5837d-46ae-459e-ba4c-12265ef07ac1, dad5273c-afe2-4ab1-a451-e2a5d4d9a26d, cd83e277-ebf0-4458-a77a-c526ab4cfeca
+Its depends line alone stays free, and an approval of the topic file changes it.
 decisions: 9d443eeb-dcb9-4f67-b975-ebc70a48d187, 1ae15839-2d24-49bd-9d32-ff7204b068f6
-A supersedes line may name several decisions and names every current decision standing on its target, and an answer set on such an entry keeps that decision current.
-decisions: f4f667ad-8714-4e65-897b-c7002e423c28, 796a2544-43e5-43db-b5d3-8a4e737ec9c6, 76d61368-2837-486a-9e62-5448b5a32b11
+A decision leaves force only when a newer one supersedes it: a supersedes line may name several decisions and names every current decision standing on its target, and an answer set on such an entry keeps that decision current.
+decisions: dad5273c-afe2-4ab1-a451-e2a5d4d9a26d, f4f667ad-8714-4e65-897b-c7002e423c28, 796a2544-43e5-43db-b5d3-8a4e737ec9c6, 76d61368-2837-486a-9e62-5448b5a32b11
 Answer strikes each superseded section from every topic file.
 decisions: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 

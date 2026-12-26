@@ -2,21 +2,17 @@
 
 The agent writes the first draft of a plan, and the owner strikes, adds, reorders and approves.
 decisions: 23d53545-c238-48cc-ae5e-21a2c7aab83e
-To plan a topic file the agent writes headings, gets neighbours, writes lines, writes bodies, gets neighbours of the full questions and asks approval, and no step runs without the record of the step before.
+A topic file is planned in steps, none run without the record of the step before: the agent writes headings, gets neighbours, writes lines, writes bodies, gets neighbours of the full questions, and asks approval.
 decisions: 46fc51ff-66b9-4841-a953-ae0d4c2fc424, d3be71e4-ce7b-43b0-86a8-e86868521f99
-For a new heading the tool brings the ten nearest current decisions and term definitions by embedding, and planning stops without the embedding model.
-decisions: de8ef568-3a8d-42ba-bef7-d7fd467b27be, 21cdad59-4f0c-42a5-b4f3-6af946637df3
-The agent writes no unrelated line.
-decisions: a065dced-a3b3-467c-b299-17bb70742046
-The reader gives each neighbour of a question with its body one word, same, consistent, inconsistent, unrelated or closes with a letter, after one sentence of reason.
-decisions: d10dab89-1d42-4764-9d72-22d6fd6a9260
-A reader's word stops no command, and planning stops when the reader is missing.
-decisions: e78b8297-fd89-4e09-9c3e-9eeb0fd0f654, 623bb06f-1762-4a25-9f1b-90cb0923dbc8
-The tool keeps each word as a row in its own file under adrdom/state, and check lets no row be edited or added by hand.
+For a new heading the tool brings as neighbours the ten nearest current decisions and term definitions, by embedding, and the agent writes no unrelated line.
+decisions: de8ef568-3a8d-42ba-bef7-d7fd467b27be, a065dced-a3b3-467c-b299-17bb70742046
+The reader, which runs the program of the agent named at install, gives each neighbour of a question with its body one word after one sentence of reason: same, consistent, inconsistent, unrelated, or closes with a letter.
+decisions: d10dab89-1d42-4764-9d72-22d6fd6a9260, 5418b256-dfae-439a-96c1-57d82380cd1e
+That word stops no command, but planning stops when the reader or the embedding model is missing.
+decisions: e78b8297-fd89-4e09-9c3e-9eeb0fd0f654, 623bb06f-1762-4a25-9f1b-90cb0923dbc8, 21cdad59-4f0c-42a5-b4f3-6af946637df3
+The tool keeps each word as a row in a file of its own under adrdom/state, and check lets no row be edited or added by hand.
 decisions: 55a6a2d8-03af-4db9-a4c7-e2790e38357e, 30ca5d13-e68b-465f-aa84-ea4000c9330a
-The reader runs the program of the agent named at install.
-decisions: 5418b256-dfae-439a-96c1-57d82380cd1e
-The tool also reads each current decision against its neighbours and prints each pair the reader marks, and no commit runs that reading.
+The tool also reads each current decision against its neighbours and prints each pair the reader marks; no commit runs that reading.
 decisions: 48c47c42-6720-44ca-b47d-12a61ba8ee9f, 27bd0855-a6c8-4cda-a82b-bf95022a14b0, 8cba4463-6ee3-4590-a819-94462ef80224
 
 ### Does the agent write the plan?

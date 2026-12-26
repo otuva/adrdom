@@ -1,23 +1,15 @@
 # Satellite
 
-Install takes the path of a satellite and writes there the primary's path under adrdom, copies of the brief and the terms brief, the hooks and the AGENTS.md section.
-decisions: 937bc0a6-691d-4d67-91c6-cc9e956ebc96, a8280dd1-4bfa-4eeb-9656-1cd06381590a
-Check holds a satellite's brief to the primary's, and install does not take a satellite that holds the path of another primary.
-decisions: 03f47941-43c5-479f-bf64-2d030361092d, 490cdbb6-0482-41ba-8f57-36a6136b166f
-Check in a satellite reads the record from the primary's working tree, through the path the satellite holds.
-decisions: cb15b115-610f-4c82-a8f7-6bae9c131dc0
-No command that writes the record runs in a satellite, and show in a satellite names its primary.
-decisions: 0e16fbf3-1401-4538-bd12-25303994af10, 30063002-420c-4309-bae2-4175b993f8f1
-The primary holds one tracked row for a satellite under adrdom/state: the satellite's relative path and its remote url.
-decisions: 7e756e04-dde0-4137-ad4f-646e52073398
-Check in the primary counts a tie in a satellite, and check in a satellite reports no untested decision.
-decisions: 13ddec51-ce03-4645-99ae-2bbf4f30712d, 563ba307-4c7d-4945-9c89-46dfa61cb88d
-Check in the primary reports a satellite missing at its path as not found, with its url.
-decisions: fc118154-4172-48db-bddb-75a691894edf
-Uninstall in a satellite drops its row from the primary, and uninstall in the primary drops the row of a satellite it no longer finds at its path.
+Install takes the path of a satellite and writes there the primary's path under adrdom, copies of the brief and the terms brief, the hooks and the AGENTS.md section; it takes no satellite that holds the path of another primary.
+decisions: 937bc0a6-691d-4d67-91c6-cc9e956ebc96, a8280dd1-4bfa-4eeb-9656-1cd06381590a, 490cdbb6-0482-41ba-8f57-36a6136b166f
+The primary holds one tracked row for a satellite under adrdom/state, its relative path and its remote url, and a path under adrdom to another repository resolves against the main working tree of the repository the command runs in.
+decisions: 7e756e04-dde0-4137-ad4f-646e52073398, 0320a987-f8b2-4105-9b27-64bf484026e6
+In a satellite check reads the record from the primary's working tree through the path the satellite holds, holds the satellite's brief to the primary's and reports no untested decision; show names the primary and prints the directory it read the record from, and no command that writes the record runs there.
+decisions: cb15b115-610f-4c82-a8f7-6bae9c131dc0, 03f47941-43c5-479f-bf64-2d030361092d, 563ba307-4c7d-4945-9c89-46dfa61cb88d, 30063002-420c-4309-bae2-4175b993f8f1, 7e248514-25f8-46ed-936e-2849cd27cf86, 0e16fbf3-1401-4538-bd12-25303994af10
+In the primary check counts a test in a satellite that names a decision, and reports a satellite missing at its path as not found, with its url.
+decisions: 13ddec51-ce03-4645-99ae-2bbf4f30712d, fc118154-4172-48db-bddb-75a691894edf
+Uninstall in a satellite drops its row from the primary, and uninstall in the primary, given the path, drops the row of a satellite it no longer finds there.
 decisions: da777c6e-f22a-41fa-ba6f-1f1544382710, 59e73422-5d55-4b4c-9793-25f78f5f9586
-A path under adrdom to another repository resolves against the main working tree of the repository the command runs in.
-decisions: 0320a987-f8b2-4105-9b27-64bf484026e6
 
 ### Does install take the path of a satellite?
 depends: 1b98cdea-dc1b-4789-8f67-68d130d7a49d, dd50488e-a8cd-4778-aecc-72295ffd8671, c6fc0041-dead-4e31-9c19-8913c1bdfa29

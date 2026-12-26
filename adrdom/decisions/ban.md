@@ -1,16 +1,14 @@
 # Ban
 
-The repository holds only the hashes of banned words, in one ban list that ban and unban write sorted by hash.
+A banned word is kept as a hash only: the repository holds one ban list of hashes, a line of which may carry the identifier of a term, and ban and unban write it sorted by hash.
 decisions: fcc5b6fe-9072-42ea-a25b-2be72e094bac, c6da863d-5085-402f-815a-9bb832b4df7e, bf27b020-4e60-48e0-8d3b-5f818e6bf6d8
-The ban scan reads the staged files and the commit message before every commit and every tracked file in CI on push, and a hit names the file and line, never the matched text.
-decisions: d8a9dfff-de89-442c-a08c-8276efab3f36
-A banned word fails wherever it appears, quoted or not.
-decisions: 735a32bd-db0c-428e-b65e-2acc750671b0
-Ban scans every tracked file first and writes nothing when the repository holds the word.
+One scan reads the staged files and the commit message against that list before every commit, and every tracked file in CI on push; a banned word fails wherever it stands, quoted too, and a hit names the file and line, never the matched text.
+decisions: c6da863d-5085-402f-815a-9bb832b4df7e, d8a9dfff-de89-442c-a08c-8276efab3f36, 735a32bd-db0c-428e-b65e-2acc750671b0
+Ban scans every tracked file before it writes, and writes nothing while the repository holds the word.
 decisions: 4f04bae4-98e3-48eb-9403-3257268e2d87
-The owner lifts a ban with unban, an owner command that removes the hashes from the list and writes an unbanned event to the ledger.
+The owner lifts a ban with unban, an owner command that removes the hashes of the words it is given from the list and writes an unbanned event to the ledger.
 decisions: ef7ec04d-9cdd-40a1-8246-42a4a0200828
-Check fails unless the ban list holds exactly the hashes the ledger says are banned, and a command any agent runs writes the ban list again from the ledger.
+The ledger says which hashes are banned: check fails a ban list that holds more or fewer, and a command any agent runs writes the list again from the ledger, with no ledger row.
 decisions: 06b7e003-4d9f-427a-a798-c1af97865411, f422c5db-13d0-4ff7-9e43-b68ab44a7cb9
 
 ### Does the repository hold a banned word in plain text?

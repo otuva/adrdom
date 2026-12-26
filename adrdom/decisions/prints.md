@@ -1,25 +1,17 @@
 # Prints
 
-No command names a status or computes a move of its own.
-decisions: f53ac3b9-efde-427c-8027-19988aa8fda7, aac5c313-dedd-466b-a0c3-ead5e99ce913
-A command prints only what was asked, with the findings and the moves, and a line where it cut or found nothing.
-decisions: f699dd2d-cb01-4d32-85de-7fd3ddec7165
-Of a thing it names the tool prints the identifier, the heading or name, the file, then the option picked, the status or the definition.
-decisions: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
-Asked for whole, a thing is printed as the record holds it, with what binds beside text that does not.
-decisions: 8de020ad-a554-4b3a-82f5-9b0ddd254c39, 323021f1-3545-48a0-b20d-0bdf90048cb6
-Of a thing that has a move the tool prints who makes the move, the act, and what that move reads.
-decisions: 91c63162-ddba-43de-a5fd-f595b0170209
-Show prints what its arguments name, and with no argument what has a move.
-decisions: 0b065754-5de8-45ee-8831-7e73629d830f
-When words match nothing show prints the three questions nearest by embedding.
-decisions: ca2ec4d5-78d5-4013-93b4-1b7d19b0d521
-Of a topic file show prints the sentences of its topic summary, then its questions.
-decisions: 8563f049-e30f-4d26-b606-f897eca64041
-A writing command prints the event it wrote or the finding that stopped it, and nothing else.
-decisions: 8846f6d1-cd8c-4b87-b6f2-35bc8adf6763
-A finding line holds what it found and the move, and every refusal names the command that clears it and who runs it.
-decisions: 50b31713-4fea-4aa3-842a-79c2750660ba, b0e865b4-9204-4c55-9f5b-dcb755b3a03b
+No command names a status or computes a move of its own, and a command prints only what was asked, with the findings and the moves.
+decisions: f53ac3b9-efde-427c-8027-19988aa8fda7, aac5c313-dedd-466b-a0c3-ead5e99ce913, f699dd2d-cb01-4d32-85de-7fd3ddec7165
+Of a thing it names the tool prints the identifier, the heading or name and the file; of one asked for whole, its text as the record holds it, with what binds; of one that has a move, who makes the move, the act and what the move reads.
+decisions: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee, 8de020ad-a554-4b3a-82f5-9b0ddd254c39, 323021f1-3545-48a0-b20d-0bdf90048cb6, 91c63162-ddba-43de-a5fd-f595b0170209
+Show prints what its arguments name, an identifier or its opening, a heading, a name, a topic, a file or words, and with no argument what has a move.
+decisions: 0b065754-5de8-45ee-8831-7e73629d830f, d6281523-7525-41ec-8cb5-ab10eb345d44
+Words match the questions that hold any of them whole, and when they match nothing show prints the three questions nearest by embedding.
+decisions: 87e93b8e-885a-4ab0-ad9d-62aa658fdbc6, ca2ec4d5-78d5-4013-93b4-1b7d19b0d521
+Of a topic file show prints the sentences of its topic summary, then its questions; a command keeps a computed view under a flag.
+decisions: 8563f049-e30f-4d26-b606-f897eca64041, 297c6a8f-227d-4e31-9132-7cd6ff7ac3ad
+A writing command prints the event it wrote or the finding that stopped it; a finding line holds what it found and the move, and a refusal names the command that clears it and who runs it.
+decisions: 8846f6d1-cd8c-4b87-b6f2-35bc8adf6763, 50b31713-4fea-4aa3-842a-79c2750660ba, b0e865b4-9204-4c55-9f5b-dcb755b3a03b
 The ui renders what the commands print.
 decisions: a9e9e370-7768-4a79-b67b-7fe0926b5670
 

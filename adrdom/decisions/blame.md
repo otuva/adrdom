@@ -1,18 +1,14 @@
 # Blame
 
-A blame file holds the path and blob identifier of its origin, an identifier line approve writes, and one row per line range saying decision or detail, with no text copied.
+A blame file marks which line ranges of its origin are decision and which detail, and copies none of the text: it holds the origin's path and blob identifier, an identifier line approve writes, and one row per range.
 decisions: d2851ea1-fcb6-476a-b321-c813a594d5e5
-Its ranges reach every line of the origin, and a range may appear in more than one row.
-decisions: 5c399a14-1e5c-48eb-b502-b57524c01c24
-The owner approves a blame file, and one that differs from its latest approval is a draft.
-decisions: e879fe72-ec07-48cd-9902-2b158aaae726
-Check fails an approved blame file whose origin differs from its blob identifier, until the rows and the blob identifier are written again and the owner approves again.
-decisions: 6f6e7f4a-d733-4f3a-99f9-6a47fec5db70
-An absent origin is a finding only while the blame file is not approved.
-decisions: 0c3d498a-c540-47f3-8384-050fc044c109
-A question carries one blame line naming each blame file and the ranges of the rows it came from, and a question with a supersedes line holds none.
+The owner approves it: approve stops a file whose ranges leave out a line of the origin, a range may stand in more than one row, and a blame file that differs from its latest approval is a draft.
+decisions: 5c399a14-1e5c-48eb-b502-b57524c01c24, e879fe72-ec07-48cd-9902-2b158aaae726
+Once it is approved, check fails it when the origin differs from the blob identifier, until the rows and the blob identifier are written again and the owner approves again, and does nothing when the origin is absent; before the approval an absent origin is a finding.
+decisions: 6f6e7f4a-d733-4f3a-99f9-6a47fec5db70, 0c3d498a-c540-47f3-8384-050fc044c109
+A question written from an origin carries one blame line, which names each blame file and the ranges of the rows the question came from; a question with a supersedes line carries none.
 decisions: 69708a07-469c-406b-9e25-63da1605b432, 27ce61b1-dc7a-4cc7-b767-26a1a3628510
-Check does nothing with a decision row no question names, and show of the blame file counts, under a flag, its decision rows with a question and those with none.
+Check does nothing with a decision row no question names: show of the blame file counts, under a flag, the decision rows with a question and those with none.
 decisions: a469ecb9-a4f1-4a2a-89c5-7378cc1138b4
 
 ### What does a blame file hold of its origin?
