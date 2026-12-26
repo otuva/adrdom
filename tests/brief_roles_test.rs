@@ -60,9 +60,9 @@ fn the_brief_tells_a_planner_what_the_tool_holds_it_from() {
 
 // adr: 28b5837d-46ae-459e-ba4c-12265ef07ac1
 #[test]
-fn the_brief_says_the_option_sentence_binds() {
+fn the_brief_says_a_decision_is_its_option_sentence() {
     let b = flat();
-    assert!(b.contains("A decision binds by its option sentence; Why, Costs and the topic summary explain it, and on a clash the option holds."), "{}", b);
+    assert!(b.contains("A decision is its option sentence. Why, Costs and the topic summary explain it; where one of them says something else, follow the option."), "{}", b);
 }
 
 // adr: 1259323f-cdec-4101-9d47-a165a286089f
