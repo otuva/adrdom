@@ -53,8 +53,8 @@ fn approve_reasks_on_edit() {
     let shown = stdout(&adr(&dir, &["show", "--all"], &[], ""));
     assert!(
         shown.contains(&format!(
-            "{} \"1.1 What is the unit of authority called?\" adrdom/decisions/example.md (changed since asked)\n",
-            extract_ids(&content)[0]
+            "{} \"1.1 What is the unit of authority called?\" (changed since asked)\n",
+            &extract_ids(&content)[0][..8]
         )),
         "{}",
         shown
@@ -216,9 +216,7 @@ fn a_heading_added_after_approval_and_a_never_approved_file_are_not_asked() {
         "",
     ));
     assert!(
-        shown.contains(
-            "\"1.2 What color is the second widget?\" adrdom/decisions/example.md (not asked)\n"
-        ),
+        shown.contains("\"1.2 What color is the second widget?\" (not asked)\n"),
         "{}",
         shown
     );

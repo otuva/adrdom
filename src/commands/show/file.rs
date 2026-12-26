@@ -148,6 +148,7 @@ pub(super) fn change_entry(entry: Entry, change: Option<&Change>) -> Line {
         mark: side_of(change),
         set: None,
         tree: false,
+        form: out::Form::InFile,
     }
 }
 
@@ -239,7 +240,7 @@ fn removed_topic_file(r: &Records, rel: &str) -> Vec<Line> {
             if st == QuestionStatus::Superseded {
                 continue;
             }
-            lines.push(Line::entry(0, Entry::of_section(&r.led, &old, sec)));
+            lines.push(Line::entry(0, Entry::of_section(&r.led, &old, sec)).listed_in(rel));
             lines.extend(reference_and_body_lines(
                 &record::question_lines(&old, sec),
                 st,

@@ -126,7 +126,7 @@ fn show_with_no_argument_prints_what_has_a_move() {
     let ls = lines(&shown);
     let entry = ls
         .iter()
-        .position(|l| l.starts_with(&format!("{} \"{}\" {} (asked @", two, TWO, GATE)))
+        .position(|l| l.starts_with(&format!("{} \"{}\" {} (asked @", &two[..8], TWO, GATE)))
         .unwrap_or_else(|| panic!("{}", shown));
     assert!(
         ls[entry + 1].contains("Problem: the widget breaks."),
@@ -143,7 +143,7 @@ fn show_with_no_argument_prints_what_has_a_move() {
         shown
     );
     assert!(
-        !ls.iter().any(|l| l.starts_with(&one)),
+        !ls.iter().any(|l| l.starts_with(&one[..8])),
         "no current decision is listed: {}",
         shown
     );
@@ -232,7 +232,7 @@ fn a_question_named_by_its_identifier_prints_whole() {
     );
     let on_it = ls.iter().position(|l| *l == "stands on it:").expect(&shown);
     assert!(
-        ls[on_it + 1].starts_with(&format!("  {} \"{}\" {}", three, THREE, GATE)),
+        ls[on_it + 1].starts_with(&format!("  {} \"{}\" {}", &three[..8], THREE, GATE)),
         "{}",
         shown
     );
@@ -249,7 +249,7 @@ fn a_question_named_by_its_identifier_prints_whole() {
         .position(|l| *l == "stands on:")
         .expect(&whole_three);
     assert!(
-        ls[on + 1].starts_with(&format!("  {} \"{}\"", one, ONE)),
+        ls[on + 1].starts_with(&format!("  {} \"{}\"", &one[..8], ONE)),
         "a question stands on a question: {}",
         whole_three
     );
@@ -319,7 +319,7 @@ fn every_name_a_thing_has_finds_it_and_several_print_each() {
         topic
     );
     assert!(
-        topic.contains(&format!("{} \"{}\" {} (asked @", two, TWO, GATE)),
+        topic.contains(&format!("\n{} \"{}\" (asked @", &two[..8], TWO)),
         "{}",
         topic
     );
@@ -388,21 +388,21 @@ fn a_superseded_question_is_named_by_its_identifier_alone() {
     );
     let by = ls.iter().position(|l| *l == "replaced by:").expect(&shown);
     assert!(
-        ls[by + 1].starts_with(&format!("  {} \"{}\"", two, TWO)),
+        ls[by + 1].starts_with(&format!("  {} \"{}\"", &two[..8], TWO)),
         "{}",
         shown
     );
     for arg in [&one[..8], ONE] {
         let shown = show(&dir, &[arg]);
         assert!(
-            !shown.contains(&format!("{} \"{}\"", one, ONE)),
+            !shown.contains(&format!("{} \"{}\"", &one[..8], ONE)),
             "{}: {}",
             arg,
             shown
         );
     }
     let words = show(&dir, &["open"]);
-    assert!(!words.contains(&one), "no word finds it: {}", words);
+    assert!(!words.contains(&one[..8]), "no word finds it: {}", words);
 }
 
 // adr: 87e93b8e-885a-4ab0-ad9d-62aa658fdbc6
@@ -438,13 +438,16 @@ fn words_find_a_question_by_heading_option_or_body_and_print_the_line_of_a_body_
         shown
     );
     assert!(
-        ls[1].starts_with(&format!("{} \"Is the zebra gate close?\"", by_heading)),
+        ls[1].starts_with(&format!(
+            "{} \"Is the zebra gate close?\"",
+            &by_heading[..8]
+        )),
         "the heading first: {}",
         shown
     );
     let body_at = ls
         .iter()
-        .position(|l| l.starts_with(&format!("{} \"Is the gate open?\"", by_body)))
+        .position(|l| l.starts_with(&format!("{} \"Is the gate open?\"", &by_body[..8])))
         .expect(&shown);
     assert_eq!(
         ls[body_at + 1],
@@ -454,7 +457,7 @@ fn words_find_a_question_by_heading_option_or_body_and_print_the_line_of_a_body_
     );
     let wide = id_of(&path, "Is the gate wide?");
     assert!(
-        !ls.iter().any(|l| l.starts_with(&wide)),
+        !ls.iter().any(|l| l.starts_with(&wide[..8])),
         "a question with none of the words is no match: {}",
         shown
     );

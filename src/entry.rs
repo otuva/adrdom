@@ -25,6 +25,20 @@ pub enum Tail {
     Unheld,
 }
 
+/// How much of a thing a line prints (per "What does the tool print of a
+/// thing in the records it names?", d9e7a3fc A). The opening of an
+/// identifier is the identifier as `adr show` takes it (`PREFIX_MIN`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Form {
+    /// The thing asked for whole: its identifier in full, and its file.
+    Whole,
+    /// The thing in a listing: the opening of its identifier, and its file.
+    Listed,
+    /// The thing in the listing of its own file: the opening of its
+    /// identifier; the line that heads the listing names the file.
+    InFile,
+}
+
 /// A thing in the records as a command prints it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
@@ -114,6 +128,44 @@ impl Entry {
             Tail::Unheld => return self.head(),
         };
         format!("{} ({})", self.head(), tail)
+    }
+
+    /// The identifier as `form` prints it: in full of a thing asked for whole
+    /// and of one the records hold nothing else of, its opening in a listing.
+    pub fn id_in(&self, form: Form) -> Option<&str> {
+        let id = self.id.as_deref()?;
+        Some(match form {
+            Form::Whole => id,
+            _ if self.is_unheld() => id,
+            Form::Listed | Form::InFile => id.get(..PREFIX_MIN).unwrap_or(id),
+        })
+    }
+
+    /// The name and the file as `form` prints them: `"<name>" <file>`, the
+    /// file left out in the listing of the thing's own file.
+    pub fn quoted_in(&self, form: Form) -> String {
+        match form {
+            Form::InFile => format!("\"{}\"", self.name),
+            Form::Whole | Form::Listed => self.quoted(),
+        }
+    }
+
+    /// The thing on one line as `form` prints it: `inline` with the
+    /// identifier and the file of that form.
+    pub fn line(&self, form: Form) -> String {
+        if form == Form::Whole || self.is_unheld() {
+            return self.inline();
+        }
+        let tail = match &self.tail {
+            Tail::Option(s) | Tail::Definition(s) => s.clone(),
+            Tail::Status(st) => st.name(),
+            Tail::Unheld => String::new(),
+        };
+        let quoted = self.quoted_in(form);
+        match self.id_in(form) {
+            Some(id) => format!("{} {} ({})", id, quoted, tail),
+            None => format!("{} ({})", quoted, tail),
+        }
     }
 
     /// The thing without its tail: `<id> "<name>" <file>`.

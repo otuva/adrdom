@@ -164,19 +164,24 @@ fn unhtml(s: &str) -> String {
 
 /// What the page shows of a line a command prints: an entry whose tail is a
 /// status (`<id> "<name>" <file> (asked @<version>)`) as its badge and name
-/// (`[asked] <name>`), any other line as `common::page_words` has it.
+/// (`[asked] <name>`), any other line as `common::page_words` has it. In the
+/// listing of its own file the line holds no file.
 fn page_words(line: &str) -> String {
     let bare = line
         .strip_prefix("+ ")
         .or_else(|| line.strip_prefix("- "))
         .unwrap_or(line);
     let bare = match bare.split_once(' ') {
-        Some((id, rest)) if id.len() == 36 && id.matches('-').count() == 4 => rest,
+        Some((id, rest)) if id.len() == 8 && id.chars().all(|c| c.is_ascii_hexdigit()) => rest,
         _ => bare,
     };
     if let Some(rest) = bare.strip_prefix('"') {
         if let Some((name, rest)) = rest.split_once("\" ") {
-            if let Some((_, tail)) = rest.split_once(" (") {
+            let tail = match rest.strip_prefix('(') {
+                Some(tail) => Some(tail),
+                None => rest.split_once(" (").map(|(_, tail)| tail),
+            };
+            if let Some(tail) = tail {
                 if let Some(tail) = tail.strip_suffix(')') {
                     let status = tail.split(" @").next().unwrap_or(tail);
                     if [

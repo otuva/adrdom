@@ -149,7 +149,7 @@ fn a_question_put_back_after_a_plan_change_struck_it_reads_as_new() {
     std::fs::write(&path, without_id(&full, TWO)).unwrap();
     let shown = show(&dir, &[REL]);
     assert!(
-        shown.contains(&format!("\n+ \"{}\" {} (not asked)\n", TWO, REL)),
+        shown.contains(&format!("\n+ \"{}\" (not asked)\n", TWO)),
         "{}",
         shown
     );
@@ -178,10 +178,9 @@ fn a_question_struck_from_an_uncommitted_asked_plan_is_named_by_its_heading() {
     let shown = show(&dir, &[REL]);
     assert!(
         shown.contains(&format!(
-            "- {} \"{}\" {} (removed)\n",
-            extract_ids(&full[at..])[0],
-            TWO,
-            REL
+            "- {} \"{}\" (removed)\n",
+            &extract_ids(&full[at..])[0][..8],
+            TWO
         )),
         "{}",
         shown
@@ -340,7 +339,7 @@ fn a_removed_topic_file_lists_its_decisions_and_their_letters() {
         "{}",
         form
     );
-    let entry = format!("\n{} \"{}\" {} (Yes.)\n", one, ONE, REL);
+    let entry = format!("\n{} \"{}\" (Yes.)\n", &one[..8], ONE);
     let at = form.find(&entry).unwrap_or_else(|| panic!("{}", form));
     // The reference lines of an answered question stay out.
     assert!(
@@ -558,7 +557,7 @@ fn a_question_put_back_after_an_uncommitted_strike_reads_as_new() {
     std::fs::write(&path, without_id(&full, TWO)).unwrap();
     let shown = show(&dir, &[REL]);
     assert!(
-        shown.contains(&format!("\n+ \"{}\" {} (not asked)\n", TWO, REL)),
+        shown.contains(&format!("\n+ \"{}\" (not asked)\n", TWO)),
         "{}",
         shown
     );

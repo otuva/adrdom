@@ -52,9 +52,8 @@ fn approve_asks_every_question_of_the_file_in_the_run_that_accepts_it() {
     let show = stdout(&adr(&dir, &["show", REL], &[], ""));
     assert!(
         show.contains(&format!(
-            "{} \"1.1 What is the unit of authority called?\" {} (asked @{})\n",
-            id,
-            REL,
+            "{} \"1.1 What is the unit of authority called?\" (asked @{})\n",
+            &id[..8],
             current_version(&dir, &id)
         )),
         "{}",
@@ -132,8 +131,8 @@ fn approve_of_an_edited_question_asks_it_again_under_its_new_text() {
     let show = stdout(&adr(&dir, &["show", REL], &[], ""));
     assert!(
         show.contains(&format!(
-            "{} \"1.1 What is the unit of authority called?\" {} (changed since asked)\n",
-            id, REL
+            "{} \"1.1 What is the unit of authority called?\" (changed since asked)\n",
+            &id[..8]
         )),
         "{}",
         show

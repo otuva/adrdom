@@ -412,7 +412,7 @@ fn a_heading_with_a_depends_and_a_blame_line_has_no_body() {
     );
 
     let shown = stdout(&adr(&dir, &["show", REL], &[], ""));
-    let entry = format!("+ \"{}\" {} (no body)", HEADING, REL);
+    let entry = format!("+ \"{}\" (no body)", HEADING);
     assert!(shown.lines().any(|l| l == entry), "{}", shown);
     assert!(shown.lines().any(|l| l == "  + blame: x 1-2"), "{}", shown);
     assert!(!shown.contains("stray line"), "{}", shown);

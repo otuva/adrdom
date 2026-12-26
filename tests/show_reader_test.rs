@@ -248,11 +248,7 @@ fn reader_prints_every_word_with_its_reason_and_an_answered_question_none_plain(
     let id = extract_ids(&std::fs::read_to_string(dir.join(REL)).unwrap())[0].clone();
     assert!(adr_answer(&dir, &id, "A").status.success());
     let plain = show(&dir, &[]);
-    assert!(
-        plain.contains(&format!("\"{}\" {} (Yes.)\n", H1, REL)),
-        "{}",
-        plain
-    );
+    assert!(plain.contains(&format!("\"{}\" (Yes.)\n", H1)), "{}", plain);
     assert!(
         !plain.contains("[inconsistent]")
             && !plain.contains("[same]")

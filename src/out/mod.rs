@@ -10,6 +10,7 @@ mod kinds;
 mod rendering;
 mod style;
 
+pub use crate::entry::Form;
 pub use kinds::{Event, Status};
 pub(crate) use rendering::word_is_marked;
 pub use rendering::{esc, html, is_hidden, text, visible};
@@ -64,6 +65,9 @@ pub enum Line {
         /// that follow it hang under it. A terminal draws the branches, a
         /// pipe keeps the indent of `depth`, the page nests the entries.
         tree: bool,
+        /// How much of the thing the line prints: the identifier in full or
+        /// its opening, with its file or without.
+        form: Form,
     },
     /// A rule one thing in the records breaks: found and the move.
     Finding(Finding),
@@ -80,7 +84,7 @@ pub enum Line {
 const INDENT: &str = "  ";
 
 impl Line {
-    /// `entry` at `depth`, on no side of a change.
+    /// `entry` at `depth` in a listing, on no side of a change.
     pub fn entry(depth: usize, entry: crate::entry::Entry) -> Line {
         Line::Entry {
             depth,
@@ -88,7 +92,13 @@ impl Line {
             mark: None,
             set: None,
             tree: false,
+            form: Form::Listed,
         }
+    }
+
+    /// `entry` asked for whole: the line that heads its text.
+    pub fn whole(entry: crate::entry::Entry) -> Line {
+        Line::entry(0, entry).in_form(Form::Whole)
     }
 
     /// `entry` as a node of a tree at `depth`.
@@ -99,6 +109,29 @@ impl Line {
             mark: None,
             set: None,
             tree: true,
+            form: Form::Listed,
+        }
+    }
+
+    /// This line with its entry printed in `form`; any other line is
+    /// returned as it is.
+    pub fn in_form(mut self, to: Form) -> Line {
+        if let Line::Entry { form, .. } = &mut self {
+            *form = to;
+        }
+        self
+    }
+
+    /// This line in the listing of the file `rel`: an entry of that file
+    /// leaves its file out, the line that heads the listing names it.
+    pub fn listed_in(self, rel: &str) -> Line {
+        match &self {
+            Line::Entry {
+                entry,
+                form: Form::Listed,
+                ..
+            } if entry.file == rel => self.in_form(Form::InFile),
+            _ => self,
         }
     }
 
@@ -120,6 +153,7 @@ impl Line {
                 entry,
                 mark,
                 tree,
+                form,
                 ..
             } => Line::Entry {
                 depth,
@@ -127,6 +161,7 @@ impl Line {
                 mark,
                 set: Some(set),
                 tree,
+                form,
             },
             other => other,
         }

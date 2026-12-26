@@ -281,8 +281,8 @@ fn editing_a_heading_requires_reapproval_with_one_new_approved_row() {
     let shown = stdout(&adr(&dir, &["show", "--all"], &[], ""));
     assert!(
         shown.contains(&format!(
-            "{} \"1.1 First question, renamed?\" adrdom/decisions/example.md (changed since asked)\n",
-            extract_ids(&approved_content)[0]
+            "{} \"1.1 First question, renamed?\" (changed since asked)\n",
+            &extract_ids(&approved_content)[0][..8]
         )),
         "{}",
         shown

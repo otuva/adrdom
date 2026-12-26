@@ -204,10 +204,12 @@ fn painted(line: &Line) -> String {
             entry,
             mark,
             set,
+            form,
             ..
         } => entry_lines(
             *depth,
             entry,
+            *form,
             *mark,
             set.as_deref(),
             Style {
@@ -237,6 +239,7 @@ fn painted(line: &Line) -> String {
 fn entry_lines(
     depth: usize,
     entry: &crate::entry::Entry,
+    form: super::Form,
     mark: Option<Side>,
     set: Option<&str>,
     style: Style,
@@ -252,8 +255,7 @@ fn entry_lines(
         None => format!("{}{}", indent, INDENT),
     };
     let id = entry
-        .id
-        .as_ref()
+        .id_in(form)
         .map(|id| dim(super::visible(id)))
         .unwrap_or_default();
     // A thing the records hold nothing of is its identifier alone.
@@ -268,7 +270,7 @@ fn entry_lines(
         mark_of(mark),
         id,
         space,
-        super::visible(&entry.quoted())
+        super::visible(&entry.quoted_in(form))
     );
     let set = set.map(|s| format!(" {}", s)).unwrap_or_default();
     let tail = super::visible(&entry.tail_text());
@@ -385,10 +387,12 @@ fn render_after(lines: &[Line], style: Style, last: &mut Option<Group>) -> Vec<S
                     entry,
                     mark,
                     set,
+                    form,
                     ..
                 } => out.extend(entry_lines(
                     *depth,
                     entry,
+                    *form,
                     *mark,
                     set.as_deref(),
                     style,
@@ -672,14 +676,11 @@ mod tests {
         };
         assert_eq!(
             render_lines(&l, shaped),
-            vec![
-                "  11111111-1111-4111-8111-111111111111 \"Does it?\" x.md =A|B",
-                "    [answered A]"
-            ]
+            vec!["  11111111 \"Does it?\" x.md =A|B", "    [answered A]"]
         );
         assert_eq!(
             render_lines(&l, Style::PLAIN),
-            vec!["  11111111-1111-4111-8111-111111111111 \"Does it?\" x.md (answered A) =A|B"]
+            vec!["  11111111 \"Does it?\" x.md (answered A) =A|B"]
         );
     }
 
@@ -722,9 +723,7 @@ mod tests {
         let l = [Line::entry(1, entry)];
         assert_eq!(
             render_lines(&l, Style::PLAIN),
-            vec![
-                "  11111111-1111-4111-8111-111111111111 \"Does it?\" adrdom/decisions/x.md (answered A)"
-            ]
+            vec!["  11111111 \"Does it?\" adrdom/decisions/x.md (answered A)"]
         );
         let shaped = Style {
             colour: false,
@@ -733,7 +732,7 @@ mod tests {
         assert_eq!(
             render_lines(&l, shaped),
             vec![
-                "  11111111-1111-4111-8111-111111111111 \"Does it?\" adrdom/decisions/x.md",
+                "  11111111 \"Does it?\" adrdom/decisions/x.md",
                 "    [answered A]"
             ]
         );
@@ -744,12 +743,65 @@ mod tests {
                 shape: true,
             },
         );
-        assert!(both[0].contains("\u{1b}[2m11111111-1111-4111-8111-111111111111\u{1b}[0m"));
+        assert!(both[0].contains("\u{1b}[2m11111111\u{1b}[0m"));
         assert_eq!(both[1], "    \u{1b}[32m[answered A]\u{1b}[0m");
         let page = html(&l[0]);
         assert!(
             page.starts_with("<p class=\"entry depth-1\"><span class=\"id\">1111")
                 && page.contains("tail s-answered\">[answered A]</span>"),
+            "{}",
+            page
+        );
+    }
+
+    // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
+    //
+    // A thing asked for whole prints its identifier in full, with its file.
+    // In a listing it prints the opening of the identifier, the one show
+    // takes; in the listing of its own file it leaves the file out too, the
+    // line that heads the listing names it. The page shows the same words.
+    #[test]
+    fn an_entry_prints_its_identifier_and_its_file_as_its_form_says() {
+        use crate::entry::{Entry, Tail};
+        let id = "11111111-1111-4111-8111-111111111111";
+        let entry = Entry {
+            id: Some(id.to_string()),
+            name: "Does it?".to_string(),
+            file: "x.md".to_string(),
+            tail: Tail::Option("Yes.".to_string()),
+        };
+        let whole = [Line::whole(entry.clone())];
+        let listed = [Line::entry(0, entry.clone())];
+        let in_file = [Line::entry(0, entry.clone()).listed_in("x.md")];
+        let elsewhere = [Line::entry(0, entry).listed_in("y.md")];
+        assert_eq!(
+            render_lines(&whole, Style::PLAIN),
+            vec![format!("{id} \"Does it?\" x.md (Yes.)")]
+        );
+        assert_eq!(
+            render_lines(&listed, Style::PLAIN),
+            vec!["11111111 \"Does it?\" x.md (Yes.)"]
+        );
+        assert_eq!(
+            render_lines(&in_file, Style::PLAIN),
+            vec!["11111111 \"Does it?\" (Yes.)"]
+        );
+        assert_eq!(
+            render_lines(&elsewhere, Style::PLAIN),
+            render_lines(&listed, Style::PLAIN)
+        );
+        let shaped = Style {
+            colour: false,
+            shape: true,
+        };
+        assert_eq!(
+            render_lines(&in_file, shaped),
+            vec!["11111111 \"Does it?\"", "  Yes."]
+        );
+        assert!(html(&whole[0]).contains(&format!("<span class=\"id\">{id}</span>")));
+        let page = html(&in_file[0]);
+        assert!(
+            page.contains("<span class=\"id\">11111111</span>") && !page.contains("class=\"file\""),
             "{}",
             page
         );

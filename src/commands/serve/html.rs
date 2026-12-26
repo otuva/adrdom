@@ -215,12 +215,14 @@ fn node_class(line: &Line, home: Option<&str>) -> &'static str {
 
 /// The words of one node: see `tree`.
 fn node(line: &Line, home: Option<&str>, under: usize) -> String {
-    let Line::Entry { entry, set, .. } = line else {
+    let Line::Entry {
+        entry, set, form, ..
+    } = line
+    else {
         return out::html(line);
     };
     let id = entry
-        .id
-        .as_ref()
+        .id_in(*form)
         .map(|id| format!("<span class=\"id\">{}</span>", esc(id)))
         .unwrap_or_default();
     if entry.is_unheld() {
