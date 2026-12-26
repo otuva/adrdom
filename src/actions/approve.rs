@@ -77,8 +77,9 @@ fn approved_rel(root: &Path, file: &Path) -> Result<String, Stops> {
 /// question (asked and not answered, or a heading of its approved plan not
 /// yet asked; see `removal_holds`), and for a path the ledger holds no
 /// approved plan for: a draft never approved leaves with no owner act.
-/// Writes the approved and context rows over an empty plan and an empty summary,
-/// and a withdrawn row for each refused id left in no file.
+/// Writes the approved row over an empty plan, the context row over an empty
+/// summary when the file had one approved, and a withdrawn row for each
+/// refused id left in no file.
 fn do_approve_removal(
     root: &Path,
     rel: &str,
@@ -121,8 +122,13 @@ fn do_approve_removal(
 
     let empty = empty_plan_hash();
     let mut rows: Vec<ledger::Row> = Vec::new();
-    for event in ["approved", "context"] {
-        if led.latest_for_path(event, rel).map(|r| r.hash.as_str()) != Some(empty.as_str()) {
+    let plan_empty = led
+        .latest_for_path("approved", rel)
+        .map(|r| r.hash.as_str())
+        == Some(empty.as_str());
+    let summary_empty = state::context_approved_hash(led, rel, &empty);
+    for (event, stands) in [("approved", plan_empty), ("context", summary_empty)] {
+        if !stands {
             rows.push(ledger::Row {
                 time: write_time.clone(),
                 event: event.to_string(),

@@ -101,12 +101,10 @@ fn a_removed_file_holding_only_a_refused_question_is_approved_away() {
         "{:?}",
         new
     );
-    assert!(
-        new.iter()
-            .any(|l| l.contains("\tcontext\t") && l.contains(REL)),
-        "{:?}",
-        new
-    );
+    // adr: c882254e-3213-4e51-bbdd-dda88ff7f82c
+    // The file had no topic summary, so no event says one was approved.
+    assert!(!new.iter().any(|l| l.contains("\tcontext\t")), "{:?}", new);
+    assert!(!stdout(&out).contains("topic summary"), "{}", stdout(&out));
 
     let out = adr(&dir, &["check"], &[], "");
     assert!(

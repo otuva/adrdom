@@ -19,7 +19,7 @@ pub enum SummaryName {
 /// Whether `sec` of `rf` is a decision a topic summary tells: a current one,
 /// or one the tool wrote in another word, which this file's approval makes
 /// current.
-fn is_told(led: &Ledger, rf: &RecordFile, sec: &Section) -> bool {
+pub fn is_told(led: &Ledger, rf: &RecordFile, sec: &Section) -> bool {
     sec.id.as_deref().is_some_and(|id| is_current(led, id))
         || crate::status::written_by_tool(led, rf, sec).is_some()
 }

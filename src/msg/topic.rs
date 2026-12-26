@@ -222,13 +222,15 @@ pub fn topic_summary_too_long(rel: &str, words: usize) -> Said {
 
 /// A sentence of a topic summary, `text`, that names a decision that left
 /// force: `left` those it names, `now` the current decisions of the file in
-/// their place.
+/// their place. In a file that holds no decision any more (`none_left`) there
+/// is nothing for a summary to tell, so the move takes the text out.
 pub fn summary_sentence_left_force(
     rel: &str,
     line: usize,
     text: &str,
     left: &[Entry],
     now: Vec<Entry>,
+    none_left: bool,
 ) -> Said {
     let names: Vec<String> = left.iter().map(Entry::inline).collect();
     said(
@@ -240,7 +242,9 @@ pub fn summary_sentence_left_force(
             text,
             names.join(" and ")
         ),
-        if now.is_empty() {
+        if none_left {
+            Next::agent(Act::Removes(Part::Text))
+        } else if now.is_empty() {
             Next::agent(Act::Rewrites(Part::SentenceFromDecisions))
         } else {
             Next::agent(Act::Rewrites(Part::SentenceFrom(now)))
