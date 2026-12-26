@@ -210,7 +210,14 @@ fn a_question_named_by_its_identifier_prints_whole() {
         shown
     );
     assert!(ls.contains(&"  * - A) Yes the widget holds."), "{}", shown);
-    assert!(ls.contains(&"  *   Why: reasons."), "{}", shown);
+    // The option binds; its Why and Costs explain it and carry no mark.
+    assert!(ls.contains(&"      Why: reasons."), "{}", shown);
+    assert!(ls.contains(&"      Costs: costs."), "{}", shown);
+    assert_eq!(
+        ls[1], "binds: the option the owner picked; the rest explains it",
+        "{}",
+        shown
+    );
     assert!(
         ls.contains(&"    - B) No the widget does not hold."),
         "{}",
@@ -424,8 +431,14 @@ fn words_find_a_question_by_heading_option_or_body_and_print_the_line_of_a_body_
     commit_all(&dir, "the gate");
     let shown = show(&dir, &["zebra"]);
     let ls = lines(&shown);
+    // A line of a body is printed, so what binds is said above the matches.
+    assert_eq!(
+        ls[0], "binds: the option the owner picked; the rest explains it",
+        "{}",
+        shown
+    );
     assert!(
-        ls[0].starts_with(&format!("{} \"Is the zebra gate close?\"", by_heading)),
+        ls[1].starts_with(&format!("{} \"Is the zebra gate close?\"", by_heading)),
         "the heading first: {}",
         shown
     );
@@ -446,7 +459,7 @@ fn words_find_a_question_by_heading_option_or_body_and_print_the_line_of_a_body_
         shown
     );
     assert!(
-        !ls[1].starts_with("  Problem"),
+        !ls[2].starts_with("  Problem"),
         "a match in the heading prints no line: {}",
         shown
     );

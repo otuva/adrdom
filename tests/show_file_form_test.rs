@@ -154,11 +154,11 @@ fn an_answered_questions_reference_lines_print_only_when_it_is_asked_for_whole()
     let ls = lines(&listed);
     assert_eq!(
         ls.len(),
-        3,
-        "the status line, the entry, the move: {}",
+        5,
+        "the status line, the topic summary, what binds, the entry, the move: {}",
         listed
     );
-    assert!(ls[1].ends_with(" (Yes.)"), "{}", listed);
+    assert!(ls[3].ends_with(" (Yes.)"), "{}", listed);
     assert!(!listed.contains("depends:"), "{}", listed);
     let whole = plain(&dir, &[BASE_Q]);
     assert!(whole.contains("\nstands on:\n"), "{}", whole);

@@ -277,8 +277,8 @@ pub fn depends_line_changes(root: &Path, rel: &str, rf: &RecordFile, led: &Ledge
 /// Every refusal one topic file (`rf`, at `rel`) earns on its own: shape
 /// errors and parse errors -- an option with no decision sentence or more
 /// than one, a duplicate id line, an answer naming a missing option --
-/// (both `parse`), a heading/context-prose tell on text not yet frozen
-/// (`tells`), a missing `depends:` line, an entry that fails to resolve, a
+/// (both `parse`), a heading or topic summary tell on text not yet frozen
+/// (`tells`), a fault of the topic summary (`summary::summary_findings`), a missing `depends:` line, an entry that fails to resolve, a
 /// frozen section's edited depends entry, the derive error, and the tier
 /// cap (all `plan`) -- every category `do_approve_record` refuses on
 /// except the cross-file "answered id missing from every topic file"
@@ -363,7 +363,7 @@ pub fn record_refusals(
     // Per "Does the tool stop loaded phrases in a question?": a loaded
     // phrase refuses before any write -- a heading with any
     // tell (loaded opening, "and"/"or", provenance, code state, or a date),
-    // or a context prose line with a provenance, code-state, or date tell.
+    // or a line of the topic summary with a provenance, code-state, or date tell.
     // A heading with any ledger state is skipped (asked text is held by
     // hash, answered text is frozen): it can never be edited, so refusing
     // on it would block this file forever once the list grows to include a
@@ -412,6 +412,7 @@ pub fn record_refusals(
             ));
         }
     }
+    out.extend(super::summary::summary_findings(rel, rf, book, led));
 
     // Per "What stops a question that has no depends line?": every section, skeleton or
     // not, needs at least one `depends:` line naming what the question

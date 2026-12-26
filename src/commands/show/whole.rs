@@ -48,6 +48,10 @@ fn question(r: &Records, rf: &RecordFile, idx: usize, views: Views) -> Vec<Line>
     let sec = &rf.sections[idx];
     let st = status::question_status_in(&r.led, rf, sec);
     let mut lines = vec![Line::entry(0, Entry::of_section(&r.led, rf, sec))];
+    // Nothing binds yet in an open question, nor any more in a superseded one.
+    if st == QuestionStatus::Answered {
+        lines.push(binds());
+    }
     lines.extend(text_lines(r, rf, sec));
     // Under `--tree` each block is the same block walked to the end.
     if views.tree {
@@ -132,17 +136,14 @@ fn term(r: &Records, t: &Term, views: Views) -> Vec<Line> {
 /// The lines of the section `sec` of `rf` as the file holds them, less its
 /// heading and the lines the entry and the lists after it say again (`id:`,
 /// `terms:`, `depends:`, `supersedes:`, an `unrelated:` line, the answer): the
-/// lines of the option the owner picked marked with a leading `*`.
+/// line of the option the owner picked marked with a leading `*`. Its Why and
+/// Costs lines carry no mark: they explain the option and do not bind (per
+/// "What binds in an answered question?", 28b5837d A).
 fn text_lines(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
     let picked = entry::answer_letter(&r.led, sec);
-    let mut in_picked = false;
     let mut lines = Vec::new();
     for line in section_lines(rf, sec) {
-        if let Some(letter) = option_letter(&line) {
-            in_picked = Some(letter) == picked;
-        } else if !line.starts_with(char::is_whitespace) {
-            in_picked = false;
-        }
+        let is_picked = picked.is_some() && option_letter(&line) == picked;
         // A `blame:` line names its file as the file form does, not by its
         // identifier.
         let line = if line.starts_with("blame:") {
@@ -152,10 +153,33 @@ fn text_lines(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
         };
         lines.push(Line::Record {
             depth: 1,
-            text: format!("{}{}", if in_picked { "* " } else { "  " }, line),
+            text: format!("{}{}", if is_picked { "* " } else { "  " }, line),
         });
     }
     lines
+}
+
+/// The line on what binds in the text printed with it (`msg::show_binds`).
+pub(crate) fn binds() -> Line {
+    Line::Record {
+        depth: 0,
+        text: msg::show_binds(),
+    }
+}
+
+/// `lines` with the line on what binds kept where it first stands: one says it
+/// for the whole print, however many decisions it holds.
+pub(super) fn binds_once(lines: Vec<Line>) -> Vec<Line> {
+    let mut said = false;
+    lines
+        .into_iter()
+        .filter(|l| {
+            let binds = matches!(l, Line::Record { depth: 0, text } if *text == msg::show_binds());
+            let again = binds && said;
+            said |= binds;
+            !again
+        })
+        .collect()
 }
 
 /// The letter of an option line, `- A) ...`.

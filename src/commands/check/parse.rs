@@ -11,7 +11,7 @@ use crate::rules::{Class, Finding};
 /// file awaiting approval each is a note unless it is about a question with
 /// force; on an approved file each is a failure (per "What does check do
 /// with a fault on a file awaiting approval?", 05141f49 A, and "What is the
-/// shape of a topic file?", 9913568f A). A frozen section never starts
+/// shape of a topic file?", 58483c6b A). A frozen section never starts
 /// failing because a later release grew a list: the rules judge only text
 /// not yet frozen.
 pub(super) fn check_rule(

@@ -1,6 +1,7 @@
-//! What waits for a builder (per "What does check print of a finding that
-//! waits for a builder?", 0ccc4bce A): the findings that fail nothing and
-//! whose move is a build. One collector reads them for `check`, which prints
+//! What fails nothing and waits for a session (per "What does check print of
+//! a finding that waits for a builder?", 0ccc4bce A): the findings whose move
+//! is a build, and the sentences of a topic summary whose decision left
+//! force. One collector reads them for `check`, which prints
 //! a count line for each kind, and for `show`, which lists them as moves
 //! (per "What does show print of the records?", 0b065754 A).
 use super::{brief, tests};
@@ -26,6 +27,8 @@ pub enum Wait {
     /// A from-comment of the brief naming a decision that is not current or
     /// a retired term.
     BriefComment,
+    /// A sentence of a topic summary naming a decision that left force.
+    SummarySentence,
 }
 
 /// One thing that waits for a builder: an untested decision with the move
@@ -42,6 +45,10 @@ pub enum Waiting {
     /// A from-comment of the brief naming what is out of force, filed under
     /// the brief.
     BriefComment { file: String, finding: Finding },
+    /// A sentence of the topic summary of `file` naming a decision that left
+    /// force. The report of the file holds the finding and its move
+    /// (`moves::of_topic_file_judged`), so it is only counted here.
+    SummarySentence { file: String },
 }
 
 impl Waiting {
@@ -50,6 +57,7 @@ impl Waiting {
             Waiting::Untested { .. } => Wait::Untested,
             Waiting::StaleTest { .. } => Wait::StaleTest,
             Waiting::BriefComment { .. } => Wait::BriefComment,
+            Waiting::SummarySentence { .. } => Wait::SummarySentence,
         }
     }
 
@@ -58,7 +66,8 @@ impl Waiting {
         match self {
             Waiting::Untested { file, .. }
             | Waiting::StaleTest { file, .. }
-            | Waiting::BriefComment { file, .. } => file,
+            | Waiting::BriefComment { file, .. }
+            | Waiting::SummarySentence { file } => file,
         }
     }
 
@@ -66,7 +75,7 @@ impl Waiting {
     /// counted: what was found and the move that clears it.
     pub fn tie(&self) -> Option<&Finding> {
         match self {
-            Waiting::Untested { .. } => None,
+            Waiting::Untested { .. } | Waiting::SummarySentence { .. } => None,
             Waiting::StaleTest { finding, .. } | Waiting::BriefComment { finding, .. } => {
                 Some(finding)
             }
@@ -117,14 +126,36 @@ pub(crate) fn work(
     }
 }
 
+/// One `SummarySentence` for each sentence of a topic summary of `records`
+/// that names a decision that left force
+/// (`rules::stale_summary_sentences`): the primary's own check alone reads
+/// them, since a satellite writes no topic file.
+pub(crate) fn summary_sentences(
+    records: &[RecordFile],
+    book: &crate::entry::Book,
+    led: &Ledger,
+) -> Vec<Waiting> {
+    records
+        .iter()
+        .flat_map(|rf| {
+            crate::rules::stale_summary_sentences(&rf.rel, rf, book, led)
+                .into_iter()
+                .map(|_| Waiting::SummarySentence {
+                    file: rf.rel.clone(),
+                })
+        })
+        .collect()
+}
+
 /// The line `check` prints for each kind that has something waiting: the
 /// count and the command that lists them (0ccc4bce A). A line with no move.
 pub(crate) fn count_lines(waiting: &[Waiting]) -> Vec<Line> {
     type Text = fn(usize) -> String;
-    let kinds: [(Wait, Text); 3] = [
+    let kinds: [(Wait, Text); 4] = [
         (Wait::Untested, msg::waiting_untested),
         (Wait::StaleTest, msg::waiting_stale_tests),
         (Wait::BriefComment, msg::waiting_brief_comments),
+        (Wait::SummarySentence, msg::waiting_summary_sentences),
     ];
     kinds
         .iter()

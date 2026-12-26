@@ -218,7 +218,7 @@ impl FileStatus {
     }
 }
 
-/// The status of a topic file, one name for its plan and prose together:
+/// The status of a topic file, one name for its plan and topic summary together:
 /// `Approved` only while both equal their latest approval. `rf` must be the
 /// file as written.
 pub type TopicFileStatus = FileStatus;
@@ -235,10 +235,11 @@ pub fn topic_file_status(led: &Ledger, rf: &RecordFile) -> TopicFileStatus {
 /// ledger names it (a file loaded by its path carries that path in `rel`).
 pub fn topic_file_status_at(led: &Ledger, rf: &RecordFile, rel: &str) -> TopicFileStatus {
     let plan = plan_status(led, rel, crate::state::plan_approved(led, rf, rel));
-    let prose = prose_status(led, rel, crate::state::context_approved(led, rf, rel));
-    match (plan, prose) {
+    let summary = summary_status(led, rel, crate::state::context_approved(led, rf, rel));
+    let summary_has_row = led.latest_for_path("context", rel).is_some();
+    match (plan, summary) {
         (FileStatus::Approved, FileStatus::Approved) => FileStatus::Approved,
-        (FileStatus::New, FileStatus::New) => FileStatus::New,
+        (FileStatus::New, _) if !summary_has_row => FileStatus::New,
         _ => FileStatus::Changed,
     }
 }
@@ -268,9 +269,9 @@ pub fn plan_status(led: &Ledger, rel: &str, approved: bool) -> FileStatus {
     approval_status(led, "approved", rel, approved)
 }
 
-/// The status of a topic file's prose, `approved` as
+/// The status of a topic file's topic summary, `approved` as
 /// `state::context_approved_hash` reads it.
-pub fn prose_status(led: &Ledger, rel: &str, approved: bool) -> FileStatus {
+pub fn summary_status(led: &Ledger, rel: &str, approved: bool) -> FileStatus {
     approval_status(led, "context", rel, approved)
 }
 

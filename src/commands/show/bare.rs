@@ -152,6 +152,8 @@ fn ordered(
             Waiting::StaleTest { file, finding } | Waiting::BriefComment { file, finding } => {
                 ties.push((file, Item::Finding(finding)));
             }
+            // The report of the file prints it.
+            Waiting::SummarySentence { .. } => {}
         }
     }
     let is_build = |m: &Move| matches!(m.kind, MoveKind::Build { .. });

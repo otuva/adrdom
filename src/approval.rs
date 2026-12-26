@@ -1,6 +1,6 @@
 //! What a file the owner approves holds beyond its latest approval (per
 //! "Does show print what changed in a file since its latest approval?", a99d89df
-//! A): for a topic file its prose and each question new, changed or struck
+//! A): for a topic file its topic summary and each question new, changed or struck
 //! since the plan was approved; for the terms file each entry new, changed or
 //! removed; for a blame file its rows. The ledger holds hashes only, so the
 //! approved text is the newest committed version of the path whose hash is
@@ -346,10 +346,10 @@ fn approved_topic(
     committed_topics(root, rel).find(|rf| matches(rf))
 }
 
-/// The prose above the first question as `record::context_hash` signs it:
+/// The text above the first question as `record::context_hash` signs it:
 /// its blank lines at either end left out, those between kept, so an edit
 /// of blank lines alone shows as one.
-fn prose_lines(rf: &RecordFile) -> Vec<String> {
+fn summary_text(rf: &RecordFile) -> Vec<String> {
     let (s, e) = rf.context_range;
     let e = e.min(rf.lines.len());
     inner_lines(&rf.lines[s.min(e)..e])
@@ -440,8 +440,8 @@ pub struct Struck {
 /// What a topic file holds beyond its latest approval.
 #[derive(Debug, Clone, Default)]
 pub struct TopicChanges {
-    /// The prose, when it differs from its latest approval.
-    pub prose: Option<Change>,
+    /// The topic summary, when it differs from its latest approval.
+    pub summary: Option<Change>,
     /// Index-aligned with the file's sections: the change of each question
     /// new or changed since its latest approval, `None` for one approved as
     /// it stands.
@@ -471,17 +471,17 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
     let plan_ok = state::plan_approved(led, rf, rel);
     let stays_current = depends::stays_current_off_supersedes(root, rf, all, led);
     let written = written_changes(rf, led);
-    let prose = if state::context_approved(led, rf, rel) {
+    let summary = if state::context_approved(led, rf, rel) {
         None
     } else {
-        let new = prose_lines(rf);
+        let new = summary_text(rf);
         match led.latest_for_path("context", rel) {
             None if new.is_empty() => None,
             None => Some(Change::new(FileStatus::New, added(&new))),
             Some(row) => {
                 let hash = row.hash.clone();
                 let old = approved_topic(root, rel, &|rf| record::context_hash(rf) == hash)
-                    .map(|rf| prose_lines(&rf));
+                    .map(|rf| summary_text(&rf));
                 Some(Change::changed(old, &new))
             }
         }
@@ -492,7 +492,7 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
             questions[i] = Some(change);
         }
         return TopicChanges {
-            prose,
+            summary,
             questions,
             struck: Vec::new(),
             struck_unsure: false,
@@ -595,7 +595,7 @@ pub fn topic_file(root: &Path, rf: &RecordFile, all: &[RecordFile], led: &Ledger
         })
         .collect();
     TopicChanges {
-        prose,
+        summary,
         questions,
         struck,
         struck_unsure,

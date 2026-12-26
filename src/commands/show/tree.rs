@@ -99,9 +99,9 @@ pub(super) fn file(r: &Records, rf: &RecordFile) -> Vec<Line> {
 }
 
 /// The tree of a topic file, without its findings and moves: its status
-/// line, then each question of it not refused, superseded or withdrawn that
-/// stands on no such question of the file, with what stands on it in this
-/// file and every other. A question no root reaches (its lines turn back on
+/// line, its topic summary, then each question of it not refused, superseded
+/// or withdrawn that stands on no such question of the file, with what stands
+/// on it in this file and every other. A question no root reaches (its lines turn back on
 /// themselves) follows as a root of its own, so every question of the file
 /// is in the tree.
 pub(crate) fn file_lines(r: &Records, rf: &RecordFile) -> Vec<Line> {
@@ -113,6 +113,7 @@ pub(crate) fn file_lines(r: &Records, rf: &RecordFile) -> Vec<Line> {
             .any(|d| rf.dep_target(d).is_some_and(|j| j != i && live(j)))
     };
     let mut lines = vec![topic_file_status_line(&r.led, rf)];
+    lines.extend(super::topic::summary_lines(rf));
     let mut walked: Walked = Vec::new();
     for i in (0..rf.sections.len()).filter(|&i| live(i) && is_root(i)) {
         lines.extend(root(r, rf, i, &mut walked));

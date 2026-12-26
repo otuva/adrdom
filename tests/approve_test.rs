@@ -2,12 +2,9 @@ mod common;
 
 use common::*;
 
-/// A record with the full shape: `# topic`, context prose, two `##`
-/// groups, and `### q?` bodies with Problem/Standard/options.
+/// A record with the full shape: `# topic` and a `### q?` body with
+/// Problem/Standard/options.
 const TWO_GROUP_RECORD: &str = r#"# Example
-
-Context prose line one.
-Context prose line two.
 
 ### 1.1 First question?
 depends: decision
@@ -42,8 +39,6 @@ Standard: s2.
 
 const ONE_QUESTION_RECORD: &str = r#"# Example
 
-Context prose.
-
 ### 1.1 Only question?
 depends: decision
 
@@ -59,7 +54,7 @@ Standard: s.
   Costs: other costs.
 "#;
 
-const HEADING_REMOVED: &str = "# Example\n\nContext prose.\n";
+const HEADING_REMOVED: &str = "# Example\n";
 
 // --- an unapproved file names `adr approve` ---------------------------
 
@@ -88,59 +83,78 @@ fn show_names_adr_approve_for_an_unapproved_file_and_writes_nothing() {
     assert_eq!(content, planned);
 }
 
-// --- approve writes approved/context rows, idempotently --------------
+// --- approve writes one event for the headings, one for the summary ---
 
+/// How many ledger rows of `dir` hold `needle`.
+fn rows_with(dir: &std::path::Path, needle: &str) -> usize {
+    std::fs::read_to_string(dir.join("adrdom/state/ledger.tsv"))
+        .unwrap()
+        .lines()
+        .filter(|l| l.contains(needle))
+        .count()
+}
+
+// adr: c882254e-3213-4e51-bbdd-dda88ff7f82c
+// (What does approve write for a topic summary? One event of its own, over
+// its own hash, apart from the event for the headings.)
 //
-// adr: 5b9170f9-a48e-4ddd-a7dc-73c3be1c2fb8
-// (What does approve write for the prose above the first question? One event
-// of its own, over its own hash, apart from the event for the headings.)
-// Exactly one of each row for
-// one approve, and rerunning with nothing changed writes neither again --
-// which only holds if each hash is compared and stored on its own, not
-// folded into the other's.
+// A file with no topic summary gets the event for its headings alone. The
+// approval that takes the summary writes its event and none for the
+// headings, which did not change, and prints that one line. Rerunning either
+// writes nothing.
 #[test]
-fn approve_writes_approved_and_context_rows_then_is_idempotent() {
-    // adr: 5b9170f9-a48e-4ddd-a7dc-73c3be1c2fb8
+fn approve_writes_one_event_for_the_headings_and_one_for_the_topic_summary() {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "decision");
     let record = write_record(&dir, "adrdom/decisions/example.md", TWO_GROUP_RECORD);
+    let approve = || {
+        let before = std::fs::read_to_string(dir.join("adrdom/state/ledger.tsv")).unwrap();
+        let out = approve_unplanned(&dir, &record);
+        assert!(out.status.success(), "approve failed: {}", stderr(&out));
+        let again = std::fs::read_to_string(dir.join("adrdom/state/ledger.tsv")).unwrap();
+        (stdout(&out), before == again)
+    };
+    plan_record(&dir, "adrdom/decisions/example.md");
 
-    let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
-    assert!(out.status.success(), "approve failed: {}", stderr(&out));
-
-    let ledger = std::fs::read_to_string(dir.join("adrdom/state/ledger.tsv")).unwrap();
+    approve();
     // One file row (id `-`) and one row for the single question.
-    assert_eq!(
-        ledger
-            .lines()
-            .filter(|l| l.contains("\tapproved\t-\t"))
-            .count(),
-        1
-    );
-    assert_eq!(
-        ledger
-            .lines()
-            .filter(|l| l.contains("\tapproved\t"))
-            .count(),
-        2
-    );
-    assert_eq!(
-        ledger.lines().filter(|l| l.contains("\tcontext\t")).count(),
-        1
-    );
-
-    // Rerun: no new rows.
-    let out2 = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
-    assert!(out2.status.success());
-    let ledger2 = std::fs::read_to_string(dir.join("adrdom/state/ledger.tsv")).unwrap();
-    assert_eq!(
-        ledger, ledger2,
-        "rerunning approve with nothing changed must be a no-op"
-    );
+    assert_eq!(rows_with(&dir, "\tapproved\t-\t"), 1);
+    assert_eq!(rows_with(&dir, "\tapproved\t"), 2);
+    assert_eq!(rows_with(&dir, "\tcontext\t"), 0);
     // No row written, so nothing printed (per "What does a command that
     // writes print?", 069a6b4a A).
-    assert_eq!(stdout(&out2), "", "{}", stdout(&out2));
+    assert_eq!(approve(), (String::new(), true));
+
+    let content = std::fs::read_to_string(&record).unwrap();
+    let id = extract_ids(&content)[0].clone();
+    let bypass = [("ADR_OWNER_BYPASS", "1")];
+    let out = adr(
+        &dir,
+        &["answer", &id_at_version(&dir, &id), "A"],
+        &bypass,
+        "",
+    );
+    assert!(out.status.success(), "{}", stderr(&out));
+    let content = std::fs::read_to_string(&record).unwrap();
+    std::fs::write(
+        &record,
+        content.replacen(
+            "# Example\n",
+            "# Example\n\nThe first question holds.\ndecisions: 1.1 First question?\n",
+            1,
+        ),
+    )
+    .unwrap();
+    let asked_before = asked_row_count(&dir);
+    assert_eq!(
+        approve().0,
+        "approved: topic summary of adrdom/decisions/example.md\n"
+    );
+    assert_eq!(rows_with(&dir, "\tcontext\t"), 1);
+    assert_eq!(rows_with(&dir, "\tapproved\t-\t"), 1);
+    assert_eq!(asked_row_count(&dir), asked_before, "nothing is asked anew");
+    assert_eq!(approve(), (String::new(), true));
 }
 
 // --- approve refuses on an option-count shape error --------------------
@@ -231,89 +245,18 @@ fn approve_refuses_a_question_with_four_options() {
     );
 }
 
-// --- editing context prose requires re-approval -----------------------
+// --- editing a heading requires re-approval ---------------------------
 
 //
-// Editing only the
-// context prose leaves the plan hash (and its `approved` row) untouched
-// while the context hash moves, so the file awaits approval again even
-// though the heading itself is still approved; no question is asked anew.
-#[test]
-fn editing_context_prose_requires_reapproval_with_one_new_context_row() {
-    // adr: 5b9170f9-a48e-4ddd-a7dc-73c3be1c2fb8
-    // adr: 1cdec741-98e1-4715-a7a5-94f7a73cd425
-    let dir = init_repo();
-    assert!(adr(&dir, &["install"], &[], "").status.success());
-    approve_minimal_terms(&dir, "decision");
-    let record = write_record(&dir, "adrdom/decisions/example.md", TWO_GROUP_RECORD);
-    assert!(adr_owner(&dir, &["approve", record.to_str().unwrap()], "")
-        .status
-        .success());
-
-    // Edited on the file as `approve` actually left it (with the heading's
-    // id already minted) -- not the original text-form constant, which
-    // would wipe that id back out and make the *plan* look unapproved too
-    // (an id is part of the plan).
-    let approved_content = std::fs::read_to_string(&record).unwrap();
-    let edited =
-        approved_content.replace("Context prose line one.", "Context prose line one, edited.");
-    std::fs::write(&record, &edited).unwrap();
-
-    let asked_before = asked_row_count(&dir);
-
-    let ledger_before = std::fs::read_to_string(dir.join("adrdom/state/ledger.tsv")).unwrap();
-    let approved_before = ledger_before
-        .lines()
-        .filter(|l| l.contains("\tapproved\t-\t"))
-        .count();
-    let context_before = ledger_before
-        .lines()
-        .filter(|l| l.contains("\tcontext\t"))
-        .count();
-
-    let out2 = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
-    assert!(out2.status.success(), "approve failed: {}", stderr(&out2));
-
-    let ledger_after = std::fs::read_to_string(dir.join("adrdom/state/ledger.tsv")).unwrap();
-    let approved_after = ledger_after
-        .lines()
-        .filter(|l| l.contains("\tapproved\t-\t"))
-        .count();
-    let context_after = ledger_after
-        .lines()
-        .filter(|l| l.contains("\tcontext\t"))
-        .count();
-
-    assert_eq!(
-        approved_after, approved_before,
-        "plan hash did not change; no new approved row expected"
-    );
-    assert_eq!(
-        context_after,
-        context_before + 1,
-        "exactly one new context row expected"
-    );
-    assert_eq!(
-        asked_row_count(&dir),
-        asked_before,
-        "no question asked anew"
-    );
-    assert_eq!(
-        stdout(&out2),
-        "approved: prose of adrdom/decisions/example.md\n"
-    );
-}
-
-//
-// The other direction from `editing_context_prose_requires_reapproval...`
-// above -- here the context prose is left untouched (so the `context`
-// hash, and its row, never move) while a heading's own text is edited
-// after approval, which moves only the plan hash. The renamed question
-// stands as changed since asked, and re-approving writes exactly one new
-// `approved` row and no new `context` row, and asks the question again.
+// The other direction from
+// `approve_writes_one_event_for_the_headings_and_one_for_the_topic_summary`
+// above: a heading's own text is edited after approval, which moves only the
+// plan hash. The renamed question stands as changed since asked, and
+// re-approving writes exactly one new `approved` row for the file and no
+// `context` row, and asks the question again.
 #[test]
 fn editing_a_heading_requires_reapproval_with_one_new_approved_row() {
-    // adr: 5b9170f9-a48e-4ddd-a7dc-73c3be1c2fb8
+    // adr: c882254e-3213-4e51-bbdd-dda88ff7f82c
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "decision");
@@ -323,8 +266,7 @@ fn editing_a_heading_requires_reapproval_with_one_new_approved_row() {
         .success());
 
     // Edited on the file as `approve` actually left it (with the heading's
-    // id already minted), renaming the heading text only -- the context
-    // prose lines above it are untouched.
+    // id already minted), renaming the heading text only.
     let approved_content = std::fs::read_to_string(&record).unwrap();
     let edited = approved_content.replace(
         "### 1.1 First question?",
@@ -359,7 +301,7 @@ fn editing_a_heading_requires_reapproval_with_one_new_approved_row() {
     let out2 = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(out2.status.success(), "approve failed: {}", stderr(&out2));
     // The renamed question's row and the file row, then the question asked
-    // again; no prose row.
+    // again; no row of the topic summary.
     assert_eq!(
         stdout(&out2),
         "approved: \"1.1 First question, renamed?\"\napproved: plan of adrdom/decisions/example.md\nasked: \"1.1 First question, renamed?\"\n",
@@ -698,7 +640,7 @@ fn approve_allows_a_vanished_heading_once_superseded() {
     // Now drop the (superseded) 1.1 heading entirely, keeping only 1.2.
     let content4 = std::fs::read_to_string(&record).unwrap();
     let idx = content4.find("### 1.2").expect("1.2 present");
-    let rebuilt = format!("# Example\n\nContext prose.\n\n{}", &content4[idx..]);
+    let rebuilt = format!("# Example\n\n{}", &content4[idx..]);
     std::fs::write(&record, &rebuilt).unwrap();
 
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
@@ -970,8 +912,6 @@ fn approve_fills_missing_term_ids() {
 
 const DECISION_QUESTION_RECORD: &str = r#"# Example
 
-Context prose.
-
 ### 1.1 What is the decision?
 depends: decision
 
@@ -1043,8 +983,6 @@ definition: A ruling reached after deliberation.\n\
 aliases: choice\n";
 
 const CHOICE_QUESTION_RECORD: &str = r#"# Example
-
-Context prose.
 
 ### 1.1 What is the choice?
 depends: decision
@@ -1251,9 +1189,9 @@ fn approve_refuses_a_file_name_that_is_not_its_topic_with_the_check_line() {
 #[test]
 fn a_heading_line_without_a_question_mark_is_refused_by_check_and_approve() {
     let dir = widget_repo();
-    let bad = "# Topic\n\nProse.\n\n### Not a question\n";
+    let bad = "# Topic\n\n### Not a question\n";
     let record = write_record(&dir, "adrdom/decisions/topic.md", bad);
-    let line = "adrdom/decisions/topic.md: line 5: a heading is not a question ending in ?; agent rewrites the line";
+    let line = "adrdom/decisions/topic.md: line 3: a heading is not a question ending in ?; agent rewrites the line";
 
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(!out.status.success(), "{}", stdout(&out));
@@ -1264,7 +1202,7 @@ fn a_heading_line_without_a_question_mark_is_refused_by_check_and_approve() {
     assert!(stdout(&check).contains(line), "{}", stdout(&check));
 
     let fixed = format!(
-        "# Topic\n\nProse.\n\n### Is it a question?\ndepends: widget\n\n{}",
+        "# Topic\n\n### Is it a question?\ndepends: widget\n\n{}",
         WIDGET_Q
     );
     std::fs::write(&record, &fixed).unwrap();
@@ -1490,8 +1428,6 @@ aliases: \n";
 
 const DECISION_RECORD_FOR_DEPENDENTS: &str = r#"# Example
 
-Context prose.
-
 ### 1.1 What is the decision?
 depends: decision
 
@@ -1628,8 +1564,6 @@ aliases: \n";
 // `depends:` line went unrefused.
 const DECISION_RECORD_DEPENDS_ONLY: &str = r#"# Example
 
-Context prose.
-
 ### 1.1 What comes next?
 depends: flag
 
@@ -1733,8 +1667,6 @@ aliases: decision\n";
 // superseded heading, unlike the `terms:` line, which this decision
 // covers) and must now pass.
 const DECISION_RECORD_DEPENDS_ELSEWHERE: &str = r#"# Example
-
-Context prose.
 
 ### 1.1 What is the decision?
 depends: decision
@@ -2293,10 +2225,7 @@ fn approve_leaves_the_supersedes_line_of_an_asked_split_sibling() {
     let record = write_record(
         &dir,
         rel,
-        &format!(
-            "# Example\n\nContext prose.\n{}",
-            split_question("Old one?", None)
-        ),
+        &format!("# Example\n\n{}", split_question("Old one?", None)),
     );
     approve_record(&dir, rel);
     let old_id = extract_ids(&std::fs::read_to_string(&record).unwrap())[0].clone();

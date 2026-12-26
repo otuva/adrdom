@@ -88,8 +88,8 @@ aliases:
 
 ## approve
 id: e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd
-terms: owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, terms file=528fe6f6-6d77-42d5-9086-017048d1448d, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6
-definition: The owner's act of accepting a topic file's headings and prose, or the terms file, as they stand.
+terms: owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, terms file=528fe6f6-6d77-42d5-9086-017048d1448d, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6, topic summary=8d996338-4bd9-4362-9838-de3dd806be32
+definition: The owner's act of accepting a topic file's headings and topic summary, or the terms file, as they stand.
 aliases: approves, approved, approving, approval, approvals
 
 ## plan
@@ -285,3 +285,9 @@ id: fdcfbfa2-6184-4283-8bff-185462713098
 terms: move=d904dc0d-231f-4e93-ac74-7babe888107d, planner=3aedf314-f25f-49cb-b7b3-d2302e4543ca, session=3afef03f-9017-4638-9759-e010d44d536b
 definition: A planner's file for the session that makes a move.
 aliases: planner notes
+
+## topic summary
+id: 8d996338-4bd9-4362-9838-de3dd806be32
+terms: decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6
+definition: The text at the top of a topic file that tells what its decisions say together.
+aliases: topic summaries

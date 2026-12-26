@@ -878,7 +878,7 @@ fn approve_refuses_when_a_refused_section_was_edited_since_refusal() {
 
     // Edit the section's body after it was refused: the Problem line's text
     // moves the section hash while `**Answer:** refused` stays untouched.
-    // Neither heading nor context prose changed, so plan/context approval
+    // Neither heading nor topic summary changed, so their approval
     // (recorded from Q1 above) still holds.
     let refused_content = std::fs::read_to_string(&record).unwrap();
     let edited = refused_content.replace(

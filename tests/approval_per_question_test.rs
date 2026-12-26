@@ -8,7 +8,7 @@ const Q1: &str = "### 1.1 First question?\ndepends: decision\n\nProblem: the dec
 const Q2: &str = "### 1.2 Second question?\ndepends: decision\n\nProblem: another decision.\n\nStandard: s2.\n\n- A) Answer one.\n  Why: reasons.\n  Costs: costs.\n- B) Answer two.\n  Why: other reasons.\n  Costs: other costs.\n";
 
 fn file_of(questions: &[&str]) -> String {
-    format!("# Example\n\nContext.\n\n{}", questions.join("\n"))
+    format!("# Example\n\n{}", questions.join("\n"))
 }
 
 fn setup(body: &str) -> common::TestRepo {

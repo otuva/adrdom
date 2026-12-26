@@ -45,7 +45,7 @@ fn setup() -> (TestRepo, PathBuf, Vec<String>) {
         .status
         .success());
     let text = format!(
-        "# Example\n\nContext prose.\n\n{}{}{}",
+        "# Example\n\n{}{}{}",
         question(FIRST, "The choice is final."),
         question(SECOND, "The other choice is final."),
         question(THIRD, "The pick is final.")

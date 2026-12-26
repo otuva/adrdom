@@ -1110,7 +1110,7 @@ fn check_tests_ignores_adr_prefix_that_is_not_a_uuid() {
 
 #[test]
 fn check_parse_reports_a_file_shape_error() {
-    // adr: 9913568f-6b85-4d26-946b-c6e108f9aa51
+    // adr: 58483c6b-d339-4a6f-91ad-b76beedeff93
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     // No h1 at all: a file-level shape error, a failure once the file is
@@ -1132,16 +1132,15 @@ fn check_parse_reports_a_file_shape_error() {
 }
 
 //
-// "a fixed shape: one first-level heading naming the topic, optional prose
-// under it, then the questions as third-level headings ending in \"?\";
-// any other text, such as a note between questions, fails check". A line
+// "One first-level heading, its topic summary, then the questions as
+// third-level headings ending in ?, nothing else." A line
 // sitting between two `### ` questions is neither of those things, so it
 // fails as a stray line in the first question's own section (everything
 // through the next heading belongs to it) -- exactly the failure the
 // decision describes for text nobody picked.
 #[test]
 fn check_fails_a_note_sitting_between_two_questions() {
-    // adr: 9913568f-6b85-4d26-946b-c6e108f9aa51
+    // adr: 58483c6b-d339-4a6f-91ad-b76beedeff93
     // The failure is on an approved file; a draft shows a note (05141f49).
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
@@ -1264,26 +1263,30 @@ fn check_notes_a_heading_with_no_body_in_a_draft() {
 }
 
 //
-// The prose edited after approve, with the heading (and its `approved`
+// The topic summary edited after approve, with the heading (and its `approved`
 // row) untouched: `check` still passes -- the heading itself is approved,
 // so no body lives under an unapproved heading -- and prints no line for
 // the file awaiting approval (f699dd2d).
 #[test]
-fn check_passes_a_file_whose_context_prose_alone_is_stale() {
+fn check_passes_a_file_whose_topic_summary_alone_awaits_approval() {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     approve_minimal_terms(&dir, "decision");
     let record = write_record(
         &dir,
         "adrdom/decisions/example.md",
-        "# Example\n\nContext prose.\n\n### 1.1 Only question?\ndepends: decision\n\nProblem: p of the decision.\n\nStandard: s.\n\n- A) x.\n  Why: y.\n  Costs: c.\n- B) y.\n  Why: y.\n  Costs: c.\n",
+        "# Example\n\n### 1.1 Only question?\ndepends: decision\n\nProblem: p of the decision.\n\nStandard: s.\n\n- A) x.\n  Why: y.\n  Costs: c.\n- B) y.\n  Why: y.\n  Costs: c.\n",
     );
     approve_record(&dir, "adrdom/decisions/example.md");
 
-    // Edit only the context prose, on the file as approve left it (id
+    let id = extract_ids(&std::fs::read_to_string(&record).unwrap())[0].clone();
+    assert!(adr_answer(&dir, &id, "A").status.success());
+
+    // Edit only the topic summary, on the file as approve left it (id
     // already minted), so the heading and its `approved` row stay valid.
     let approved_content = std::fs::read_to_string(&record).unwrap();
-    let edited = approved_content.replace("Context prose.", "Context prose, edited.");
+    let edited = approved_content.replace(FIXTURE_SENTENCE, "The only question is x.");
+    assert_ne!(edited, approved_content);
     std::fs::write(&record, &edited).unwrap();
 
     let out = adr(&dir, &["check"], &[], "");

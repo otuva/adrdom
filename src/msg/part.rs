@@ -123,6 +123,18 @@ pub enum Part {
     Plan,
     /// A decision.
     Decision(Entry),
+    /// The topic summary of a topic file.
+    TopicSummary,
+    /// The topic summary, with the form it is written in: what a finding on a
+    /// file that has none names.
+    TopicSummaryForm,
+    /// The text a finding names.
+    Text,
+    /// A sentence of a topic summary and the line under it, in their form.
+    SentenceFromDecisions,
+    /// A sentence of a topic summary and the line under it, from these
+    /// decisions.
+    SentenceFrom(Vec<Entry>),
     /// A program the tool calls and does not ship.
     Program(String),
     /// What was piped to the command.
@@ -130,6 +142,9 @@ pub enum Part {
     /// The part a failure names, filled in by `Next::on`.
     Pending,
 }
+
+/// The line under a sentence of a topic summary, as the agent writes it.
+const DECISIONS_FORM: &str = "`decisions: <heading>, <heading>`";
 
 /// The entries one after another, each in the one form.
 fn joined(entries: &[Entry], sep: &str) -> String {
@@ -176,6 +191,20 @@ impl Part {
             Part::Body(qs) => format!("the body of {}", joined(qs, ", ")),
             Part::Plan => "the plan".into(),
             Part::Decision(entry) => entry.inline(),
+            Part::TopicSummary => "the topic summary".into(),
+            Part::TopicSummaryForm => format!(
+                "the topic summary, what its decisions say together, one sentence a line and under each {}",
+                DECISIONS_FORM
+            ),
+            Part::Text => "the text".into(),
+            Part::SentenceFromDecisions => format!(
+                "the sentence to say what decisions of this file say, with their names under it: {}",
+                DECISIONS_FORM
+            ),
+            Part::SentenceFrom(now) => format!(
+                "the sentence to say what {} says, and the decisions line under it",
+                joined(now, " and ")
+            ),
             Part::Program(name) => format!("the {} program", name),
             Part::Input => "the input".into(),
             Part::Pending => "it".into(),
@@ -248,6 +277,20 @@ mod tests {
             ),
             (Part::Plan, "the plan"),
             (Part::Decision(entry("a")), "a \"H?\" x.md (Yes.)"),
+            (Part::TopicSummary, "the topic summary"),
+            (
+                Part::TopicSummaryForm,
+                "the topic summary, what its decisions say together, one sentence a line and under each `decisions: <heading>, <heading>`",
+            ),
+            (Part::Text, "the text"),
+            (
+                Part::SentenceFromDecisions,
+                "the sentence to say what decisions of this file say, with their names under it: `decisions: <heading>, <heading>`",
+            ),
+            (
+                Part::SentenceFrom(vec![entry("a")]),
+                "the sentence to say what a \"H?\" x.md (Yes.) says, and the decisions line under it",
+            ),
             (Part::Program("codex".into()), "the codex program"),
             (Part::Input, "the input"),
             (Part::Pending, "it"),
@@ -282,6 +325,11 @@ mod tests {
                 | Part::Body(_)
                 | Part::Plan
                 | Part::Decision(_)
+                | Part::TopicSummary
+                | Part::TopicSummaryForm
+                | Part::Text
+                | Part::SentenceFromDecisions
+                | Part::SentenceFrom(_)
                 | Part::Program(_)
                 | Part::Input
                 | Part::Pending => {}

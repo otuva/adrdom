@@ -295,7 +295,7 @@ fn show_prints_every_status_by_its_name() {
     // A superseded question prints by its full id alone.
     seen.extend(bracketed(&show(&dir, &[&id_of(&path, heads[2])])));
 
-    // Changed: the prose edited after the approval.
+    // Changed: text written above the questions after the approval.
     let text = std::fs::read_to_string(&path).unwrap().replacen(
         "# Gate\n",
         "# Gate\n\nThe widget gate.\n",

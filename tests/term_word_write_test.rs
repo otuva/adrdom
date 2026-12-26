@@ -39,7 +39,7 @@ fn setup_with(texts: &[String]) -> (TestRepo, PathBuf, PathBuf) {
     let terms = write_record(&dir, "adrdom/terms.md", &terms_text("choice, pick", ""));
     let out = adr_owner(&dir, &["approve", terms.to_str().unwrap()], "");
     assert!(out.status.success(), "{}", stderr(&out));
-    let text = format!("# Example\n\nContext prose.\n\n{}", texts.concat());
+    let text = format!("# Example\n\n{}", texts.concat());
     let record = write_record(&dir, "adrdom/decisions/example.md", &text);
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(out.status.success(), "{}", stderr(&out));

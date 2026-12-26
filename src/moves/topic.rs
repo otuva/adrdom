@@ -171,7 +171,7 @@ pub fn of_unasked_question_in(j: &Judging, rf: &RecordFile, unwritten: bool) -> 
 }
 
 /// Every move of the topic file `rf` as loaded from disk: the approval of
-/// its plan and prose and its planning records read off the file as loaded,
+/// its plan and topic summary and its planning records read off the file as loaded,
 /// then every finding `approve` refuses on (`rules::judge_topic_file_in`)
 /// that is no planning step, each cleared by its own move; the planning
 /// steps come from the planning records (`of_planning`). `all` is every
@@ -215,7 +215,9 @@ pub fn of_topic_file_with(
 /// `of_topic_file_with` and the file's own judgement
 /// (`rules::judge_topic_file_in`) that the report's findings start from,
 /// before the findings on the records as a whole, the terms gate, the
-/// struck questions and the changed depends lines join them: what `check` files by rule for the file.
+/// struck questions, the changed depends lines and the sentences of the topic
+/// summary whose decision left force join them: what `check` files by rule for
+/// the file.
 /// `builds`: whether a decision with no test has a build move
 /// (`satellite::builds`).
 #[allow(clippy::too_many_arguments)]
@@ -282,6 +284,14 @@ pub fn of_topic_file_judged(
     // same approve (per "What does change the depends line of an answered
     // question?"), so it joins the findings after the moves too.
     findings.extend(crate::rules::depends_line_changes(root, &rf.rel, rf, led));
+    // A sentence of the topic summary whose decision left force stops no
+    // command, so no move above waits on it.
+    findings.extend(crate::rules::stale_summary_sentences(
+        &rf.rel,
+        rf,
+        &index.planning.book,
+        led,
+    ));
     (
         Report {
             stops,

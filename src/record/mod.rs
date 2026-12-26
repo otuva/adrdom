@@ -11,6 +11,7 @@ pub use depends::{
 };
 mod hash;
 mod parse;
+mod summary;
 mod tiers;
 
 pub use hash::{
@@ -21,6 +22,7 @@ pub use hash::{
 use parse::analyze_shape;
 pub(crate) use parse::{detail_line, parse_option_line, Detail};
 pub use parse::{non_question_heading_lines, parse_sections};
+pub use summary::{topic_summary, DecisionsLine, SummarySentence, TopicSummary};
 pub use tiers::{derive_tiers, in_file_parents, DEPENDS_LINE_CAP, STAND_CAP};
 
 #[derive(Debug, Clone)]
@@ -261,7 +263,7 @@ pub struct RecordFile {
     pub sections: Vec<Section>,
     /// The h1 topic text, or `None` if the file has no h1 (a shape error).
     pub topic: Option<String>,
-    /// [start, end) line range of the context prose: everything between
+    /// [start, end) line range of the topic summary: everything between
     /// the h1 and the first `### ` question heading (or end of file, if no
     /// h1/questions).
     pub context_range: (usize, usize),

@@ -3,6 +3,7 @@ use super::file::{
     change_entry, change_lines, change_status, reference_and_body, topic_file_status_line,
 };
 use super::findings::topic_file_report;
+use super::whole::binds;
 use super::{Records, Views};
 use crate::approval::{self};
 use crate::entry::Entry;
@@ -15,9 +16,9 @@ use crate::terms::{self, Term};
 use crate::view::named;
 use std::collections::HashMap;
 
-/// One topic file: its status, its prose when beyond its latest approval,
-/// every question, every question of the approved plan struck from it, then
-/// its moves.
+/// One topic file: its status, its topic summary (marked line by line when
+/// beyond its latest approval), every question, every question of the
+/// approved plan struck from it, then its moves.
 pub(super) fn topic_file(r: &Records, rf: &RecordFile, views: Views) -> Vec<Line> {
     let mut lines = topic_file_lines(r, rf, views);
     lines.extend(out::report(&topic_file_report(r, rf)));
@@ -34,6 +35,29 @@ pub(super) fn topic_file_lines(r: &Records, rf: &RecordFile, views: Views) -> Ve
     } = topic_file_parts(r, rf, views);
     listing.extend(stays_current);
     listing
+}
+
+/// The sentences of the topic summary of `rf`, then the line on what binds
+/// (per "What does show print of a topic file?", 8563f049 A, and "Does the
+/// tool print what binds where it prints text of the record that does not?",
+/// 323021f1 A). The names on its `decisions:` lines are left out: the
+/// questions printed after it are those decisions. Nothing for a file with no
+/// topic summary.
+pub(crate) fn summary_lines(rf: &RecordFile) -> Vec<Line> {
+    let summary = record::topic_summary(rf);
+    if !summary.is_written() {
+        return Vec::new();
+    }
+    let mut lines: Vec<Line> = summary
+        .sentences
+        .into_iter()
+        .map(|s| Line::Record {
+            depth: 1,
+            text: s.text,
+        })
+        .collect();
+    lines.push(binds());
+    lines
 }
 
 /// The file form of a topic file without its findings and moves, in two
@@ -65,13 +89,20 @@ pub(super) fn parts_of(
     let led = &r.led;
     let mut lines = vec![topic_file_status_line(led, rf)];
     let changes = approval::topic_file(&r.root, rf, &r.topic_files, led);
-    if let Some(prose) = &changes.prose {
-        lines.push(change_status(
-            "prose",
-            Status::File(prose.status),
-            Some(prose),
-        ));
-        lines.extend(change_lines(prose, None, r.names()));
+    match &changes.summary {
+        Some(summary) => {
+            lines.push(change_status(
+                "topic summary",
+                Status::File(summary.status),
+                Some(summary),
+            ));
+            lines.extend(change_lines(summary, None, r.names()));
+            if crate::state::holds_a_decision(led, rf) {
+                lines.push(binds());
+            }
+        }
+        None if !open_only => lines.extend(summary_lines(rf)),
+        None => {}
     }
     let shown = (views.neighbours)
         .then(|| plan::load_shown_with(rf, &r.terms_list, led, &r.index().planning));
@@ -92,11 +123,18 @@ pub(super) fn parts_of(
         }
         lines.push(change_entry(Entry::of_section(led, rf, sec), change));
         match change {
-            Some(change) => lines.extend(change_lines(
-                change,
-                Some(&format!("### {}", sec.heading_text)),
-                r.names(),
-            )),
+            Some(change) => {
+                // A decision printed with its Why and Costs says what binds,
+                // here too.
+                if crate::state::is_told(led, rf, sec) {
+                    lines.push(binds());
+                }
+                lines.extend(change_lines(
+                    change,
+                    Some(&format!("### {}", sec.heading_text)),
+                    r.names(),
+                ))
+            }
             None => lines.extend(reference_and_body_lines(
                 &record::question_lines(rf, sec),
                 st,
