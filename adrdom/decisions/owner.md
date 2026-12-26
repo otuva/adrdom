@@ -1,17 +1,17 @@
 # Owner
 
-The tool guards against an agent that runs an owner command because it looks helpful in the moment, not one that works to get past the tool.
-decisions: 98d5d389-8315-41da-9970-666e31f3a94d
-An owner command stops without an interactive terminal, writes the file and the ledger, and commits nothing.
-decisions: aa275fac-def5-42a2-8a61-660142acad8e, dfd32ef6-c2ac-40ef-b8b3-9c58732516b1
-There is no override: every stop names the move that clears it and who makes it, and a case with no legal move is a new question.
-decisions: 48f4647d-8c81-4e8a-a936-6b32f5fb0699
-The ui performs every owner act: adr serve, an owner command, serves a local page whose acts call the same code as the commands.
-decisions: 644b43ce-be10-4e9a-a7d5-71b27c51e365, ece60954-56d4-4622-883e-265f3b997c9f, df452a5a-1e2d-497e-93e9-7d6a80e8540d
-Every act on the page verifies a cookie the browser got for a token that adr serve prints once per start.
-decisions: df452a5a-1e2d-497e-93e9-7d6a80e8540d
-An answer carries the short version of the question the owner read, and a version that no longer matches refuses the answer.
-decisions: 11be073c-ce91-44d8-833a-ef0b5e0b1672
+The owner's commands are guarded against an agent that runs one because it looks helpful in the moment, not against one that works to get past the tool: an owner command looks for an interactive terminal and stops without one.
+decisions: Does the tool guard against an agent that works around it on purpose?, What does an owner command look for before it runs?
+An owner command writes the file and the ledger and commits nothing; the next commit carries them, and check at that commit verifies that they match.
+decisions: Does an owner command commit?
+The owner has no override: every stop names the move that clears it and who makes it, and a case with no legal move is a new question.
+decisions: Does the owner override a stop in the tool?
+The ui performs every owner act: adr serve, an owner command, serves a page on 127.0.0.1 that shows every topic file's state, the open questions with their options, the current decisions and the check results, and each act on it calls the same code as the command.
+decisions: Does the ui perform every owner act?, Does the adr binary serve the ui?, What does the ui require before an owner act?
+Every act on the page verifies a cookie, which the browser gets for a token that adr serve prints once per start.
+decisions: What does the ui require before an owner act?
+An answer, from the terminal or the page, carries the short version of the question the owner read, and a version that no longer matches refuses the answer.
+decisions: Does an answer carry the version of the question the owner read?
 
 ### Does the tool guard against an agent that works around it on purpose?
 depends: 1d7e59ea-99e3-4d4b-9928-5dabca62723d, f90dbd5b-8fbe-4899-8588-f8762795c2e2

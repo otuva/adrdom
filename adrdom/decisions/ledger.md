@@ -1,21 +1,15 @@
 # Ledger
 
-The ledger holds one tab-separated row per event: the time, the event, the identifier, a hash of the text it covers, a detail, and the tool version.
-decisions: f3e64c4e-21ab-442f-8c40-6060591e2b77
-A VERSION file at the repository root is the one source of the tool version.
-decisions: 99619e27-19b6-47ef-83b9-c79ac30ee2f0
-The order of the rows comes from their time, and the place of a row in the file carries no meaning.
-decisions: 385a57d5-5f76-454a-ae5d-9b0d6f5c1492, c10c3a49-e993-4c9f-a46b-4a1ba3646dcf
-A command writes its rows with one time, the later of the clock and one second after the last row, and check fails two rows that carry one time and compete for one subject.
-decisions: aefa7f3c-70c3-412e-8d73-16ff9e2b703a, ce19c883-c61d-477b-a6d4-fee5134c6e9a
-Every row at HEAD must stay byte for byte, and only new rows pass.
-decisions: bf6697e3-8832-4b90-b036-8fecedb55406
-Before a push, in CI and at a merge commit, check fails a ledger that lacks a row of the remote branch, of the commit before the push, or of either merged branch.
-decisions: 19e1c023-a678-4842-a414-bb0e45c41601, a26876ba-5789-4d05-965e-853d00d9edd2, 1c27f2d6-ab62-4c5a-91b2-1488722f3c48
-Install writes a git attributes file under adrdom that keeps the ledger rows of both branches at a merge, and check holds that file.
-decisions: db56a285-946f-48b1-b073-bb1e90192185, 76c6adc6-c018-4df4-b49a-ddcd0a03a48c
-Check fails a question whose answers in the ledger name two different options, and a new answer for it stands.
-decisions: e3200081-9995-4bbe-983f-2f430dc341e7
+The ledger is one append-only file with a tab-separated row per event: the time, the event, the identifier, a hash of the text the event covers, a detail, and the tool version, whose one source is a VERSION file at the repository root.
+decisions: What does a ledger row hold?, Does every ledger row carry the tool version?
+The time gives the order of the rows, and the place of a row in the file carries no meaning: a command writes its rows with one time, the later of the clock and one second after the last row, and check fails two rows of one time that compete for one subject.
+decisions: Does the tool take the order of ledger rows from their time?, Does check fail a ledger whose rows changed place?, Does a command write a time later than the last ledger row?, Does check fail two ledger rows on one subject with the same time?
+A row once written stays: every row at HEAD must be there byte for byte, and check fails a ledger that lacks a row of the remote branch before a push, of the commit before the push in CI, or of either branch at a merge commit.
+decisions: Does check fail a ledger row that was edited?, Does check look at the ledger before a push?, Does check in CI compare the ledger with the commit before the push?, Does check at a merge look for the ledger rows of both branches?
+For a merge, install writes a git attributes file under adrdom that keeps the ledger rows of both branches, and check holds that file to what install writes.
+decisions: Does install write a merge rule for the ledger?, Does check hold the merge rule install writes for the ledger?
+Check fails a question whose answers in the ledger name two different options; answer takes a new answer for it, and that one stands.
+decisions: Does check fail a question answered with two different options?
 
 ### What does a ledger row hold?
 depends: e18b82d8-5271-4385-bbab-2b89e5da278f
