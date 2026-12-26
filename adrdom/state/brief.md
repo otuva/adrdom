@@ -12,7 +12,7 @@ Every word the owner gave a fixed meaning is a term, and in the records it means
 
 Ask the tool for a thing in the records instead of searching the files for it: `adr show <what>` takes an identifier or its opening, a heading, a term, a topic, a file, or words, and prints what they name.
 Before a question, code or a reply on a subject, look the subject up by its words. When no question holds them, show prints the three nearest: read them before calling the subject uncovered, it may be written in other words.
-When those do not hold it either, or you do not know what to look for, ask for the topic file nearest the subject: `adr show adrdom/decisions/<topic>.md` prints its topic summary, what its decisions say together, then its questions. Find the decision there and read it.
+When they do not hold it either, ask for the topic file nearest the subject: `adr show adrdom/decisions/<topic>.md` prints its topic summary, then its questions. The topic summary tells the subject as a whole; find where your case falls in it, and read the decision there.
 A decision's id is on the `id:` line under its heading, and opens every line the tool prints of it.
 
 A decision binds by its option sentence; Why, Costs and the topic summary explain it, and on a clash the option holds.
@@ -77,10 +77,10 @@ Terms are approved before any topic file that names them, one entry at a time: `
 
 ### A question
 
-A topic file, `adrdom/decisions/<topic>.md`, holds the questions of one subject: a `# <Topic>` line, its topic summary, then the headings. A new file has no topic summary; it comes after the answers.
+A topic file, `adrdom/decisions/<topic>.md`, holds the questions of one subject: a `# <Topic>` line, then the headings. Once its questions are answered, its topic summary stands between the two.
 A heading is a `###` line and one question: "Does X ..." or "What does X ...". It asks one thing and leaves its answer open. Where the matter is which, where, how many or how much, the heading asks for the thing that does it: "What does bound the slices a customer picks?" for how many slices, "What does keep the slices?" for where. Those words at the opening of a heading assume an answer, and "and" or "or" in one asks two.
 Every question holds at least one term.
-Approve writes the terms the whole question names, its Why and Costs too, on the `terms:` line; from then on the question names those terms alone, whatever words a term gains later.
+Approve writes the terms the whole question names, its Why and Costs too, on the `terms:` line; from then on the question names those terms alone, whatever words a term takes after.
 Under the heading sit its lines, `depends:`, `supersedes:` and `blame:`, entries comma separated; then the body:
 
 ```
@@ -152,20 +152,18 @@ An answer outside the answer set a question carries removes that question and ev
 
 ### The topic summary
 
-Once the questions of a file are answered, the planner writes its topic summary, or brings the one it holds up to date: what the decisions of the file say together, for an agent that has read none of them. Each sentence takes one line, and the line under it names the decisions it tells:
+An agent that comes to a subject knows neither its decisions nor the words they are written in, and its own words may find nothing. The topic summary is what it reads then: the subject told as a whole, from which it finds the question that holds its case.
+Once the questions of a file are answered, the planner writes it for that agent, and brings it up to date after later answers. It tells how the subject works, from the headings and the options the owner picked: a sentence says what its decisions give together, and the line under it names them.
 
 ```
 # Apple
 
-The kitchen cuts an apple into slices that keep their peel.
-decisions: Does the kitchen cut an apple?, Does a slice keep its peel?
-The customer picks how many slices.
-decisions: Does the customer pick the number of slices?
+The kitchen cuts an apple into slices that keep their peel, and the customer picks how many.
+decisions: Does the kitchen cut an apple?, Does a slice keep its peel?, Does the customer pick the number of slices?
 ```
 
-It holds two hundred words at most, the `decisions:` lines not counted, and need not tell every decision: what bounds the slices is left to its question.
-A sentence says what the headings and their picked options say, and nothing they leave open. Reading the decisions together shows the gaps between them. What none of them says stays out; it becomes a question only where a builder would have to pick it.
-`adr show <file>` then prints what to put right; once it prints `owner runs: adr approve <file>`, post it and stop.
+The topic summary is read before the decisions, not in their place, so it stays at two hundred words however many decisions the file holds: what bounds the slices is read in its question.
+The owner reads each sentence against the decisions under it: `adr show` prints the move, `owner runs: adr approve <file>`; post it and stop.
 
 ## Replacing a decision
 
@@ -208,7 +206,6 @@ replaced: slices = wedges
 A line holds a text: `a slice` takes the noun with its article, where a bare `slice` takes every place the word stands in, a verb of the same form too.
 A line changes the word and what goes with it, its article or its ending. One that changes what a sentence says changes what the owner picked.
 The tool writes each decision again in the new text: a new decision under a new id, with the answer and the place of the one it supersedes, and no word limit on what the tool wrote. The reader reads each, and the owner reads the old text against the new at the approvals.
-The tool does not touch the sentences of a topic summary: the planner puts the new word into those that hold the old one, before the approval of the file.
 Where the new word gives two decisions one heading, the two are one decision: the question that supersedes both comes before the word changes.
 A term is retired by `retired: yes` in its entry once no question names it, after the approvals of its lines. A retired term holds no words.
 A decision that holds the word in its plain sense too, a verb beside the noun, names the term still. The word leaves the term, by a rename or a retire, once no decision names the term by it; a decision that still does is superseded first, by a question that says it in other words.
@@ -256,4 +253,4 @@ blob: <git hash-object docs/adr/old-file.md>
 
 A row is a line range, a tab, and one word: `decision` marks a range the owner settles by picking an option, `detail` every other range. A single line is the range `3-3`. The ranges reach every line of the origin, counted as an editor shows them; a range may appear in more than one row. Whether a decision is in the records, or contradicts one, is found in planning, not in the row.
 Approve writes an `id:` line under `blob:`. While the origin is in the repository, check compares it with `blob:`: when the origin changes, write the rows and `blob:` again, keep `id:`, and the owner approves again. Once approved, the owner may delete the origin.
-Then write the headings from the decision rows, each in the topic file of its subject, with a blame line under the heading: `blame: old-file 10-14 23-30, other 3-9`: the name without `.md`, then the range of each row the question came from; a second blame file after a comma. A blame line says the question was written from the origin. A question that supersedes a decision was written in its place, not from the origin, and holds none. A row that planning merges into another heading, or drops as a copy, needs no heading; `adr show --questions <blame file>` prints how many rows each question names and how many none does. From there the plan goes through the steps above.
+Then write the headings from the decision rows, each in the topic file of its subject, with a blame line under the heading: `blame: old-file 10-14 23-30, other 3-9`: the name without `.md`, then the range of each row the question came from; a second blame file after a comma. A blame line says the question was written from the origin. A question that supersedes a decision was written in its place, not from the origin, and holds none. A row that planning merges into another heading, or drops as a copy, needs no heading; `adr show --questions <blame file>` prints how many rows each question names and how many none does. From there the plan goes its steps.
