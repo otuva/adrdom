@@ -3,29 +3,25 @@
 What a question is in a topic file and where it stands: the shape of the file and of the question under its heading, the word limits, what identifies a question, and what its depends line names, holds and is bounded by.
 
 ### What is the shape of a topic file?
-depends: 08193e75-dd89-4857-8e9f-b19e1a9e75e6, 277a8338-c57a-43cc-8b28-6b42e9347f6a
-unrelated: 94677ed8-eaf6-46e2-bc71-7392fa0805bf, 76bd7ef0-f5be-40d8-b5ba-0bd4bbd047e4, d981f6b0-df0d-428f-8c0e-e220b1651fa1, 292a10b8-c287-4d71-b2bd-840da0a6de61, f4819229-0bf1-4ca0-a2a7-bd2f318fbe8c, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 46fc51ff-66b9-4841-a953-ae0d4c2fc424, 08a1b488-32fc-4dc7-b4b3-93a6e768725f, 7a1e7b81-0967-4ed2-8a8a-c7153056836f, 75075c78-fe3c-4fd8-8a33-29a5913d9d34, 0a742360-83c2-479d-b858-4bea646c9b36, 6b3d8e59-e145-49e1-860d-a79d753d745c, 178a232e-b51c-4122-a1a9-9e9ed6970748, 5b9170f9-a48e-4ddd-a7dc-73c3be1c2fb8, 23f21671-e34c-44aa-8804-6163d975807f, 8b324fe0-621b-44d9-b7fe-f8e0ee15164e, 3ce82f34-a4fc-4918-bb9b-65a0d81a6853, a82db5b7-969c-44e9-9eec-876ead7099d3, 28b5837d-46ae-459e-ba4c-12265ef07ac1, 05141f49-d9d2-407c-b60c-ebb195a05864
-supersedes: f97e62a4-45ab-46c6-b4b1-a674792a4493, b741b573-a2ee-498e-98fd-3a7e7d319470, 055d303b-c286-4f6c-975a-d9d8090936d4, 5892981c-f213-404f-b93f-551e4d081ebf, 923818a7-05c6-4977-bbaf-53ee8f3773ef, 39b76886-98f9-4019-9194-db9ab51aea1e, 32a189a0-86e0-44d1-9392-a50c84570ada, 423065fc-6d9f-40c8-a0bf-8e1779e86b38
-id: 9913568f-6b85-4d26-946b-c6e108f9aa51
-terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, plan=94677ed8-eaf6-46e2-bc71-7392fa0805bf, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, questions=277a8338-c57a-43cc-8b28-6b42e9347f6a, topic=292a10b8-c287-4d71-b2bd-840da0a6de61, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6
+depends: 08193e75-dd89-4857-8e9f-b19e1a9e75e6, 277a8338-c57a-43cc-8b28-6b42e9347f6a, 8d996338-4bd9-4362-9838-de3dd806be32
+supersedes: 9913568f-6b85-4d26-946b-c6e108f9aa51, 23f21671-e34c-44aa-8804-6163d975807f=A|B, 178a232e-b51c-4122-a1a9-9e9ed6970748=A|B, d808917b-0717-45ad-ab83-9fa274b9a9d4=A|B, 8f324216-80a3-4012-b689-e27b6eea7714=A|B, 0487a1cf-eb61-4bf8-bd16-eed899d22d2c=A|B, c96518bf-470d-45c0-8b86-eaf8f54cb490=A|B, 55a8abb2-0f6d-430b-99f9-a378f3f154e5=A|B, da2947b8-7bd9-401f-94dc-81ebeff9e7f7=A|B, b3cb190d-d6f1-4930-bdcd-7827e31ac62a=A|B, 149c9a73-16eb-46aa-9806-2950423ee1a2=A|B, 0a742360-83c2-479d-b858-4bea646c9b36=A|B
+id: 8e7a296f-0249-4930-8e33-7c2ee5ad0f18
+terms: decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, planner=3aedf314-f25f-49cb-b7b3-d2302e4543ca, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, questions=277a8338-c57a-43cc-8b28-6b42e9347f6a, topic=292a10b8-c287-4d71-b2bd-840da0a6de61, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6, topic summary=8d996338-4bd9-4362-9838-de3dd806be32
 
-Problem: when the parser skips text it does not recognise, sentences nobody picked sit between decisions in a governed file and read as if they had force.
+Problem: text above the first question that tells no decision reads as the whole of the topic, and says nothing of what the owner picked.
 Standard: structured document formats fix which elements may appear where and reject the rest.
 
-- A) One first-level heading, optional prose, then the questions as third-level headings ending in ?, nothing else.
-  Why: every sentence in the file is the topic's prose, the plan, or a question.
-  Costs: nothing can be written between questions, not even a note.
-- B) Anything: the parser reads what it recognises and skips the rest.
-  Why: the agent writes freely.
-  Costs: text nobody picked lives between decisions.
-- C) The fixed shape, with the prose under the first heading required.
-  Why: every topic is explained.
-  Costs: writing when there is nothing to say.
+- A) One first-level heading, an optional topic summary, then the questions as third-level headings ending in ?, nothing else.
+  Why: every sentence in the file is the topic summary or a question.
+  Costs: a sentence on the scope of the topic that tells no decision has no place in the file.
+- B) One first-level heading, an optional topic summary, free text, then the questions as third-level headings, nothing else.
+  Why: the planner states the scope of the topic beside what its decisions say.
+  Costs: two texts above the first question, one of them telling no decision.
 
 **Answer:** A
 
 ### What names a topic file?
-depends: 9913568f-6b85-4d26-946b-c6e108f9aa51
+depends: 08193e75-dd89-4857-8e9f-b19e1a9e75e6, 292a10b8-c287-4d71-b2bd-840da0a6de61
 unrelated: 94677ed8-eaf6-46e2-bc71-7392fa0805bf, d981f6b0-df0d-428f-8c0e-e220b1651fa1, 23f21671-e34c-44aa-8804-6163d975807f, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 7cad9922-9bd1-4c1a-aedc-df1f77c83e1f, 912f4f3b-1213-435a-af0d-7617017fcff4, f4819229-0bf1-4ca0-a2a7-bd2f318fbe8c, 1b181f10-97f4-4bbe-8939-d5842192126c, 796a2544-43e5-43db-b5d3-8a4e737ec9c6, 38216d39-b064-4927-ab60-951a3c89e388
 id: 625dea67-13a7-4e8e-913f-e997081a120c
 terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, topic=292a10b8-c287-4d71-b2bd-840da0a6de61, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6, topics=292a10b8-c287-4d71-b2bd-840da0a6de61
@@ -46,7 +42,7 @@ Standard: ADR collections name each file by a slug of its subject.
 **Answer:** A
 
 ### Does one question heading stand in two topic files?
-depends: 9913568f-6b85-4d26-946b-c6e108f9aa51
+depends: 8e7a296f-0249-4930-8e33-7c2ee5ad0f18=A|B
 supersedes: 76bd7ef0-f5be-40d8-b5ba-0bd4bbd047e4
 unrelated: 292a10b8-c287-4d71-b2bd-840da0a6de61, f97e62a4-45ab-46c6-b4b1-a674792a4493, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 94677ed8-eaf6-46e2-bc71-7392fa0805bf, d981f6b0-df0d-428f-8c0e-e220b1651fa1, b3cb190d-d6f1-4930-bdcd-7827e31ac62a, f4819229-0bf1-4ca0-a2a7-bd2f318fbe8c, 7a1e7b81-0967-4ed2-8a8a-c7153056836f, 055d303b-c286-4f6c-975a-d9d8090936d4, 75075c78-fe3c-4fd8-8a33-29a5913d9d34, f571a454-3e6c-46c1-b754-0822a5d1d667, a82db5b7-969c-44e9-9eec-876ead7099d3, 178a232e-b51c-4122-a1a9-9e9ed6970748, 9913568f-6b85-4d26-946b-c6e108f9aa51, 5b9170f9-a48e-4ddd-a7dc-73c3be1c2fb8, 8b324fe0-621b-44d9-b7fe-f8e0ee15164e, 3ce82f34-a4fc-4918-bb9b-65a0d81a6853, 28b5837d-46ae-459e-ba4c-12265ef07ac1, 05141f49-d9d2-407c-b60c-ebb195a05864
 id: 23f21671-e34c-44aa-8804-6163d975807f
@@ -65,7 +61,7 @@ Standard: ADR collections keep one record per subject.
 **Answer:** A
 
 ### What stands under a question's heading?
-depends: 9913568f-6b85-4d26-946b-c6e108f9aa51
+depends: 8e7a296f-0249-4930-8e33-7c2ee5ad0f18=A|B
 unrelated: 055d303b-c286-4f6c-975a-d9d8090936d4, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 9d634996-475e-4ddc-8113-05c404ad9d5c, f97e62a4-45ab-46c6-b4b1-a674792a4493, ad9761e2-6d64-4b45-b0ba-5c5d8d2b38bf, 946263aa-519a-47aa-b743-5cdcf52f5d35, da59b448-1afb-4469-b40e-69eda8f253c2, 76bd7ef0-f5be-40d8-b5ba-0bd4bbd047e4, 1fb71321-bb84-492f-b9d5-1444c9c444af, b741b573-a2ee-498e-98fd-3a7e7d319470, 38216d39-b064-4927-ab60-951a3c89e388, f5c242b6-e2f6-45a3-8c61-c743f3ad794f, 5b9170f9-a48e-4ddd-a7dc-73c3be1c2fb8, 23f21671-e34c-44aa-8804-6163d975807f, 3ce82f34-a4fc-4918-bb9b-65a0d81a6853, 8b324fe0-621b-44d9-b7fe-f8e0ee15164e, 28b5837d-46ae-459e-ba4c-12265ef07ac1, a82db5b7-969c-44e9-9eec-876ead7099d3, 05141f49-d9d2-407c-b60c-ebb195a05864
 id: 178a232e-b51c-4122-a1a9-9e9ed6970748
 terms: agents=f90dbd5b-8fbe-4899-8588-f8762795c2e2, options=43778946-d44c-4acf-a766-0a4915fce199, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, question=277a8338-c57a-43cc-8b28-6b42e9347f6a
@@ -245,6 +241,43 @@ Standard: decision records hold the options and the choice; the reviewers' discu
 - C) The agent writes the lean into the asked event, and the page shows it beside the question.
   Why: the page carries the recommendation.
   Costs: the ledger holds an agent's argument.
+
+**Answer:** A
+
+### Does every sentence of a topic summary come from a decision?
+depends: 8e7a296f-0249-4930-8e33-7c2ee5ad0f18=A|B
+id: 11e89c94-826e-4820-883b-b49f1d0bccc2
+terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, topic=292a10b8-c287-4d71-b2bd-840da0a6de61, topic summary=8d996338-4bd9-4362-9838-de3dd806be32
+
+Problem: a sentence written into a topic summary by hand tells more than the decisions say, and an agent reads it as theirs.
+Standard: a derived text cites its source behind each statement.
+
+- A) Yes.
+  Why: each sentence is read against the decisions behind it, and one whose decision left force shows.
+  Costs: what no decision of the file says stays out of the topic summary.
+- B) No.
+  Why: the topic summary tells the topic in connected paragraphs.
+  Costs: nothing shows a sentence that no decision says.
+
+**Answer:** A
+
+### What is the word limit of a topic summary?
+depends: 8e7a296f-0249-4930-8e33-7c2ee5ad0f18=A|B
+id: dbed7677-d319-4b6a-926f-7a3b9dd4033e
+terms: decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, option=43778946-d44c-4acf-a766-0a4915fce199, topic=292a10b8-c287-4d71-b2bd-840da0a6de61, topic summary=8d996338-4bd9-4362-9838-de3dd806be32
+
+Problem: a topic summary with no limit grows with its decisions, and tells the whole of a large topic no faster than the decisions do.
+Standard: an abstract has one length whatever the length of the paper.
+
+- A) Two hundred.
+  Why: the topic summary of a large topic stays as short as that of a small one.
+  Costs: a topic of many decisions leaves some untold.
+- B) Twenty for each sentence, with no limit on the sentences.
+  Why: the limit an option has.
+  Costs: the topic summary grows with the decisions.
+- C) Ten for each decision of the file.
+  Why: the room grows with the topic.
+  Costs: the topic summary of a large topic is as long as the decisions of a small one.
 
 **Answer:** A
 

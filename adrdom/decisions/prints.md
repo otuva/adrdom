@@ -96,6 +96,23 @@ Standard: a listing prints a summary and the full item on request, as git log an
 
 **Answer:** A
 
+### Does the tool print what binds where it prints text of the record that does not?
+depends: 8de020ad-a554-4b3a-82f5-9b0ddd254c39
+id: 323021f1-3545-48a0-b20d-0bdf90048cb6
+terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, brief=1d9df88a-40f6-4235-a083-e063fde634fe, option=43778946-d44c-4acf-a766-0a4915fce199, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, record=68536615-d17e-4399-ad6c-2a2cf8622b2b
+
+Problem: text that does not bind is printed beside option sentences, and an agent builds from it as if the owner picked it.
+Standard: a specification marks its notes as informative beside the normative text.
+
+- A) Yes.
+  Why: an agent reads which sentence binds at the place it reads the rest.
+  Costs: one more line in each such print.
+- B) No.
+  Why: the print holds the text of the record and no word of the tool.
+  Costs: the rule stands once in the brief, far from where the text is read.
+
+**Answer:** A
+
 ### What does the tool print of a thing in the records that has a move?
 depends: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
 supersedes: b0acc95b-3dd5-4158-ac5c-65a2159972a9, d1d6fed2-4e1a-44bd-b9cb-22f779a00bce, 6e72f34e-d484-4c63-8332-d284857176fc
@@ -311,6 +328,23 @@ Standard: a diff before a commit: the change is read before it is signed.
 - B) No.
   Why: show prints status, and a draft is read with git diff.
   Costs: the owner leaves the tool to see what approve will sign.
+
+**Answer:** A
+
+### What does show print of a topic file?
+depends: 0b065754-5de8-45ee-8831-7e73629d830f
+id: 8563f049-e30f-4d26-b606-f897eca64041
+terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, questions=277a8338-c57a-43cc-8b28-6b42e9347f6a, topic=292a10b8-c287-4d71-b2bd-840da0a6de61, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6, topic summary=8d996338-4bd9-4362-9838-de3dd806be32
+
+Problem: an agent whose words matched no question has no text to read for what the decisions of a topic say together.
+Standard: a directory listing opens with its readme.
+
+- A) The sentences of its topic summary, then its questions.
+  Why: an agent that looks a topic up reads the whole before the parts.
+  Costs: the print of a topic file grows by its topic summary.
+- B) Its questions alone.
+  Why: the shortest print.
+  Costs: the topic summary is read only by opening the file.
 
 **Answer:** A
 

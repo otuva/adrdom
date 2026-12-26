@@ -92,43 +92,24 @@ Standard: hash content by unit and derive the whole from the parts, so one part'
 
 **Answer:** A
 
-### What does approve write for the prose above the first question?
+### What does approve write for a topic summary?
 depends: 61e73795-63de-4669-b09f-48be96919325
-unrelated: b741b573-a2ee-498e-98fd-3a7e7d319470, f5eeaacf-1c9f-478b-8a97-2df1aaf39458, fcab4bf9-c02d-4094-b3cb-688c4ec312dc, 277a8338-c57a-43cc-8b28-6b42e9347f6a, f5c242b6-e2f6-45a3-8c61-c743f3ad794f, e4a2ef0c-3354-4c9b-a8d9-9e204e544d85, 7cf81ded-be48-4777-b83e-f8a2998c1ab5, d16be877-9422-4f2e-a6a1-e099be9e3b2b, 46fc51ff-66b9-4841-a953-ae0d4c2fc424, f97e62a4-45ab-46c6-b4b1-a674792a4493, d981f6b0-df0d-428f-8c0e-e220b1651fa1, 94677ed8-eaf6-46e2-bc71-7392fa0805bf, e879fe72-ec07-48cd-9902-2b158aaae726, 7a1e7b81-0967-4ed2-8a8a-c7153056836f, 3ce82f34-a4fc-4918-bb9b-65a0d81a6853, 178a232e-b51c-4122-a1a9-9e9ed6970748, 23f21671-e34c-44aa-8804-6163d975807f, 8b324fe0-621b-44d9-b7fe-f8e0ee15164e, 05141f49-d9d2-407c-b60c-ebb195a05864, a82db5b7-969c-44e9-9eec-876ead7099d3, 28b5837d-46ae-459e-ba4c-12265ef07ac1
-id: 5b9170f9-a48e-4ddd-a7dc-73c3be1c2fb8
-terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, approve=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, approved=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f, plan=94677ed8-eaf6-46e2-bc71-7392fa0805bf, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, topic=292a10b8-c287-4d71-b2bd-840da0a6de61, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6
+supersedes: 5b9170f9-a48e-4ddd-a7dc-73c3be1c2fb8, 1cdec741-98e1-4715-a7a5-94f7a73cd425
+id: c882254e-3213-4e51-bbdd-dda88ff7f82c
+terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, approve=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, approved=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f, plan=94677ed8-eaf6-46e2-bc71-7392fa0805bf, topic=292a10b8-c287-4d71-b2bd-840da0a6de61, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6, topic summary=8d996338-4bd9-4362-9838-de3dd806be32
 
-Problem: the prose at the top of a topic file sets the scope of the whole topic; if nothing covers it an agent can rewrite it at will, and one hash over prose and headings together cannot say which of the two changed.
+Problem: a topic summary tells the whole of its topic; if nothing covers it an agent can rewrite it at will, and one hash over topic summary and headings together cannot say which of the two changed.
 Standard: a log that hashes named parts separately says what changed; one hash over the whole needs a diff to say the same.
 
 - A) One event of its own, over its own hash, apart from the event for the headings.
   Why: every change to a topic file is approved and named for what it was.
-  Costs: a typo in the prose costs an approve.
-- B) Nothing of its own: one hash and one event over prose and headings together.
+  Costs: a typo in the topic summary costs an approve.
+- B) Nothing of its own: one hash and one event over topic summary and headings together.
   Why: one event per approve.
-  Costs: the ledger cannot say whether the plan or the prose changed.
-- C) Nothing: the prose is free text.
+  Costs: the ledger cannot say whether the plan or the topic summary changed.
+- C) Nothing: the topic summary is free text.
   Why: the agent edits it freely.
   Costs: the one place in a topic file where an agent changes governed text at will.
-
-**Answer:** A
-
-### Does ask run on a file with unapproved prose?
-depends: 5b9170f9-a48e-4ddd-a7dc-73c3be1c2fb8
-supersedes: 3ce82f34-a4fc-4918-bb9b-65a0d81a6853, fe14991d-9715-4ae0-9a23-d314a950d3b9, 069a6b4a-de35-45f3-8c6c-8e254bf40565, 184b5bcb-fa72-436b-92cb-4d4605366c59, de1c5329-e448-45eb-b14c-88b8654447a4, 7857d633-2055-47eb-857f-cb70da9fa7ba, b80e29dc-3f25-4aa8-8fc8-fa5ea57cd051, f3c9e736-157c-4197-b49e-19e3674e4e0c
-unrelated: fcab4bf9-c02d-4094-b3cb-688c4ec312dc, d808917b-0717-45ad-ab83-9fa274b9a9d4, 4f04bae4-98e3-48eb-9403-3257268e2d87, 912f4f3b-1213-435a-af0d-7617017fcff4, bceceda8-133a-4c9b-b439-b5c1a4414a02, aa475aa3-05b2-429a-b33a-46b1dcb52049, 7d47885f-3a45-45f9-a092-4314301f0d7b, 506b3c6d-3d0a-4a02-98de-3b8a573d2fe9, 6b3d8e59-e145-49e1-860d-a79d753d745c, 11be073c-ce91-44d8-833a-ef0b5e0b1672, 21ae8ae0-6884-4d3c-8464-024a8a5aae2d, da59b448-1afb-4469-b40e-69eda8f253c2, 644b43ce-be10-4e9a-a7d5-71b27c51e365, b0554224-15e4-4e91-a2bb-9ae5667803f4
-id: 1cdec741-98e1-4715-a7a5-94f7a73cd425
-terms: answers=b36113a1-1384-4e4c-a798-8399f4181366, approve=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, approved=e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd, ask=3c8d4c9c-abca-4faa-b7c1-aae39951376c, asked=3c8d4c9c-abca-4faa-b7c1-aae39951376c, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, question=277a8338-c57a-43cc-8b28-6b42e9347f6a
-
-Problem: a question is asked under prose the owner has not read, and the prose sets the scope the question is read in.
-Standard: a change is reviewed whole; a part left unreviewed holds the rest.
-
-- A) No.
-  Why: the owner reads a question under prose approved with it.
-  Costs: a prose edit holds every question of the file until approve.
-- B) Yes.
-  Why: a prose edit never holds a question.
-  Costs: the owner answers a question under scope text nobody approved.
 
 **Answer:** A
 
