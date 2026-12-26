@@ -12,9 +12,10 @@ Every word the owner gave a fixed meaning is a term, and in the records it means
 
 Ask the tool for a thing in the records instead of searching the files for it: `adr show <what>` takes an identifier or its opening, a heading, a term, a topic, a file, or words, and prints what they name. <!-- from: 0b065754-5de8-45ee-8831-7e73629d830f, d6281523-7525-41ec-8cb5-ab10eb345d44 -->
 Before a question, code or a reply on a subject, look the subject up by its words. When no question holds them, show prints the three nearest: read them before calling the subject uncovered, it may be written in other words. <!-- from: 87e93b8e-885a-4ab0-ad9d-62aa658fdbc6, ca2ec4d5-78d5-4013-93b4-1b7d19b0d521 -->
+When your words find nothing, or you do not know what to look for, ask for the topic file nearest the subject: `adr show adrdom/decisions/<topic>.md` prints its topic summary, what its decisions say together, then its questions. Find the decision there and read it. <!-- from: 8563f049-e30f-4d26-b606-f897eca64041, 8d996338-4bd9-4362-9838-de3dd806be32, 28b5837d-46ae-459e-ba4c-12265ef07ac1 -->
 A decision's id is on the `id:` line under its heading, and opens every line the tool prints of it. <!-- from: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40, 7a1e7b81-0967-4ed2-8a8a-c7153056836f -->
 
-A decision binds by its option sentence; Why and Costs explain it, and on a clash the option holds. <!-- from: 28b5837d-46ae-459e-ba4c-12265ef07ac1 -->
+A decision binds by its option sentence; Why, Costs and the topic summary explain it, and on a clash the option holds. <!-- from: 28b5837d-46ae-459e-ba4c-12265ef07ac1, 323021f1-3545-48a0-b20d-0bdf90048cb6, 8d996338-4bd9-4362-9838-de3dd806be32 -->
 What decisions give together is decided too, and binds as each of them does. With "the kitchen cuts an apple" and "a slice keeps its peel", the apple goes to the knife unpeeled, and no question asks it. An agent that relies on such a thing names the decisions; where they leave more than one way, it is a question. <!-- from: c3127af2-4c96-48d5-a164-bac49a9a09ec, dad5273c-afe2-4ab1-a451-e2a5d4d9a26d, 2bae531b-c4df-48a0-89a0-3d52726741ea, 41c41584-1ea3-4f15-b7ec-76a1dc99d32f, e2533580-1486-4dc9-8697-e6c53605fe72, 28b5837d-46ae-459e-ba4c-12265ef07ac1 -->
 Behaviour no current decision covers is a question for the owner before it is built. <!-- from: c3127af2-4c96-48d5-a164-bac49a9a09ec, dad5273c-afe2-4ab1-a451-e2a5d4d9a26d, 2bae531b-c4df-48a0-89a0-3d52726741ea, 41c41584-1ea3-4f15-b7ec-76a1dc99d32f, e2533580-1486-4dc9-8697-e6c53605fe72 -->
 
@@ -76,8 +77,8 @@ Terms are approved before any topic file that names them, one entry at a time: `
 
 ### A question
 
-A topic file, `adrdom/decisions/<topic>.md`, holds the questions of one subject: a `# <Topic>` line, a few lines of prose, then the headings. <!-- from: 9913568f-6b85-4d26-946b-c6e108f9aa51, 625dea67-13a7-4e8e-913f-e997081a120c, 08193e75-dd89-4857-8e9f-b19e1a9e75e6 -->
-A heading is a `###` line and one question: "Does X ..." or "What does X ...". It asks one thing and leaves its answer open. Where the matter is which, where, how many or how much, the heading asks for the thing that does it: "What does bound the slices a customer picks?" for how many slices, "What does keep the slices?" for where. Those words at the opening of a heading assume an answer, and "and" or "or" in one asks two. <!-- from: 9913568f-6b85-4d26-946b-c6e108f9aa51, 149c9a73-16eb-46aa-9806-2950423ee1a2, b3cb190d-d6f1-4930-bdcd-7827e31ac62a, 277a8338-c57a-43cc-8b28-6b42e9347f6a -->
+A topic file, `adrdom/decisions/<topic>.md`, holds the questions of one subject: a `# <Topic>` line, its topic summary, then the headings. A new file has no topic summary; it comes after the answers. <!-- from: 58483c6b-d339-4a6f-91ad-b76beedeff93, 625dea67-13a7-4e8e-913f-e997081a120c, 08193e75-dd89-4857-8e9f-b19e1a9e75e6, 11e89c94-826e-4820-883b-b49f1d0bccc2, 8d996338-4bd9-4362-9838-de3dd806be32 -->
+A heading is a `###` line and one question: "Does X ..." or "What does X ...". It asks one thing and leaves its answer open. Where the matter is which, where, how many or how much, the heading asks for the thing that does it: "What does bound the slices a customer picks?" for how many slices, "What does keep the slices?" for where. Those words at the opening of a heading assume an answer, and "and" or "or" in one asks two. <!-- from: 58483c6b-d339-4a6f-91ad-b76beedeff93, 149c9a73-16eb-46aa-9806-2950423ee1a2, b3cb190d-d6f1-4930-bdcd-7827e31ac62a, 277a8338-c57a-43cc-8b28-6b42e9347f6a -->
 Every question holds at least one term. <!-- from: 711a7636-9f4d-402d-ae62-265208adf0ac, c0677721-1d13-4b83-bdce-7e9c64b65e8c, fcc1c1ec-d8e8-428e-9731-9817cdeb8e76, 528fe6f6-6d77-42d5-9086-017048d1448d -->
 Approve writes the terms the whole question names, its Why and Costs too, on the `terms:` line; from then on the question names those terms alone, whatever words a term takes after. <!-- from: f571a454-3e6c-46c1-b754-0822a5d1d667, 6108b8b2-911e-443b-abe0-4c6f8b407384 -->
 Under the heading sit its lines, `depends:`, `supersedes:` and `blame:`, entries comma separated; then the body: <!-- from: a065dced-a3b3-467c-b299-17bb70742046, 9afe335c-2a7a-4625-b115-f74d3f091cac, 796a2544-43e5-43db-b5d3-8a4e737ec9c6, 69708a07-469c-406b-9e25-63da1605b432, b0554224-15e4-4e91-a2bb-9ae5667803f4 -->
@@ -148,6 +149,23 @@ The owner reads the whole plan at each approval; a plan changes as a whole, not 
 `adr approve <file>` asks every unanswered question of the file at once and prints one line per ledger row it writes; or it prints everything that stops it, each with its move. A question carries no lean; the agent's lean goes in chat. <!-- from: 1d7c758d-1fd5-4e0c-8559-517315b15aaa, 0a742360-83c2-479d-b858-4bea646c9b36, 8846f6d1-cd8c-4b87-b6f2-35bc8adf6763, b0e865b4-9204-4c55-9f5b-dcb755b3a03b, 3762e14b-6dfe-45ee-b407-d2718e817348 -->
 After approve: commit, post the lean for each question, post the `owner runs: adr answer ...` lines `adr show` prints, and stop. The owner answers with a letter or `refuse`. <!-- from: 0a742360-83c2-479d-b858-4bea646c9b36, b782664f-7465-4e1e-99e0-13f6dd2de774, c3127af2-4c96-48d5-a164-bac49a9a09ec, 9ba58b6a-bc85-44a5-a720-d8e7a6ff7b31 -->
 An answer outside the answer set a question carries removes that question and every question standing on it from the file. An answer strikes the section of every superseded question; the next commit carries those files. <!-- from: 462e22c6-8b23-4061-9a2a-bbf8691fce60, f5c242b6-e2f6-45a3-8c61-c743f3ad794f, 9d634996-475e-4ddc-8113-05c404ad9d5c, 6a85588b-7fb4-4a28-a94f-4498a8690966, eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0, dfd32ef6-c2ac-40ef-b8b3-9c58732516b1 -->
+
+### The topic summary
+
+Once the questions of a file are answered, the planner writes its topic summary, or brings the one it holds up to date: what the decisions of the file say together, for an agent that has read none of them. Each sentence takes one line, and the line under it names the decisions it tells: <!-- from: 8d996338-4bd9-4362-9838-de3dd806be32, 58483c6b-d339-4a6f-91ad-b76beedeff93, 11e89c94-826e-4820-883b-b49f1d0bccc2, 8563f049-e30f-4d26-b606-f897eca64041, 7c0b9fe3-6038-4a23-93fe-88a31c7eaf40 -->
+
+```
+# Apple
+
+The kitchen cuts an apple into slices that keep their peel.
+decisions: Does the kitchen cut an apple?, Does a slice keep its peel?
+The customer picks how many slices.
+decisions: Does the customer pick the number of slices?
+```
+
+It holds two hundred words at most, the `decisions:` lines not counted, and need not tell every decision: what bounds the slices is left to its question. <!-- from: dbed7677-d319-4b6a-926f-7a3b9dd4033e, 11e89c94-826e-4820-883b-b49f1d0bccc2 -->
+A sentence says what the picked options say, and nothing they leave open. Writing the topic summary is where the planner reads the decisions together, and a gap between them shows there: what no option says stays out, and is a question only where a builder would have to pick it. <!-- from: 11e89c94-826e-4820-883b-b49f1d0bccc2, 28b5837d-46ae-459e-ba4c-12265ef07ac1, c3127af2-4c96-48d5-a164-bac49a9a09ec -->
+Run plan until the move it prints is `owner runs: adr approve <file>`, post it and stop. <!-- from: 46fc51ff-66b9-4841-a953-ae0d4c2fc424, c882254e-3213-4e51-bbdd-dda88ff7f82c, 23d53545-c238-48cc-ae5e-21a2c7aab83e, aa275fac-def5-42a2-8a61-660142acad8e -->
 
 ## Replacing a decision
 
