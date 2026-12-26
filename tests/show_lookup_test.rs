@@ -214,7 +214,7 @@ fn a_question_named_by_its_identifier_prints_whole() {
     assert!(ls.contains(&"      Why: reasons."), "{}", shown);
     assert!(ls.contains(&"      Costs: costs."), "{}", shown);
     assert_eq!(
-        ls[1], "binds: the option the owner picked; the rest explains it",
+        ls[1], "the decision is the option the owner picked; the rest explains it",
         "{}",
         shown
     );
@@ -433,7 +433,7 @@ fn words_find_a_question_by_heading_option_or_body_and_print_the_line_of_a_body_
     let ls = lines(&shown);
     // A line of a body is printed, so what binds is said above the matches.
     assert_eq!(
-        ls[0], "binds: the option the owner picked; the rest explains it",
+        ls[0], "the decision is the option the owner picked; the rest explains it",
         "{}",
         shown
     );

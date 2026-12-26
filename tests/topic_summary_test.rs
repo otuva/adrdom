@@ -13,7 +13,8 @@ const OTHER: &str = "adrdom/decisions/door.md";
 const OPEN: &str = "Is the widget gate open?";
 const WIDE: &str = "Is the widget gate wide?";
 const TALL: &str = "Is the widget gate tall?";
-const BINDS: &str = "binds: the option the owner picked; the rest explains it";
+const BINDS: &str = "the decision is the option the owner picked; the rest explains it";
+const EXPLAINS: &str = "topic summary: explains the decisions below";
 
 /// A question whose option texts are its own, so a print of one is told from
 /// a print of another.
@@ -322,9 +323,9 @@ fn a_topic_summary_holds_two_hundred_words() {
 // adr: 8563f049-e30f-4d26-b606-f897eca64041
 // adr: 323021f1-3545-48a0-b20d-0bdf90048cb6
 //
-// A topic file asked for: the sentences, what binds, then the questions. The
-// names under a sentence are left out, the questions after it are those
-// decisions; under `--tree` too.
+// A topic file asked for: the line on what binds, the sentences under it, then
+// the questions. The names under a sentence are left out, the questions after
+// it are those decisions; under `--tree` too.
 #[test]
 fn show_prints_the_sentences_of_a_topic_file_then_its_questions() {
     let (dir, _) = told();
@@ -332,14 +333,15 @@ fn show_prints_the_sentences_of_a_topic_file_then_its_questions() {
         let shown = show(&dir, &args);
         assert!(
             shown.starts_with(&format!(
-                "[approved] Gate ({REL})\n  The gate moves.\n  It moves wide.\n{BINDS}\n"
+                "[approved] Gate ({REL})\n{EXPLAINS}\n  The gate moves.\n  It moves wide.\n"
             )),
             "{:?}: {}",
             args,
             shown
         );
         assert!(!shown.contains("decisions:"), "{}", shown);
-        assert_eq!(shown.matches(BINDS).count(), 1, "{}", shown);
+        assert_eq!(shown.matches(EXPLAINS).count(), 1, "{}", shown);
+        assert!(!shown.contains(BINDS), "{}", shown);
         assert!(shown.contains(&format!("\"{}\"", WIDE)), "{}", shown);
     }
 }
@@ -384,7 +386,12 @@ fn no_print_says_what_binds_where_nothing_does() {
     approve_ok(&dir, OTHER);
     let shown = show(&dir, &[&id_of(&dir, OTHER, TALL)]);
     assert!(!shown.contains(BINDS), "{}", shown);
-    assert!(!show(&dir, &[OTHER]).contains(BINDS));
+    let shown = show(&dir, &[OTHER]);
+    assert!(
+        !shown.contains(BINDS) && !shown.contains(EXPLAINS),
+        "{}",
+        shown
+    );
     commit(&dir, "the gate and the door");
     std::fs::remove_file(dir.join(OTHER)).unwrap();
     wide_leaves_force(&dir);
@@ -421,14 +428,14 @@ fn a_bare_show_prints_a_topic_summary_only_while_it_awaits_approval() {
     commit(&dir, "the gate");
     let shown = show(&dir, &["--all"]);
     assert!(!shown.contains("The gate moves."), "{}", shown);
-    assert!(!shown.contains(BINDS), "{}", shown);
+    assert!(!shown.contains(EXPLAINS), "{}", shown);
 
     let text = read(&dir, REL).replacen("It moves wide.", "It is wide.", 1);
     std::fs::write(dir.join(REL), text).unwrap();
     let shown = show(&dir, &["--all"]);
     assert!(
         shown.contains(&format!(
-            "[changed] topic summary\n    The gate moves.\n    decisions: {OPEN}\n    \n  - It moves wide.\n  + It is wide.\n    decisions: {WIDE}, {OPEN}\n{BINDS}\n"
+            "[changed] topic summary\n{EXPLAINS}\n    The gate moves.\n    decisions: {OPEN}\n    \n  - It moves wide.\n  + It is wide.\n    decisions: {WIDE}, {OPEN}\n"
         )),
         "{}",
         shown

@@ -37,26 +37,32 @@ pub(super) fn topic_file_lines(r: &Records, rf: &RecordFile, views: Views) -> Ve
     listing
 }
 
-/// The sentences of the topic summary of `rf`, then the line on what binds
-/// (per "What does show print of a topic file?", 8563f049 A, and "Does the
-/// tool print what binds where it prints text of the record that does not?",
-/// 323021f1 A). The names on its `decisions:` lines are left out: the
-/// questions printed after it are those decisions. Nothing for a file with no
-/// topic summary.
+/// The line a topic summary is printed under: what the lines after it are and
+/// what binds (`msg::show_summary_explains`).
+fn summary_explains() -> Line {
+    Line::Record {
+        depth: 0,
+        text: msg::show_summary_explains(),
+    }
+}
+
+/// The line on what binds, then the sentences of the topic summary of `rf`
+/// under it (per "What does show print of a topic file?", 8563f049 A, and
+/// "Does the tool print what binds where it prints text of the record that
+/// does not?", 323021f1 A). The line stands above the sentences: a reader
+/// knows what they are before it reads them. The names on its `decisions:`
+/// lines are left out: the questions printed after it are those decisions.
+/// Nothing for a file with no topic summary.
 pub(crate) fn summary_lines(rf: &RecordFile) -> Vec<Line> {
     let summary = record::topic_summary(rf);
     if !summary.is_written() {
         return Vec::new();
     }
-    let mut lines: Vec<Line> = summary
-        .sentences
-        .into_iter()
-        .map(|s| Line::Record {
-            depth: 1,
-            text: s.text,
-        })
-        .collect();
-    lines.push(binds());
+    let mut lines = vec![summary_explains()];
+    lines.extend(summary.sentences.into_iter().map(|s| Line::Record {
+        depth: 1,
+        text: s.text,
+    }));
     lines
 }
 
@@ -96,10 +102,10 @@ pub(super) fn parts_of(
                 Status::File(summary.status),
                 Some(summary),
             ));
-            lines.extend(change_lines(summary, None, r.names()));
             if crate::state::holds_a_decision(led, rf) {
-                lines.push(binds());
+                lines.push(summary_explains());
             }
+            lines.extend(change_lines(summary, None, r.names()));
         }
         None if !open_only => lines.extend(summary_lines(rf)),
         None => {}
