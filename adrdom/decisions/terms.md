@@ -1,23 +1,23 @@
 # Terms
 
 A term's entry holds an identifier that carries the meaning, a name, a definition, and aliases that are forms of the name.
-decisions: What does a term's entry hold?
+decisions: c0677721-1d13-4b83-bdce-7e9c64b65e8c
 A definition says what the thing is, never what it does, in one or two sentences.
-decisions: What does a definition say?
+decisions: fcc1c1ec-d8e8-428e-9731-9817cdeb8e76
 A retired term keeps no words, and every question that names a term holds back its retire.
-decisions: Does a retired term keep its words?, What does hold back a retire of a term?
+decisions: 80275cd3-13f2-4d22-a130-212525ec3608, 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3
 A word leaves a term while a decision pairs it only by lines of its entry that name another word for every such decision.
-decisions: What does let a word leave a term while a decision pairs it?
+decisions: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc
 The tool writes the word from the line before the approval, and the topic file then waits for its own approval.
-decisions: What does write the word a line of a term's entry names?, What does a topic file wait for once the tool writes a word of a term into it?
+decisions: b23d52fe-5300-4097-a043-c8837cb32a0a, e109f056-2d70-4922-a848-9109221c8a11
 A term word always means the term in the records, and its plain sense leaves them.
-decisions: Does a term word keep its plain sense in the records?
+decisions: 521e6211-344a-4b56-a1aa-07be956b3b29
 Ask pairs every word of a question to terms, writes one terms line under it and refuses a question with no term.
-decisions: Does ask pair the whole question to terms?, Does ask refuse a question with no term?
+decisions: f571a454-3e6c-46c1-b754-0822a5d1d667, 711a7636-9f4d-402d-ae62-265208adf0ac
 Ask, answer and check stop while the terms file differs from its latest approval, and approve takes one entry a run.
-decisions: Does the tool stop while the terms file waits for approval?, What does approve take for a terms file holding several entries that wait?
+decisions: aa475aa3-05b2-429a-b33a-46b1dcb52049, da0dc8b1-58cd-4a16-8e64-234e4bfd5320
 The tool writes a terms brief from the terms file, one line per term that is not retired, and check fails when it is missing or differs.
-decisions: Does the tool write a terms brief for the agent?, What does the terms brief hold?, Does check hold the terms brief to the terms file?
+decisions: ec0b9293-916e-4ced-a3d7-3b862ab7b069, f1294391-48b0-4ba3-82b4-c1d6b1c2c884, ec3f875c-a0f8-4085-8da1-fec9dcb14377
 
 ### What does a term's entry hold?
 depends: f590059d-b681-40ec-8a1c-c8916d71f6bb

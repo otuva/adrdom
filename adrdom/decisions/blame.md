@@ -1,19 +1,19 @@
 # Blame
 
 A blame file holds the path and blob identifier of its origin, an identifier line approve writes, and one row per line range saying decision or detail, with no text copied.
-decisions: What does a blame file hold of its origin?
+decisions: d2851ea1-fcb6-476a-b321-c813a594d5e5
 Its ranges reach every line of the origin, and a range may appear in more than one row.
-decisions: Does a blame file cover its whole origin?
+decisions: 5c399a14-1e5c-48eb-b502-b57524c01c24
 The owner approves a blame file, and one that differs from its latest approval is a draft.
-decisions: Does the owner approve a blame file?
+decisions: e879fe72-ec07-48cd-9902-2b158aaae726
 Check fails an approved blame file whose origin differs from its blob identifier, until the rows and the blob identifier are written again and the owner approves again.
-decisions: What does check do when an origin differs from its blame file's blob identifier?
+decisions: 6f6e7f4a-d733-4f3a-99f9-6a47fec5db70
 An absent origin is a finding only while the blame file is not approved.
-decisions: What does check do when an origin is absent?
+decisions: 0c3d498a-c540-47f3-8384-050fc044c109
 A question carries one blame line naming each blame file and the ranges of the rows it came from, and a question with a supersedes line holds none.
-decisions: What does a question carry of its blame file?, What does a question that supersedes a decision carry of a blame file?
+decisions: 69708a07-469c-406b-9e25-63da1605b432, 27ce61b1-dc7a-4cc7-b767-26a1a3628510
 Check does nothing with a decision row no question names, and show of the blame file counts, under a flag, its decision rows with a question and those with none.
-decisions: What does check do with a decision row no question names?
+decisions: a469ecb9-a4f1-4a2a-89c5-7378cc1138b4
 
 ### What does a blame file hold of its origin?
 depends: 108053a8-c2c3-4561-874c-2f573a5409f2, ecb18413-cb3e-437e-9444-3cdd406ed67d, e877e4a9-2caf-4fe6-9f82-5476a2abb00b
