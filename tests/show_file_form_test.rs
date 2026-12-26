@@ -126,13 +126,9 @@ fn a_file_prints_each_question_as_an_entry_with_what_its_move_reads() {
     );
     let first = ls
         .iter()
-        .position(|l| l.contains(&format!(" \"{}\" {} (asked @", H1, REL)))
+        .position(|l| l.contains(&format!(" \"{}\" (asked @", H1)))
         .expect(&shown);
-    assert!(
-        ls[first].split(' ').next().unwrap().len() == 36,
-        "{}",
-        shown
-    );
+    assert!(ls[first].split(' ').next().unwrap().len() == 8, "{}", shown);
     assert_eq!(ls[first + 1], "  depends: widget", "{}", shown);
     assert_eq!(ls[first + 2], "  Problem: problem one.", "{}", shown);
     assert!(
@@ -182,9 +178,7 @@ fn a_file_prints_what_it_holds_beyond_its_latest_approval_marked() {
     assert!(ls[0].starts_with("[changed] Topic"), "{}", shown);
     let new = ls
         .iter()
-        .position(|l| {
-            *l == "+ \"Does the third widget glow?\" adrdom/decisions/topic.md (not asked)"
-        })
+        .position(|l| *l == "+ \"Does the third widget glow?\" (not asked)")
         .unwrap_or_else(|| panic!("{}", shown));
     assert_eq!(ls[new + 1], "  + depends: widget", "{}", shown);
     assert!(

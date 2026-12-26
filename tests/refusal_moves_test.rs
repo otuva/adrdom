@@ -285,7 +285,9 @@ fn a_refusal_names_the_question_beside_its_identifier() {
     assert!(
         shown.ends_with(&format!(
             "stands on it:\n  {} \"{}\" {} (Yes the widget holds.)\n",
-            beta, BETA, A
+            &beta[..8],
+            BETA,
+            A
         )),
         "{}",
         shown

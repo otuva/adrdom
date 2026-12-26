@@ -60,14 +60,15 @@ fn next(dir: &Path) -> Vec<String> {
     moves_in(&stdout(&out))
 }
 
-/// Whether `line` is an entry: `<id> "<name>" <file> (<tail>)`, the id left
-/// out for a question without one. A finding starts with an entry and goes
+/// Whether `line` is an entry: `<id> "<name>" <file> (<tail>)`, the id its
+/// first 8 characters and left out for a question without one, the file left
+/// out in the listing of its own file. A finding starts with an entry and goes
 /// on after a semicolon.
 fn is_entry(line: &str) -> bool {
     let starts = line.starts_with('"')
         || line
             .split_once(' ')
-            .is_some_and(|(id, rest)| id.len() == 36 && rest.starts_with('"'));
+            .is_some_and(|(id, rest)| id.len() == 8 && rest.starts_with('"'));
     starts && !line.contains("; ")
 }
 
@@ -222,8 +223,9 @@ fn show_names_the_next_move_at_every_step() {
     let shown = stdout(&adr(&dir, &["show", p], &[], ""));
     assert!(
         shown.contains(&format!(
-            "\n{} \"{}\" {} (changed since asked)\n",
-            one, ONE, REL
+            "\n{} \"{}\" (changed since asked)\n",
+            &one[..8],
+            ONE
         )),
         "{}",
         shown
@@ -524,7 +526,9 @@ fn show_names_what_replaced_a_superseded_question() {
     assert!(
         shown.contains(&format!(
             "replaced by:\n  {} \"{}\" {} (Yes the widget holds.)\n",
-            two, TWO, REL
+            &two[..8],
+            TWO,
+            REL
         )),
         "{}",
         shown
@@ -533,7 +537,9 @@ fn show_names_what_replaced_a_superseded_question() {
     assert!(
         shown.contains(&format!(
             "supersedes:\n  {} \"{}\" {} (superseded)\n",
-            one, ONE, REL
+            &one[..8],
+            ONE,
+            REL
         )),
         "{}",
         shown
@@ -620,24 +626,26 @@ fn show_is_short_until_it_is_asked_for_the_whole() {
     assert_eq!(
         short,
         format!(
-            "{id} \"{three}\" {rel} (asked @{version})\n{body}owner runs: adr answer {id}@{version} <letter>  # \"{three}\" {rel}\n",
+            "{short_id} \"{three}\" {rel} (asked @{version})\n{body}owner runs: adr answer {id}@{version} <letter>  # \"{three}\" {rel}\n",
             rel = REL,
             three = THREE,
             id = three,
+            short_id = &three[..8],
             version = version,
             body = body
         )
     );
 
     let whole = format!(
-        "[approved] Gate ({rel})\n{one_id} \"{one}\" {rel} (Yes the widget holds.)\n\
-{id} \"{three}\" {rel} (asked @{version})\n  depends: {one}=A\n{body}\
+        "[approved] Gate ({rel})\n{one_id} \"{one}\" (Yes the widget holds.)\n\
+{short_id} \"{three}\" (asked @{version})\n  depends: {one}=A\n{body}\
 owner runs: adr answer {id}@{version} <letter>  # \"{three}\" {rel}\n",
         rel = REL,
-        one_id = one,
+        one_id = &one[..8],
         one = ONE,
         three = THREE,
         id = three,
+        short_id = &three[..8],
         version = version,
         body = body
     );

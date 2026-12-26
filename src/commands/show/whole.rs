@@ -47,7 +47,7 @@ pub(super) fn targets(r: &Records, targets: &[Target], views: Views) -> Result<V
 fn question(r: &Records, rf: &RecordFile, idx: usize, views: Views) -> Vec<Line> {
     let sec = &rf.sections[idx];
     let st = status::question_status_in(&r.led, rf, sec);
-    let mut lines = vec![Line::entry(0, Entry::of_section(&r.led, rf, sec))];
+    let mut lines = vec![Line::whole(Entry::of_section(&r.led, rf, sec))];
     // Nothing binds yet in an open question, nor any more in a superseded one.
     if st == QuestionStatus::Answered {
         lines.push(binds());
@@ -93,7 +93,7 @@ fn question(r: &Records, rf: &RecordFile, idx: usize, views: Views) -> Vec<Line>
 fn past(r: &Records, id: &str) -> Vec<Line> {
     let mut lines = Vec::new();
     if let Some(entry) = r.book().of_id(id) {
-        lines.push(Line::entry(0, entry.clone()));
+        lines.push(Line::whole(entry.clone()));
         let old = approval::committed_topics(&r.root, &entry.file)
             .find(|v| v.sections.iter().any(|s| s.id.as_deref() == Some(id)));
         if let Some(old) = &old {
@@ -110,7 +110,7 @@ fn past(r: &Records, id: &str) -> Vec<Line> {
 /// The term `t` whole: its entry, its aliases, the current decisions that
 /// stand on it, and its move.
 fn term(r: &Records, t: &Term, views: Views) -> Vec<Line> {
-    let mut lines = vec![Line::entry(0, Entry::of_term(t))];
+    let mut lines = vec![Line::whole(Entry::of_term(t))];
     if !t.aliases.is_empty() {
         lines.push(Line::Record {
             depth: 1,

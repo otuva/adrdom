@@ -1,5 +1,5 @@
 //! The two renderings of a line, the terminal text and the page html, and what keeps hidden characters out of both.
-use super::{Line, Status, INDENT};
+use super::{Form, Line, Status, INDENT};
 use crate::approval::Side;
 use crate::moves::Move;
 
@@ -13,18 +13,21 @@ pub fn text(line: &Line) -> String {
             status,
             mark,
         } => format!("{}[{}] {}", mark_of(*mark), status.name(), subject),
-        Line::Word { word, entry } => format!("{}[{}] {}", INDENT, word, entry.inline()),
+        Line::Word { word, entry } => {
+            format!("{}[{}] {}", INDENT, word, entry.line(Form::Listed))
+        }
         Line::Entry {
             depth,
             entry,
             mark,
             set,
+            form,
             ..
         } => format!(
             "{}{}{}{}",
             INDENT.repeat(*depth),
             mark_of(*mark),
-            entry.inline(),
+            entry.line(*form),
             set.as_ref().map(|s| format!(" {}", s)).unwrap_or_default()
         ),
         Line::Finding(f) => f.text(),
@@ -90,7 +93,7 @@ pub fn html(line: &Line) -> String {
                 "<p class=\"word word-{}\"><span class=\"word-name\">[{}]</span> {}</p>",
                 class,
                 esc(word),
-                esc(&entry.inline())
+                esc(&entry.line(Form::Listed))
             )
         }
         Line::Entry {
@@ -98,11 +101,11 @@ pub fn html(line: &Line) -> String {
             entry,
             mark,
             set,
+            form,
             ..
         } => {
             let id = entry
-                .id
-                .as_ref()
+                .id_in(*form)
                 .map(|id| format!("<span class=\"id\">{}</span>", esc(id)))
                 .unwrap_or_default();
             let set = set
@@ -113,7 +116,7 @@ pub fn html(line: &Line) -> String {
             let rest = if entry.is_unheld() {
                 set
             } else {
-                let file = if entry.file.is_empty() {
+                let file = if entry.file.is_empty() || *form == Form::InFile {
                     String::new()
                 } else {
                     format!(" <span class=\"file\">{}</span>", esc(&entry.file))

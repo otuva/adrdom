@@ -338,9 +338,9 @@ fn a_decision_superseded_by_two_names_both_under_superseded() {
     let shown = stdout(&adr(&dir, &["show", &id1], &[], ""));
     let replaced = format!(
         "replaced by:\n  {} \"{}\" adrdom/decisions/b.md (x.)\n  {} \"{}\" adrdom/decisions/b.md (x.)\n",
-        id_of(&b, Q4),
+        &id_of(&b, Q4)[..8],
         Q4,
-        id_of(&b, Q5),
+        &id_of(&b, Q5)[..8],
         Q5
     );
     assert!(shown.ends_with(&replaced), "{}", shown);

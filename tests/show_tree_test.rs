@@ -41,6 +41,11 @@ fn approve(dir: &Path) -> std::process::Output {
     adr_owner(dir, &["approve", dir.join(A).to_str().unwrap()], "")
 }
 
+/// The identifier as a listed line prints it: its first 8 characters.
+fn short(id: &str) -> String {
+    id[..8].to_string()
+}
+
 fn show(dir: &Path, args: &[&str]) -> String {
     let mut all = vec!["show"];
     all.extend_from_slice(args);
@@ -98,7 +103,7 @@ fn a_question_under_the_flag_prints_both_trees_to_the_end() {
     let tree = show(&dir, &[&q1, "--tree"]);
     assert_eq!(
         block(&tree, "stands on it:"),
-        vec![(1, q2.clone()), (2, q3.clone()), (1, q4.clone())],
+        vec![(1, short(&q2)), (2, short(&q3)), (1, short(&q4))],
         "{}",
         tree
     );
@@ -116,7 +121,7 @@ fn a_question_under_the_flag_prints_both_trees_to_the_end() {
     assert_eq!(outside_blocks(&tree), outside_blocks(&whole), "{}", tree);
     assert_eq!(
         block(&whole, "stands on it:"),
-        vec![(1, q2.clone()), (1, q4.clone())],
+        vec![(1, short(&q2)), (1, short(&q4))],
         "{}",
         whole
     );
@@ -125,8 +130,8 @@ fn a_question_under_the_flag_prints_both_trees_to_the_end() {
     let tree = show(&dir, &[&q3, "--tree"]);
     let up = block(&tree, "stands on:");
     assert_eq!(up.len(), 3, "{}", tree);
-    assert_eq!((up[0].0, &up[0].1), (1, &q2), "{}", tree);
-    assert_eq!((up[1].0, &up[1].1), (2, &q1), "{}", tree);
+    assert_eq!((up[0].0, &up[0].1), (1, &short(&q2)), "{}", tree);
+    assert_eq!((up[1].0, &up[1].1), (2, &short(&q1)), "{}", tree);
     assert_eq!(up[2].0, 3, "{}", tree);
     assert!(
         tree.lines()
@@ -151,7 +156,7 @@ fn a_question_under_the_flag_prints_both_trees_to_the_end() {
     let tree = show(&dir, &[Q5, "--tree"]);
     assert!(
         tree.lines()
-            .any(|l| l.starts_with(&format!("  {} ", q4)) && l.ends_with(" =A")),
+            .any(|l| l.starts_with(&format!("  {} ", short(&q4))) && l.ends_with(" =A")),
         "{}",
         tree
     );
@@ -172,10 +177,10 @@ fn the_supersedes_tree_is_the_line_and_what_approve_names_as_left_out() {
     let [q1, q2, q3, q4] = [Q1, Q2, Q3, Q4].map(|h| id_of(&path, h));
     append(&path, &sec(Q5, "widget", Some(Q1)));
     let falls = vec![
-        (1, q1.clone()),
-        (2, q2.clone()),
-        (3, q3.clone()),
-        (2, q4.clone()),
+        (1, short(&q1)),
+        (2, short(&q2)),
+        (3, short(&q3)),
+        (2, short(&q4)),
     ];
     let tree = show(&dir, &[Q5, "--tree"]);
     assert_eq!(block(&tree, "supersedes:"), falls, "{}", tree);
@@ -204,7 +209,12 @@ fn the_supersedes_tree_is_the_line_and_what_approve_names_as_left_out() {
     let whole = show(&dir, &[Q5]);
     assert_eq!(
         block(&whole, "supersedes:"),
-        vec![(1, q3), (1, q1), (1, q4), (1, q2)],
+        vec![
+            (1, short(&q3)),
+            (1, short(&q1)),
+            (1, short(&q4)),
+            (1, short(&q2))
+        ],
         "{}",
         whole
     );
@@ -235,10 +245,10 @@ fn a_file_a_term_and_words_under_the_flag_print_trees() {
     assert_eq!(
         nodes(&file),
         vec![
-            (0, q1.clone()),
-            (1, q2.clone()),
-            (2, q3.clone()),
-            (1, q4.clone())
+            (0, short(&q1)),
+            (1, short(&q2)),
+            (2, short(&q3)),
+            (1, short(&q4))
         ],
         "{}",
         file
@@ -247,14 +257,19 @@ fn a_file_a_term_and_words_under_the_flag_print_trees() {
     assert_eq!(
         block(&term, "stands on it:"),
         vec![
-            (1, q1.clone()),
-            (2, q2.clone()),
-            (3, q3.clone()),
-            (2, q4.clone())
+            (1, short(&q1)),
+            (2, short(&q2)),
+            (3, short(&q3)),
+            (2, short(&q4))
         ],
         "{}",
         term
     );
     let words = show(&dir, &["glossy", "--tree"]);
-    assert_eq!(nodes(&words), vec![(0, q2), (1, q3)], "{}", words);
+    assert_eq!(
+        nodes(&words),
+        vec![(0, short(&q2)), (1, short(&q3))],
+        "{}",
+        words
+    );
 }

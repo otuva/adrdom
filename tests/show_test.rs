@@ -71,8 +71,8 @@ fn show_lists_every_question_with_its_state_and_tier() {
     // its body is not printed.
     assert!(
         shown.contains(&format!(
-            "\n{} \"1.1 Is this current?\" adrdom/decisions/example.md (Yes it is current.)\n",
-            answered_id
+            "\n{} \"1.1 Is this current?\" (Yes it is current.)\n",
+            &answered_id[..8]
         )),
         "{}",
         shown
@@ -89,8 +89,9 @@ fn show_lists_every_question_with_its_state_and_tier() {
     let version = current_version(&dir, &ids[1]);
     assert!(
         shown.contains(&format!(
-            "\n{} \"1.2 Is this only asked?\" adrdom/decisions/example.md (asked @{})\n",
-            ids[1], version
+            "\n{} \"1.2 Is this only asked?\" (asked @{})\n",
+            &ids[1][..8],
+            version
         )),
         "{}",
         shown
@@ -225,10 +226,10 @@ fn show_prints_each_status_and_the_lines_each_question_carries() {
     // question alone.
     let expected = "\
 [approved] Tiered Topic (adrdom/decisions/tiered-topic.md)
-aaaaaaaa-0000-4000-8000-000000000001 \"1.1 Root?\" adrdom/decisions/tiered-topic.md (First choice.)
-\"1.2 Unasked root?\" adrdom/decisions/tiered-topic.md (not asked)
-\"1.3 Skeleton?\" adrdom/decisions/tiered-topic.md (no body)
-aaaaaaaa-0000-4000-8000-000000000002 \"2.1 Depends on root?\" adrdom/decisions/tiered-topic.md (asked @{V})
+aaaaaaaa \"1.1 Root?\" (First choice.)
+\"1.2 Unasked root?\" (not asked)
+\"1.3 Skeleton?\" (no body)
+aaaaaaaa \"2.1 Depends on root?\" (asked @{V})
   depends: 1.1 Root?=A
   Problem: p3.
   Standard: s3.
@@ -238,7 +239,7 @@ aaaaaaaa-0000-4000-8000-000000000002 \"2.1 Depends on root?\" adrdom/decisions/t
   - B) y.
     Why: w.
     Costs: c.
-aaaaaaaa-0000-4000-8000-000000000003 \"2.2 Also depends?\" adrdom/decisions/tiered-topic.md (refused)
+aaaaaaaa \"2.2 Also depends?\" (refused)
 aaaaaaaa-0000-4000-8000-000000000001 \"1.1 Root?\" adrdom/decisions/tiered-topic.md (First choice.) has no depends line; agent writes the depends line of aaaaaaaa-0000-4000-8000-000000000001 \"1.1 Root?\" adrdom/decisions/tiered-topic.md (First choice.)
 \"1.2 Unasked root?\" adrdom/decisions/tiered-topic.md (not asked) has no depends line; agent writes the depends line of \"1.2 Unasked root?\" adrdom/decisions/tiered-topic.md (not asked)
 \"1.3 Skeleton?\" adrdom/decisions/tiered-topic.md (no body) has no depends line; agent writes the depends line of \"1.3 Skeleton?\" adrdom/decisions/tiered-topic.md (no body)
@@ -355,7 +356,9 @@ fn show_names_a_heading_of_another_file_in_the_depends_line_of_an_unapproved_fil
         shown
     );
     assert!(
-        shown.contains("\n+ \"1.1 Is B stand on A?\" adrdom/decisions/topic-b.md (not asked)\n  + depends: 1.1 Is A do a thing?\n"),
+        shown.contains(
+            "\n+ \"1.1 Is B stand on A?\" (not asked)\n  + depends: 1.1 Is A do a thing?\n"
+        ),
         "B's only question should be listed as unasked, its new lines marked: {}",
         shown
     );
@@ -470,9 +473,7 @@ fn show_prints_a_decision_that_stays_current_off_a_superseded_question_apart() {
     assert_eq!(lines.iter().filter(|l| **l == stays).count(), 1);
     let last_question = lines
         .iter()
-        .rposition(|l| {
-            l.starts_with("+ \"Is A do another thing?\" adrdom/decisions/topic-a.md (not asked)")
-        })
+        .rposition(|l| l.starts_with("+ \"Is A do another thing?\" (not asked)"))
         .unwrap();
     let last_change = lines.iter().rposition(|l| l.starts_with("  ")).unwrap();
     assert!(

@@ -39,6 +39,12 @@ fn base_e(dir: &Path) -> String {
     format!("{} \"{}\" {} (Yes.)", id, BASE_Q, BASE)
 }
 
+/// `base_e` as a reader's word line names it: the opening of its identifier.
+fn base_w(dir: &Path) -> String {
+    let e = base_e(dir);
+    format!("{}{}", &e[..8], &e[36..])
+}
+
 fn body(n: &str) -> String {
     format!(
         "\nProblem: problem {n} of the widget.\n\nStandard: standard {n}.\n\n- A) Yes.\n  Why: w.\n  Costs: c.\n- B) No.\n  Why: w.\n  Costs: c.\n",
@@ -900,7 +906,7 @@ fn the_readers_word_never_stops_a_command() {
     let rows = plan_rows(&out);
     assert_eq!(rows.len(), 3, "{}", out);
     assert!(
-        rows.contains(&format!("  [inconsistent] {}", base_e(&dir))),
+        rows.contains(&format!("  [inconsistent] {}", base_w(&dir))),
         "{}",
         out
     );
@@ -1121,7 +1127,7 @@ fn the_body_step_records_closes_and_a_letter_and_finds_no_word_outside_the_set()
     write(&dir, &format!("# Topic\n{}", section(H1, &b)));
     let out = ok(&plan(&dir));
     assert!(
-        plan_rows(&out).contains(&format!("  [closes B] {}", base_e(&dir))),
+        plan_rows(&out).contains(&format!("  [closes B] {}", base_w(&dir))),
         "{}",
         out
     );
@@ -1274,7 +1280,7 @@ fn a_neighbour_of_the_heading_outside_the_bodys_ten_is_read_once_at_the_body_ste
     assert_eq!(
         show_reader(&dir)
             .lines()
-            .filter(|l| l.contains(&format!("{} \"zebra\" ", ZEBRA_ID)))
+            .filter(|l| l.contains(&format!("{} \"zebra\" ", &ZEBRA_ID[..8])))
             .count(),
         1,
         "{}",

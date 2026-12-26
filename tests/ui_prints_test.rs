@@ -183,19 +183,23 @@ fn terminal(dir: &Path) -> Vec<String> {
 }
 
 /// An entry line `<id> "<name>" <file> (<tail>)`, with the mark of a change
-/// and the id left off: its name, file and tail.
+/// and the id left off: its name, file and tail. In the listing of its own
+/// file the line holds no file, and the file here is empty.
 fn entry_parts(line: &str) -> Option<(String, String, String)> {
     let bare = line
         .strip_prefix("+ ")
         .or_else(|| line.strip_prefix("- "))
         .unwrap_or(line);
     let bare = match bare.split_once(' ') {
-        Some((id, rest)) if id.len() == 36 && id.matches('-').count() == 4 => rest,
+        Some((id, rest)) if id.len() == 8 && id.chars().all(|c| c.is_ascii_hexdigit()) => rest,
         _ => bare,
     };
     let rest = bare.strip_prefix('"')?;
     let (name, rest) = rest.split_once("\" ")?;
-    let (file, tail) = rest.split_once(" (")?;
+    let (file, tail) = match rest.strip_prefix('(') {
+        Some(tail) => ("", tail),
+        None => rest.split_once(" (")?,
+    };
     Some((
         name.to_string(),
         file.to_string(),
@@ -352,8 +356,10 @@ fn is_status_or_move(l: &str) -> bool {
 /// never as the command's text.
 fn assert_page_is_terminal(dir: &Path, page: &Page) {
     let terminal = terminal(dir);
+    // A term's line holds no answer: its tail is its definition.
+    let terms = cli(dir, &["show", "adrdom/terms.md"], false, false);
     let mut words: Vec<String> = terminal.iter().map(|l| page_form(l)).collect();
-    for l in &terminal {
+    for l in terminal.iter().filter(|l| !terms.contains(l)) {
         words.extend(answered_forms(l).unwrap_or_default());
     }
     let mut every_page: Vec<String> = Vec::new();
@@ -410,7 +416,7 @@ fn assert_page_is_terminal(dir: &Path, page: &Page) {
     for f in files(dir) {
         shown_files.extend(cli(dir, &["show", &f], false, false));
     }
-    for l in &shown_files {
+    for l in shown_files.iter().filter(|l| !terms.contains(l)) {
         if let Some(forms) = answered_forms(l) {
             let badge = forms.last().unwrap();
             assert!(
@@ -668,7 +674,7 @@ fn the_tree_page_nests_the_nodes_show_prints_under_the_flag() {
         .filter(|l| {
             l.split_whitespace()
                 .next()
-                .is_some_and(|w| w.len() == 36 && w.matches('-').count() == 4)
+                .is_some_and(|w| w.len() == 8 && w.chars().all(|c| c.is_ascii_hexdigit()))
         })
         .map(|l| {
             (
@@ -728,7 +734,7 @@ fn the_overview_draws_what_an_open_question_takes_out_of_force() {
         .collect();
     assert_eq!(
         printed,
-        vec![(0, ids[0].clone()), (1, ids[1].clone())],
+        vec![(0, ids[0][..8].to_string()), (1, ids[1][..8].to_string())],
         "{}",
         shown
     );

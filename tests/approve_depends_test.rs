@@ -278,7 +278,7 @@ fn check_does_not_report_an_answered_question_standing_on_a_decision_of_another_
     assert!(
         show.contains(&format!(
             "stands on it:\n  {} \"Does X stand on the earlier one?\" adrdom/decisions/topic-x.md (x.)\n",
-            x_id
+            &x_id[..8]
         )),
         "{}",
         show
@@ -921,7 +921,7 @@ fn approve_turns_a_depends_name_into_an_id_and_show_turns_it_back_into_words() {
     assert!(
         stdout(&show1).contains(&format!(
             "stands on:\n  {} \"1.1 Is the widget red?\" adrdom/decisions/example.md (asked @{}) =A\n",
-            a_id,
+            &a_id[..8],
             current_version(&dir, &a_id)
         )),
         "{}",
@@ -959,7 +959,7 @@ fn approve_turns_a_depends_name_into_an_id_and_show_turns_it_back_into_words() {
     assert!(
         shown2.contains(&format!(
             "stands on:\n  {} \"1.1 Is the gadget red?\" adrdom/decisions/example.md (asked @{}) =A\n",
-            a_id,
+            &a_id[..8],
             current_version(&dir, &a_id)
         )),
         "{}",
@@ -1016,8 +1016,8 @@ fn a_depends_line_reverted_by_hand_after_approve_awaits_the_next_approve() {
     assert!(
         shown.lines().any(|l| l
             == format!(
-                "{} \"1.1 Is B stand on A?\" adrdom/decisions/topic.md (changed since asked)",
-                b_id
+                "{} \"1.1 Is B stand on A?\" (changed since asked)",
+                &b_id[..8]
             )),
         "{}",
         shown

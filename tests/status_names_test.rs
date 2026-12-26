@@ -120,7 +120,8 @@ fn names() -> HashSet<&'static str> {
 
 /// The status of each line `show` prints with one: `[<status>]` opening a
 /// line (after the `+ ` or `- ` of a thing new or struck as a whole), or the
-/// tail of an entry, `<id> "<name>" <file> (<status>)`. The name is taken
+/// tail of an entry, `<id> "<name>" <file> (<status>)`, the file left out in
+/// the listing of its own file. The name is taken
 /// with an asked question's version taken off; the tail of an entry that
 /// ends in a full stop is an option or a definition, not a status.
 fn bracketed(text: &str) -> Vec<String> {
@@ -139,7 +140,7 @@ fn bracketed(text: &str) -> Vec<String> {
                 return rest.split_once(']').map(|(s, _)| s.to_string());
             }
             let rest = match l.split_once(' ') {
-                Some((id, rest)) if id.len() == 36 && rest.starts_with('"') => rest,
+                Some((id, rest)) if matches!(id.len(), 8 | 36) && rest.starts_with('"') => rest,
                 _ => l,
             };
             if !rest.starts_with('"') || l.contains("; ") || !l.ends_with(')') {
@@ -242,7 +243,7 @@ fn show_prints_every_status_by_its_name() {
     .unwrap();
     let shown = show(&dir, &[REL]);
     assert!(
-        shown.contains("\n+ \"Does the widget glow?\" adrdom/decisions/gate.md (not asked)\n"),
+        shown.contains("\n+ \"Does the widget glow?\" (not asked)\n"),
         "{}",
         shown
     );
@@ -260,10 +261,7 @@ fn show_prints_every_status_by_its_name() {
     std::fs::write(&path, &edited).unwrap();
     let shown = show(&dir, &[REL]);
     assert!(
-        shown.contains(&format!(
-            " \"{}\" {} (changed since asked)\n",
-            heads[0], REL
-        )),
+        shown.contains(&format!(" \"{}\" (changed since asked)\n", heads[0])),
         "{}",
         shown
     );

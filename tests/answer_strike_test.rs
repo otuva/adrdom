@@ -276,8 +276,8 @@ fn show_superseded_reads_a_struck_section_from_the_ledger_and_git() {
         id1 = id_one,
         q1 = Q1,
         a = rel("a"),
-        term = "99999999-9999-9999-9999-999999999999",
-        id4 = id4,
+        term = "99999999",
+        id4 = &id4[..8],
         q4 = Q4,
         b = rel("b"),
     );
@@ -472,7 +472,7 @@ fn a_question_standing_on_a_struck_sibling_behaves_as_before_the_strike() {
             all
         );
     }
-    let tall_line = format!("{} \"{}\" {} (asked @", id_of(&a, tall), tall, rel("a"));
+    let tall_line = format!("{} \"{}\" (asked @", &id_of(&a, tall)[..8], tall);
     assert!(
         show_file(&dir, "a")
             .lines()
