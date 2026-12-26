@@ -170,7 +170,7 @@ pub(super) fn tree(run: &[&Line], how: &Tree) -> String {
             ));
             i += under;
         } else if folds {
-            let here = id.as_deref().map(&anchor).unwrap_or_default();
+            let here = id.as_deref().map(anchor).unwrap_or_default();
             s.push_str(&format!(
                 "<li class=\"{}\" id=\"{}\"><details{}><summary>{}</summary>\n",
                 class,
