@@ -1,6 +1,23 @@
 # Install
 
-Where the tool keeps what it owns, what install puts into a repository, what check holds it to, and how the owner takes it out.
+The tool keeps everything it owns under one adrdom directory at the root, and git tracks no file the tool can get again without the owner.
+decisions: 16a71892-b348-4b9b-82c5-a9d375187bd3, 0d977e39-a657-4596-8eca-8ceb335f3081
+Outside adrdom, install writes only its git hooks, in a tracked .githooks directory that git's hooksPath points at, and the brief as a marked section of AGENTS.md.
+decisions: 4f925b13-ad16-48b8-acd1-3e30d6e308b6
+With a flag naming an agent, install writes that agent's instruction file, which imports AGENTS.md, and its permission file, which forbids every owner command.
+decisions: ae63df95-0643-4108-af65-1e7a0009d631
+Every sentence of the brief comes from a decision.
+decisions: de5ed5b1-3a83-4403-8953-941cb7e94390
+Check fails when the brief section or an agent's installed block differs from what install writes, and check holds git's hooksPath too.
+decisions: 6ef9eca6-fd8b-4211-aae7-00b37a2a9245, db76c9a0-b4fc-4aa2-8afb-47cd78ef7138
+A repository keeps hooks of its own beside the tool's, and the hook runs the repository's own hook once check passes.
+decisions: d6112bd7-1649-4a47-ab3f-0681e4d0e8f6, 6ac1dde1-fe11-47af-861a-334dbf917b11
+Install stops when git's hooksPath points away from its hook directory.
+decisions: 897b52a7-f6d2-467e-ba14-9f4ce4865664
+Install fetches the embedding model and puts it outside the repository.
+decisions: e1c305af-af94-494a-9fdb-3faffafa0e06, 459c1b77-82dd-469f-a60c-784b6f3d7b81
+Uninstall is an owner command that removes what install wrote outside adrdom, each piece only while it still matches, deletes a file that holds nothing else, and leaves adrdom in place.
+decisions: 292359a4-0512-465b-b6a7-79838e66e5a5, c304b7da-1843-43ad-930c-b01b3310483d
 
 ### Does the tool keep everything it owns under one directory?
 depends: 1b98cdea-dc1b-4789-8f67-68d130d7a49d

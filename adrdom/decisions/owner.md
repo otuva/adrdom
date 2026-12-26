@@ -1,6 +1,17 @@
 # Owner
 
-What guards an owner command, what an owner command leaves to the next commit, that no stop has an override, and the page the owner performs the acts on.
+The tool guards against an agent that runs an owner command because it looks helpful in the moment, not one that works to get past the tool.
+decisions: 98d5d389-8315-41da-9970-666e31f3a94d
+An owner command stops without an interactive terminal, writes the file and the ledger, and commits nothing.
+decisions: aa275fac-def5-42a2-8a61-660142acad8e, dfd32ef6-c2ac-40ef-b8b3-9c58732516b1
+There is no override: every stop names the move that clears it and who makes it, and a case with no legal move is a new question.
+decisions: 48f4647d-8c81-4e8a-a936-6b32f5fb0699
+The ui performs every owner act: adr serve, an owner command, serves a local page whose acts call the same code as the commands.
+decisions: 644b43ce-be10-4e9a-a7d5-71b27c51e365, ece60954-56d4-4622-883e-265f3b997c9f, df452a5a-1e2d-497e-93e9-7d6a80e8540d
+Every act on the page verifies a cookie the browser got for a token that adr serve prints once per start.
+decisions: df452a5a-1e2d-497e-93e9-7d6a80e8540d
+An answer carries the short version of the question the owner read, and a version that no longer matches refuses the answer.
+decisions: 11be073c-ce91-44d8-833a-ef0b5e0b1672
 
 ### Does the tool guard against an agent that works around it on purpose?
 depends: 1d7e59ea-99e3-4d4b-9928-5dabca62723d, f90dbd5b-8fbe-4899-8588-f8762795c2e2

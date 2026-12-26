@@ -1,6 +1,21 @@
 # Ledger
 
-What one ledger row holds, where the order of the rows comes from, and what keeps a row from being edited or lost at a commit, a push and a merge.
+The ledger holds one tab-separated row per event: the time, the event, the identifier, a hash of the text it covers, a detail, and the tool version.
+decisions: f3e64c4e-21ab-442f-8c40-6060591e2b77
+A VERSION file at the repository root is the one source of the tool version.
+decisions: 99619e27-19b6-47ef-83b9-c79ac30ee2f0
+The order of the rows comes from their time, and the place of a row in the file carries no meaning.
+decisions: 385a57d5-5f76-454a-ae5d-9b0d6f5c1492, c10c3a49-e993-4c9f-a46b-4a1ba3646dcf
+A command writes its rows with one time, the later of the clock and one second after the last row, and check fails two rows that carry one time and compete for one subject.
+decisions: aefa7f3c-70c3-412e-8d73-16ff9e2b703a, ce19c883-c61d-477b-a6d4-fee5134c6e9a
+Every row at HEAD must stay byte for byte, and only new rows pass.
+decisions: bf6697e3-8832-4b90-b036-8fecedb55406
+Before a push, in CI and at a merge commit, check fails a ledger that lacks a row of the remote branch, of the commit before the push, or of either merged branch.
+decisions: 19e1c023-a678-4842-a414-bb0e45c41601, a26876ba-5789-4d05-965e-853d00d9edd2, 1c27f2d6-ab62-4c5a-91b2-1488722f3c48
+Install writes a git attributes file under adrdom that keeps the ledger rows of both branches at a merge, and check holds that file.
+decisions: db56a285-946f-48b1-b073-bb1e90192185, 76c6adc6-c018-4df4-b49a-ddcd0a03a48c
+Check fails a question whose answers in the ledger name two different options, and a new answer for it stands.
+decisions: e3200081-9995-4bbe-983f-2f430dc341e7
 
 ### What does a ledger row hold?
 depends: e18b82d8-5271-4385-bbab-2b89e5da278f

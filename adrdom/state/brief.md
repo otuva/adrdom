@@ -12,9 +12,10 @@ Every word the owner gave a fixed meaning is a term, and in the records it means
 
 Ask the tool for a thing in the records instead of searching the files for it: `adr show <what>` takes an identifier or its opening, a heading, a term, a topic, a file, or words, and prints what they name.
 Before a question, code or a reply on a subject, look the subject up by its words. When no question holds them, show prints the three nearest: read them before calling the subject uncovered, it may be written in other words.
+When those do not hold it either, or you do not know what to look for, ask for the topic file nearest the subject: `adr show adrdom/decisions/<topic>.md` prints its topic summary, what its decisions say together, then its questions. Find the decision there and read it.
 A decision's id is on the `id:` line under its heading, and opens every line the tool prints of it.
 
-A decision binds by its option sentence; Why and Costs explain it, and on a clash the option holds.
+A decision binds by its option sentence; Why, Costs and the topic summary explain it, and on a clash the option holds.
 What decisions give together is decided too, and binds as each of them does. With "the kitchen cuts an apple" and "a slice keeps its peel", the apple goes to the knife unpeeled, and no question asks it. An agent that relies on such a thing names the decisions; where they leave more than one way, it is a question.
 Behaviour no current decision covers is a question for the owner before it is built.
 
@@ -39,7 +40,7 @@ The owner's commands are `adr approve`, `adr answer`, `adr unban`, `adr serve` a
 - `builder`: another session's; leave it.
 - `owner runs: <command>`: post the command in chat and stop.
 - `not yet`: its turn has not come; leave it.
-A refusal names what failed and the move that clears it, and nothing of what the limit is for. A limit that refuses shows something in the plan: find what it is before the move, and make the move so that it puts that right.
+A refusal names what failed and the move that clears it, and nothing of what the limit is for. A limit that refuses shows a fault in the plan: find the fault before the move, and make the move so that it puts the fault right.
 An edit that only clears the refusal keeps the fault and hides it: a heading reworded to differ from one that stands, an option cut to twenty words, a question hung where a place is free. After an edit that clears a refusal, read the sentence again for what it now says.
 The owner has no override: an approval or an answer comes where a move names it, and a refusal that leaves no move is a question.
 Every commit and push runs the tool's hooks: none is made with `--no-verify`, and `adr install` alone writes the hooks.
@@ -76,9 +77,10 @@ Terms are approved before any topic file that names them, one entry at a time: `
 
 ### A question
 
-A topic file, `adrdom/decisions/<topic>.md`, holds the questions of one subject: a `# <Topic>` line, a few lines of prose, then the headings.
+A topic file, `adrdom/decisions/<topic>.md`, holds the questions of one subject: a `# <Topic>` line, its topic summary, then the headings. A new file has no topic summary; it comes after the answers.
 A heading is a `###` line and one question: "Does X ..." or "What does X ...". It asks one thing and leaves its answer open. Where the matter is which, where, how many or how much, the heading asks for the thing that does it: "What does bound the slices a customer picks?" for how many slices, "What does keep the slices?" for where. Those words at the opening of a heading assume an answer, and "and" or "or" in one asks two.
 Every question holds at least one term.
+Approve writes the terms the whole question names, its Why and Costs too, on the `terms:` line; from then on the question names those terms alone, whatever words a term gains later.
 Under the heading sit its lines, `depends:`, `supersedes:` and `blame:`, entries comma separated; then the body:
 
 ```
@@ -95,7 +97,7 @@ Standard: the named practice for this, stated flat.
 ```
 
 Two or three options. Under a heading that opens with Does, an option is one word with its full stop, `- A) Yes.`; the Why and Costs lines carry the rest. Two options that answer the heading the same way are one option.
-A question is true on any day it is read: it states the thing and what the owner picks of it, and holds nothing of the day it was written: no word on what the code does now ("already", "currently", "as built", "unchanged"), who said what ("agreed", "decided", "in chat", an agent's name), or a date.
+A question is true on any day it is read: it states the thing and what the owner picks of it. It holds nothing of the day it was written: no word on what the code does now ("already", "currently", "as built", "unchanged"), who said what ("agreed", "decided", "in chat", an agent's name), or a date.
 An origin or another system is read for the problem it solved, not for its mechanism; the question asks whether this repository has that problem.
 
 ### Where a question stands
@@ -130,13 +132,15 @@ Before approval an entry on any line is the term's name or the heading of the qu
 
 `adr plan <file>` does the step the file is at and prints the next move, until the move is `owner runs: adr approve <file>`. The steps:
 1. Write the headings, then run plan: for each heading it brings the nearest current decisions and terms, its neighbours.
-2. Write a line for each neighbour the question stands on or replaces: `depends:` when the question loses its meaning without it or gains its meaning from it, `supersedes:` when the question replaces that decision. A neighbour on neither gets no line.
+2. Write a line for each neighbour the question stands on or replaces: `depends:` when the question loses its meaning without it or gains its meaning from it, `supersedes:` when the question replaces that decision. Any other neighbour gets no line.
 3. Write the bodies. Before an option, read the code and the decisions it meets: what the code has to keep is the option's Costs. A second question found on the way is a new heading.
 4. Run plan again: the reader reads each body against its neighbours and those brought for its heading. Plan prints each pair whose word is `same`, `inconsistent` or `closes <letter>`, with a reason; `adr show --reader <file>` prints every pair. Run plan until the move it prints is the owner's.
 5. Say the plan is ready, post `owner runs: adr approve <file>` and stop.
 
 The reader is a second reading of the same pairs, made apart from the planner's on the owner's behalf; the owner reads its word beside the planner's line. Its word is not a ruling, and not a finding to clear. Where it differs from that line, the planner reads the pair again.
-When the planner finds the reader right: under `closes <letter>` the record leaves only that option of the question standing, so strike the heading, or write the neighbour on `supersedes:` when the question is there to change that decision, naming every decision standing on it; under `inconsistent`, write it on `supersedes:` or reword the question so the two agree.
+When the planner finds the reader right:
+- `closes <letter>`: the record leaves only that option of the question standing. Strike the heading; or, when the question is there to change that decision, write the neighbour on `supersedes:`, naming every decision standing on it.
+- `inconsistent`: write the neighbour on `supersedes:`, or reword the question so the two agree.
 When the planner finds its own line right, it keeps the line and says in chat why.
 The owner reads the whole plan at each approval; a plan changes as a whole, not line by line: when one heading is wrong, check every heading of the file for the same flaw and propose the changes together, once. To change an approved plan, edit the file, run plan to the owner's move, and say in chat what changed and why.
 
@@ -145,6 +149,23 @@ The owner reads the whole plan at each approval; a plan changes as a whole, not 
 `adr approve <file>` asks every unanswered question of the file at once and prints one line per ledger row it writes; or it prints everything that stops it, each with its move. A question carries no lean; the agent's lean goes in chat.
 After approve: commit, post the lean for each question, post the `owner runs: adr answer ...` lines `adr show` prints, and stop. The owner answers with a letter or `refuse`.
 An answer outside the answer set a question carries removes that question and every question standing on it from the file. An answer strikes the section of every superseded question; the next commit carries those files.
+
+### The topic summary
+
+Once the questions of a file are answered, the planner writes its topic summary, or brings the one it holds up to date: what the decisions of the file say together, for an agent that has read none of them. Each sentence takes one line, and the line under it names the decisions it tells:
+
+```
+# Apple
+
+The kitchen cuts an apple into slices that keep their peel.
+decisions: Does the kitchen cut an apple?, Does a slice keep its peel?
+The customer picks how many slices.
+decisions: Does the customer pick the number of slices?
+```
+
+It holds two hundred words at most, the `decisions:` lines not counted, and need not tell every decision: what bounds the slices is left to its question.
+A sentence says what the headings and their picked options say, and nothing they leave open. Reading the decisions together shows the gaps between them. What none of them says stays out; it becomes a question only where a builder would have to pick it.
+`adr show <file>` then prints what to put right; once it prints `owner runs: adr approve <file>`, post it and stop.
 
 ## Replacing a decision
 
@@ -182,14 +203,15 @@ replaced: slices = wedges
 - The word of a term is wrong: the entry's own name and aliases change to `wedge` and `wedges`, and the lines carry every decision to the new word.
 - Two terms are one subject: `wedge` is another term, the lines give it every decision of `slice`, and `slice` is retired after.
 - One decision is under the wrong term: its line ends in `; <heading>, <heading>` and reaches those decisions only.
-- A decision means the term by a form of its name that is no word of it, a short form after the full name: the form enters the aliases first, since a line holds a word of its term, and the line names the decision.
+- A decision means the term by a form that was no word of it when it was asked, `sliver` for `slice`: its `terms:` line does not hold the form, so the form enters the aliases first and the line names the decision, `replaced: a sliver = a slice; <heading>`.
 
 A line holds a text: `a slice` takes the noun with its article, where a bare `slice` takes every place the word stands in, a verb of the same form too.
 A line changes the word and what goes with it, its article or its ending. One that changes what a sentence says changes what the owner picked.
 The tool writes each decision again in the new text: a new decision under a new id, with the answer and the place of the one it supersedes, and no word limit on what the tool wrote. The reader reads each, and the owner reads the old text against the new at the approvals.
+The tool does not touch the sentences of a topic summary: the planner puts the new word into those that hold the old one, before the approval of the file.
 Where the new word gives two decisions one heading, the two are one decision: the question that supersedes both comes before the word changes.
 A term is retired by `retired: yes` in its entry once no question names it, after the approvals of its lines. A retired term holds no words.
-A decision that holds the word in its plain sense too, a verb beside the noun, names the term still: a term word means the term wherever the records hold it. The word leaves the term, by a rename or a retire, once no decision holds it; a decision that still does is superseded first, by a question that says it in other words.
+A decision that holds the word in its plain sense too, a verb beside the noun, names the term still. The word leaves the term, by a rename or a retire, once no decision names the term by it; a decision that still does is superseded first, by a question that says it in other words.
 
 ### A place
 
@@ -234,4 +256,4 @@ blob: <git hash-object docs/adr/old-file.md>
 
 A row is a line range, a tab, and one word: `decision` marks a range the owner settles by picking an option, `detail` every other range. A single line is the range `3-3`. The ranges reach every line of the origin, counted as an editor shows them; a range may appear in more than one row. Whether a decision is in the records, or contradicts one, is found in planning, not in the row.
 Approve writes an `id:` line under `blob:`. While the origin is in the repository, check compares it with `blob:`: when the origin changes, write the rows and `blob:` again, keep `id:`, and the owner approves again. Once approved, the owner may delete the origin.
-Then write the headings from the decision rows, each in the topic file of its subject, with a blame line under the heading: `blame: old-file 10-14 23-30, other 3-9`: the name without `.md`, then the range of each row the question came from; a second blame file after a comma. A blame line says the question was written from the origin. A question that supersedes a decision was written in its place, not from the origin, and holds none. A row that planning merges into another heading, or drops as a copy, needs no heading; `adr show --questions <blame file>` prints how many rows each question names and how many none does. From there the plan goes its steps.
+Then write the headings from the decision rows, each in the topic file of its subject, with a blame line under the heading: `blame: old-file 10-14 23-30, other 3-9`: the name without `.md`, then the range of each row the question came from; a second blame file after a comma. A blame line says the question was written from the origin. A question that supersedes a decision was written in its place, not from the origin, and holds none. A row that planning merges into another heading, or drops as a copy, needs no heading; `adr show --questions <blame file>` prints how many rows each question names and how many none does. From there the plan goes through the steps above.
