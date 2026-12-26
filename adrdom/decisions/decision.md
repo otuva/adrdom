@@ -1,6 +1,25 @@
 # Decision
 
-How a question becomes a decision and how a decision leaves force: what the owner approves before a question is asked, what is asked at one run, the refusal, what binds once the owner answers and what stays free, and how a newer decision replaces an older one.
+Ask stops a question whose heading is not in the plan the owner approved.
+decisions: Does ask stop a question outside the plan?
+Check prints a fault on a topic file awaiting approval as a note and fails nothing.
+decisions: Does check fail a topic file awaiting approval?, What does check do with a fault on a file awaiting approval?
+Approve asks every unanswered question of the file at once, whatever its tier, and writes one event of its own for a topic summary.
+decisions: Does approve ask the questions of the file?, What does ask put to the owner at one run?, What does approve write for a topic summary?
+The owner answers with a letter or a refusal, and a refused question closes with no decision and holds the tiers above it.
+decisions: Does the owner answer a question with a refusal?, Does a refused question hold the tiers above it?
+The option sentence the owner picked binds, and Why and Costs explain it.
+decisions: What binds in an answered question?
+An answered decision never changes and leaves force only when a newer decision supersedes it, and check fails an answered question whose text changed.
+decisions: Does a decision change after it is answered?, Does check fail an answered question whose text changed?
+At a commit, check reads the staged content of every file it judges.
+decisions: Does check at a commit read the staged files?
+An answer leaves the depends line alone free to change, and an approval of the topic file changes it.
+decisions: What does an answer leave free to change in a question?, What does change the depends line of an answered question?
+A supersedes line may name several decisions and names every current decision standing on its target, and an answer set on such an entry keeps that decision current.
+decisions: Does one decision supersede several?, Does a supersedes line name every current decision standing on its target?, What does keep current a decision a supersedes line names for standing on its target?
+Answer strikes each superseded section from every topic file.
+decisions: What does strike a superseded question's section from its topic file?
 
 ### Does ask stop a question outside the plan?
 depends: 3c8d4c9c-abca-4faa-b7c1-aae39951376c, 94677ed8-eaf6-46e2-bc71-7392fa0805bf, e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd

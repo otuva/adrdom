@@ -1,6 +1,17 @@
 # Owner
 
-What guards an owner command, what an owner command leaves to the next commit, that no stop has an override, and the page the owner performs the acts on.
+The tool guards against an agent that runs an owner command because it looks helpful in the moment, not one that works to get past the tool.
+decisions: Does the tool guard against an agent that works around it on purpose?
+An owner command stops without an interactive terminal, writes the file and the ledger, and commits nothing.
+decisions: What does an owner command look for before it runs?, Does an owner command commit?
+There is no override: every stop names the move that clears it and who makes it, and a case with no legal move is a new question.
+decisions: Does the owner override a stop in the tool?
+The ui performs every owner act: adr serve, an owner command, serves a local page whose acts call the same code as the commands.
+decisions: Does the ui perform every owner act?, Does the adr binary serve the ui?, What does the ui require before an owner act?
+Every act on the page verifies a cookie the browser got for a token that adr serve prints once per start.
+decisions: What does the ui require before an owner act?
+An answer carries the short version of the question the owner read, and a version that no longer matches refuses the answer.
+decisions: Does an answer carry the version of the question the owner read?
 
 ### Does the tool guard against an agent that works around it on purpose?
 depends: 1d7e59ea-99e3-4d4b-9928-5dabca62723d, f90dbd5b-8fbe-4899-8588-f8762795c2e2

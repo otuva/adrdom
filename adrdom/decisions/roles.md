@@ -1,6 +1,23 @@
 # Roles
 
-The planner and the builder: what an agent builds and when, what the tool knows a session by, what makes a session a planner and what the tool holds a planner from, and what names a decision in a test and in code.
+The agent builds nothing that no current decision covers: it writes the question and stops that work until the owner answers.
+decisions: Does the agent build what no current decision covers?
+The agent that reviews a build names a decision for each behaviour.
+decisions: Does the agent that reviews a build name a decision for each behaviour?
+A tier is built once every question in it is answered, and the agent that asks a question does not build its decision.
+decisions: Does the agent build on a decision before its tier is fully answered?, Does the agent that asks a question build its decision?
+The tool knows a session by the identifier the agent program gives it, read from the environment, and no command stops when the environment gives none.
+decisions: What does the tool know a session by?, Does a command stop when the environment gives no session identifier?
+Running plan or ask on a topic file makes a session a planner until the session ends.
+decisions: What makes a session a planner?, What ends a session's planner role?
+Check fails a planner's commit that reaches outside adrdom, and in a planner session the tool prints a build move with builder in place of agent.
+decisions: Does check fail a planner's commit that reaches outside adrdom?, What does the tool print for a build move in a planner session?
+Check reports an untested current decision and fails nothing, and a test names its decision with a comment `adr: <id>`.
+decisions: What does check do with an untested current decision?, What does a test carry to name its decision?
+A test that names a decision that is not current is a finding whose move is the builder's, and it fails nothing.
+decisions: What does check do with a test that names a decision that is not current?
+A comment `adr-code: <id>` in code names the decision the code follows, and no rule judges it.
+decisions: What does a comment in code carry to name the decision it follows?
 
 ### Does the agent build what no current decision covers?
 depends: f90dbd5b-8fbe-4899-8588-f8762795c2e2, 41c41584-1ea3-4f15-b7ec-76a1dc99d32f, e2533580-1486-4dc9-8697-e6c53605fe72

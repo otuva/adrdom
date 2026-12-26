@@ -1,9 +1,27 @@
 # Prints
 
-What a command prints to the one who runs it, in the terminal and on the ui:
-the status of what it reads, the findings of the rules it judges, the move
-that follows, or the event it wrote; and that status, rule and move are
-each computed once.
+No command names a status or computes a move of its own.
+decisions: Does a command name a status of its own?, Does a command compute a move of its own?
+A command prints only what was asked, with the findings and the moves, and a line where it cut or found nothing.
+decisions: What does a command print of what it reads in the records?
+Of a thing it names the tool prints the identifier, the heading or name, the file, then the option picked, the status or the definition.
+decisions: What does the tool print of a thing in the records it names?
+Asked for whole, a thing is printed as the record holds it, with what binds beside text that does not.
+decisions: What does the tool print of a thing in the records asked for whole?, Does the tool print what binds where it prints text of the record that does not?
+Of a thing that has a move the tool prints who makes the move, the act, and what that move reads.
+decisions: What does the tool print of a thing in the records that has a move?
+Show prints what its arguments name, and with no argument what has a move.
+decisions: What does show print of the records?
+When words match nothing show prints the three questions nearest by embedding.
+decisions: What does show print when words match nothing in the records?
+Of a topic file show prints the sentences of its topic summary, then its questions.
+decisions: What does show print of a topic file?
+A writing command prints the event it wrote or the finding that stopped it, and nothing else.
+decisions: What does a writing command print?
+A finding line holds what it found and the move, and every refusal names the command that clears it and who runs it.
+decisions: What does a finding line hold?, Does a refusal name the command that clears it?
+The ui renders what the commands print.
+decisions: Does the ui render what the commands print?
 
 ### Does a command name a status of its own?
 depends: 209081f4-864f-4ef6-8909-65da87f135e5, e18b82d8-5271-4385-bbab-2b89e5da278f, 08193e75-dd89-4857-8e9f-b19e1a9e75e6, 277a8338-c57a-43cc-8b28-6b42e9347f6a, f590059d-b681-40ec-8a1c-c8916d71f6bb, 108053a8-c2c3-4561-874c-2f573a5409f2

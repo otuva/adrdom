@@ -1,6 +1,23 @@
 # Install
 
-Where the tool keeps what it owns, what install puts into a repository, what check holds it to, and how the owner takes it out.
+The tool keeps everything it owns under one adrdom directory at the root, and git tracks no file the tool can get again without the owner.
+decisions: Does the tool keep everything it owns under one directory?, Does git track a file the tool can get again without the owner?
+Outside adrdom, install writes only its git hooks, in a tracked .githooks directory that git's hooksPath points at, and the brief as a marked section of AGENTS.md.
+decisions: Does install write outside adrdom?
+With a flag naming an agent, install writes that agent's instruction file, which imports AGENTS.md, and its permission file, which forbids every owner command.
+decisions: What does install write for one agent?
+Every sentence of the brief comes from a decision.
+decisions: Does every sentence of the brief come from a decision?
+Check fails when the brief section or an agent's installed block differs from what install writes, and check holds git's hooksPath too.
+decisions: Does check hold the files install writes?, Does check hold git's hooksPath?
+A repository keeps hooks of its own beside the tool's, and the hook runs the repository's own hook once check passes.
+decisions: Does a repository keep hooks of its own beside the tool's?, Does the hook run the repository's own hook once check passes?
+Install stops when git's hooksPath points away from its hook directory.
+decisions: Does install stop when git's hooksPath points away from its hook directory?
+Install fetches the embedding model and puts it outside the repository.
+decisions: Does install fetch the embedding model?, Does install put the embedding model outside the repository?
+Uninstall is an owner command that removes what install wrote outside adrdom, each piece only while it still matches, deletes a file that holds nothing else, and leaves adrdom in place.
+decisions: Does uninstall belong to the owner?, Does uninstall remove a file install created?
 
 ### Does the tool keep everything it owns under one directory?
 depends: 1b98cdea-dc1b-4789-8f67-68d130d7a49d

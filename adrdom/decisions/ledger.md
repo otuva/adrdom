@@ -1,6 +1,21 @@
 # Ledger
 
-What one ledger row holds, where the order of the rows comes from, and what keeps a row from being edited or lost at a commit, a push and a merge.
+The ledger holds one tab-separated row per event: the time, the event, the identifier, a hash of the text it covers, a detail, and the tool version.
+decisions: What does a ledger row hold?
+A VERSION file at the repository root is the one source of the tool version.
+decisions: Does every ledger row carry the tool version?
+The order of the rows comes from their time, and the place of a row in the file carries no meaning.
+decisions: Does the tool take the order of ledger rows from their time?, Does check fail a ledger whose rows changed place?
+A command writes its rows with one time, the later of the clock and one second after the last row, and check fails two rows that carry one time and compete for one subject.
+decisions: Does a command write a time later than the last ledger row?, Does check fail two ledger rows on one subject with the same time?
+Every row at HEAD must stay byte for byte, and only new rows pass.
+decisions: Does check fail a ledger row that was edited?
+Before a push, in CI and at a merge commit, check fails a ledger that lacks a row of the remote branch, of the commit before the push, or of either merged branch.
+decisions: Does check look at the ledger before a push?, Does check in CI compare the ledger with the commit before the push?, Does check at a merge look for the ledger rows of both branches?
+Install writes a git attributes file under adrdom that keeps the ledger rows of both branches at a merge, and check holds that file.
+decisions: Does install write a merge rule for the ledger?, Does check hold the merge rule install writes for the ledger?
+Check fails a question whose answers in the ledger name two different options, and a new answer for it stands.
+decisions: Does check fail a question answered with two different options?
 
 ### What does a ledger row hold?
 depends: e18b82d8-5271-4385-bbab-2b89e5da278f

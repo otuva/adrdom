@@ -1,6 +1,19 @@
 # Blame
 
-How the text of an origin enters the records so that every line of it is accounted for: a blame file under adrdom/blame holds, for one origin, its line ranges and whether each holds a decision, and a question names the ranges it came from. Git keeps the text. Agents write the blame file, the owner approves it, and planning follows on its own.
+A blame file holds the path and blob identifier of its origin, an identifier line approve writes, and one row per line range saying decision or detail, with no text copied.
+decisions: What does a blame file hold of its origin?
+Its ranges reach every line of the origin, and a range may appear in more than one row.
+decisions: Does a blame file cover its whole origin?
+The owner approves a blame file, and one that differs from its latest approval is a draft.
+decisions: Does the owner approve a blame file?
+Check fails an approved blame file whose origin differs from its blob identifier, until the rows and the blob identifier are written again and the owner approves again.
+decisions: What does check do when an origin differs from its blame file's blob identifier?
+An absent origin is a finding only while the blame file is not approved.
+decisions: What does check do when an origin is absent?
+A question carries one blame line naming each blame file and the ranges of the rows it came from, and a question with a supersedes line holds none.
+decisions: What does a question carry of its blame file?, What does a question that supersedes a decision carry of a blame file?
+Check does nothing with a decision row no question names, and show of the blame file counts, under a flag, its decision rows with a question and those with none.
+decisions: What does check do with a decision row no question names?
 
 ### What does a blame file hold of its origin?
 depends: 108053a8-c2c3-4561-874c-2f573a5409f2, ecb18413-cb3e-437e-9444-3cdd406ed67d, e877e4a9-2caf-4fe6-9f82-5476a2abb00b

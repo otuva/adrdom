@@ -1,6 +1,13 @@
 # Planner note
 
-What a planner leaves beside the record for the session that makes the next move: a later planner of the topic, or the builder of a build.
+A planner note holds what its planner saw and measured, each against a decision or a question, and the decisions beside those.
+decisions: What does a planner note hold?
+The brief alone holds a planner note to its form, and no command reads what it holds.
+decisions: What does hold a planner note to its form?
+A planner note names the topic or the decisions whose move it is for, and show prints its path with that move until the move is made.
+decisions: What does a planner note name?, What does show print of a planner note?
+Planner notes lie in one untracked directory beside the record, `adrdom/notes`, for every worktree and satellite: handoffs in `handoff/`, every other one in `research/<topic>/`.
+decisions: What does keep the planner notes of a repository?, What does name the directory that keeps planner notes?
 
 ### What does a planner note hold?
 depends: fdcfbfa2-6184-4283-8bff-185462713098

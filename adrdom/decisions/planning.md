@@ -1,6 +1,23 @@
 # Planning
 
-The planning of a topic file: who writes the plan, the steps, the neighbours the tool brings for a heading, the word the reader gives on a question with its body, and the reading of the current decisions against their neighbours.
+The agent writes the first draft of a plan, and the owner strikes, adds, reorders and approves.
+decisions: Does the agent write the plan?
+To plan a topic file the agent writes headings, gets neighbours, writes lines, writes bodies, gets neighbours of the full questions and asks approval, and no step runs without the record of the step before.
+decisions: What does the agent do to plan a topic file?, Does a planning step run without the record of the step before?
+For a new heading the tool brings the ten nearest current decisions and term definitions by embedding, and planning stops without the embedding model.
+decisions: What does the tool bring as neighbours for a new heading?, Does planning stop without the embedding model?
+The agent writes no unrelated line.
+decisions: Does the agent write an unrelated line?
+The reader gives each neighbour of a question with its body one word, same, consistent, inconsistent, unrelated or closes with a letter, after one sentence of reason.
+decisions: What word does the reader give a neighbour of a question with its body?
+A reader's word stops no command, and planning stops when the reader is missing.
+decisions: Does a reader's word stop a command?, Does planning stop when the reader is missing?
+The tool keeps each word as a row in its own file under adrdom/state, and check lets no row be edited or added by hand.
+decisions: What does the tool keep of a reader's word?, What does check hold of a reader's file?
+The reader runs the program of the agent named at install.
+decisions: What does the reader run?
+The tool also reads each current decision against its neighbours and prints each pair the reader marks, and no commit runs that reading.
+decisions: Does the tool read each current decision against its neighbours?, Does the tool print each pair the reader marks?, Does a commit run the reading of the whole set?
 
 ### Does the agent write the plan?
 depends: f90dbd5b-8fbe-4899-8588-f8762795c2e2, 94677ed8-eaf6-46e2-bc71-7392fa0805bf

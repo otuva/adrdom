@@ -1,7 +1,17 @@
 # Ban
 
-Words that must never enter the repository: where the ban list lives, what the scan reads, and
-how a ban is lifted.
+The repository holds only the hashes of banned words, in one ban list that ban and unban write sorted by hash.
+decisions: Does the repository hold a banned word in plain text?, Does a term carry its own banned words?, Does the tool write the ban list in one fixed order?
+The ban scan reads the staged files and the commit message before every commit and every tracked file in CI on push, and a hit names the file and line, never the matched text.
+decisions: What does the ban scan read?
+A banned word fails wherever it appears, quoted or not.
+decisions: Does a banned word pass when it is only quoted?
+Ban scans every tracked file first and writes nothing when the repository holds the word.
+decisions: Does ban refuse a word that appears in the repository?
+The owner lifts a ban with unban, an owner command that removes the hashes from the list and writes an unbanned event to the ledger.
+decisions: Does the owner lift a ban?
+Check fails unless the ban list holds exactly the hashes the ledger says are banned, and a command any agent runs writes the ban list again from the ledger.
+decisions: Does check hold the ban list equal to the ledger?, Does the tool rewrite the ban list from the ledger?
 
 ### Does the repository hold a banned word in plain text?
 depends: ef83beae-6857-4200-b251-a0fcc3c72f9d

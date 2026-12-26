@@ -1,6 +1,23 @@
 # Satellite
 
-One record may govern more than one repository: the primary holds the record, a satellite holds code and tests and no record of its own. These questions settle what install, check, show and uninstall do in each.
+Install takes the path of a satellite and writes there the primary's path under adrdom, copies of the brief and the terms brief, the hooks and the AGENTS.md section.
+decisions: Does install take the path of a satellite?, What does install write in a satellite?
+Check holds a satellite's brief to the primary's, and install does not take a satellite that holds the path of another primary.
+decisions: Does check hold a satellite's brief to the primary's?, Does install take a satellite that holds the path of another primary?
+Check in a satellite reads the record from the primary's working tree, through the path the satellite holds.
+decisions: What does check in a satellite read the record from?
+No command that writes the record runs in a satellite, and show in a satellite names its primary.
+decisions: Does a command that writes the record run in a satellite?, Does show in a satellite name its primary?
+The primary holds one tracked row for a satellite under adrdom/state: the satellite's relative path and its remote url.
+decisions: What does the primary hold of a satellite?
+Check in the primary counts a tie in a satellite, and check in a satellite reports no untested decision.
+decisions: Does check in the primary count a tie in a satellite?, Does check in a satellite report an untested decision?
+Check in the primary reports a satellite missing at its path as not found, with its url.
+decisions: What does check in the primary report for a satellite missing at its path?
+Uninstall in a satellite drops its row from the primary, and uninstall in the primary drops the row of a satellite it no longer finds at its path.
+decisions: Does uninstall in a satellite drop its row from the primary?, What drops the row of a satellite the primary no longer finds at its path?
+A path under adrdom to another repository resolves against the main working tree of the repository the command runs in.
+decisions: What does a path under adrdom to another repository resolve against?
 
 ### Does install take the path of a satellite?
 depends: 1b98cdea-dc1b-4789-8f67-68d130d7a49d, dd50488e-a8cd-4778-aecc-72295ffd8671, c6fc0041-dead-4e31-9c19-8913c1bdfa29

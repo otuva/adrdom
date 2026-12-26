@@ -1,6 +1,27 @@
 # Question
 
-What a question is in a topic file and where it stands: the shape of the file and of the question under its heading, the word limits, what identifies a question, and what its depends line names, holds and is bounded by.
+A topic file is one first-level heading, its topic summary, then the questions as third-level headings.
+decisions: What is the shape of a topic file?
+No question heading stands in two topic files.
+decisions: Does one question heading stand in two topic files?
+Under a question's heading stand a one-line Problem and Standard, then two or three lettered options, each one sentence with Why and Costs lines.
+decisions: What stands under a question's heading?
+An option, its Why line and its Costs line hold twenty words at most, and under a heading that opens with Does an option holds one word.
+decisions: Does ask refuse an option over a word limit?, What is the word limit of an option?, Does the word limit hold for an option's Why line?, Does the word limit hold for an option's Costs line?, Does an option under a heading that opens with Does hold one word?
+A question carries no lean of the agent.
+decisions: Does a question carry the agent's lean?
+A topic summary holds two hundred words at most, and every sentence of it comes from a decision.
+decisions: What is the word limit of a topic summary?, Does every sentence of a topic summary come from a decision?
+A question keeps its identifier when its heading is reworded.
+decisions: Does a question keep its identifier when its heading is reworded?
+A depends line holds terms alone or questions of the same topic file alone, two questions at most, and every question carries one.
+decisions: What does a depends entry name?, What does a depends line hold?, What bounds the questions a depends line names?, What stops a question that has no depends line?
+A reference carries the identifier of its target: the agent writes the name and approve turns it.
+decisions: What does a reference in a topic file carry?
+A depends entry on a question carries an answer set, and answer removes a question whose answer set lacks the answer.
+decisions: Does a depends entry on a question in its file carry an answer set?, Does answer remove a question whose answer set lacks the answer?
+The tiers come from the depends lines alone, and four questions at most stand on one question or on terms alone.
+decisions: What are the tiers derived from?, What bounds the questions standing on one question?
 
 ### What is the shape of a topic file?
 depends: 08193e75-dd89-4857-8e9f-b19e1a9e75e6, 277a8338-c57a-43cc-8b28-6b42e9347f6a, 8d996338-4bd9-4362-9838-de3dd806be32

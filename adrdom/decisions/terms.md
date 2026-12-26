@@ -1,6 +1,23 @@
 # Terms
 
-What a term's entry holds and how a word leaves it, what a term word means in the records, how the terms file is approved, and the terms brief the tool writes for the agent.
+A term's entry holds an identifier that carries the meaning, a name, a definition, and aliases that are forms of the name.
+decisions: What does a term's entry hold?
+A definition says what the thing is, never what it does, in one or two sentences.
+decisions: What does a definition say?
+A retired term keeps no words, and every question that names a term holds back its retire.
+decisions: Does a retired term keep its words?, What does hold back a retire of a term?
+A word leaves a term while a decision pairs it only by lines of its entry that name another word for every such decision.
+decisions: What does let a word leave a term while a decision pairs it?
+The tool writes the word from the line before the approval, and the topic file then waits for its own approval.
+decisions: What does write the word a line of a term's entry names?, What does a topic file wait for once the tool writes a word of a term into it?
+A term word always means the term in the records, and its plain sense leaves them.
+decisions: Does a term word keep its plain sense in the records?
+Ask pairs every word of a question to terms, writes one terms line under it and refuses a question with no term.
+decisions: Does ask pair the whole question to terms?, Does ask refuse a question with no term?
+Ask, answer and check stop while the terms file differs from its latest approval, and approve takes one entry a run.
+decisions: Does the tool stop while the terms file waits for approval?, What does approve take for a terms file holding several entries that wait?
+The tool writes a terms brief from the terms file, one line per term that is not retired, and check fails when it is missing or differs.
+decisions: Does the tool write a terms brief for the agent?, What does the terms brief hold?, Does check hold the terms brief to the terms file?
 
 ### What does a term's entry hold?
 depends: f590059d-b681-40ec-8a1c-c8916d71f6bb
