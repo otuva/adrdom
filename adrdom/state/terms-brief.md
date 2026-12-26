@@ -13,7 +13,7 @@
 - topic file (topic files): A markdown file under adrdom/decisions holding one topic.
 - tier (tiers): The questions of a topic file at one height, each one above the highest question it stands on.
 - terms file: The one file under adrdom that fixes the meaning of words.
-- approve (approves, approved, approving, approval, approvals): The owner's act of accepting a topic file's headings and prose, or the terms file, as they stand.
+- approve (approves, approved, approving, approval, approvals): The owner's act of accepting a topic file's headings and topic summary, or the terms file, as they stand.
 - plan (plans): The approved headings of a topic file and what each stands on.
 - withdraw (withdraws, withdrawn, withdrawing): The event approve writes for a question that was asked and then struck from the plan.
 - check (checks, checked, checking): The command that reads the repository against the ledger and refuses what breaks a rule the owner answered.

@@ -4,19 +4,19 @@ What a question is in a topic file and where it stands: the shape of the file an
 
 ### What is the shape of a topic file?
 depends: 08193e75-dd89-4857-8e9f-b19e1a9e75e6, 277a8338-c57a-43cc-8b28-6b42e9347f6a, 8d996338-4bd9-4362-9838-de3dd806be32
-supersedes: 9913568f-6b85-4d26-946b-c6e108f9aa51, 23f21671-e34c-44aa-8804-6163d975807f=A|B, 178a232e-b51c-4122-a1a9-9e9ed6970748=A|B, d808917b-0717-45ad-ab83-9fa274b9a9d4=A|B, 8f324216-80a3-4012-b689-e27b6eea7714=A|B, 0487a1cf-eb61-4bf8-bd16-eed899d22d2c=A|B, c96518bf-470d-45c0-8b86-eaf8f54cb490=A|B, 55a8abb2-0f6d-430b-99f9-a378f3f154e5=A|B, da2947b8-7bd9-401f-94dc-81ebeff9e7f7=A|B, b3cb190d-d6f1-4930-bdcd-7827e31ac62a=A|B, 149c9a73-16eb-46aa-9806-2950423ee1a2=A|B, 0a742360-83c2-479d-b858-4bea646c9b36=A|B
-id: 8e7a296f-0249-4930-8e33-7c2ee5ad0f18
-terms: decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, planner=3aedf314-f25f-49cb-b7b3-d2302e4543ca, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, questions=277a8338-c57a-43cc-8b28-6b42e9347f6a, topic=292a10b8-c287-4d71-b2bd-840da0a6de61, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6, topic summary=8d996338-4bd9-4362-9838-de3dd806be32
+supersedes: 8e7a296f-0249-4930-8e33-7c2ee5ad0f18, 23f21671-e34c-44aa-8804-6163d975807f=A|B, 178a232e-b51c-4122-a1a9-9e9ed6970748=A|B, d808917b-0717-45ad-ab83-9fa274b9a9d4=A|B, 8f324216-80a3-4012-b689-e27b6eea7714=A|B, 0487a1cf-eb61-4bf8-bd16-eed899d22d2c=A|B, c96518bf-470d-45c0-8b86-eaf8f54cb490=A|B, 55a8abb2-0f6d-430b-99f9-a378f3f154e5=A|B, da2947b8-7bd9-401f-94dc-81ebeff9e7f7=A|B, b3cb190d-d6f1-4930-bdcd-7827e31ac62a=A|B, 149c9a73-16eb-46aa-9806-2950423ee1a2=A|B, 0a742360-83c2-479d-b858-4bea646c9b36=A|B, 11e89c94-826e-4820-883b-b49f1d0bccc2=A|B, dbed7677-d319-4b6a-926f-7a3b9dd4033e=A|B
+id: 58483c6b-d339-4a6f-91ad-b76beedeff93
+terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, asks=3c8d4c9c-abca-4faa-b7c1-aae39951376c, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, planner=3aedf314-f25f-49cb-b7b3-d2302e4543ca, questions=277a8338-c57a-43cc-8b28-6b42e9347f6a, topic=292a10b8-c287-4d71-b2bd-840da0a6de61, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6, topic summary=8d996338-4bd9-4362-9838-de3dd806be32
 
-Problem: text above the first question that tells no decision reads as the whole of the topic, and says nothing of what the owner picked.
+Problem: a topic file whose decisions no text tells together leaves an agent that looks the topic up with the parts and no whole.
 Standard: structured document formats fix which elements may appear where and reject the rest.
 
-- A) One first-level heading, an optional topic summary, then the questions as third-level headings ending in ?, nothing else.
-  Why: every sentence in the file is the topic summary or a question.
-  Costs: a sentence on the scope of the topic that tells no decision has no place in the file.
-- B) One first-level heading, an optional topic summary, free text, then the questions as third-level headings, nothing else.
-  Why: the planner states the scope of the topic beside what its decisions say.
-  Costs: two texts above the first question, one of them telling no decision.
+- A) One first-level heading, its topic summary, then the questions as third-level headings ending in ?, nothing else.
+  Why: every topic file that holds a decision tells its decisions together.
+  Costs: a topic file with a decision and no topic summary is out of shape until one is written.
+- B) One first-level heading, an optional topic summary, then the questions as third-level headings ending in ?, nothing else.
+  Why: a planner writes a topic summary where the topic needs one.
+  Costs: nothing asks for a topic summary, and a topic file with many decisions may hold none.
 
 **Answer:** A
 
@@ -42,7 +42,7 @@ Standard: ADR collections name each file by a slug of its subject.
 **Answer:** A
 
 ### Does one question heading stand in two topic files?
-depends: 8e7a296f-0249-4930-8e33-7c2ee5ad0f18=A|B
+depends: 58483c6b-d339-4a6f-91ad-b76beedeff93=A|B
 supersedes: 76bd7ef0-f5be-40d8-b5ba-0bd4bbd047e4
 unrelated: 292a10b8-c287-4d71-b2bd-840da0a6de61, f97e62a4-45ab-46c6-b4b1-a674792a4493, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 94677ed8-eaf6-46e2-bc71-7392fa0805bf, d981f6b0-df0d-428f-8c0e-e220b1651fa1, b3cb190d-d6f1-4930-bdcd-7827e31ac62a, f4819229-0bf1-4ca0-a2a7-bd2f318fbe8c, 7a1e7b81-0967-4ed2-8a8a-c7153056836f, 055d303b-c286-4f6c-975a-d9d8090936d4, 75075c78-fe3c-4fd8-8a33-29a5913d9d34, f571a454-3e6c-46c1-b754-0822a5d1d667, a82db5b7-969c-44e9-9eec-876ead7099d3, 178a232e-b51c-4122-a1a9-9e9ed6970748, 9913568f-6b85-4d26-946b-c6e108f9aa51, 5b9170f9-a48e-4ddd-a7dc-73c3be1c2fb8, 8b324fe0-621b-44d9-b7fe-f8e0ee15164e, 3ce82f34-a4fc-4918-bb9b-65a0d81a6853, 28b5837d-46ae-459e-ba4c-12265ef07ac1, 05141f49-d9d2-407c-b60c-ebb195a05864
 id: 23f21671-e34c-44aa-8804-6163d975807f
@@ -61,7 +61,7 @@ Standard: ADR collections keep one record per subject.
 **Answer:** A
 
 ### What stands under a question's heading?
-depends: 8e7a296f-0249-4930-8e33-7c2ee5ad0f18=A|B
+depends: 58483c6b-d339-4a6f-91ad-b76beedeff93=A|B
 unrelated: 055d303b-c286-4f6c-975a-d9d8090936d4, aef1b384-2b33-47a2-92a8-ec7f8fb258ef, 9d634996-475e-4ddc-8113-05c404ad9d5c, f97e62a4-45ab-46c6-b4b1-a674792a4493, ad9761e2-6d64-4b45-b0ba-5c5d8d2b38bf, 946263aa-519a-47aa-b743-5cdcf52f5d35, da59b448-1afb-4469-b40e-69eda8f253c2, 76bd7ef0-f5be-40d8-b5ba-0bd4bbd047e4, 1fb71321-bb84-492f-b9d5-1444c9c444af, b741b573-a2ee-498e-98fd-3a7e7d319470, 38216d39-b064-4927-ab60-951a3c89e388, f5c242b6-e2f6-45a3-8c61-c743f3ad794f, 5b9170f9-a48e-4ddd-a7dc-73c3be1c2fb8, 23f21671-e34c-44aa-8804-6163d975807f, 3ce82f34-a4fc-4918-bb9b-65a0d81a6853, 8b324fe0-621b-44d9-b7fe-f8e0ee15164e, 28b5837d-46ae-459e-ba4c-12265ef07ac1, a82db5b7-969c-44e9-9eec-876ead7099d3, 05141f49-d9d2-407c-b60c-ebb195a05864
 id: 178a232e-b51c-4122-a1a9-9e9ed6970748
 terms: agents=f90dbd5b-8fbe-4899-8588-f8762795c2e2, options=43778946-d44c-4acf-a766-0a4915fce199, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, question=277a8338-c57a-43cc-8b28-6b42e9347f6a
@@ -245,7 +245,7 @@ Standard: decision records hold the options and the choice; the reviewers' discu
 **Answer:** A
 
 ### Does every sentence of a topic summary come from a decision?
-depends: 8e7a296f-0249-4930-8e33-7c2ee5ad0f18=A|B
+depends: 58483c6b-d339-4a6f-91ad-b76beedeff93=A|B
 id: 11e89c94-826e-4820-883b-b49f1d0bccc2
 terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, topic=292a10b8-c287-4d71-b2bd-840da0a6de61, topic summary=8d996338-4bd9-4362-9838-de3dd806be32
 
@@ -262,7 +262,7 @@ Standard: a derived text cites its source behind each statement.
 **Answer:** A
 
 ### What is the word limit of a topic summary?
-depends: 8e7a296f-0249-4930-8e33-7c2ee5ad0f18=A|B
+depends: 58483c6b-d339-4a6f-91ad-b76beedeff93=A|B
 id: dbed7677-d319-4b6a-926f-7a3b9dd4033e
 terms: decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, option=43778946-d44c-4acf-a766-0a4915fce199, topic=292a10b8-c287-4d71-b2bd-840da0a6de61, topic summary=8d996338-4bd9-4362-9838-de3dd806be32
 
