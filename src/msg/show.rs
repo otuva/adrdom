@@ -24,13 +24,13 @@ pub fn group_moves() -> String {
 /// where it prints text of the record that does not?", 323021f1 A): the option
 /// the owner picked. Every print of a decision's body carries it, once.
 pub fn show_binds() -> String {
-    "binds: the option the owner picked; the rest explains it".to_string()
+    "the decision is the option the owner picked; the rest explains it".to_string()
 }
 
 /// The line a topic summary is printed under (per the same decision): it
 /// says what the lines after it are and what binds, before they are read.
 pub fn show_summary_explains() -> String {
-    "topic summary: explains the decisions below, whose options bind".to_string()
+    "topic summary: explains the decisions below".to_string()
 }
 
 /// Under a question asked for whole: the things it stands on, as entries.

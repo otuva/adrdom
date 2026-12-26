@@ -375,7 +375,7 @@ fn get_root_with_cookie_shows_fixture_topic() {
 #[test]
 fn a_topic_card_opens_its_answered_questions_with_the_topic_summary() {
     const REL: &str = "adrdom/decisions/example.md";
-    const EXPLAINS: &str = "topic summary: explains the decisions below, whose options bind";
+    const EXPLAINS: &str = "topic summary: explains the decisions below";
     let dir = setup_repo_with_open_question();
     let path = dir.join(REL);
     for id in extract_ids(&std::fs::read_to_string(&path).unwrap()) {

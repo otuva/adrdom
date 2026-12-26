@@ -455,7 +455,7 @@ fn an_answer_that_supersedes_the_last_decision_a_line_reaches_takes_the_line_out
 fn a_bare_show_says_what_binds_in_a_written_decision() {
     let (dir, _, terms) = setup("The choice is final.");
     ready(&dir, &terms, "replaced: choice = pick\n");
-    let binds = "binds: the option the owner picked; the rest explains it";
+    let binds = "the decision is the option the owner picked; the rest explains it";
     for args in [vec!["show", "--all"], vec!["show", REL]] {
         let shown = stdout(&adr(&dir, &args, &[], ""));
         assert!(shown.contains("Why: reasons."), "{:?}: {}", args, shown);
