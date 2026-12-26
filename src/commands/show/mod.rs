@@ -387,6 +387,6 @@ pub fn run(args: Vec<String>, all: bool, views: Views) -> i32 {
             return 1;
         }
     }
-    out::print(&lines);
+    out::print(&whole::binds_once(lines));
     0
 }

@@ -44,6 +44,7 @@ pub(super) fn words(r: &Records, args: &[String], all: bool, views: Views) -> Ve
     };
     let printed: Vec<Printed> = ranked[..shown].iter().map(|&i| pool[i]).collect();
     let mut lines = Vec::new();
+    let mut explains = false;
     for (rf, i) in &printed {
         let sec = &rf.sections[*i];
         // Under `--tree` each match is the root of what stands on it, in
@@ -53,7 +54,15 @@ pub(super) fn words(r: &Records, args: &[String], all: bool, views: Views) -> Ve
             continue;
         }
         lines.push(Line::entry(0, Entry::of_section(&r.led, rf, sec)));
-        lines.extend(snippet(r, rf, *i, &query));
+        let snippet = snippet(r, rf, *i, &query);
+        explains |= snippet.is_some()
+            && status::question_status_in(&r.led, rf, sec) == status::QuestionStatus::Answered;
+        lines.extend(snippet);
+    }
+    // A line of a decision's body reads as a rule under its entry: what binds
+    // is said once, above the matches.
+    if explains {
+        lines.insert(0, super::whole::binds());
     }
     lines.extend(of_printed(r, &printed, &[]));
     if shown < ranked.len() {

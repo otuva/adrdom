@@ -20,6 +20,14 @@ pub fn group_moves() -> String {
     "Moves".to_string()
 }
 
+/// What binds in the text around it (per "Does the tool print what binds
+/// where it prints text of the record that does not?", 323021f1 A): the option
+/// the owner picked. Every print of a decision's body or of a topic summary
+/// carries it, once.
+pub fn show_binds() -> String {
+    "binds: the option the owner picked; the rest explains it".to_string()
+}
+
 /// Under a question asked for whole: the things it stands on, as entries.
 pub fn show_stands_on() -> String {
     "stands on:".to_string()

@@ -272,7 +272,7 @@ fn show_superseded_reads_a_struck_section_from_the_ledger_and_git() {
     assert!(out.status.success(), "{}", stderr(&out));
     let id4 = id_of(&dir.join(rel("b")), Q4);
     let expected = format!(
-        "{id1} \"{q1}\" {a} (superseded)\n    Problem: p.\n    Standard: s.\n  * - A) x.\n  *   Why: w.\n  *   Costs: c.\n    - B) y.\n      Why: w.\n      Costs: c.\nstands on:\n  {term} \"widget\" adrdom/terms.md (A fixture term for tests.)\nreplaced by:\n  {id4} \"{q4}\" {b} (x.)\n",
+        "{id1} \"{q1}\" {a} (superseded)\n    Problem: p.\n    Standard: s.\n  * - A) x.\n      Why: w.\n      Costs: c.\n    - B) y.\n      Why: w.\n      Costs: c.\nstands on:\n  {term} \"widget\" adrdom/terms.md (A fixture term for tests.)\nreplaced by:\n  {id4} \"{q4}\" {b} (x.)\n",
         id1 = id_one,
         q1 = Q1,
         a = rel("a"),
