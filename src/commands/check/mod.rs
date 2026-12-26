@@ -369,6 +369,8 @@ fn build(
         crate::satellite::builds(false, &missing),
     );
     push_failures(&mut failures, work.brief_failures);
+    let mut waiting = work.waiting;
+    waiting.extend(waiting::summary_sentences(&records, &book, led));
     let (tells_failures, tells_notes) =
         parse::check_rule(Class::Tells, &records, &per_record_findings, &awaiting, led);
     push_failures(&mut failures, tells_failures);
@@ -384,7 +386,7 @@ fn build(
     view::CheckReport {
         failures,
         notes,
-        waiting: work.waiting,
+        waiting,
         stops,
         moves,
     }

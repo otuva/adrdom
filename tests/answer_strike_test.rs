@@ -352,7 +352,7 @@ fn a_file_with_more_than_twelve_struck_sections_in_its_history_stays_approved() 
     let m = dir.join(rel("m"));
     std::fs::write(
         &m,
-        read(&dir, "m").replace("# M\n", "# M\n\nParts of the widget.\n"),
+        read(&dir, "m").replace(FIXTURE_SENTENCE, "The parts of the widget fit."),
     )
     .unwrap();
     approve_ok(&dir, "m");

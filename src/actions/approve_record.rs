@@ -1,4 +1,4 @@
-//! Approve of a topic file's headings and prose.
+//! Approve of a topic file's headings and topic summary.
 use super::approve::{insert_missing_ids, rewrite_dep_entry};
 use super::{
     answered_row, closed_sections_current, depends_row, findings_of, require_terms, restore_files,
@@ -304,6 +304,15 @@ pub(super) fn do_approve_record(
             .collect();
         work_rf.lines[j] = format!("blame: {}", entries.join(", "));
     }
+    // So does each `decisions:` line of the topic summary (per "What does a
+    // reference in a topic file carry?", 7c0b9fe3 A): a heading becomes the
+    // identifier of the decision of this file that bears it.
+    turn_summary(&mut work_rf, |entry| {
+        match state::summary_name(led, &rf, entry) {
+            state::SummaryName::Decision(id) => id,
+            _ => entry.to_string(),
+        }
+    });
     // Reparse once more so the ask below and `plan_hash`/`context_hash` see
     // the file exactly as it will be written.
     let work_rf = record::build(work_rf.path.clone(), rel.to_string(), work_rf.lines.clone());
@@ -472,9 +481,9 @@ pub(super) fn do_approve_record(
         });
     }
 
-    let context_changed =
-        led.latest_for_path("context", rel).map(|r| r.hash.as_str()) != Some(context_hash.as_str());
-    if context_changed {
+    // The event of the topic summary, over its own hash (per "What does approve
+    // write for a topic summary?", c882254e A): none for a file that has none.
+    if !state::context_approved_hash(led, rel, &context_hash) {
         rows.push(ledger::Row {
             time: write_time.clone(),
             event: "context".to_string(),
@@ -644,7 +653,16 @@ fn take_written(
     // The approved file turns open sections too: its approval asks them
     // again. Another file turns closed sections only: an open question there
     // is left as written.
-    let (file, turned_at) = turn_entries(work, &swaps, |_| true);
+    let (mut file, turned_at) = turn_entries(work, &swaps, |_| true);
+    // The topic summary tells the written decision from the same approval, so
+    // its lines need no approval of their own.
+    turn_summary(&mut file, |entry| {
+        swaps
+            .iter()
+            .find(|(old, _)| *old == entry)
+            .map_or(entry, |(_, new)| *new)
+            .to_string()
+    });
     let turned: Vec<String> = turned_at
         .iter()
         .filter(|&&i| closed(&file.sections[i]))
@@ -745,4 +763,20 @@ fn turn_entries(
     }
     let rebuilt = record::build(rf.path.clone(), rf.rel.clone(), rf.lines);
     (rebuilt, turned)
+}
+
+/// Each entry of the `decisions:` lines of `rf`'s topic summary written as
+/// `turn` gives it; a line whose entries all stay is left as it was written.
+fn turn_summary(rf: &mut RecordFile, turn: impl Fn(&str) -> String) {
+    let lines: Vec<record::DecisionsLine> = record::topic_summary(rf)
+        .sentences
+        .into_iter()
+        .filter_map(|s| s.decisions)
+        .collect();
+    for record::DecisionsLine { line, entries } in lines {
+        let turned: Vec<String> = entries.iter().map(|e| turn(e)).collect();
+        if turned != entries {
+            rf.lines[line] = format!("{}{}", crate::tells::DECISIONS_PREFIX, turned.join(", "));
+        }
+    }
 }

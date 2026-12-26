@@ -14,7 +14,29 @@ pub struct Rule {
 /// Decision: What is the shape of a topic file?
 pub const TOPIC_FILE_SHAPE: Rule = Rule {
     name: "topic_file_shape",
-    decisions: &["9913568f-6b85-4d26-946b-c6e108f9aa51"],
+    decisions: &["58483c6b-d339-4a6f-91ad-b76beedeff93"],
+};
+
+/// Decision: What is the shape of a topic file?
+pub const TOPIC_FILE_HOLDS_ITS_SUMMARY: Rule = Rule {
+    name: "topic_file_holds_its_summary",
+    decisions: &["58483c6b-d339-4a6f-91ad-b76beedeff93"],
+};
+
+/// Decision: Does every sentence of a topic summary come from a decision?
+pub const SUMMARY_SENTENCE_NAMES_ITS_DECISIONS: Rule = Rule {
+    name: "summary_sentence_names_its_decisions",
+    decisions: &["11e89c94-826e-4820-883b-b49f1d0bccc2"],
+};
+
+/// Decision: What is the word limit of a topic summary?
+/// Decision: What does a bound on a count judge in the record?
+pub const SUMMARY_WORD_LIMIT: Rule = Rule {
+    name: "summary_word_limit",
+    decisions: &[
+        "dbed7677-d319-4b6a-926f-7a3b9dd4033e",
+        "45dde93e-9b20-4c87-a111-f41ece03a44a",
+    ],
 };
 
 /// Decision: What are the tiers derived from?
@@ -26,7 +48,7 @@ pub const TIER_HEADING_ABSENT: Rule = Rule {
 /// Decision: What is the shape of a topic file?
 pub const QUESTION_HEADING_ENDS_IN_MARK: Rule = Rule {
     name: "question_heading_ends_in_mark",
-    decisions: &["9913568f-6b85-4d26-946b-c6e108f9aa51"],
+    decisions: &["58483c6b-d339-4a6f-91ad-b76beedeff93"],
 };
 
 /// Decision: What stands under a question's heading?
@@ -968,7 +990,7 @@ pub const ANSWER_LINE_IS_LAST: Rule = Rule {
     name: "answer_line_is_last",
     decisions: &[
         "178a232e-b51c-4122-a1a9-9e9ed6970748",
-        "9913568f-6b85-4d26-946b-c6e108f9aa51",
+        "58483c6b-d339-4a6f-91ad-b76beedeff93",
     ],
 };
 
@@ -1109,6 +1131,9 @@ pub const PLANNER_COMMIT_STAYS_IN_ADRDOM: Rule = Rule {
 /// Every rule, for the test that holds each to its decisions.
 pub const ALL: &[&Rule] = &[
     &TOPIC_FILE_SHAPE,
+    &TOPIC_FILE_HOLDS_ITS_SUMMARY,
+    &SUMMARY_SENTENCE_NAMES_ITS_DECISIONS,
+    &SUMMARY_WORD_LIMIT,
     &TIER_HEADING_ABSENT,
     &QUESTION_HEADING_ENDS_IN_MARK,
     &QUESTION_SECTION_SHAPE,

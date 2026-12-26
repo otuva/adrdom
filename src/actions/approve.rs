@@ -77,7 +77,7 @@ fn approved_rel(root: &Path, file: &Path) -> Result<String, Stops> {
 /// question (asked and not answered, or a heading of its approved plan not
 /// yet asked; see `removal_holds`), and for a path the ledger holds no
 /// approved plan for: a draft never approved leaves with no owner act.
-/// Writes the approved and context rows over an empty plan and empty prose,
+/// Writes the approved and context rows over an empty plan and an empty summary,
 /// and a withdrawn row for each refused id left in no file.
 fn do_approve_removal(
     root: &Path,

@@ -1,4 +1,4 @@
-// The shape of a topic file: one first-level heading, optional prose, then
+// The shape of a topic file: one first-level heading, its topic summary, then
 // the questions as third-level headings ending in ?, nothing else. Text
 // under a `##` line between questions and a `###` line with no ? are
 // reported by plan, approve and check alike.
@@ -70,7 +70,7 @@ fn reported_by_all(content: &str, line: &str) {
 
 #[test]
 fn text_under_a_tier_heading_between_questions_is_reported_by_plan_approve_and_check() {
-    // adr: 9913568f-6b85-4d26-946b-c6e108f9aa51
+    // adr: 58483c6b-d339-4a6f-91ad-b76beedeff93
     let content = format!(
         "# Gate\n\n{}\n## Tier two\n\nText that sits in no question.\n\n{}",
         q("Does the widget hold?"),
@@ -90,7 +90,7 @@ fn text_under_a_tier_heading_between_questions_is_reported_by_plan_approve_and_c
 
 #[test]
 fn a_heading_line_without_a_question_mark_is_reported_by_plan_approve_and_check() {
-    // adr: 9913568f-6b85-4d26-946b-c6e108f9aa51
+    // adr: 58483c6b-d339-4a6f-91ad-b76beedeff93
     let content = format!(
         "# Gate\n\n{}\n### Not a question\n",
         q("Does the widget hold?")

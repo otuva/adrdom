@@ -132,7 +132,7 @@ Standard: s4.\n\n\
 
 /// Exercises every status `show` prints and the lines a question carries,
 /// all via hand-crafted ledger rows and `**Answer:**` lines, on a file whose
-/// plan and prose equal their latest approval: nothing is beyond it, so no
+/// plan equals its latest approval: nothing is beyond it, so no
 /// line is marked.
 //
 // "show prints no decision" for a refused question: the refused one carries

@@ -275,7 +275,7 @@ pub(super) fn analyze_shape(
     // Per "Does the tool derive tiers from the depends lines?": tiers are
     // derived from `depends:` lines, never written by
     // hand; a `## ` line left over from the old format is a shape error.
-    // Per "What is the shape of a topic file?" (9913568f A): a non-blank line
+    // Per "What is the shape of a topic file?" (58483c6b A): a non-blank line
     // after a `## ` line and before the next `### ` heading sits in no
     // question and is not prose, so it is reported as a stray line (a `### `
     // heading without `?` is reported once already, with its lines).
@@ -303,7 +303,7 @@ mod tests {
     use super::*;
     use crate::record::tests::{rf_from, SHAPED};
 
-    // adr: 9913568f-6b85-4d26-946b-c6e108f9aa51
+    // adr: 58483c6b-d339-4a6f-91ad-b76beedeff93
     // "What is the shape of a topic file?": one h1, first in the file.
     #[test]
     fn h1_required_and_first() {
@@ -326,7 +326,7 @@ mod tests {
         assert!(rf4.shape_errors.is_empty(), "{:?}", rf4.shape_errors);
     }
 
-    // adr: 9913568f-6b85-4d26-946b-c6e108f9aa51
+    // adr: 58483c6b-d339-4a6f-91ad-b76beedeff93
     // "What is the shape of a topic file?": no `## ` tier heading.
     #[test]
     fn a_h2_line_is_a_tier_heading_shape_error() {

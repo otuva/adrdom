@@ -153,9 +153,15 @@ pub fn is_struck_from(led: &Ledger, id: &str, rel: &str) -> bool {
 }
 
 /// True when `context_hash` (computed by the caller) matches the latest
-/// `context` ledger row for `rel`. See `hash_matches_latest`.
+/// `context` ledger row for `rel`. See `hash_matches_latest`. A file with
+/// no topic summary and no such row is approved: approve writes no event for
+/// a summary that is not there (per "What does approve write for a topic
+/// summary?", c882254e A).
 pub fn context_approved_hash(led: &Ledger, rel: &str, context_hash: &str) -> bool {
-    hash_matches_latest(led, "context", rel, context_hash)
+    match led.latest_for_path("context", rel) {
+        Some(row) => row.hash == context_hash,
+        None => context_hash == record::sha256_hex(""),
+    }
 }
 
 /// The hash of each question of `rf` as its approval reads it, in file order:

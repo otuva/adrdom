@@ -1,7 +1,7 @@
 // What `adr show <file>` prints of a file beyond its latest approval, at the
 // edges: a part whose approved text no commit holds, a question put back
 // after a plan change struck it, blank lines and entries reordered, a
-// removed topic file, and identifiers in prose (per "Does show print what
+// removed topic file, and identifiers in a topic summary (per "Does show print what
 // changed in a file since its latest approval?", a99d89df A, and "What does
 // a command print of what it reads in the records?", f699dd2d A).
 
@@ -52,7 +52,7 @@ fn approved() -> (common::TestRepo, PathBuf) {
         &dir,
         REL,
         &format!(
-            "# Gate\n\nThe gate.\n\nIt opens.\n\n{}\n{}",
+            "# Gate\n\n{}\n{}",
             gate_question(ONE, "the widget breaks."),
             gate_question(TWO, "the widget breaks.")
         ),
@@ -62,21 +62,42 @@ fn approved() -> (common::TestRepo, PathBuf) {
     (dir, path)
 }
 
+/// `approved` with both questions answered and the topic summary of the
+/// fixture approved.
+fn summarized() -> (common::TestRepo, PathBuf) {
+    let (dir, path) = approved();
+    for heading in [ONE, TWO] {
+        assert!(adr_answer(&dir, &id_of(&path, heading), "A")
+            .status
+            .success());
+    }
+    assert!(std::fs::read_to_string(&path)
+        .unwrap()
+        .contains(FIXTURE_SENTENCE));
+    commit_all(&dir);
+    (dir, path)
+}
+
 // adr: a99d89df-824d-46aa-8966-63301dfc429f
 //
-// An edit of blank lines alone in the prose changes what approve signs, so
-// show marks the line it added: never a changed part with nothing marked.
+// An edit of blank lines alone in the topic summary changes what approve
+// signs, so show marks the line it added: never a changed part with nothing
+// marked.
 #[test]
-fn a_blank_line_edit_of_the_prose_is_marked() {
-    let (dir, path) = approved();
+fn a_blank_line_edit_of_the_topic_summary_is_marked() {
+    let (dir, path) = summarized();
     let text = std::fs::read_to_string(&path).unwrap();
     std::fs::write(
         &path,
-        text.replacen("The gate.\n\nIt opens.", "The gate.\n\n\nIt opens.", 1),
+        text.replacen(
+            &format!("{}\n", FIXTURE_SENTENCE),
+            &format!("{}\n\n", FIXTURE_SENTENCE),
+            1,
+        ),
     )
     .unwrap();
     let shown = show(&dir, &[REL]);
-    assert!(shown.contains("[changed] prose\n"), "{}", shown);
+    assert!(shown.contains("[changed] topic summary\n"), "{}", shown);
     assert!(shown.contains("\n  + \n"), "{}", shown);
 }
 
@@ -259,12 +280,12 @@ fn a_terms_file_reordered_prints_its_change() {
 // only the question's own heading line is left to its status line.
 #[test]
 fn an_added_line_that_reads_like_a_heading_is_printed() {
-    let (dir, path) = approved();
+    let (dir, path) = summarized();
     let text = std::fs::read_to_string(&path).unwrap();
     std::fs::write(
         &path,
         text.replacen(
-            "It opens.",
+            FIXTURE_SENTENCE,
             "It opens.\n\n## Notes\n\nSome more words here.",
             1,
         ),
@@ -275,21 +296,27 @@ fn an_added_line_that_reads_like_a_heading_is_printed() {
 }
 
 //
-// An identifier in prose stays as the file holds it, the text approve
-// signs; only a reference line turns its identifiers back into words.
+// An identifier in a sentence of the topic summary stays as the file holds
+// it, the text approve signs; only a reference line turns its identifiers
+// back into words.
 #[test]
-fn an_identifier_in_prose_is_printed_as_the_file_holds_it() {
-    let (dir, path) = approved();
+fn an_identifier_in_a_topic_summary_is_printed_as_the_file_holds_it() {
+    let (dir, path) = summarized();
     let one = id_of(&path, ONE);
     let text = std::fs::read_to_string(&path).unwrap();
     std::fs::write(
         &path,
-        text.replacen("It opens.", &format!("It opens, as {} says.", one), 1),
+        text.replacen(FIXTURE_SENTENCE, &format!("It opens, as {} says.", one), 1),
     )
     .unwrap();
     let shown = show(&dir, &[REL]);
     assert!(
         shown.contains(&format!("+ It opens, as {} says.", one)),
+        "{}",
+        shown
+    );
+    assert!(
+        shown.contains(&format!("\n    decisions: {}\n", ONE)),
         "{}",
         shown
     );

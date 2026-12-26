@@ -291,7 +291,7 @@ fn a_blame_id_never_replaces_the_name_of_a_question() {
     let dir = widget_repo();
     let rel = "adrdom/decisions/gate.md";
     let text = format!(
-        "# Gate\n\nThe gate.\n\n{}\n{}",
+        "# Gate\n\n{}\n{}",
         gate_question("Is alpha ready?", "the widget breaks."),
         gate_question("Is beta ready?", "the widget breaks.").replacen(
             "depends: widget\n",

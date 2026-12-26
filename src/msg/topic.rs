@@ -85,10 +85,167 @@ pub fn section_shape_error(q: &crate::entry::Entry, e: &str) -> Said {
     )
 }
 
-/// What a tell is found in: a question in the one form, or the context
-/// prose of the file.
+/// What a tell is found in: a question in the one form, or the topic
+/// summary of the file.
 fn subject_of(q: Option<&Entry>) -> String {
-    q.map_or_else(|| "\"context\"".to_string(), Entry::inline)
+    q.map_or_else(|| "the topic summary".to_string(), Entry::inline)
+}
+
+// --- the topic summary ------------------------------------------------------
+
+/// A topic file with a decision and nothing above its first question (per
+/// "What is the shape of a topic file?", 58483c6b A).
+pub fn topic_summary_missing(rel: &str) -> Said {
+    said(
+        &rule::TOPIC_FILE_HOLDS_ITS_SUMMARY,
+        format!("{}: no topic summary", rel),
+        Next::agent(Act::Writes(Part::TopicSummaryForm)),
+    )
+}
+
+/// A topic file with a decision whose text above the first question names
+/// none.
+pub fn topic_summary_names_no_decision(rel: &str, line: usize) -> Said {
+    said(
+        &rule::TOPIC_FILE_HOLDS_ITS_SUMMARY,
+        format!(
+            "{}:{}: the text above the first question names no decision",
+            rel,
+            line + 1
+        ),
+        Next::agent(Act::Rewrites(Part::TopicSummaryForm)),
+    )
+}
+
+/// Text above the first question of a topic file with no decision.
+pub fn topic_summary_without_decision(rel: &str, line: usize) -> Said {
+    said(
+        &rule::SUMMARY_SENTENCE_NAMES_ITS_DECISIONS,
+        format!(
+            "{}:{}: text above the first question of a file with no decision",
+            rel,
+            line + 1
+        ),
+        Next::agent(Act::Removes(Part::Text)),
+    )
+}
+
+/// A line of a topic summary that holds several sentences.
+pub fn summary_line_holds_sentences(rel: &str, line: usize, count: usize) -> Said {
+    said(
+        &rule::SUMMARY_SENTENCE_NAMES_ITS_DECISIONS,
+        format!(
+            "{}:{}: a line of the topic summary holds {} sentences, the most is 1",
+            rel,
+            line + 1,
+            count
+        ),
+        Next::agent(Act::Rewrites(Part::Line)),
+    )
+}
+
+/// A sentence of a topic summary with no `decisions:` line under it (per
+/// "Does every sentence of a topic summary come from a decision?", 11e89c94
+/// A).
+pub fn summary_sentence_names_no_decision(rel: &str, line: usize) -> Said {
+    said(
+        &rule::SUMMARY_SENTENCE_NAMES_ITS_DECISIONS,
+        format!(
+            "{}:{}: a sentence of the topic summary names no decision",
+            rel,
+            line + 1
+        ),
+        Next::agent(Act::Rewrites(Part::SentenceFromDecisions)),
+    )
+}
+
+/// A `decisions:` line with nothing after it.
+pub fn decisions_line_is_empty(rel: &str, line: usize) -> Said {
+    said(
+        &rule::SUMMARY_SENTENCE_NAMES_ITS_DECISIONS,
+        format!("{}:{}: the decisions line names nothing", rel, line + 1),
+        Next::agent(Act::Rewrites(Part::SentenceFromDecisions)),
+    )
+}
+
+/// An entry of a `decisions:` line that names no current decision of the
+/// file; `named` is what an identifier stands for.
+pub fn decisions_entry_is_no_decision(
+    rel: &str,
+    line: usize,
+    entry: &str,
+    named: Option<&Entry>,
+) -> Said {
+    let written = match named {
+        Some(e) => e.inline(),
+        None => format!("\"{}\"", entry),
+    };
+    said(
+        &rule::SUMMARY_SENTENCE_NAMES_ITS_DECISIONS,
+        format!(
+            "{}:{}: {} is no current decision of this file",
+            rel,
+            line + 1,
+            written
+        ),
+        Next::agent(Act::Rewrites(Part::SentenceFromDecisions)),
+    )
+}
+
+/// A `decisions:` line with no sentence above it, or second under one.
+pub fn decisions_line_under_no_sentence(rel: &str, line: usize) -> Said {
+    said(
+        &rule::SUMMARY_SENTENCE_NAMES_ITS_DECISIONS,
+        format!(
+            "{}:{}: a decisions line stands under no sentence of its own",
+            rel,
+            line + 1
+        ),
+        Next::agent(Act::Removes(Part::Line)),
+    )
+}
+
+/// A topic summary over its word limit (per "What is the word limit of a
+/// topic summary?", dbed7677 A).
+pub fn topic_summary_too_long(rel: &str, words: usize) -> Said {
+    said(
+        &rule::SUMMARY_WORD_LIMIT,
+        format!(
+            "{}: the topic summary has {} words, the most is {}",
+            rel,
+            words,
+            crate::tells::SUMMARY_WORD_LIMIT
+        ),
+        Next::agent(Act::Rewrites(Part::TopicSummary)),
+    )
+}
+
+/// A sentence of a topic summary, `text`, that names a decision that left
+/// force: `left` those it names, `now` the current decisions of the file in
+/// their place.
+pub fn summary_sentence_left_force(
+    rel: &str,
+    line: usize,
+    text: &str,
+    left: &[Entry],
+    now: Vec<Entry>,
+) -> Said {
+    let names: Vec<String> = left.iter().map(Entry::inline).collect();
+    said(
+        &rule::SUMMARY_SENTENCE_NAMES_ITS_DECISIONS,
+        format!(
+            "{}:{}: \"{}\" stands on {}, out of force",
+            rel,
+            line + 1,
+            text,
+            names.join(" and ")
+        ),
+        if now.is_empty() {
+            Next::agent(Act::Rewrites(Part::SentenceFromDecisions))
+        } else {
+            Next::agent(Act::Rewrites(Part::SentenceFrom(now)))
+        },
+    )
 }
 
 /// One provenance/code-state/date/loaded-heading tell (per "Does the tool

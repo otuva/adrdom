@@ -288,8 +288,9 @@ fn topic_card(r: &Records, f: &File, token: &str, shown: &mut Vec<String>) -> St
         .count();
     if count > 0 {
         s.push_str(&format!(
-            "<details class=\"answered\"><summary>{}</summary>\n<dl>\n",
-            plural(count, "answered question", "answered questions")
+            "<details class=\"answered\"><summary>{}</summary>\n{}<dl>\n",
+            plural(count, "answered question", "answered questions"),
+            lines(&show::summary_lines(rf))
         ));
         for l in &answered {
             match l {

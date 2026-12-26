@@ -47,8 +47,8 @@ pub enum Event {
     QuestionApproved {
         heading: String,
     },
-    /// The prose of a topic file approved.
-    ProseApproved {
+    /// The topic summary of a topic file approved.
+    SummaryApproved {
         path: String,
     },
     TermsApproved,
@@ -131,7 +131,7 @@ impl Event {
             "approved" => Event::QuestionApproved {
                 heading: name(&row.id),
             },
-            "context" => Event::ProseApproved {
+            "context" => Event::SummaryApproved {
                 path: row.detail.clone(),
             },
             "terms" => Event::TermsApproved,
@@ -184,7 +184,9 @@ impl Event {
         match self {
             Event::PlanApproved { path } => format!("approved: plan of {}", path),
             Event::QuestionApproved { heading } => format!("approved: \"{}\"", heading),
-            Event::ProseApproved { path } => format!("approved: prose of {}", path),
+            Event::SummaryApproved { path } => {
+                format!("approved: topic summary of {}", path)
+            }
             Event::TermsApproved => format!("approved: {}", crate::repo::TERMS_PATH),
             Event::TermApproved { name } => format!("approved: term \"{}\"", name),
             Event::TermRemoved { name } => format!("removed: term \"{}\"", name),

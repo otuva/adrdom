@@ -110,8 +110,12 @@ fn approve_of_an_unchanged_question_passes_while_a_draft_copies_its_heading() {
     let a = format!("# A\n\n{}", answered(&dir, ID1));
     approve_via_ledger(&dir, A, &a);
     let b = write_record(&dir, B, &file("B"));
-    // A prose edit above the first question; the question itself is unchanged.
-    let edited = a.replacen("# A\n\n", "# A\n\nA line of prose.\n\n", 1);
+    // A topic summary is written; the question itself is unchanged.
+    let edited = a.replacen(
+        "# A\n\n",
+        "# A\n\nThe widget holds.\ndecisions: Does the widget hold?\n\n",
+        1,
+    );
     let record = write_record(&dir, A, &edited);
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(out.status.success(), "{}", stderr(&out));
@@ -235,11 +239,15 @@ fn check_fails_a_heading_in_two_files_when_the_draft_holds_it_unchanged() {
     let dir = repo();
     let a = approved_with_id(&dir, A, "A", ID1);
     approved_with_id(&dir, B, "B", ID2);
-    // A prose edit makes A a draft; its question is unchanged, so it is no copy.
+    // A topic summary makes A a draft; its question is unchanged, so it is no copy.
     write_record(
         &dir,
         A,
-        &a.replacen("# A\n\n", "# A\n\nA line of prose.\n\n", 1),
+        &a.replacen(
+            "# A\n\n",
+            "# A\n\nThe widget holds.\ndecisions: Does the widget hold?\n\n",
+            1,
+        ),
     );
     let failed = failures(&dir);
     assert!(has_line(&failed), "{}", failed);

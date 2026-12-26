@@ -53,10 +53,7 @@ fn setup_with_dependants(held_claim: Option<&str>) -> (TestRepo, PathBuf, PathBu
     let other = write_record(
         &dir,
         "adrdom/decisions/other.md",
-        &format!(
-            "# Other\n\nContext prose.\n\n{}",
-            question(SECOND, "The verdict is settled.")
-        ),
+        &format!("# Other\n\n{}", question(SECOND, "The verdict is settled.")),
     );
     let out = adr_owner(&dir, &["approve", other.to_str().unwrap()], "");
     assert!(out.status.success(), "{}", stderr(&out));
@@ -70,7 +67,7 @@ fn setup_with_dependants(held_claim: Option<&str>) -> (TestRepo, PathBuf, PathBu
         &dir,
         REL,
         &format!(
-            "# Example\n\nContext prose.\n\n{}{}",
+            "# Example\n\n{}{}",
             question(FIRST, "The choice is final."),
             third
         ),
@@ -86,7 +83,7 @@ fn setup_with_dependants(held_claim: Option<&str>) -> (TestRepo, PathBuf, PathBu
         let held = write_record(
             &dir,
             "adrdom/decisions/held.md",
-            &format!("# Held\n\nContext prose.\n\n{}", question(HELD, claim)),
+            &format!("# Held\n\n{}", question(HELD, claim)),
         );
         let out = adr_owner(&dir, &["approve", held.to_str().unwrap()], "");
         assert!(out.status.success(), "{}", stderr(&out));
@@ -188,6 +185,32 @@ fn the_topic_approval_comes_after_the_approval_of_the_entry() {
     assert!(approve_entry(&dir, "decision").status.success());
     let out = approve_topic(&dir, &record);
     assert!(out.status.success(), "{}", said(&out));
+}
+
+// adr: e4a046f8-7dbd-4595-8dea-0b69706c0e91
+// adr: 11e89c94-826e-4820-883b-b49f1d0bccc2
+//
+// The topic summary tells the written decision after the same approval: no
+// sentence is left naming the old one, and nothing asks for another approval.
+#[test]
+fn the_approval_turns_the_topic_summary_to_the_written_decision() {
+    let (dir, record, _, terms) = setup_with_dependants(None);
+    let old = id_of(&record, FIRST);
+    let summary = |id: &str| format!("# Example\n\n{FIXTURE_SENTENCE}\ndecisions: {id}\n");
+    let text = std::fs::read_to_string(&record).unwrap();
+    assert!(text.starts_with(&summary(&old)), "{}", text);
+    ready(&dir, &terms, "replaced: choice = pick\n");
+    let out = approve_topic(&dir, &record);
+    assert!(out.status.success(), "{}", said(&out));
+    let new = id_of(&record, "1.1 What is the pick?");
+    assert_ne!(new, old);
+    let text = std::fs::read_to_string(&record).unwrap();
+    assert!(text.starts_with(&summary(&new)), "{}", text);
+    let shown = stdout(&adr(&dir, &["show", REL], &[], ""));
+    assert!(shown.starts_with("[approved] "), "{}", shown);
+    let out = check(&dir);
+    assert!(out.status.success(), "{}", said(&out));
+    assert!(!said(&out).contains("topic summary"), "{}", said(&out));
 }
 
 // adr: e4a046f8-7dbd-4595-8dea-0b69706c0e91

@@ -215,6 +215,7 @@ fn old_dependent(dir: &Path, name: &str, heading: &str, target: &str, id: &str) 
         &rel(name),
         &format!("# Old\n\n{}\n**Answer:** A\n", section.trim_end()),
     );
+    summarize(dir);
 }
 
 /// The case where approve passed (Q4 names Q1 only, Q1 had no dependents)

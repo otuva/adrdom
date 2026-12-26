@@ -1665,7 +1665,7 @@ fn answer_on_a_withdrawn_question_says_withdrawn_not_edited() {
     let id = extract_ids(&full)[0].clone();
     let version = current_version(&dir, &id);
 
-    std::fs::write(&record, "# Example\n\nContext prose.\n").unwrap();
+    std::fs::write(&record, "# Example\n").unwrap();
     approve_record(&dir, "adrdom/decisions/example.md");
     std::fs::write(&record, &full).unwrap();
 

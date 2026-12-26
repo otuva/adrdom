@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 // A whole topic file leaves by a plan change the owner approves, once it
 // holds no current decision and no open question.
 
-const ONE: &str = "# Example\n\nContext prose.\n\n### 1.1 Only question?\ndepends: decision\n\nProblem: the decision at hand.\n\nStandard: s.\n\n- A) Answer A.\n  Why: reasons.\n  Costs: costs.\n- B) Answer B.\n  Why: other reasons.\n  Costs: other costs.\n";
+const ONE: &str = "# Example\n\n### 1.1 Only question?\ndepends: decision\n\nProblem: the decision at hand.\n\nStandard: s.\n\n- A) Answer A.\n  Why: reasons.\n  Costs: costs.\n- B) Answer B.\n  Why: other reasons.\n  Costs: other costs.\n";
 
-const TWO: &str = "# Example\n\nContext prose.\n\n### 1.1 First question?\ndepends: decision\n\nProblem: the decision at hand.\n\nStandard: s.\n\n- A) Answer A.\n  Why: reasons.\n  Costs: costs.\n- B) Answer B.\n  Why: other reasons.\n  Costs: other costs.\n\n### 1.2 Second question?\ndepends: decision\n\nProblem: another decision.\n\nStandard: s.\n\n- A) Answer A.\n  Why: reasons.\n  Costs: costs.\n- B) Answer B.\n  Why: other reasons.\n  Costs: other costs.\n";
+const TWO: &str = "# Example\n\n### 1.1 First question?\ndepends: decision\n\nProblem: the decision at hand.\n\nStandard: s.\n\n- A) Answer A.\n  Why: reasons.\n  Costs: costs.\n- B) Answer B.\n  Why: other reasons.\n  Costs: other costs.\n\n### 1.2 Second question?\ndepends: decision\n\nProblem: another decision.\n\nStandard: s.\n\n- A) Answer A.\n  Why: reasons.\n  Costs: costs.\n- B) Answer B.\n  Why: other reasons.\n  Costs: other costs.\n";
 
 const SECOND: &str = "\n### 1.2 Added question?\ndepends: decision\n\nProblem: another decision.\n\nStandard: s.\n\n- A) Answer A.\n  Why: reasons.\n  Costs: costs.\n- B) Answer B.\n  Why: other reasons.\n  Costs: other costs.\n";
 

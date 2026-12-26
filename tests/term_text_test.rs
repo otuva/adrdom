@@ -79,7 +79,7 @@ fn setup(texts: &[String]) -> (TestRepo, PathBuf, PathBuf) {
     );
     let out = adr_owner(&dir, &["approve", terms.to_str().unwrap()], "");
     assert!(out.status.success(), "{}", stderr(&out));
-    let text = format!("# Example\n\nContext prose.\n\n{}", texts.concat());
+    let text = format!("# Example\n\n{}", texts.concat());
     let record = write_record(&dir, REL, &text);
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(out.status.success(), "{}", stderr(&out));
@@ -344,11 +344,7 @@ fn a_decision_pairing_the_leaving_word_stays_held_until_a_line_writes_in_it() {
         "Reasons.",
         "Costs.",
     );
-    let record = write_record(
-        &dir,
-        REL,
-        &format!("# Example\n\nContext prose.\n\n{leaving}"),
-    );
+    let record = write_record(&dir, REL, &format!("# Example\n\n{leaving}"));
     assert!(adr_owner(&dir, &["approve", record.to_str().unwrap()], "")
         .status
         .success());
@@ -434,7 +430,7 @@ fn a_line_writing_a_different_text_does_not_cover_the_leaving_word() {
         "Reasons.",
         "Costs.",
     );
-    let record = write_record(&dir, REL, &format!("# Example\n\nContext prose.\n\n{both}"));
+    let record = write_record(&dir, REL, &format!("# Example\n\n{both}"));
     assert!(adr_owner(&dir, &["approve", record.to_str().unwrap()], "")
         .status
         .success());
@@ -484,7 +480,7 @@ fn a_line_writing_one_place_of_the_word_does_not_cover_a_place_it_leaves() {
         "Reasons.",
         "Scan mode wins.",
     );
-    let record = write_record(&dir, REL, &format!("# Example\n\nContext prose.\n\n{both}"));
+    let record = write_record(&dir, REL, &format!("# Example\n\n{both}"));
     assert!(adr_owner(&dir, &["approve", record.to_str().unwrap()], "")
         .status
         .success());

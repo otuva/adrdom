@@ -278,6 +278,13 @@ pub fn adr_owner(dir: &Path, args: &[&str], stdin: &str) -> Output {
     if args.len() == 2 && args[0] == "approve" && Path::new(args[1]).ends_with("adrdom/terms.md") {
         return approve_terms_by_entry(dir, args[1], stdin);
     }
+    if args.first() == Some(&"answer") {
+        let out = adr(dir, args, &[("ADR_OWNER_BYPASS", "1")], stdin);
+        if out.status.success() {
+            summarize(dir);
+        }
+        return out;
+    }
     // Approve of a topic file needs the planning records first: the agent's
     // moves of `adr plan`, done by `plan_record`.
     if args.len() == 2
@@ -293,10 +300,79 @@ pub fn adr_owner(dir: &Path, args: &[&str], stdin: &str) -> Output {
             dir.join(p)
         };
         if let Ok(rel) = abs.strip_prefix(dir) {
+            summarize(dir);
             plan_record(dir, &rel.to_string_lossy());
         }
     }
     adr(dir, args, &[("ADR_OWNER_BYPASS", "1")], stdin)
+}
+
+/// The sentence `summarize` writes: a fixture whose point is another rule
+/// holds it where an agent writes the topic summary.
+pub const FIXTURE_SENTENCE: &str = "The parts fit together.";
+
+/// Does the agent's move on the topic summary of every topic file of `dir`,
+/// and the owner's approval of it when the text above the first question
+/// stood approved: a file with a decision and no question waiting for its
+/// answer gets a summary of one sentence that names its first decision. A
+/// summary a test wrote itself is left as it is; the fixture's own follows
+/// the decision when another takes its place, and leaves with the last one.
+pub fn summarize(dir: &Path) {
+    for rf in record::load_all(dir) {
+        let led = ledger::read(&dir.join("adrdom/state/ledger.tsv"));
+        let state_is = |sec: &record::Section, event: &str| {
+            sec.id
+                .as_deref()
+                .and_then(|id| led.latest_state(id))
+                .is_some_and(|r| r.event == event)
+        };
+        let summary = record::topic_summary(&rf);
+        let ours = summary.sentences.len() == 1 && summary.sentences[0].text == FIXTURE_SENTENCE;
+        let waits = rf.sections.iter().any(|s| state_is(s, "asked"));
+        if (summary.is_written() || waits) && !ours {
+            continue;
+        }
+        let decisions: Vec<&String> = rf
+            .sections
+            .iter()
+            .filter(|s| state_is(s, "answered"))
+            .filter_map(|s| s.id.as_ref())
+            .collect();
+        let named = summary
+            .sentences
+            .first()
+            .and_then(|s| s.decisions.as_ref())
+            .and_then(|d| d.entries.first());
+        if named.is_some_and(|id| decisions.contains(&id)) || (!ours && decisions.is_empty()) {
+            continue;
+        }
+        let approved = adr::state::context_approved(&led, &rf, &rf.rel);
+        let (start, end) = rf.context_range;
+        let mut lines = rf.lines.clone();
+        let text = match decisions.first() {
+            Some(id) => vec![
+                String::new(),
+                FIXTURE_SENTENCE.to_string(),
+                format!("decisions: {}", id),
+                String::new(),
+            ],
+            None => vec![String::new()],
+        };
+        lines.splice(start..end, text);
+        let path = dir.join(&rf.rel);
+        std::fs::write(&path, record::join_lines(&lines)).unwrap();
+        if approved {
+            let hash = record::context_hash(&record::load(&path).unwrap());
+            append_ledger_row_at(
+                dir,
+                "context",
+                "-",
+                &hash,
+                &rf.rel,
+                &ledger::write_time(&led),
+            );
+        }
+    }
 }
 
 // Per "What does approve take for a terms file holding several entries that
@@ -658,7 +734,7 @@ pub fn gate_topic(heading: &str, lines: &str) -> String {
         &format!("depends: widget\n{}", lines),
         1,
     );
-    format!("# Gate\n\nThe gate.\n\n{}", question)
+    format!("# Gate\n\n{}", question)
 }
 
 // --- Plan/context approval, without depending on `adr approve` -----------
@@ -692,7 +768,10 @@ pub fn approve_via_ledger(dir: &Path, rel: &str, content: &str) {
     let plan = record::plan_hash(&rf);
     let ctx = record::context_hash(&rf);
     append_ledger_row(dir, "approved", "-", &plan, rel);
-    append_ledger_row(dir, "context", "-", &ctx, rel);
+    // Approve writes no event for a summary that is not there.
+    if ctx != record::sha256_hex("") {
+        append_ledger_row(dir, "context", "-", &ctx, rel);
+    }
 }
 
 /// Runs the real, owner-gated `adr approve <rel>` (`approve` mints

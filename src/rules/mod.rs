@@ -10,6 +10,7 @@
 mod depends;
 mod judge;
 mod removal;
+mod summary;
 mod terms_file;
 mod topic;
 
@@ -26,6 +27,7 @@ pub use judge::{
 };
 pub(crate) use removal::latest_approved_version;
 pub use removal::{removal_awaiting, removal_holds, removed_versions, RemovalHolds};
+pub use summary::stale_summary_sentences;
 pub use terms_file::{entry_gates, terms_banned_hits, terms_refusals};
 pub use topic::{
     blame_line_refusals, closed_findings, closed_text_said, copying_sections,
@@ -139,7 +141,7 @@ pub struct Finding {
     /// `not yet ...`).
     pub next: msg::Next,
     /// The questions of the file the finding is about, by index; empty for
-    /// a finding about the file as a whole (its prose, headings, tiers).
+    /// a finding about the file as a whole (its topic summary, headings, tiers).
     /// `check` reads it to tell a finding in text that can still change from
     /// one in an asked or answered question.
     pub sections: Vec<usize>,
@@ -273,7 +275,7 @@ pub fn approve_takes(rel: &str) -> bool {
 }
 
 /// The plan hash of a file with no question; the same value the context
-/// hash of a file with no prose has. What approving a file's removal writes.
+/// hash of a file with no topic summary has. What approving a file's removal writes.
 pub(crate) fn empty_plan_hash() -> String {
     record::derive_file_hash(&[])
 }
