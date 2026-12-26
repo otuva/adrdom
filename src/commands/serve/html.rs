@@ -221,10 +221,7 @@ fn node(line: &Line, home: Option<&str>, under: usize) -> String {
     else {
         return out::html(line);
     };
-    let id = entry
-        .id_in(*form)
-        .map(|id| format!("<span class=\"id\">{}</span>", esc(id)))
-        .unwrap_or_default();
+    let id = out::id_html(entry, *form);
     if entry.is_unheld() {
         return format!("<span class=\"what\">{}</span>", id);
     }

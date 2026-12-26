@@ -104,10 +104,7 @@ pub fn html(line: &Line) -> String {
             form,
             ..
         } => {
-            let id = entry
-                .id_in(*form)
-                .map(|id| format!("<span class=\"id\">{}</span>", esc(id)))
-                .unwrap_or_default();
+            let id = id_html(entry, *form);
             let set = set
                 .as_ref()
                 .map(|s| format!(" <span class=\"set\">{}</span>", esc(s)))
@@ -116,11 +113,10 @@ pub fn html(line: &Line) -> String {
             let rest = if entry.is_unheld() {
                 set
             } else {
-                let file = if entry.file.is_empty() || *form == Form::InFile {
-                    String::new()
-                } else {
-                    format!(" <span class=\"file\">{}</span>", esc(&entry.file))
-                };
+                let file = entry
+                    .file_in(*form)
+                    .map(|f| format!(" <span class=\"file\">{}</span>", esc(f)))
+                    .unwrap_or_default();
                 format!(
                     "{}<span class=\"name\">{}</span>{} <span class=\"tail s-{}\">{}</span>{}",
                     if id.is_empty() { "" } else { " " },
@@ -168,6 +164,15 @@ pub(super) fn word_class(word: &str) -> &str {
 
 /// Whether the plain listing of `show` marks a neighbour with this word:
 /// `inconsistent`, `same`, or `closes` with its letter.
+/// The identifier of `entry` as the page writes it in `form`, on every page
+/// that shows an entry; nothing for a thing with no identifier.
+pub fn id_html(entry: &crate::entry::Entry, form: Form) -> String {
+    entry
+        .id_in(form)
+        .map(|id| format!("<span class=\"id\">{}</span>", esc(id)))
+        .unwrap_or_default()
+}
+
 pub(crate) fn word_is_marked(word: &str) -> bool {
     matches!(word_class(word), "inconsistent" | "same" | "closes")
 }

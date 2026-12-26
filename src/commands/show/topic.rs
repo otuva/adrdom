@@ -236,7 +236,7 @@ pub(super) fn parts_of(
         })
         .collect();
     TopicFileLines {
-        listing: lines,
+        listing: out::listing(&rf.rel, lines),
         stays_current,
     }
 }
