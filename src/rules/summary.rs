@@ -140,6 +140,7 @@ pub fn stale_summary_sentences(
                     &sentence.text,
                     &entries_of(&left),
                     entries_of(&now),
+                    !state::holds_a_decision(led, rf),
                 ),
             )
             .about(Subject::TopicFile(rel.to_string())),

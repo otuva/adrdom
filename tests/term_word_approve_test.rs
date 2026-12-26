@@ -446,6 +446,23 @@ fn an_answer_that_supersedes_the_last_decision_a_line_reaches_takes_the_line_out
     assert!(out.status.success(), "{}", said(&out));
 }
 
+// adr: 323021f1-3545-48a0-b20d-0bdf90048cb6
+//
+// A decision the tool wrote in another word prints with its Why and Costs
+// where `adr show` prints what the owner approves: what binds is said there,
+// once, though the topic summary did not change.
+#[test]
+fn a_bare_show_says_what_binds_in_a_written_decision() {
+    let (dir, _, terms) = setup("The choice is final.");
+    ready(&dir, &terms, "replaced: choice = pick\n");
+    let binds = "binds: the option the owner picked; the rest explains it";
+    for args in [vec!["show", "--all"], vec!["show", REL]] {
+        let shown = stdout(&adr(&dir, &args, &[], ""));
+        assert!(shown.contains("Why: reasons."), "{:?}: {}", args, shown);
+        assert_eq!(shown.matches(binds).count(), 1, "{:?}: {}", args, shown);
+    }
+}
+
 // adr: b23d52fe-5300-4097-a043-c8837cb32a0a
 #[test]
 fn show_prints_the_written_decision_against_the_old_one_with_the_readers_word() {

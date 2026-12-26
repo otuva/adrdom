@@ -499,3 +499,49 @@ fn a_sentence_whose_decision_left_force_is_counted_and_stops_nothing() {
     assert!(ok, "{}", report);
     assert!(!report.contains("topic summary"), "{}", report);
 }
+
+// adr: 58483c6b-d339-4a6f-91ad-b76beedeff93
+// adr: 11e89c94-826e-4820-883b-b49f1d0bccc2
+//
+// The last decision of a file left force for one of another file: nothing is
+// left for a summary to tell, so the move takes the text out, and the file
+// without it passes.
+#[test]
+fn the_topic_summary_of_a_file_left_with_no_decision_is_removed() {
+    let dir = widget_repo();
+    write_record(&dir, REL, &format!("# Gate\n\n{}", q(OPEN, "")));
+    approve_ok(&dir, REL);
+    answer(&dir, REL, OPEN, "A");
+    write_summary(
+        &dir,
+        REL,
+        &format!("The gate moves.\ndecisions: {}\n", OPEN),
+    );
+    approve_ok(&dir, REL);
+    commit(&dir, "the gate");
+    let open = id_of(&dir, REL, OPEN);
+    write_record(
+        &dir,
+        OTHER,
+        &format!("# Door\n\n{}", q(TALL, &format!("supersedes: {}\n", open))),
+    );
+    approve_ok(&dir, OTHER);
+    answer(&dir, OTHER, TALL, "B");
+
+    let shown = show(&dir, &[REL]);
+    let line = shown
+        .lines()
+        .find(|l| l.contains("out of force"))
+        .expect(&shown);
+    assert!(line.ends_with("; agent removes the text"), "{}", shown);
+    std::fs::write(dir.join(REL), "# Gate\n").unwrap();
+    assert!(!show(&dir, &[REL]).contains("out of force"));
+    approve_ok(&dir, REL);
+    let (_, report) = check(&dir);
+    assert!(
+        !report.contains("sentence of a topic summary"),
+        "{}",
+        report
+    );
+    assert!(!report.contains(REL), "{}", report);
+}

@@ -123,11 +123,18 @@ pub(super) fn parts_of(
         }
         lines.push(change_entry(Entry::of_section(led, rf, sec), change));
         match change {
-            Some(change) => lines.extend(change_lines(
-                change,
-                Some(&format!("### {}", sec.heading_text)),
-                r.names(),
-            )),
+            Some(change) => {
+                // A decision printed with its Why and Costs says what binds,
+                // here too.
+                if crate::state::is_told(led, rf, sec) {
+                    lines.push(binds());
+                }
+                lines.extend(change_lines(
+                    change,
+                    Some(&format!("### {}", sec.heading_text)),
+                    r.names(),
+                ))
+            }
             None => lines.extend(reference_and_body_lines(
                 &record::question_lines(rf, sec),
                 st,

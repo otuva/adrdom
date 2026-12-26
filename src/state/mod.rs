@@ -25,7 +25,7 @@ pub use questions::{
     AnswerWaits, ClosedMatch,
 };
 pub use rulings::{conflicting_rulings, current_successors, standing_rulings, Ruling};
-pub use summary::{holds_a_decision, summary_name, SummaryName};
+pub use summary::{holds_a_decision, is_told, summary_name, SummaryName};
 pub use term_entries::{
     approve_retires_or_removes, dependent_entries, removed_terms, retire_unrecorded,
     unreadable_asked_terms_lines, unsettled_entries, waiting_terms, DependentEntry,
