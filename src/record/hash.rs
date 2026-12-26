@@ -99,9 +99,9 @@ pub fn plan_hash(rf: &RecordFile) -> String {
     derive_file_hash(&question_hashes(rf))
 }
 
-/// sha256 of the context prose lines with leading/trailing blank lines
-/// trimmed, joined with `\n`; the empty string hashes when there is no
-/// prose.
+/// sha256 of the lines above the first question with leading/trailing blank
+/// lines trimmed, joined with `\n`; the empty string hashes when there is
+/// none.
 pub fn context_hash(rf: &RecordFile) -> String {
     let (s, e) = rf.context_range;
     let e = e.min(rf.lines.len());

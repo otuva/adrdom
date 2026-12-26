@@ -194,8 +194,8 @@ pub(super) fn change_lines(
 
 /// `printed`, the printed form of the record line `line`, with the
 /// identifiers turned back into words when `line` is a reference line
-/// (`depends:`, `supersedes:`, `blame:`): what approve turns
-/// names into identifiers on, and nothing else. An identifier in prose stays
+/// (`depends:`, `supersedes:`, `blame:`, `decisions:`): what approve turns
+/// names into identifiers on, and nothing else. An identifier in a sentence stays
 /// as the file holds it, the text approve signs.
 fn reference_named(printed: &str, line: &str, names: &HashMap<String, String>) -> String {
     if is_reference(line) {
@@ -206,7 +206,7 @@ fn reference_named(printed: &str, line: &str, names: &HashMap<String, String>) -
 }
 
 fn is_reference(line: &str) -> bool {
-    ["depends:", "supersedes:", "blame:"]
+    ["depends:", "supersedes:", "blame:", "decisions:"]
         .iter()
         .any(|p| line.starts_with(p))
 }

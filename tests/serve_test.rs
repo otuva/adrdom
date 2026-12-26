@@ -366,6 +366,50 @@ fn get_root_with_cookie_shows_fixture_topic() {
     let _ = child.wait();
 }
 
+// adr: 8563f049-e30f-4d26-b606-f897eca64041
+// adr: 323021f1-3545-48a0-b20d-0bdf90048cb6
+//
+// The page holds an approved topic summary in the closed list of the file's
+// answered questions, above them, and once. A summary that awaits approval
+// stands with the change the owner approves instead.
+#[test]
+fn a_topic_card_opens_its_answered_questions_with_the_topic_summary() {
+    const REL: &str = "adrdom/decisions/example.md";
+    const BINDS: &str = "binds: the option the owner picked; the rest explains it";
+    let dir = setup_repo_with_open_question();
+    let path = dir.join(REL);
+    for id in extract_ids(&std::fs::read_to_string(&path).unwrap()) {
+        assert!(adr_answer(&dir, &id, "A").status.success());
+    }
+    let mut child = spawn_owner(&dir, &["serve", "--port", "0"]);
+    let (port, token) = read_open_line(&mut child);
+    let cookie = format!("adr_t={}", token);
+
+    let body = get(port, "/", Some(&cookie)).body;
+    let fold = body.find("<details class=\"answered\">").expect(&body);
+    let sentence = body.find(FIXTURE_SENTENCE).expect(&body);
+    let binds = body.find(BINDS).expect(&body);
+    let questions = fold + body[fold..].find("<dl>").unwrap();
+    assert!(
+        fold < sentence && sentence < binds && binds < questions,
+        "{}",
+        body
+    );
+    assert_eq!(body.matches(FIXTURE_SENTENCE).count(), 1, "{}", body);
+
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, text.replacen(FIXTURE_SENTENCE, "It fits.", 1)).unwrap();
+    let body = get(port, "/", Some(&cookie)).body;
+    let shown = unhtml(&body);
+    assert!(shown.contains("topic summary"), "{}", shown);
+    assert!(shown.contains("+ It fits."), "{}", shown);
+    assert!(
+        body.contains(&format!("name=\"file\" value=\"{}\"", REL)),
+        "{}",
+        body
+    );
+}
+
 #[test]
 fn get_terms_without_cookie_is_forbidden() {
     let dir = setup_repo_with_open_question();
@@ -669,8 +713,6 @@ definition: A choice answered by the owner.\n\
 aliases: \n";
 
 const WORDS_RECORD: &str = r#"# Example
-
-Context prose.
 
 ### 1.1 What counts as a decision?
 depends: decision

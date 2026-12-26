@@ -1,6 +1,6 @@
 // 9.5 A: loaded phrases. `src/tells.rs` owns the lists and the matcher
 // (unit-tested there); these are the integration refusals/reports built on
-// top of it: `approve` on a heading and on context prose, `ask` on a
+// top of it: `approve` on a heading and on a topic summary, `ask` on a
 // candidate's body, `check` on unfrozen text only, and a frozen answered
 // section with a tell passing `check`.
 
@@ -9,8 +9,6 @@ mod common;
 use common::*;
 
 const HEADING_TELL_RECORD: &str = r#"# Example
-
-Context prose line.
 
 ### Which store holds the ledger?
 depends: decision
@@ -73,10 +71,9 @@ Standard: s.
 "#;
 
 // approve stops a phrase-list
-// hit in the context prose (clause: "approve stops a hit ... in the
-// prose").
+// hit in the text above the first question.
 #[test]
-fn approve_refuses_a_context_line_with_a_provenance_tell() {
+fn approve_refuses_a_topic_summary_line_with_a_provenance_tell() {
     // adr: 149c9a73-16eb-46aa-9806-2950423ee1a2
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
@@ -92,12 +89,10 @@ fn approve_refuses_a_context_line_with_a_provenance_tell() {
     let text = stderr(&out);
     assert!(text.contains("\"claude\""), "{}", text);
     assert!(text.contains("names who said it"), "{}", text);
-    assert!(text.contains("\"context\""), "{}", text);
+    assert!(text.contains("the topic summary: "), "{}", text);
 }
 
 const BODY_TELL_RECORD: &str = r#"# Example
-
-Context prose.
 
 ### Is the store exist?
 depends: decision
@@ -182,10 +177,10 @@ Standard: s.
 
 // check reports phrase-list
 // hits in text that can still change: an unasked (unfrozen) heading and
-// its context prose (clause: "check reports hits in text that can still
-// change").
+// the text above the first question (clause: "check reports hits in text
+// that can still change").
 #[test]
-fn check_reports_a_tell_in_an_unfrozen_heading_and_in_context_prose() {
+fn check_reports_a_tell_in_an_unfrozen_heading_and_in_a_topic_summary() {
     // adr: 912f4f3b-1213-435a-af0d-7617017fcff4
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
@@ -223,7 +218,7 @@ fn check_reports_a_tell_in_an_unfrozen_heading_and_in_context_prose() {
 
 const FROZEN_TELL_ID: &str = "22222222-2222-2222-2222-222222222222";
 
-/// Just the section (from its heading, no h1/context above it): a heading
+/// Just the section (from its heading, nothing above it): a heading
 /// with a loaded opening, already answered. Hand-written, never through
 /// `adr approve`/`adr answer` -- approve would refuse this heading outright,
 /// so the only way to get a *frozen* section carrying a tell is to write
@@ -283,7 +278,7 @@ fn approve_skips_a_frozen_headings_tell_and_still_mints_a_new_skeletons_id() {
     approve_minimal_terms(&dir, "widget");
     let frozen = frozen_tell_section_resolved();
     let content = format!(
-        "# Example\n\nContext prose.\n\n{}\n\n### A new clean heading?\ndepends: widget\n\nProblem: p of the widget.\n\nStandard: s.\n\n- A) x.\n  Why: w.\n  Costs: c.\n- B) y.\n  Why: w.\n  Costs: c.\n",
+        "# Example\n\n{}\n\n### A new clean heading?\ndepends: widget\n\nProblem: p of the widget.\n\nStandard: s.\n\n- A) x.\n  Why: w.\n  Costs: c.\n- B) y.\n  Why: w.\n  Costs: c.\n",
         frozen
     );
     let record = write_record(&dir, "adrdom/decisions/example.md", &content);
@@ -320,8 +315,6 @@ fn approve_skips_a_frozen_headings_tell_and_still_mints_a_new_skeletons_id() {
 // run, unconditionally, every time), so this is really pinning `approve`
 // down to what `check` already does.
 const TELL_AND_BAD_DEPENDS_RECORD: &str = r#"# Example
-
-Context prose line.
 
 ### Which store holds the ledger?
 depends: nosuchterm

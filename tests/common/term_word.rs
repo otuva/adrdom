@@ -50,17 +50,14 @@ pub fn setup(claim: &str) -> (super::TestRepo, PathBuf, PathBuf) {
     let other = write_record(
         &dir,
         "adrdom/decisions/other.md",
-        &format!(
-            "# Other\n\nContext prose.\n\n{}",
-            question(SECOND, "The verdict is settled.")
-        ),
+        &format!("# Other\n\n{}", question(SECOND, "The verdict is settled.")),
     );
     let out = adr_owner(&dir, &["approve", other.to_str().unwrap()], "");
     assert!(out.status.success(), "{}", stderr(&out));
     for id in extract_ids(&std::fs::read_to_string(&other).unwrap()) {
         assert!(adr_answer(&dir, &id, "A").status.success());
     }
-    let text = format!("# Example\n\nContext prose.\n\n{}", question(FIRST, claim));
+    let text = format!("# Example\n\n{}", question(FIRST, claim));
     let record = write_record(&dir, REL, &text);
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(out.status.success(), "{}", stderr(&out));

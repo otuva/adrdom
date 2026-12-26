@@ -42,7 +42,7 @@ fn cases(tid: &str) -> Vec<(&'static str, String, &'static str)> {
         ("does option two words", format!("# Gate\n\n{}", q("Does the widget hold?", "widget", "the widget breaks.", does2)), "Does"),
         ("loaded phrase in body", format!("# Gate\n\n{}", q("Does the widget hold?", "widget", "the widget currently breaks.", OPTS)), "\"currently\""),
         ("loaded heading", format!("# Gate\n\n{}", q("Which widget holds?", "widget", "the widget breaks.", OPTS)), "\"which\""),
-        ("loaded prose", format!("# Gate\n\nAs decided in chat.\n\n{}", good()), "names who said it"),
+        ("loaded topic summary", format!("# Gate\n\nAs decided in chat.\n\n{}", good()), "names who said it"),
         ("no term", format!("# Gate\n\n{}", q("Does the lid hold?", "widget", "the lid breaks.", OPTS)), "uses no term"),
         ("set on a term", format!("# Gate\n\n{}", q("Does the widget hold?", &format!("{}=A", tid), "the widget breaks.", OPTS)), "answer set"),
         ("set missing on a question", format!("# Gate\n\n{}\n{}", good(), q("Does the widget stay?", "Does the widget hold?", "the widget breaks.", OPTS)), "without an answer set"),
@@ -347,10 +347,10 @@ fn a_finding_in_an_asked_question_stays_a_failure_in_a_draft_file() {
 }
 
 #[test]
-fn a_prose_finding_is_a_note_when_only_the_prose_awaits_approval() {
+fn a_topic_summary_finding_is_a_note_when_only_the_summary_awaits_approval() {
     // adr: 912f4f3b-1213-435a-af0d-7617017fcff4
     let dir = repo();
-    approve_via_ledger(&dir, REL, &format!("# Gate\n\nPlain prose.\n\n{}", good()));
+    approve_via_ledger(&dir, REL, &format!("# Gate\n\n{}", good()));
     let (ok, text) = check(&dir);
     assert!(ok, "{}", text);
     assert!(!text.contains("awaiting approval"), "{}", text);

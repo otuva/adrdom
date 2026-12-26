@@ -272,16 +272,13 @@ fn show_marks_what_a_file_holds_beyond_its_latest_approval() {
     approve_minimal_terms(&dir, "widget");
     // A new topic file: every question, its heading and every line, is
     // marked new.
-    let path = write_record(
-        &dir,
-        REL,
-        &format!("# Gate\n\nWhat the gate does.\n\n{}{}", q(ONE), q(TWO)),
-    );
+    let path = write_record(&dir, REL, &format!("# Gate\n\n{}{}", q(ONE), q(TWO)));
     let shown = show(&dir, &[REL]);
     assert!(
-        shown.starts_with(
-            "[new] Gate (adrdom/decisions/gate.md)\n+ [new] prose\n  + What the gate does.\n"
-        ),
+        shown.starts_with(&format!(
+            "[new] Gate (adrdom/decisions/gate.md)\n+ \"{}\"",
+            ONE
+        )),
         "{}",
         shown
     );
@@ -334,8 +331,8 @@ fn show_marks_what_a_file_holds_beyond_its_latest_approval() {
         "{}",
         shown
     );
-    // Nothing else of the file is marked: the prose stands as approved.
-    assert!(!shown.contains("prose"), "{}", shown);
+    // Nothing else of the file is marked: it has no topic summary.
+    assert!(!shown.contains("topic summary"), "{}", shown);
     std::fs::write(&path, text).unwrap();
 
     // A terms entry changed: the entry and the lines it lost and gained.
@@ -994,12 +991,12 @@ fn show_prints_the_terms_move_before_the_topic_files_moves() {
     write_record(
         &dir,
         "adrdom/decisions/a.md",
-        "# A\n\nprose\n\n### Is the widget red?\n\n### Is the widget blue?\n",
+        "# A\n\n### Is the widget red?\n\n### Is the widget blue?\n",
     );
     write_record(
         &dir,
         "adrdom/decisions/b.md",
-        "# B\n\nprose\n\n### Is the widget glossy?\n",
+        "# B\n\n### Is the widget glossy?\n",
     );
     let shown = show(&dir, &[]);
     let lines: Vec<&str> = shown.lines().collect();
@@ -1040,7 +1037,7 @@ fn show_prints_the_refusal_of_an_unreadable_file_after_the_decisions() {
     write_record(
         &dir,
         "adrdom/decisions/z.md",
-        "# Z\n\nprose\n\n### Is the widget red?\n",
+        "# Z\n\n### Is the widget red?\n",
     );
     std::fs::write(
         dir.join("adrdom/decisions/a-bad.md"),

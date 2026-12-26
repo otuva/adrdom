@@ -4,11 +4,11 @@
 //! stop loaded phrases in a question?"). `approve`
 //! refuses on a hit; `check` reports the same hits, but only in
 //! text not yet frozen (a section whose latest ledger state is not
-//! `answered`, `refused`, or `superseded`) plus the context prose, which is
-//! never frozen.
+//! `answered`, `refused`, or `superseded`) plus the topic summary, which
+//! is never frozen.
 //!
 //! Used by `actions::do_approve_record` (a heading with any tell, or a
-//! context prose line or a question's body with a provenance/code-state/date
+//! topic summary line or a question's body with a provenance/code-state/date
 //! tell, refuses before any write), and
 //! `commands::check::tells` (the same scan, reported rather than refused,
 //! for unfrozen text).
@@ -90,6 +90,10 @@ pub enum LengthKind {
 /// "What is the word limit of an option?").
 pub const WORD_LIMIT: usize = 20;
 
+/// The most words the sentences of a topic summary hold together (per "What
+/// is the word limit of a topic summary?").
+pub const SUMMARY_WORD_LIMIT: usize = 200;
+
 pub const ID_PREFIX: &str = "id: ";
 pub const TERMS_PREFIX: &str = "terms: ";
 pub const DEPENDS_PREFIX: &str = "depends: ";
@@ -104,10 +108,14 @@ pub const UNRELATED_PREFIX: &str = "unrelated: ";
 /// count reads a `blame:` line (per "What does a question carry of the blame
 /// file it came from?").
 pub const BLAME_PREFIX: &str = "blame: ";
+/// The line under a sentence of a topic summary that names its decisions
+/// (per "Does every sentence of a topic summary come from a decision?"): a
+/// heading on it is no word of the summary.
+pub const DECISIONS_PREFIX: &str = "decisions: ";
 pub const ANSWER_PREFIX: &str = "**Answer:**";
 
 /// Every prefix a line the tool writes can start with. `is_tool_line`
-/// checks all seven; a caller that wants only some of them (e.g.
+/// checks them all; a caller that wants only some of them (e.g.
 /// id/supersedes, or id/depends/supersedes without the terms line) calls
 /// `starts_with_any` with its own subset of these constants instead.
 pub const TOOL_LINE_PREFIXES: &[&str] = &[
@@ -117,6 +125,7 @@ pub const TOOL_LINE_PREFIXES: &[&str] = &[
     SUPERSEDES_PREFIX,
     UNRELATED_PREFIX,
     BLAME_PREFIX,
+    DECISIONS_PREFIX,
     ANSWER_PREFIX,
 ];
 
@@ -128,7 +137,7 @@ pub fn starts_with_any(line: &str, prefixes: &[&str]) -> bool {
 }
 
 /// A line the tool writes, or that only points at other text by id: never
-/// the agent's own prose, so never scanned for a tell.
+/// the agent's own words, so never scanned for a tell.
 pub fn is_tool_line(line: &str) -> bool {
     starts_with_any(line, TOOL_LINE_PREFIXES)
 }
@@ -159,7 +168,7 @@ pub fn find_date(line: &str) -> Option<&str> {
 }
 
 /// The provenance, code-state and date tells in one line of text, at
-/// absolute line `i`: the one scan both prose and headings get.
+/// absolute line `i`: the one scan every text and heading gets.
 fn line_tells(i: usize, text: &str) -> Vec<(usize, String, TellKind)> {
     let mut out = Vec::new();
     let lw = words(text);
@@ -183,7 +192,7 @@ fn line_tells(i: usize, text: &str) -> Vec<(usize, String, TellKind)> {
 /// lines skipped: (absolute 0-based line index, the matched phrase or date,
 /// what it does). Used for a section's body (`approve`, and through
 /// `rules::body_tell_refusals` `check`, `approve` and `plan`) and for the
-/// context prose (`approve`, `check`).
+/// topic summary (`approve`, `check`).
 pub fn prose_tells_in(
     lines: &[String],
     start: usize,

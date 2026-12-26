@@ -17,7 +17,7 @@ use std::path::Path;
 /// approve?" and the planning records of "What does the agent do to plan a
 /// topic file?" -- the `plan` findings of the file's judgement, computed
 /// once in `mod.rs` and shared with `approve`'s `do_approve_record`).
-/// On a file whose plan and prose are approved each is a failure; on a file
+/// On a file whose plan and topic summary are approved each is a failure; on a file
 /// awaiting approval each is a note instead (per "Does check fail a topic
 /// file awaiting approval?": every plan finding on such a file behaves the
 /// same way, never a failure). A frozen section's edited depends line stays

@@ -92,7 +92,7 @@ fn wedge_peel(dep: &str) -> String {
 #[test]
 fn a_heading_the_tool_wrote_twice_in_a_file_is_changed_by_its_line() {
     let file = format!(
-        "# Apple\n\nThe kitchen and its apples.\n\n{}{}{}",
+        "# Apple\n\n{}{}{}",
         cut(),
         slice_peel(),
         wedge_peel("Does the kitchen cut an apple?=A")
@@ -123,10 +123,7 @@ fn a_heading_the_tool_wrote_twice_in_a_file_is_changed_by_its_line() {
 
 #[test]
 fn a_heading_an_agent_wrote_twice_in_a_file_keeps_its_move() {
-    let dir = repo(&format!(
-        "# Apple\n\nThe kitchen and its apples.\n\n{}",
-        cut()
-    ));
+    let dir = repo(&format!("# Apple\n\n{}", cut()));
     let p = dir.join(F);
     let mut t = std::fs::read_to_string(&p).unwrap();
     t += "\n### Does a wedge keep its peel?\n\n### Does a wedge keep its peel?\n";
@@ -141,20 +138,9 @@ fn a_heading_an_agent_wrote_twice_in_a_file_keeps_its_move() {
 
 #[test]
 fn a_heading_the_tool_wrote_into_a_second_file_is_changed_by_its_line() {
-    let file = format!(
-        "# Apple\n\nThe kitchen and its apples.\n\n{}{}",
-        cut(),
-        slice_peel()
-    );
+    let file = format!("# Apple\n\n{}{}", cut(), slice_peel());
     let dir = repo(&file);
-    answered(
-        &dir,
-        G,
-        &format!(
-            "# Wedge\n\nThe wedges of the kitchen.\n\n{}",
-            wedge_peel("wedge")
-        ),
-    );
+    answered(&dir, G, &format!("# Wedge\n\n{}", wedge_peel("wedge")));
     add_line(&dir, "aliases: slices", "replaced: a slice = a wedge");
     let text = said(&dir, "agent", &["plan", F]);
     let line = text
@@ -178,7 +164,7 @@ fn a_heading_the_tool_wrote_into_a_second_file_is_changed_by_its_line() {
 #[test]
 fn a_retire_held_by_a_depends_line_alone_is_cleared_on_that_line() {
     let file = format!(
-        "# Apple\n\nThe kitchen and its apples.\n\n{}{}",
+        "# Apple\n\n{}{}",
         cut(),
         q(
             "Does the kitchen weigh a slice?",
@@ -231,11 +217,7 @@ fn a_retire_held_by_a_depends_line_alone_is_cleared_on_that_line() {
 
 #[test]
 fn a_retire_held_by_a_word_in_the_text_keeps_its_move() {
-    let file = format!(
-        "# Apple\n\nThe kitchen and its apples.\n\n{}{}",
-        cut(),
-        slice_peel()
-    );
+    let file = format!("# Apple\n\n{}{}", cut(), slice_peel());
     let dir = repo(&file);
     add_line(&dir, "aliases: slices", "retired: yes");
     let text = said(&dir, "agent", &["show"]);
@@ -252,11 +234,7 @@ fn a_retire_held_by_a_word_in_the_text_keeps_its_move() {
 
 #[test]
 fn a_heading_the_tool_wrote_beside_one_an_agent_wrote_keeps_its_move() {
-    let file = format!(
-        "# Apple\n\nThe kitchen and its apples.\n\n{}{}",
-        cut(),
-        slice_peel()
-    );
+    let file = format!("# Apple\n\n{}{}", cut(), slice_peel());
     let dir = repo(&file);
     let p = dir.join(F);
     let mut t = std::fs::read_to_string(&p).unwrap();

@@ -41,6 +41,20 @@ pub fn waiting_brief_comments(count: usize) -> String {
     format!("{} {}; {}", count, what, show_all())
 }
 
+/// The line `check` prints for the sentences of the topic summaries that name
+/// a decision that left force (0ccc4bce A: one count line for each kind): how
+/// many, and the command that lists them. What a summary leaves out is not
+/// counted: a count would be a target, and a summary that tells every
+/// decision is the decisions again.
+pub fn waiting_summary_sentences(count: usize) -> String {
+    let what = if count == 1 {
+        "sentence of a topic summary naming a decision that left force"
+    } else {
+        "sentences of a topic summary naming a decision that left force"
+    };
+    format!("{} {}; {}", count, what, show_all())
+}
+
 /// The command that lists what waits for a builder (0ccc4bce A, 0b065754 A):
 /// `show` with no argument and no bound.
 fn show_all() -> String {

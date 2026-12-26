@@ -112,10 +112,11 @@ fn every_writing_command_prints_one_line_per_row_it_writes() {
     let record = write_record(&dir, REL, RECORD);
     let path = record.to_str().unwrap().to_string();
 
-    // approve: an approved row per question, the file row and the prose row,
-    // an asked row per question and the assumes row.
+    // approve: an approved row per question and the file row, an asked row
+    // per question and the assumes row; none for a topic summary, which a
+    // file with no decision has not.
     let out = prints_one_line_per_row(&dir, || adr_owner(&dir, &["approve", &path], ""));
-    assert_eq!(stdout(&out).lines().count(), 7, "{}", stdout(&out));
+    assert_eq!(stdout(&out).lines().count(), 6, "{}", stdout(&out));
 
     // Approve again, with nothing left to ask: no row, nothing printed.
     let out = prints_one_line_per_row(&dir, || adr_owner(&dir, &["approve", &path], ""));
@@ -125,7 +126,16 @@ fn every_writing_command_prints_one_line_per_row_it_writes() {
     // dropped row of 1.2, whose set lacks B.
     let ids = extract_ids(&std::fs::read_to_string(&record).unwrap());
     let q1 = ids[0].clone();
-    let out = prints_one_line_per_row(&dir, || adr_answer(&dir, &q1, "B"));
+    // The command itself: `adr_answer` writes the fixture's topic summary too.
+    let bypass = [("ADR_OWNER_BYPASS", "1")];
+    let out = prints_one_line_per_row(&dir, || {
+        adr(
+            &dir,
+            &["answer", &id_at_version(&dir, &q1), "B"],
+            &bypass,
+            "",
+        )
+    });
     assert_eq!(
         stdout(&out),
         "answered: \"1.1 What color is the widget?\" B: The widget is blue.\ndepends: \"1.1 What color is the widget?\" on widget\ndropped: \"1.2 Does the widget's paint match its color?\"\n"
