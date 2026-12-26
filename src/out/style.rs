@@ -772,8 +772,8 @@ mod tests {
         };
         let whole = [Line::whole(entry.clone())];
         let listed = [Line::entry(0, entry.clone())];
-        let in_file = [Line::entry(0, entry.clone()).listed_in("x.md")];
-        let elsewhere = [Line::entry(0, entry).listed_in("y.md")];
+        let in_file = super::super::listing("x.md", vec![Line::entry(0, entry.clone())]);
+        let elsewhere = super::super::listing("y.md", vec![Line::entry(0, entry)]);
         assert_eq!(
             render_lines(&whole, Style::PLAIN),
             vec![format!("{id} \"Does it?\" x.md (Yes.)")]

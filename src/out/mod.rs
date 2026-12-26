@@ -13,7 +13,7 @@ mod style;
 pub use crate::entry::Form;
 pub use kinds::{Event, Status};
 pub(crate) use rendering::word_is_marked;
-pub use rendering::{esc, html, is_hidden, text, visible};
+pub use rendering::{esc, html, id_html, is_hidden, text, visible};
 pub use style::{groups, present, render, render_lines, Group, Style};
 
 use crate::approval::Side;
@@ -98,7 +98,14 @@ impl Line {
 
     /// `entry` asked for whole: the line that heads its text.
     pub fn whole(entry: crate::entry::Entry) -> Line {
-        Line::entry(0, entry).in_form(Form::Whole)
+        Line::Entry {
+            depth: 0,
+            entry,
+            mark: None,
+            set: None,
+            tree: false,
+            form: Form::Whole,
+        }
     }
 
     /// `entry` as a node of a tree at `depth`.
@@ -110,28 +117,6 @@ impl Line {
             set: None,
             tree: true,
             form: Form::Listed,
-        }
-    }
-
-    /// This line with its entry printed in `form`; any other line is
-    /// returned as it is.
-    pub fn in_form(mut self, to: Form) -> Line {
-        if let Line::Entry { form, .. } = &mut self {
-            *form = to;
-        }
-        self
-    }
-
-    /// This line in the listing of the file `rel`: an entry of that file
-    /// leaves its file out, the line that heads the listing names it.
-    pub fn listed_in(self, rel: &str) -> Line {
-        match &self {
-            Line::Entry {
-                entry,
-                form: Form::Listed,
-                ..
-            } if entry.file == rel => self.in_form(Form::InFile),
-            _ => self,
         }
     }
 
@@ -270,6 +255,24 @@ pub fn eprint(lines: &[Line]) {
     for l in render_stream(lines, stderr_style(), &LAST_STDERR) {
         let _ = writeln!(err, "{}", l);
     }
+}
+
+/// `lines` as the listing of the file `rel`, whose first line names the
+/// file: every listed entry of that file leaves its file out. The one place
+/// that says so: each function that builds the listing of a file returns its
+/// lines through this, and none marks an entry itself.
+pub fn listing(rel: &str, lines: Vec<Line>) -> Vec<Line> {
+    lines
+        .into_iter()
+        .map(|mut l| {
+            if let Line::Entry { entry, form, .. } = &mut l {
+                if *form == Form::Listed && entry.file == rel {
+                    *form = Form::InFile;
+                }
+            }
+            l
+        })
+        .collect()
 }
 
 /// Prints the events a writing command wrote, one line each (per "What

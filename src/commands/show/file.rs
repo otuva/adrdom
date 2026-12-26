@@ -148,7 +148,7 @@ pub(super) fn change_entry(entry: Entry, change: Option<&Change>) -> Line {
         mark: side_of(change),
         set: None,
         tree: false,
-        form: out::Form::InFile,
+        form: out::Form::Listed,
     }
 }
 
@@ -240,7 +240,7 @@ fn removed_topic_file(r: &Records, rel: &str) -> Vec<Line> {
             if st == QuestionStatus::Superseded {
                 continue;
             }
-            lines.push(Line::entry(0, Entry::of_section(&r.led, &old, sec)).listed_in(rel));
+            lines.push(Line::entry(0, Entry::of_section(&r.led, &old, sec)));
             lines.extend(reference_and_body_lines(
                 &record::question_lines(&old, sec),
                 st,
@@ -249,6 +249,7 @@ fn removed_topic_file(r: &Records, rel: &str) -> Vec<Line> {
             ));
         }
     }
+    let mut lines = out::listing(rel, lines);
     lines.extend(out::report(&removed_report(r, rel)));
     lines
 }
@@ -308,7 +309,7 @@ pub(crate) fn terms_file_lines(
             r.names(),
         ));
     }
-    lines
+    out::listing(repo::TERMS_PATH, lines)
 }
 
 /// A blame file: its status, its origin and every row as written, marked

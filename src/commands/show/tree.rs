@@ -123,8 +123,7 @@ pub(crate) fn file_lines(r: &Records, rf: &RecordFile) -> Vec<Line> {
             lines.extend(root(r, rf, i, &mut walked));
         }
     }
-    // A question of this file leaves its file out: the status line names it.
-    lines.into_iter().map(|l| l.listed_in(&rf.rel)).collect()
+    out::listing(&rf.rel, lines)
 }
 
 fn label(text: String) -> Line {

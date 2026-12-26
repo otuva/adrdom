@@ -122,12 +122,7 @@ impl Entry {
     /// in parentheses so the line reads on when the entry stands inside a
     /// sentence.
     pub fn inline(&self) -> String {
-        let tail = match &self.tail {
-            Tail::Option(s) | Tail::Definition(s) => s.clone(),
-            Tail::Status(st) => st.name(),
-            Tail::Unheld => return self.head(),
-        };
-        format!("{} ({})", self.head(), tail)
+        self.line(Form::Whole)
     }
 
     /// The identifier as `form` prints it: in full of a thing asked for whole
@@ -141,25 +136,27 @@ impl Entry {
         })
     }
 
-    /// The name and the file as `form` prints them: `"<name>" <file>`, the
-    /// file left out in the listing of the thing's own file.
+    /// The file as `form` prints it: left out in the listing of the thing's
+    /// own file, and of a thing that has none.
+    pub fn file_in(&self, form: Form) -> Option<&str> {
+        (form != Form::InFile && !self.file.is_empty()).then_some(self.file.as_str())
+    }
+
+    /// The name and the file as `form` prints them: `"<name>" <file>`.
     pub fn quoted_in(&self, form: Form) -> String {
-        match form {
-            Form::InFile => format!("\"{}\"", self.name),
-            Form::Whole | Form::Listed => self.quoted(),
+        match self.file_in(form) {
+            Some(file) => format!("\"{}\" {}", self.name, file),
+            None => format!("\"{}\"", self.name),
         }
     }
 
     /// The thing on one line as `form` prints it: `inline` with the
     /// identifier and the file of that form.
     pub fn line(&self, form: Form) -> String {
-        if form == Form::Whole || self.is_unheld() {
-            return self.inline();
-        }
         let tail = match &self.tail {
             Tail::Option(s) | Tail::Definition(s) => s.clone(),
             Tail::Status(st) => st.name(),
-            Tail::Unheld => String::new(),
+            Tail::Unheld => return self.head(),
         };
         let quoted = self.quoted_in(form);
         match self.id_in(form) {
@@ -188,11 +185,7 @@ impl Entry {
 
     /// The thing without its identifier and its tail: `"<name>" <file>`.
     pub fn quoted(&self) -> String {
-        if self.file.is_empty() {
-            format!("\"{}\"", self.name)
-        } else {
-            format!("\"{}\" {}", self.name, self.file)
-        }
+        self.quoted_in(Form::Whole)
     }
 
     /// A question of `file` the records hold no identifier for, a heading
