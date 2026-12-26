@@ -1,19 +1,19 @@
 # Terms
 
 A term's entry holds an identifier that carries the meaning, a name, a definition that says what the thing is, and aliases that are forms of the name.
-decisions: What does a term's entry hold?, What does a definition say?
+decisions: c0677721-1d13-4b83-bdce-7e9c64b65e8c, fcc1c1ec-d8e8-428e-9731-9817cdeb8e76
 In the records a term word always means the term: ask pairs every word of a question to terms, writes one terms line under it and refuses a question with no term.
-decisions: Does a term word keep its plain sense in the records?, Does ask pair the whole question to terms?, Does ask refuse a question with no term?
+decisions: 521e6211-344a-4b56-a1aa-07be956b3b29, f571a454-3e6c-46c1-b754-0822a5d1d667, 711a7636-9f4d-402d-ae62-265208adf0ac
 A word leaves a term while a decision pairs it by lines of the entry, each holding the text with the word and the text for its place; the tool writes the new word, in a decision that keeps the section, the letter and the place of the one it supersedes.
-decisions: What does let a word leave a term while a decision pairs it?, What does a line of a term's entry hold?, What does write the word a line of a term's entry names?, What does the decision written in another word keep of the one it supersedes?
+decisions: a45bcd34-1d7e-45c9-8a2e-ac9a3f4ca9cc, 2aeb2a98-90d9-4c53-a6c4-7c0ad45cdf84, b23d52fe-5300-4097-a043-c8837cb32a0a, e4a046f8-7dbd-4595-8dea-0b69706c0e91
 The reader reads what the tool wrote, and the topic file then waits for its own approval.
-decisions: What does write the word a line of a term's entry names?, What does a topic file wait for once the tool writes a word of a term into it?
+decisions: b23d52fe-5300-4097-a043-c8837cb32a0a, e109f056-2d70-4922-a848-9109221c8a11
 A retired term keeps no words, and every question that names a term holds back its retire.
-decisions: Does a retired term keep its words?, What does hold back a retire of a term?
+decisions: 80275cd3-13f2-4d22-a130-212525ec3608, 0bf93fd0-f147-4fc8-a55f-18cf92e36aa3
 Ask, answer and check stop while the terms file differs from its latest approval, and approve takes one entry a run.
-decisions: Does the tool stop while the terms file waits for approval?, What does approve take for a terms file holding several entries that wait?
+decisions: aa475aa3-05b2-429a-b33a-46b1dcb52049, da0dc8b1-58cd-4a16-8e64-234e4bfd5320
 The tool writes the terms brief from the terms file, one line per term that is not retired, and check fails when it is missing or differs.
-decisions: Does the tool write a terms brief for the agent?, What does the terms brief hold?, Does check hold the terms brief to the terms file?
+decisions: ec0b9293-916e-4ced-a3d7-3b862ab7b069, f1294391-48b0-4ba3-82b4-c1d6b1c2c884, ec3f875c-a0f8-4085-8da1-fec9dcb14377
 
 ### What does a term's entry hold?
 depends: f590059d-b681-40ec-8a1c-c8916d71f6bb

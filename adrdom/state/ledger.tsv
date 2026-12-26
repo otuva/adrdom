@@ -2439,3 +2439,16 @@
 2026-12-26T09:55:21Z	context	-	5d5e6eaccd3e74468d0a72fa7dfbb16c03ff77aafafb7465f2af08cd97e545a7	adrdom/decisions/roles.md	0.7.1
 2026-12-26T09:55:22Z	context	-	2610eb9f5c1cac1b47e1a4f0b31b00e0143fc395df5d896ec488ab871e1dfed7	adrdom/decisions/satellite.md	0.7.1
 2026-12-26T09:55:23Z	context	-	55bf3ee7ccad962dee6b4726e5414834819924ff7a4314830c296d1adf91d0d5	adrdom/decisions/terms.md	0.7.1
+2026-12-26T10:40:08Z	context	-	c343ffdbcc2026f4b67da7652db7adc7277e6a3826e0fb7f82066de88fd45497	adrdom/decisions/ban.md	0.7.1
+2026-12-26T10:40:09Z	context	-	30b1d285bd867f93fb0726625560c3771a6f3f7ae60ffabb609344e57c4faf5c	adrdom/decisions/blame.md	0.7.1
+2026-12-26T10:40:10Z	context	-	3464eb3eb0e1b111291fe3ab95ff6968f6fc595dfd3bedda32ab901474e27479	adrdom/decisions/decision.md	0.7.1
+2026-12-26T10:40:11Z	context	-	e46b3f1964c22204d95f37b3f9e99d68ad4467e497502e6dfbb334aa0260534c	adrdom/decisions/install.md	0.7.1
+2026-12-26T10:40:12Z	context	-	9386e8a6d50b2bfe35e184550223439a7ee8ad887c2cd616a3922b9d6677c601	adrdom/decisions/ledger.md	0.7.1
+2026-12-26T10:40:13Z	context	-	5fe62414c4ac87e02044e84080d4d757e7d3dc5a2931983acaf5bf48726d4c0a	adrdom/decisions/owner.md	0.7.1
+2026-12-26T10:40:14Z	context	-	e97b381ecdcd8a5a2dcb6e0e80c1277c20ecb42a9f41e176d4559c84fe85c5b0	adrdom/decisions/planner-note.md	0.7.1
+2026-12-26T10:40:15Z	context	-	0a47f0c484f345888998026e3980aeee4edf460d52d8cb6dc069f66e544009af	adrdom/decisions/planning.md	0.7.1
+2026-12-26T10:40:16Z	context	-	97a96976e6dd687877ad7b104882db3b00c3d8a15d4944d1fcd73f996cdf1a11	adrdom/decisions/prints.md	0.7.1
+2026-12-26T10:40:31Z	context	-	8260deaaf94230c130e8991d735c87ea23103ba896ba84895819fc45ae25cac0	adrdom/decisions/question.md	0.7.1
+2026-12-26T10:40:32Z	context	-	1c900af55685528f88f82e7933a944cbb546b77d28ac3fc43437a9c5e0648cc0	adrdom/decisions/roles.md	0.7.1
+2026-12-26T10:40:33Z	context	-	37ad4536ab8eb4f4f090082687b927f82c84514967b72e8f012cc88bd33c4916	adrdom/decisions/satellite.md	0.7.1
+2026-12-26T10:40:34Z	context	-	5dd8fbd7bbfa5d213866f4168ab9cf489eaa7e31b95651d1ec09d7dc8d582ab0	adrdom/decisions/terms.md	0.7.1

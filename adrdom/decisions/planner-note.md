@@ -1,11 +1,11 @@
 # Planner note
 
 A planner note holds what its planner saw and measured, each against a decision or a question, and the decisions beside those; the brief alone holds it to that form, and no command reads what it holds.
-decisions: What does a planner note hold?, What does hold a planner note to its form?
+decisions: 4ba98e6d-0dd7-47fd-9c8e-185517e7d4c0, f839c27f-822b-4ed4-8f88-92e05a691bf4
 It names the topic or the decisions whose move it is for, and show prints its path with that move until the move is made.
-decisions: What does a planner note name?, What does show print of a planner note?
+decisions: 524f844e-2209-4574-8fd8-388a35df30e2, 123402f4-314a-4b16-9cb9-47444db8f4b2
 Planner notes lie in one untracked directory beside the record, `adrdom/notes`, for every worktree and satellite: handoffs in `handoff/`, every other planner note in `research/<topic>/`.
-decisions: What does keep the planner notes of a repository?, What does name the directory that keeps planner notes?
+decisions: 640f10f8-6c4e-43a1-b4fe-8eacaad3ab50, c95e9dbe-ffc9-4bd5-ab0a-09dd9196a5a9
 
 ### What does a planner note hold?
 depends: fdcfbfa2-6184-4283-8bff-185462713098

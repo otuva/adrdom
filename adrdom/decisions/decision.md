@@ -1,21 +1,21 @@
 # Decision
 
 A question reaches the owner through its plan: approve asks every unanswered question of the file at once, whatever its tier, and ask stops a question whose heading is not in the approved plan.
-decisions: Does ask stop a question outside the plan?, What does ask put to the owner at one run?, Does approve ask the questions of the file?
+decisions: da59b448-1afb-4469-b40e-69eda8f253c2, 1d7c758d-1fd5-4e0c-8559-517315b15aaa, 3762e14b-6dfe-45ee-b407-d2718e817348
 Check prints a fault on a topic file awaiting approval as a note and fails nothing.
-decisions: Does check fail a topic file awaiting approval?, What does check do with a fault on a file awaiting approval?
+decisions: 912f4f3b-1213-435a-af0d-7617017fcff4, 05141f49-d9d2-407c-b60c-ebb195a05864
 Approve writes an event of its own for a topic summary, and a withdrawn event for an asked question struck from the plan.
-decisions: What does approve write for a topic summary?, Does approve withdraw an asked question struck from the plan?
+decisions: c882254e-3213-4e51-bbdd-dda88ff7f82c, 21ae8ae0-6884-4d3c-8464-024a8a5aae2d
 The owner answers with a letter or a refusal; a refused question closes with no decision, and holds the tiers above it until a plan change drops it.
-decisions: Does the owner answer a question with a refusal?, Does a refused question hold the tiers above it?, Does a refused question stay in its topic file?
+decisions: b782664f-7465-4e1e-99e0-13f6dd2de774, 506b3c6d-3d0a-4a02-98de-3b8a573d2fe9, 6b3d8e59-e145-49e1-860d-a79d753d745c
 The option sentence the owner picked binds, and an answered decision never changes: check fails an answered question whose text changed.
-decisions: What binds in an answered question?, Does a decision change after it is answered?, Does check fail an answered question whose text changed?
+decisions: 28b5837d-46ae-459e-ba4c-12265ef07ac1, dad5273c-afe2-4ab1-a451-e2a5d4d9a26d, cd83e277-ebf0-4458-a77a-c526ab4cfeca
 Its depends line alone stays free, and an approval of the topic file changes it.
-decisions: What does an answer leave free to change in a question?, What does change the depends line of an answered question?
+decisions: 9d443eeb-dcb9-4f67-b975-ebc70a48d187, 1ae15839-2d24-49bd-9d32-ff7204b068f6
 A decision leaves force only when a newer one supersedes it: a supersedes line may name several decisions and names every current decision standing on its target, and an answer set on such an entry keeps that decision current.
-decisions: Does a decision change after it is answered?, Does one decision supersede several?, Does a supersedes line name every current decision standing on its target?, What does keep current a decision a supersedes line names for standing on its target?
+decisions: dad5273c-afe2-4ab1-a451-e2a5d4d9a26d, f4f667ad-8714-4e65-897b-c7002e423c28, 796a2544-43e5-43db-b5d3-8a4e737ec9c6, 76d61368-2837-486a-9e62-5448b5a32b11
 Answer strikes each superseded section from every topic file.
-decisions: What does strike a superseded question's section from its topic file?
+decisions: eb8546f6-0653-4c69-a6b0-65cb7dd6b4e0
 
 ### Does ask stop a question outside the plan?
 depends: 3c8d4c9c-abca-4faa-b7c1-aae39951376c, 94677ed8-eaf6-46e2-bc71-7392fa0805bf, e9a1ecc6-f300-4b04-ae85-f4b88c1ba9bd

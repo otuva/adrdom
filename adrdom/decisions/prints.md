@@ -1,19 +1,19 @@
 # Prints
 
 No command names a status or computes a move of its own, and a command prints only what was asked, with the findings and the moves.
-decisions: Does a command name a status of its own?, Does a command compute a move of its own?, What does a command print of what it reads in the records?
+decisions: f53ac3b9-efde-427c-8027-19988aa8fda7, aac5c313-dedd-466b-a0c3-ead5e99ce913, f699dd2d-cb01-4d32-85de-7fd3ddec7165
 Of a thing it names the tool prints the identifier, the heading or name and the file; of one asked for whole, its text as the record holds it, with what binds; of one that has a move, who makes the move, the act and what the move reads.
-decisions: What does the tool print of a thing in the records it names?, What does the tool print of a thing in the records asked for whole?, Does the tool print what binds where it prints text of the record that does not?, What does the tool print of a thing in the records that has a move?
+decisions: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee, 8de020ad-a554-4b3a-82f5-9b0ddd254c39, 323021f1-3545-48a0-b20d-0bdf90048cb6, 91c63162-ddba-43de-a5fd-f595b0170209
 Show prints what its arguments name, an identifier or its opening, a heading, a name, a topic, a file or words, and with no argument what has a move.
-decisions: What does show print of the records?, What names a thing in the records to show?
+decisions: 0b065754-5de8-45ee-8831-7e73629d830f, d6281523-7525-41ec-8cb5-ab10eb345d44
 Words match the questions that hold any of them whole, and when they match nothing show prints the three questions nearest by embedding.
-decisions: What do words given to show match?, What does show print when words match nothing in the records?
+decisions: 87e93b8e-885a-4ab0-ad9d-62aa658fdbc6, ca2ec4d5-78d5-4013-93b4-1b7d19b0d521
 Of a topic file show prints the sentences of its topic summary, then its questions; a command keeps a computed view under a flag.
-decisions: What does show print of a topic file?, Does a command keep a computed view under a flag?
+decisions: 8563f049-e30f-4d26-b606-f897eca64041, 297c6a8f-227d-4e31-9132-7cd6ff7ac3ad
 A writing command prints the event it wrote or the finding that stopped it; a finding line holds what it found and the move, and a refusal names the command that clears it and who runs it.
-decisions: What does a writing command print?, What does a finding line hold?, Does a refusal name the command that clears it?
+decisions: 8846f6d1-cd8c-4b87-b6f2-35bc8adf6763, 50b31713-4fea-4aa3-842a-79c2750660ba, b0e865b4-9204-4c55-9f5b-dcb755b3a03b
 The ui renders what the commands print.
-decisions: Does the ui render what the commands print?
+decisions: a9e9e370-7768-4a79-b67b-7fe0926b5670
 
 ### Does a command name a status of its own?
 depends: 209081f4-864f-4ef6-8909-65da87f135e5, e18b82d8-5271-4385-bbab-2b89e5da278f, 08193e75-dd89-4857-8e9f-b19e1a9e75e6, 277a8338-c57a-43cc-8b28-6b42e9347f6a, f590059d-b681-40ec-8a1c-c8916d71f6bb, 108053a8-c2c3-4561-874c-2f573a5409f2

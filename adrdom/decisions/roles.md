@@ -1,15 +1,15 @@
 # Roles
 
 The agent builds nothing that no current decision covers: it writes the question and stops that work until the owner answers, and the agent that reviews a build names a decision for each behaviour.
-decisions: Does the agent build what no current decision covers?, Does the agent that reviews a build name a decision for each behaviour?
+decisions: c3127af2-4c96-48d5-a164-bac49a9a09ec, 125ee772-d011-4dab-b53e-97a09ec03198
 A tier is built once every question in it is answered, and not by the agent that asked: the tool knows a session by the identifier the agent program gives it, read from the environment, and running plan or ask on a topic file makes that session a planner until it ends.
-decisions: Does the agent build on a decision before its tier is fully answered?, Does the agent that asks a question build its decision?, What does the tool know a session by?, What makes a session a planner?, What ends a session's planner role?
+decisions: f8d92841-aef7-4cd7-bd94-0e07c03e4cb6, 9ba58b6a-bc85-44a5-a720-d8e7a6ff7b31, e53b805c-9272-4b89-985d-61426fb5fa48, 6c406624-b874-4697-9a44-91941019b7d1, 1ee664a1-cac0-4917-9e46-8199a387d235
 Check fails a planner's commit that reaches outside adrdom, and in a planner session the tool prints a build move with builder in place of agent; the tool marks no builder, the ledger holds no planner, and no command stops when the environment gives no session identifier.
-decisions: Does check fail a planner's commit that reaches outside adrdom?, What does the tool print for a build move in a planner session?, Does the tool mark a builder?, Does the ledger hold the planners?, Does a command stop when the environment gives no session identifier?
+decisions: db07a54d-4d80-4035-a9ef-eabcc0c872b3, 9a2ff21b-c20b-4c63-95f2-a7a3cbe236b8, 8d3337b9-6fb3-4756-80f1-b388fe81d856, 1cec44fc-2685-42f8-9742-7facabb52251, 8081c82d-e5c6-485b-a302-07d586f1a01b
 A test names its decision with a comment `adr: <id>`: check reports a current decision that is untested and a test that names a decision that is not current, the second as a finding whose move is the builder's, and fails nothing for either.
-decisions: What does a test carry to name its decision?, What does check do with an untested current decision?, What does check do with a test that names a decision that is not current?
+decisions: 4319a653-6901-446c-94ab-6420ef472134, 3460d220-e523-448b-aeff-baa8051b7d06, 2381d759-f85f-484e-9031-fadbe6ea045a
 A comment `adr-code: <id>` in code names the decision the code follows, and no rule judges it.
-decisions: What does a comment in code carry to name the decision it follows?
+decisions: 1259323f-cdec-4101-9d47-a165a286089f
 
 ### Does the agent build what no current decision covers?
 depends: f90dbd5b-8fbe-4899-8588-f8762795c2e2, 41c41584-1ea3-4f15-b7ec-76a1dc99d32f, e2533580-1486-4dc9-8697-e6c53605fe72
