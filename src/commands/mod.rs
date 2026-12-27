@@ -58,10 +58,14 @@ pub(crate) fn refused_in_satellite(
 pub const OWNER_COMMANDS: &[&str] = &["answer", "approve", "unban", "serve", "uninstall"];
 
 /// The deny entries `adr install` installs into `.claude/settings.json` and
-/// `adr check`'s `install` check verifies are present: two `Bash` patterns
+/// `adr check`'s `install` check verifies are present: three `Bash` patterns
 /// per `OWNER_COMMANDS` entry, then the `Edit(adrdom/state/**)` entry
 /// (Claude Code's `Edit` rule covers `Write` too; a `Write` rule never
-/// matches and Claude Code warns about it).
+/// matches and Claude Code warns about it). A Bash rule matches the text of
+/// the command, not the program it runs: `adr <command>` is the command by
+/// its name, `* adr <command>` the same after other words, and
+/// `*/adr <command>` the binary run by a path (`./target/debug/adr`,
+/// `~/.cargo/bin/adr`), which neither of the first two matches.
 /// `check` (`commands/check/install.rs`) compares this list against the
 /// entries of `.claude/settings.json` in the tool's form (`is_tool_deny_entry`)
 /// by membership only, not by order, so an install with the entries in a
@@ -71,6 +75,7 @@ pub fn deny_entries() -> Vec<String> {
     for cmd in OWNER_COMMANDS {
         out.push(format!("Bash(adr {}*)", cmd));
         out.push(format!("Bash(* adr {}*)", cmd));
+        out.push(format!("Bash(*/adr {}*)", cmd));
     }
     out.push("Edit(adrdom/state/**)".to_string());
     out
@@ -83,5 +88,6 @@ pub fn deny_entries() -> Vec<String> {
 pub fn is_tool_deny_entry(entry: &str) -> bool {
     entry.starts_with("Bash(adr ")
         || entry.starts_with("Bash(* adr ")
+        || entry.starts_with("Bash(*/adr ")
         || entry.ends_with("(adrdom/state/**)")
 }
