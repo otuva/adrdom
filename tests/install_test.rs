@@ -7,14 +7,19 @@ const BRIEF_TAG: &str = "<!-- adrdom brief begin -->\n# adrdom\nThis repository 
 const ALL_DENY_ENTRIES: &[&str] = &[
     "Bash(adr answer*)",
     "Bash(* adr answer*)",
+    "Bash(*/adr answer*)",
     "Bash(adr approve*)",
     "Bash(* adr approve*)",
+    "Bash(*/adr approve*)",
     "Bash(adr unban*)",
     "Bash(* adr unban*)",
+    "Bash(*/adr unban*)",
     "Bash(adr serve*)",
     "Bash(* adr serve*)",
+    "Bash(*/adr serve*)",
     "Bash(adr uninstall*)",
     "Bash(* adr uninstall*)",
+    "Bash(*/adr uninstall*)",
     "Edit(adrdom/state/**)",
 ];
 
@@ -59,6 +64,14 @@ fn install_claude_flag_derives_claude_files_from_owner_commands() {
         assert!(
             deny.contains(&format!("Bash(* adr {}*)", cmd).as_str()),
             "settings.json forbids no * adr {}: {:?}",
+            cmd,
+            deny
+        );
+        // The binary run by a path (`./target/debug/adr answer`) is the
+        // owner command too: a rule on the name alone does not match it.
+        assert!(
+            deny.contains(&format!("Bash(*/adr {}*)", cmd).as_str()),
+            "settings.json forbids no adr {} run by a path: {:?}",
             cmd,
             deny
         );

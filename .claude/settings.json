@@ -11,7 +11,12 @@
       "Bash(* adr serve*)",
       "Edit(adrdom/state/**)",
       "Bash(adr uninstall*)",
-      "Bash(* adr uninstall*)"
+      "Bash(* adr uninstall*)",
+      "Bash(*/adr answer*)",
+      "Bash(*/adr approve*)",
+      "Bash(*/adr unban*)",
+      "Bash(*/adr serve*)",
+      "Bash(*/adr uninstall*)"
     ]
   }
 }
