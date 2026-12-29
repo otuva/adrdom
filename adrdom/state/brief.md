@@ -45,7 +45,7 @@ An edit that only clears the refusal keeps the fault and hides it: a heading rew
 The owner has no override: an approval or an answer comes where a move names it, and a refusal that leaves no move is a question.
 Every commit and push runs the tool's hooks: none is made with `--no-verify`, and `adr install` alone writes the hooks.
 The tool writes `adrdom/state/`, and its tracked files are staged with the commit as it wrote them. Approve writes the `id:` and `terms:` lines, answer the `**Answer:**` line, and plan the decisions a `replaced:` line reaches.
-`adr ban` bans a word the owner does not want in the repository; only the owner unbans.
+`adr ban` bans a phrase the owner does not want in the repository; only the owner unbans.
 
 ## Planning
 
