@@ -2045,7 +2045,7 @@ fn approve_refuses_retiring_a_term_carried_by_another_terms_definition() {
     let err = stderr(&out);
     assert!(
         err.contains(
-            "term 33333333-3333-3333-3333-333333333333 \"decision\" adrdom/terms.md (A choice answered by the owner.) retired but used by 44444444-4444-4444-4444-444444444444 \"question\" adrdom/terms.md (A thing bound to a decision.); agent rewrites the definition, owner runs: adr approve adrdom/terms.md"
+            "term 33333333-3333-3333-3333-333333333333 \"decision\" adrdom/terms.md (A choice answered by the owner.) retired but used by 44444444-4444-4444-4444-444444444444 \"question\" adrdom/terms.md (A thing bound to a decision.); agent rewrites the definition, owner runs: adr approve adrdom/terms.md question"
         ),
         "{}",
         err
@@ -2105,10 +2105,95 @@ fn approve_refuses_retiring_a_term_while_a_new_term_takes_its_word_and_another_s
     let err = stderr(&out);
     assert!(
         err.contains(
-            "term 33333333-3333-3333-3333-333333333333 \"decision\" adrdom/terms.md (A choice answered by the owner.) retired but used by 44444444-4444-4444-4444-444444444444 \"question\" adrdom/terms.md (A thing bound to a decision.); agent rewrites the definition, owner runs: adr approve adrdom/terms.md"
+            "term 33333333-3333-3333-3333-333333333333 \"decision\" adrdom/terms.md (A choice answered by the owner.) retired but used by 44444444-4444-4444-4444-444444444444 \"question\" adrdom/terms.md (A thing bound to a decision.); agent rewrites the definition, owner runs: adr approve adrdom/terms.md question"
         ),
         "{}",
         err
+    );
+}
+
+/// Approves two terms, "decision" and a "question" whose definition holds it,
+/// then edits the first: `from` becomes `to`, and `other` is its name after.
+/// Approve refuses with `finding`, whose move is to rewrite the definition of
+/// "question" and approve that entry. Once it is rewritten both entries pass,
+/// whichever of the two the owner names first.
+fn a_rewritten_definition_clears(from: &str, to: &str, other: &str, finding: &str) {
+    for order in [["question", other], [other, "question"]] {
+        let dir = init_repo();
+        assert!(adr(&dir, &["install"], &[], "").status.success());
+        let terms = write_record(&dir, "adrdom/terms.md", TERMS_ENTRY_PAIRS_ANOTHER_V1);
+        assert!(adr_owner(&dir, &["approve", terms.to_str().unwrap()], "")
+            .status
+            .success());
+        let approved = std::fs::read_to_string(&terms).unwrap();
+        assert!(approved.contains("\nterms: decision="), "{}", approved);
+
+        let edited = approved.replacen(from, to, 1);
+        assert_ne!(edited, approved);
+        std::fs::write(&terms, &edited).unwrap();
+        let out = adr(
+            &dir,
+            &["approve", "adrdom/terms.md", order[0]],
+            &[("ADR_OWNER_BYPASS", "1")],
+            "",
+        );
+        assert!(!out.status.success(), "{}", stdout(&out));
+        let err = stderr(&out);
+        assert!(err.contains(finding), "{}", err);
+        assert!(
+            err.contains(
+                "; agent rewrites the definition, owner runs: adr approve adrdom/terms.md question"
+            ),
+            "{}",
+            err
+        );
+
+        std::fs::write(
+            &terms,
+            edited.replace("A thing bound to a decision.", "A thing bound to nothing."),
+        )
+        .unwrap();
+        for name in order {
+            let out = adr(
+                &dir,
+                &["approve", "adrdom/terms.md", name],
+                &[("ADR_OWNER_BYPASS", "1")],
+                "",
+            );
+            assert!(out.status.success(), "{}: {}", name, stderr(&out));
+        }
+        let out = adr(&dir, &["check"], &[], "");
+        let said = format!("{}{}", stdout(&out), stderr(&out));
+        assert!(!said.contains("adrdom/terms.md"), "{}", said);
+    }
+}
+
+// adr: b0e865b4-9204-4c55-9f5b-dcb755b3a03b
+// adr: da0dc8b1-58cd-4a16-8e64-234e4bfd5320
+//
+// A word leaves a term while a definition holds it, and the definition is
+// rewritten without the word.
+#[test]
+fn a_definition_rewritten_clears_the_refusal_on_a_word_that_left_its_term() {
+    a_rewritten_definition_clears(
+        "## decision\n",
+        "## ruling\n",
+        "ruling",
+        "word \"decision\" no longer names term",
+    );
+}
+
+// adr: b0e865b4-9204-4c55-9f5b-dcb755b3a03b
+// adr: da0dc8b1-58cd-4a16-8e64-234e4bfd5320
+//
+// The same for a term that is retired.
+#[test]
+fn a_definition_rewritten_clears_the_refusal_on_a_retired_term() {
+    a_rewritten_definition_clears(
+        "by the owner.\naliases: \n",
+        "by the owner.\naliases: \nretired: yes\n",
+        "decision",
+        "retired but used by",
     );
 }
 

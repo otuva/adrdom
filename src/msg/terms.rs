@@ -223,7 +223,7 @@ pub fn term_retired_but_carried(term: &Entry, source: &Entry, user: RetiredUser)
             &crate::rule::DEFINITION_USES_LIVE_TERMS,
             found,
             Next::agent(Act::Rewrites(Part::Definition))
-                .and_owner_runs(Cmd::adr("approve adrdom/terms.md")),
+                .and_owner_runs(approve_entry_cmd(&source.name)),
         ),
     }
 }
@@ -256,8 +256,7 @@ pub fn word_moved_off_term(word: &str, term: &Entry, source: &Entry, decision: b
             term.name.clone(),
         )))
     } else {
-        Next::agent(Act::Rewrites(Part::Definition))
-            .and_owner_runs(Cmd::adr("approve adrdom/terms.md"))
+        Next::agent(Act::Rewrites(Part::Definition)).and_owner_runs(approve_entry_cmd(&source.name))
     };
     said(
         &crate::rule::WORD_LEAVES_TERM_BY_A_LINE,

@@ -118,6 +118,7 @@ pub fn terms_refusals(
     let lookup = terms::phrase_lookup(&tf.terms);
     for dep in &dependents {
         let source = dep.source.entry();
+        let held = words_held(&tf.terms, dep);
         for (word, uuid) in &dep.pairs {
             let Some(target) = tf
                 .terms
@@ -133,6 +134,13 @@ pub fn terms_refusals(
                 )));
                 continue;
             };
+            // The definition was rewritten without the word: that is the
+            // move of both findings below on a definition (per "Does a
+            // refusal name the command that clears it?"), and approve writes
+            // its `terms:` line anew.
+            if held.as_ref().is_some_and(|held| !held.contains(word)) {
+                continue;
+            }
             if target.retired {
                 // A decision dependent: the agent's move is to write a new
                 // question that supersedes it, not the owner's to make on
@@ -367,6 +375,30 @@ fn reach_faults(
     out
 }
 
+/// The words of `dep`'s recorded pairs its text holds now, for the
+/// definition of a term; `None` for any other dependent, whose text and
+/// `terms:` line change together. A definition's `terms:` line is the one
+/// its last approve wrote, so a word on it may have left the definition
+/// since. Read as `resolve` reads a text, longest phrase first: a recorded
+/// "terms" is not held by a definition that now says "terms file".
+fn words_held(
+    terms_list: &[terms::Term],
+    dep: &state::DependentEntry,
+) -> Option<std::collections::HashSet<String>> {
+    let state::DependentSource::Term(entry) = &dep.source else {
+        return None;
+    };
+    let term = terms_list.iter().find(|t| t.id == entry.id)?;
+    let mut phrases = terms::phrases_of(terms_list);
+    phrases.extend(dep.pairs.iter().cloned());
+    Some(
+        terms::spans(&term.definition, &phrases)
+            .into_iter()
+            .map(|s| s.phrase)
+            .collect(),
+    )
+}
+
 /// The banned phrases `adrdom/terms.md` holds, each by the line the file as
 /// written holds it on: what `approve` refuses the terms file on, and what
 /// `check` reads to know whether `approve` would take it (`check_banned`
@@ -394,4 +426,38 @@ pub fn terms_banned_hits(
             ))
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // adr: b0e865b4-9204-4c55-9f5b-dcb755b3a03b
+    //
+    // The pairs a definition's `terms:` line recorded, against the words the
+    // definition holds now: a word it no longer holds, and one that stands
+    // in it only inside a longer phrase of another term, are not held.
+    #[test]
+    fn a_definition_holds_the_recorded_words_it_would_pair_now() {
+        let text = "# Terms\n\n## terms file\nid: a\ndefinition: One file.\naliases: \n\n## note\nid: b\nterms: list=c, terms=c, verdict=d\ndefinition: A list beside the terms file.\naliases: notes\n";
+        let lines: Vec<String> = text.lines().map(str::to_string).collect();
+        let tf = terms::parse(&lines);
+        let note = &tf.terms[1];
+        let dep = |source| state::DependentEntry {
+            source,
+            pairs: ["list", "terms", "verdict"]
+                .iter()
+                .map(|w| (w.to_string(), "c".to_string()))
+                .collect(),
+            from_word: true,
+        };
+        let entry = Entry::of_term(note);
+        let held =
+            words_held(&tf.terms, &dep(state::DependentSource::Term(entry.clone()))).unwrap();
+        assert!(held.contains("list"));
+        assert!(!held.contains("terms"));
+        assert!(!held.contains("verdict"));
+        // Any other dependent is judged on every pair it recorded.
+        assert!(words_held(&tf.terms, &dep(state::DependentSource::Decision(entry))).is_none());
+    }
 }
