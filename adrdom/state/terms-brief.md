@@ -21,7 +21,7 @@
 - definition (definitions): One or two sentences saying what a thing is, never what it does.
 - alias (aliases): Another word or phrase with the same fixed meaning as a name.
 - retire (retires, retired, retiring): Marking a term so nothing new may pair it while old lines still find it.
-- ban (bans, banned, banning): Adding the hash of a word to the list nothing in the repository may contain.
+- ban (bans, banned, banning): Adding the hash of a phrase to the list nothing in the repository may contain.
 - install (installs, installed, installing): The act that puts the tool's hooks and brief into a repository.
 - ui (user interface, web ui): The part of the tool the owner sees and uses in a browser.
 - depends (stands on): The line under a question heading naming what the question rests on: a term or a question of the same topic file.
@@ -48,3 +48,4 @@
 - handoff (handoffs): A planner's file for the builder of one build.
 - planner note (planner notes): A planner's file for the session that makes a move.
 - topic summary (topic summaries): The text at the top of a topic file that tells what its decisions say together.
+- phrase (phrases, word): One or more words in a row.

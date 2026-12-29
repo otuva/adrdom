@@ -1,11 +1,11 @@
 # Ban
 
 A banned word is kept as a hash only: the repository holds one ban list of hashes, a line of which may carry the identifier of a term, and ban and unban write it sorted by hash.
-decisions: fcc5b6fe-9072-42ea-a25b-2be72e094bac, c6da863d-5085-402f-815a-9bb832b4df7e, bf27b020-4e60-48e0-8d3b-5f818e6bf6d8
+decisions: fcc5b6fe-9072-42ea-a25b-2be72e094bac, 47ccb92f-169f-4282-9da9-e13e31c4cdcf, bf27b020-4e60-48e0-8d3b-5f818e6bf6d8
 One scan reads the staged files and the commit message against that list before every commit, and every tracked file in CI on push; a banned word fails wherever it stands, quoted too, and a hit names the file and line, never the matched text.
-decisions: c6da863d-5085-402f-815a-9bb832b4df7e, d8a9dfff-de89-442c-a08c-8276efab3f36, 735a32bd-db0c-428e-b65e-2acc750671b0
+decisions: 47ccb92f-169f-4282-9da9-e13e31c4cdcf, d8a9dfff-de89-442c-a08c-8276efab3f36, b2015069-81b4-4439-b139-cfb96b82d053
 Ban scans every tracked file before it writes, and writes nothing while the repository holds the word.
-decisions: 4f04bae4-98e3-48eb-9403-3257268e2d87
+decisions: b2980c57-a6de-4d3a-bc22-a55df97100aa
 The owner lifts a ban with unban, an owner command that removes the hashes of the words it is given from the list and writes an unbanned event to the ledger.
 decisions: ef7ec04d-9cdd-40a1-8246-42a4a0200828
 The ledger says which hashes are banned: check fails a ban list that holds more or fewer, and a command any agent runs writes the list again from the ledger, with no ledger row.
@@ -31,12 +31,13 @@ Standard: secret scanners keep plaintext patterns out of the scanned repository 
 
 **Answer:** A
 
-### Does a term carry its own banned words?
+### Does a term carry its own banned phrases?
 depends: fcc5b6fe-9072-42ea-a25b-2be72e094bac
-id: c6da863d-5085-402f-815a-9bb832b4df7e
-terms: ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, banned=ef83beae-6857-4200-b251-a0fcc3c72f9d, identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, term=f590059d-b681-40ec-8a1c-c8916d71f6bb, terms file=528fe6f6-6d77-42d5-9086-017048d1448d
+supersedes: c6da863d-5085-402f-815a-9bb832b4df7e
+id: 47ccb92f-169f-4282-9da9-e13e31c4cdcf
+terms: ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, banned=ef83beae-6857-4200-b251-a0fcc3c72f9d, identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, phrases=3e7c1c10-c5d3-4b54-ab7a-636aecffd614, term=f590059d-b681-40ec-8a1c-c8916d71f6bb, terms file=528fe6f6-6d77-42d5-9086-017048d1448d
 
-Problem: with banned words kept per term and a separate list for names, two mechanisms scan for the same thing and can disagree.
+Problem: with banned phrases kept per term and a separate list for names, two mechanisms scan for the same thing and can disagree.
 Standard: one deny list and one scanner.
 
 - A) No: one hashed ban list, each line optionally carrying the identifier of a term, and one scan over it.
@@ -49,7 +50,7 @@ Standard: one deny list and one scanner.
 **Answer:** A
 
 ### Does the tool write the ban list in one fixed order?
-depends: c6da863d-5085-402f-815a-9bb832b4df7e
+depends: 47ccb92f-169f-4282-9da9-e13e31c4cdcf
 id: bf27b020-4e60-48e0-8d3b-5f818e6bf6d8
 terms: ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, banned=ef83beae-6857-4200-b251-a0fcc3c72f9d, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f
 
@@ -85,35 +86,37 @@ Standard: secret scanners run a pre-commit hook for speed and a CI job that does
 
 **Answer:** A
 
-### Does a banned word pass when it is only quoted?
+### Does a banned phrase pass when it is only quoted?
 depends: d8a9dfff-de89-442c-a08c-8276efab3f36
-id: 735a32bd-db0c-428e-b65e-2acc750671b0
-terms: ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, banned=ef83beae-6857-4200-b251-a0fcc3c72f9d, bans=ef83beae-6857-4200-b251-a0fcc3c72f9d
+supersedes: 735a32bd-db0c-428e-b65e-2acc750671b0
+id: b2015069-81b4-4439-b139-cfb96b82d053
+terms: ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, banned=ef83beae-6857-4200-b251-a0fcc3c72f9d, bans=ef83beae-6857-4200-b251-a0fcc3c72f9d, phrase=3e7c1c10-c5d3-4b54-ab7a-636aecffd614
 
-Problem: a ban with a quotation exception lets the word in wherever someone frames it as a mention, and the scan cannot tell a quotation from a use.
+Problem: a ban with a quotation exception lets the phrase in wherever someone frames it as a mention, and the scan cannot tell a quotation from a use.
 Standard: secret scanners have no mention form; a hit is a hit, and allowing one is an explicit edit.
 
-- A) No: a banned word fails wherever it appears, quoted or not; the sentence is reworded or the word dropped from the quote.
-  Why: the scan stays exact, and the word never reaches the repository in any form.
-  Costs: a record cannot quote the word it discusses.
-- B) Yes: a word inside quotation marks or a code span passes.
+- A) No: a banned phrase fails wherever it appears, quoted or not; the sentence is reworded or the phrase dropped from the quote.
+  Why: the scan stays exact, and the phrase never reaches the repository in any form.
+  Costs: a record cannot quote the phrase it discusses.
+- B) Yes: a phrase inside quotation marks or a code span passes.
   Why: a record can name what it bans.
-  Costs: any sentence can carry the word by quoting it.
+  Costs: any sentence can carry the phrase by quoting it.
 
 **Answer:** A
 
-### Does ban refuse a word that appears in the repository?
+### Does ban refuse a phrase that appears in the repository?
 depends: d8a9dfff-de89-442c-a08c-8276efab3f36
-id: 4f04bae4-98e3-48eb-9403-3257268e2d87
-terms: answered=b36113a1-1384-4e4c-a798-8399f4181366, ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, banned=ef83beae-6857-4200-b251-a0fcc3c72f9d, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, installed=1b98cdea-dc1b-4789-8f67-68d130d7a49d, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, refuse=0942e445-0163-423e-8ba7-84dd8ac07045, refused=0942e445-0163-423e-8ba7-84dd8ac07045, superseding=2bae531b-c4df-48a0-89a0-3d52726741ea
+supersedes: 4f04bae4-98e3-48eb-9403-3257268e2d87
+id: b2980c57-a6de-4d3a-bc22-a55df97100aa
+terms: answered=b36113a1-1384-4e4c-a798-8399f4181366, ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, banned=ef83beae-6857-4200-b251-a0fcc3c72f9d, decision=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, installed=1b98cdea-dc1b-4789-8f67-68d130d7a49d, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, phrase=3e7c1c10-c5d3-4b54-ab7a-636aecffd614, question=277a8338-c57a-43cc-8b28-6b42e9347f6a, refuse=0942e445-0163-423e-8ba7-84dd8ac07045, refused=0942e445-0163-423e-8ba7-84dd8ac07045, superseding=2bae531b-c4df-48a0-89a0-3d52726741ea
 
-Problem: a ban on a word the repository holds fails the CI scan on every tracked file that holds it, and a hit in text nobody can edit, such as the installed brief or an answered question, keeps CI failing until the ban is lifted.
+Problem: a ban on a phrase the repository holds fails the CI scan on every tracked file that holds it, and a hit in text nobody can edit, such as the installed brief or an answered question, keeps CI failing until the ban is lifted.
 Standard: a new lint rule lands on a clean tree, with every violation fixed before or in the same change.
 
 - A) Yes: ban scans every tracked file first and, on a hit, names the file and line and writes nothing.
-  Why: the repository never holds a ban it breaks, and a word it cannot drop is refused before it is banned.
-  Costs: every use is cleaned before the ban, and a word in an answered question needs a superseding decision first.
-- B) No: ban writes the hash at once and lists the files and lines that hold the word.
+  Why: the repository never holds a ban it breaks, and a phrase it cannot drop is refused before it is banned.
+  Costs: every use is cleaned before the ban, and a phrase in an answered question needs a superseding decision first.
+- B) No: ban writes the hash at once and lists the files and lines that hold the phrase.
   Why: the ban takes effect at once.
   Costs: CI fails until every hit is cleaned, and a hit nobody can clean keeps it failing until the owner lifts the ban.
 
