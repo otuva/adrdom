@@ -112,8 +112,8 @@ aliases: checks, checked, checking
 
 ## term
 id: f590059d-b681-40ec-8a1c-c8916d71f6bb
-terms: aliases=1929dc82-4128-4621-af0e-043ac181459f, definition=607cb55f-c0fa-40af-b290-c17f3ba0f812, identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, terms file=528fe6f6-6d77-42d5-9086-017048d1448d
-definition: A word or phrase given one fixed meaning in the terms file, with an identifier, a definition, and aliases.
+terms: aliases=1929dc82-4128-4621-af0e-043ac181459f, definition=607cb55f-c0fa-40af-b290-c17f3ba0f812, identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, phrase=3e7c1c10-c5d3-4b54-ab7a-636aecffd614, terms file=528fe6f6-6d77-42d5-9086-017048d1448d
+definition: A phrase given one fixed meaning in the terms file, with an identifier, a definition, and aliases.
 aliases: terms
 
 ## definition
@@ -123,7 +123,8 @@ aliases: definitions
 
 ## alias
 id: 1929dc82-4128-4621-af0e-043ac181459f
-definition: Another word or phrase with the same fixed meaning as a name.
+terms: phrase=3e7c1c10-c5d3-4b54-ab7a-636aecffd614
+definition: Another phrase with the same fixed meaning as a name.
 aliases: aliases
 
 ## retire
@@ -134,7 +135,8 @@ aliases: retires, retired, retiring
 
 ## ban
 id: ef83beae-6857-4200-b251-a0fcc3c72f9d
-definition: Adding the hash of a word to the list nothing in the repository may contain.
+terms: phrase=3e7c1c10-c5d3-4b54-ab7a-636aecffd614
+definition: Adding the hash of a phrase to the list nothing in the repository may contain.
 aliases: bans, banned, banning
 
 ## install
@@ -291,3 +293,8 @@ id: 8d996338-4bd9-4362-9838-de3dd806be32
 terms: decisions=41c41584-1ea3-4f15-b7ec-76a1dc99d32f, topic file=08193e75-dd89-4857-8e9f-b19e1a9e75e6
 definition: The text at the top of a topic file that tells what its decisions say together.
 aliases: topic summaries
+
+## phrase
+id: 3e7c1c10-c5d3-4b54-ab7a-636aecffd614
+definition: One or more words in a row.
+aliases: phrases
