@@ -462,7 +462,7 @@ pub fn run(staged: bool, message: Option<PathBuf>, since: Option<String>, push: 
 
     // The commit-msg hook: the staged files were judged by the pre-commit
     // hook of the same commit, so only the message is read, for banned
-    // words (per "What does the ban scan read?": the staged files and the
+    // phrases (per "What does the ban scan read?": the staged files and the
     // commit message before every commit). Each finding prints once a commit.
     // A merge is the exception: git runs no pre-commit hook for a merge it
     // commits itself, so at a merge (`MERGE_HEAD` set) the commit-msg hook
@@ -514,7 +514,7 @@ pub fn run(staged: bool, message: Option<PathBuf>, since: Option<String>, push: 
 /// `check` in a satellite (per "What does check in a satellite read the
 /// record from?"). A satellite's git holds no ledger rows, so a push and
 /// `--since` have nothing to compare there: a push passes and `since` is
-/// not read (`run`). The commit-msg hook reads the message for banned words only,
+/// not read (`run`). The commit-msg hook reads the message for banned phrases only,
 /// except at a merge, where the whole report is read at the index.
 fn run_in_satellite(place: &Place, staged: bool, message: Option<&Path>) -> i32 {
     // `--since` is not read: no ledger rows to compare.

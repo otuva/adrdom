@@ -464,10 +464,10 @@ pub fn definition_over_word_limit(name: &str, count: usize, limit: usize) -> Sai
     )
 }
 
-pub fn terms_banned_word(line: usize, suffix: &str) -> Said {
+pub fn terms_banned_phrase(line: usize, suffix: &str) -> Said {
     said(
-        &crate::rule::BANNED_WORD_ABSENT_FROM_RECORDS,
-        format!("adrdom/terms.md:{}: banned word{}", line, suffix),
+        &crate::rule::BANNED_PHRASE_ABSENT_FROM_RECORDS,
+        format!("adrdom/terms.md:{}: banned phrase{}", line, suffix),
         Next::agent(Act::Rewrites(Part::Line)),
     )
 }

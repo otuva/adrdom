@@ -410,13 +410,13 @@ fn force_ledger_lines(dir: &Path, lines: &[&str]) {
 /// ledger's own `banned`/`unbanned` history (per "Does check hold the ban
 /// list equal to the ledger?"), by hash set, order irrelevant -- so a test
 /// that forces `force_ledger_lines` to carry both branches' `banned` rows
-/// has to carry both hashes here too, or that check fails on its own.
+/// has to carry both hashes here too, or that check fails on its own. Each
+/// phrase banned is one word.
 fn force_banned_hashes(dir: &Path, hashes: &[&str]) {
     let path = dir.join("adrdom/state/banned.sha256");
     let mut out = String::new();
     for h in hashes {
-        out.push_str(h);
-        out.push('\n');
+        out.push_str(&format!("{} 1\n", h));
     }
     std::fs::write(&path, out).unwrap();
     git_ok(dir, &["add", "adrdom/state/banned.sha256"]);

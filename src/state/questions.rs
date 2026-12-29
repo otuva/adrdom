@@ -442,7 +442,7 @@ pub fn depends_line_changed(root: &Path, led: &Ledger, rf: &RecordFile, sec: &Se
 }
 
 /// The text a section's `terms:` line is (re)computed from, and what the
-/// banned-word scan reads (per "What does a reference in a topic file carry?"): the section's
+/// banned-phrase scan reads (per "What does a reference in a topic file carry?"): the section's
 /// hashed range (heading through the hash end, see `record::hash_range`) with the `terms:` line
 /// itself left out (so re-resolving never matches against a term's own previous resolution rather
 /// than the prose that produced it), and with `id:`, `depends:`, `supersedes:`, `blame:` and
@@ -526,7 +526,7 @@ mod tests {
 
     // adr: 69708a07-469c-406b-9e25-63da1605b432
     //
-    // The text a question is paired to terms from, and the banned-word scan
+    // The text a question is paired to terms from, and the banned-phrase scan
     // reads, holds the question's words: the reference lines (a blame file's
     // name among them) and the `terms:` line are left out.
     #[test]

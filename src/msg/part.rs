@@ -107,8 +107,10 @@ pub enum Part {
     Definition,
     /// A term in the terms file.
     Term,
-    /// A banned word.
+    /// A word of a term.
     Word,
+    /// A phrase given to ban.
+    Phrase,
     /// The question a finding names.
     Question,
     /// The section of the question a finding names.
@@ -184,6 +186,7 @@ impl Part {
             Part::Definition => "the definition".into(),
             Part::Term => "the term".into(),
             Part::Word => "the word".into(),
+            Part::Phrase => "the phrase".into(),
             Part::Question => "the question".into(),
             Part::Section => "the section".into(),
             Part::Heading => "the heading".into(),
@@ -267,6 +270,7 @@ mod tests {
             (Part::Definition, "the definition"),
             (Part::Term, "the term"),
             (Part::Word, "the word"),
+            (Part::Phrase, "the phrase"),
             (Part::Question, "the question"),
             (Part::Section, "the section"),
             (Part::Heading, "the heading"),
@@ -318,6 +322,7 @@ mod tests {
                 | Part::Definition
                 | Part::Term
                 | Part::Word
+                | Part::Phrase
                 | Part::Question
                 | Part::Section
                 | Part::Heading

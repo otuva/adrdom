@@ -1,6 +1,7 @@
 mod common;
 
-use adr::{banned, record};
+use adr::banned::{self, Entry};
+use adr::record;
 use common::*;
 use std::path::Path;
 
@@ -260,11 +261,12 @@ fn same_hash_two_uuids_keeps_the_same_one_regardless_of_input_order() {
     // adr: bf27b020-4e60-48e0-8d3b-5f818e6bf6d8
     let dir = init_repo();
     let same_hash = record::sha256_hex("sharedword");
-    let entry_none: (String, Option<String>) = (same_hash.clone(), None);
-    let entry_uuid: (String, Option<String>) = (
-        same_hash.clone(),
+    let entry_none = Entry::of_phrase("sharedword", None).unwrap();
+    let entry_uuid = Entry::of_phrase(
+        "sharedword",
         Some("11111111-1111-1111-1111-111111111111".to_string()),
-    );
+    )
+    .unwrap();
 
     let path_a = dir.join("order-a.sha256");
     banned::write_sorted(&path_a, vec![entry_none.clone(), entry_uuid.clone()]).unwrap();
@@ -281,5 +283,5 @@ fn same_hash_two_uuids_keeps_the_same_one_regardless_of_input_order() {
     // Pinned to the actual rule (uuid absent sorts first, so the no-uuid
     // entry survives the dedup): if this ever needs to change, the test
     // should change with it, not just the equality check above.
-    assert_eq!(content_a, format!("{}\n", same_hash));
+    assert_eq!(content_a, format!("{} 1\n", same_hash));
 }

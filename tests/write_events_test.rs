@@ -169,16 +169,16 @@ fn a_supersedes_line_naming_one_decision_twice_is_found() {
 
 // adr: 8846f6d1-cd8c-4b87-b6f2-35bc8adf6763
 //
-// Unban counts the words given, not the hashes of each: two words, none
-// banned, read as two; what is banned is what the ledger says, whatever the
+// Unban counts the phrases given, one a line: two phrases, none banned,
+// read as two; what is banned is what the ledger says, whatever the
 // ban list holds.
 #[test]
-fn unban_counts_words_and_reads_the_ledger() {
+fn unban_counts_phrases_and_reads_the_ledger() {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let out = adr_owner(&dir, &["unban"], "alpha beta\ngamma\n");
     assert!(
-        stderr(&out).contains("2 of the words given were not banned"),
+        stderr(&out).contains("2 of the phrases given were not banned"),
         "{}",
         stderr(&out)
     );
@@ -188,16 +188,16 @@ fn unban_counts_words_and_reads_the_ledger() {
     std::fs::write(dir.join("adrdom/state/banned.sha256"), "").unwrap();
     let out = adr_owner(&dir, &["unban"], "zorblax\n");
     assert!(out.status.success(), "{}", stderr(&out));
-    assert_eq!(stdout(&out), "unbanned: a word\n");
+    assert_eq!(stdout(&out), "unbanned: a phrase\n");
 }
 
 // adr: 8846f6d1-cd8c-4b87-b6f2-35bc8adf6763
 //
-// A word given to ban that stands in the repository: each place is a
-// finding with the move that clears it, as check names a banned word's
+// A phrase given to ban that stands in the repository: each place is a
+// finding with the move that clears it, as check names a banned phrase's
 // place.
 #[test]
-fn ban_names_each_place_a_word_stands_with_its_move() {
+fn ban_names_each_place_a_phrase_stands_with_its_move() {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
     std::fs::write(dir.join("notes.md"), "a zorblax here\n").unwrap();
@@ -206,7 +206,9 @@ fn ban_names_each_place_a_word_stands_with_its_move() {
     assert!(!out.status.success());
     let err = stderr(&out);
     assert!(
-        err.contains("notes.md:1: holds a word given; agent rewrites the line, then runs: adr ban"),
+        err.contains(
+            "notes.md:1: holds a phrase given; agent rewrites the line, then runs: adr ban"
+        ),
         "{}",
         err
     );

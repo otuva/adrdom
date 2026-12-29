@@ -210,7 +210,7 @@ fn check_banned_default_and_message_modes_name_the_line() {
     assert!(ban_out.status.success(), "ban failed: {}", stderr(&ban_out));
     assert!(!stdout(&ban_out).to_lowercase().contains("forbiddenword"));
 
-    // default mode: a tracked file containing the banned word.
+    // default mode: a tracked file containing the banned phrase.
     let tracked = dir.join("notes.txt");
     std::fs::write(&tracked, "this contains forbiddenword right here\n").unwrap();
     run_git(&dir, &["add", "notes.txt"]);
@@ -219,7 +219,7 @@ fn check_banned_default_and_message_modes_name_the_line() {
     assert!(!out.status.success());
     let out_text = stdout(&out);
     assert!(
-        out_text.contains("notes.txt:1: banned word; agent rewrites the line"),
+        out_text.contains("notes.txt:1: banned phrase; agent rewrites the line"),
         "{}",
         out_text
     );
@@ -234,7 +234,7 @@ fn check_banned_default_and_message_modes_name_the_line() {
         stderr(&out)
     );
 
-    // --message mode: a commit message file containing the banned word.
+    // --message mode: a commit message file containing the banned phrase.
     // Everything else staged first (adrdom/state/banned.sha256 included):
     // by the time the commit-msg hook runs for real, the pre-commit hook
     // has already run against this same staged tree, so `--message` reads
@@ -253,7 +253,7 @@ fn check_banned_default_and_message_modes_name_the_line() {
     assert!(!out2.status.success());
     let out2_text = stdout(&out2);
     assert!(
-        out2_text.contains("COMMIT_EDITMSG:1: banned word"),
+        out2_text.contains("COMMIT_EDITMSG:1: banned phrase"),
         "{}",
         out2_text
     );
@@ -269,8 +269,8 @@ fn check_banned_default_and_message_modes_name_the_line() {
     );
 }
 
-// adr: 735a32bd-db0c-428e-b65e-2acc750671b0
-// A banned word fails wherever it appears, quoted or not: the scanner
+// adr: b2015069-81b4-4439-b139-cfb96b82d053
+// A banned phrase fails wherever it appears, quoted or not: the scanner
 // tokenizes on runs of alphanumerics, so punctuation around the word --
 // enclosing double quotes or a backtick code span -- never shields it.
 #[test]
@@ -296,12 +296,12 @@ fn check_banned_scanner_catches_word_in_quotes_and_backticks() {
     );
     let text = stdout(&out);
     assert!(
-        text.contains("notes.txt:1: banned word; agent rewrites the line"),
+        text.contains("notes.txt:1: banned phrase; agent rewrites the line"),
         "word inside double quotes must still be caught: {}",
         text
     );
     assert!(
-        text.contains("notes.txt:2: banned word; agent rewrites the line"),
+        text.contains("notes.txt:2: banned phrase; agent rewrites the line"),
         "word inside a backtick code span must still be caught: {}",
         text
     );
@@ -320,9 +320,9 @@ fn check_banned_scanner_catches_word_in_quotes_and_backticks() {
 // adr: d8a9dfff-de89-442c-a08c-8276efab3f36
 //
 // "What does the ban scan read?": `adrdom/terms.md` is a tracked file like
-// any other, so a banned word inside its content is caught by the same
+// any other, so a banned phrase inside its content is caught by the same
 // scan and reported once, prefixed `banned:` -- `check_terms`'s own
-// section/term terms-line reads never re-scan for banned words
+// section/term terms-line reads never re-scan for banned phrases
 // (`scan_banned: false`), so there is no second, `terms:`-prefixed hit for
 // the same line. Both the default (working-tree) scan and `--staged`
 // catch it, once each.
@@ -348,13 +348,13 @@ fn check_reports_a_banned_word_inside_terms_md_exactly_once() {
     assert!(!out.status.success());
     let text = stdout(&out);
     assert!(
-        text.contains("adrdom/terms.md:5: banned word; agent rewrites the line"),
+        text.contains("adrdom/terms.md:5: banned phrase; agent rewrites the line"),
         "{}",
         text
     );
     // One failure line for the location, not one per category: count
     // lines that name this location at all (the message itself says
-    // "banned word" twice -- once in "what happened", once in the next
+    // "banned phrase" twice -- once in "what happened", once in the next
     // move -- so counting that phrase would over-count a single hit).
     assert_eq!(
         text.lines()
@@ -366,7 +366,7 @@ fn check_reports_a_banned_word_inside_terms_md_exactly_once() {
     );
     assert!(
         !text.contains("terms: adrdom/terms.md:5"),
-        "check_terms must not re-scan and duplicate the banned-word hit: {}",
+        "check_terms must not re-scan and duplicate the banned-phrase hit: {}",
         text
     );
 
@@ -375,7 +375,7 @@ fn check_reports_a_banned_word_inside_terms_md_exactly_once() {
     assert!(!out2.status.success());
     let text2 = stdout(&out2);
     assert!(
-        text2.contains("adrdom/terms.md:5: banned word; agent rewrites the line"),
+        text2.contains("adrdom/terms.md:5: banned phrase; agent rewrites the line"),
         "{}",
         text2
     );
@@ -2839,7 +2839,7 @@ fn check_counts_an_adr_tie_that_follows_an_adr_code_comment_on_one_line() {
 //
 // A partial commit (`git commit <path>`) runs the hook with GIT_INDEX_FILE
 // pointing at a temporary index that holds only that path's change. The
-// check reads that index, not `.git/index`: a banned word staged in
+// check reads that index, not `.git/index`: a banned phrase staged in
 // another file does not refuse this commit, and refuses the next plain one.
 #[test]
 fn partial_commit_checks_the_commit_index_not_the_default_index() {
@@ -2866,6 +2866,6 @@ fn partial_commit_checks_the_commit_index_not_the_default_index() {
     let plain = run_git(&dir, &["commit", "-q", "-m", "msg"]);
     assert!(
         !plain.status.success(),
-        "a plain commit with the banned word staged must be refused"
+        "a plain commit with the banned phrase staged must be refused"
     );
 }

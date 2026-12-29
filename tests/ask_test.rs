@@ -386,7 +386,7 @@ fn approve_refuses_on_a_banned_word_naming_the_heading_and_term() {
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(!out.status.success());
     let err = stderr(&out);
-    assert!(err.contains("banned word (term authority)"), "{}", err);
+    assert!(err.contains("banned phrase (term authority)"), "{}", err);
     assert!(
         !err.to_lowercase().contains("predecessors"),
         "the matched word must never reach stderr: {}",
@@ -406,7 +406,7 @@ fn approve_refuses_on_a_banned_word_with_no_term_name() {
     let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
     assert!(!out.status.success());
     let err = stderr(&out);
-    assert!(err.contains("banned word"), "{}", err);
+    assert!(err.contains("banned phrase"), "{}", err);
     assert!(!err.contains("(term"), "{}", err);
     assert!(
         !err.to_lowercase().contains("predecessors"),

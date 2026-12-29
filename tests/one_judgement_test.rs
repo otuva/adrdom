@@ -253,7 +253,7 @@ fn a_term_awaiting_approval_holds_the_topic_files_and_is_named_first() {
 
 // adr: 80b89c24-7d65-43f4-bb03-55e9d85c327d
 //
-// A banned word in a term's definition: approve refuses the terms file on
+// A banned phrase in a term's definition: approve refuses the terms file on
 // it, so check names no owner approve of the terms file beside it, and the
 // hit names the line the file holds whatever entries wait for an id.
 #[test]

@@ -162,12 +162,12 @@ pub fn approve_entry_on_other_file(rel: &str) -> Said {
     )
 }
 
-/// The finding on unban's input when `n` (never 0) of the words given were
-/// not banned. A count and never the words: a word given here may be a
+/// The finding on unban's input when `n` (never 0) of the phrases given were
+/// not banned. A count and never the phrases: one given here may be a
 /// misspelling of a banned one.
 pub fn unban_not_banned(n: usize) -> String {
     refuse(
-        format!("unban: {} of the words given were not banned", n),
+        format!("unban: {} of the phrases given were not banned", n),
         Next::owner_runs(Cmd::adr("unban")),
     )
 }

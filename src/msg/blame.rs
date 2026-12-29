@@ -267,10 +267,10 @@ pub fn ask_supersedes_ambiguous(q: &Entry, entry: &str, files: &[String]) -> Sai
     )
 }
 
-pub fn banned_word_in_candidate(q: &Entry, suffix: &str) -> Said {
+pub fn banned_phrase_in_candidate(q: &Entry, suffix: &str) -> Said {
     said(
-        &rule::BANNED_WORD_ABSENT_FROM_RECORDS,
-        format!("{}: banned word{}", q.inline(), suffix),
+        &rule::BANNED_PHRASE_ABSENT_FROM_RECORDS,
+        format!("{}: banned phrase{}", q.inline(), suffix),
         Next::agent(Act::Rewrites(Part::Line)),
     )
 }

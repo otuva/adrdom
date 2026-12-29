@@ -27,7 +27,7 @@
 //!    heading step itself reads none of them: the body step does.
 //! 2. While a heading has no body, no body is read.
 //! 3. When every heading has a body and no finding the agent clears without
-//!    the reader stands on the file (a word over the limit, a banned word, a
+//!    the reader stands on the file (a word over the limit, a banned phrase, a
 //!    depends line over its bounds, a tell), each question with no rows at
 //!    its body hash, or lacking a row for a neighbour recorded for its
 //!    heading, gets the ten nearest neighbours of the pool and then the
@@ -283,7 +283,7 @@ fn plan_file(root: &Path, rf: &RecordFile) -> Result<Vec<Line>, Vec<Line>> {
     // Once every heading has its neighbours on record and its body, the
     // neighbours of each question with its body. The reader reads only when
     // no finding the agent clears without it stands on the file (a word over
-    // the limit, a banned word, a depends line over its bounds, a tell): the
+    // the limit, a banned phrase, a depends line over its bounds, a tell): the
     // run prints those at once, and the rows wait on them. The finding of
     // the planning itself (a step without its record) is what the step
     // clears, never what stops it.

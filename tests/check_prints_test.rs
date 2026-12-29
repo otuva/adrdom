@@ -409,7 +409,7 @@ fn check_prints_every_finding_on_standard_output_whatever_its_exit() {
 fn a_commit_prints_each_finding_once_and_the_message_hook_reads_the_message_alone() {
     // adr: f699dd2d-cb01-4d32-85de-7fd3ddec7165
     // The pre-commit hook judges the staged files; the commit-msg hook reads
-    // the message alone, for banned words (per "What does the ban scan
+    // the message alone, for banned phrases (per "What does the ban scan
     // read?"), so an untested decision is named once a commit.
     let dir = repo();
     let rec = write_record(
@@ -435,7 +435,7 @@ fn a_commit_prints_each_finding_once_and_the_message_hook_reads_the_message_alon
         said
     );
 
-    // A banned word in the message still stops the commit.
+    // A banned phrase in the message still stops the commit.
     let ban = adr(&dir, &["ban"], &[], "zorblax\n");
     assert!(ban.status.success(), "{}", stderr(&ban));
     write_test_comment(&dir, &id);
@@ -443,10 +443,10 @@ fn a_commit_prints_each_finding_once_and_the_message_hook_reads_the_message_alon
     let out = run_git(&dir, &["commit", "-q", "-m", "chore: zorblax"]);
     assert!(
         !out.status.success(),
-        "a banned word in the message stops the commit"
+        "a banned phrase in the message stops the commit"
     );
     let said = stdout(&out) + &stderr(&out);
-    assert!(said.contains("banned word"), "{}", said);
+    assert!(said.contains("banned phrase"), "{}", said);
     assert!(
         !said.to_lowercase().contains("zorblax"),
         "the word itself is never printed: {}",

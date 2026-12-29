@@ -17,7 +17,7 @@ use crate::record::{self, RecordFile};
 use crate::rules::{self, Class, Command, Finding};
 use crate::state::{self, TermsLoad};
 use crate::terms;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 /// What an owner act wrote: one event per ledger row it appended, in the
@@ -27,7 +27,7 @@ use std::path::Path;
 pub struct Outcome {
     pub events: Vec<crate::out::Event>,
     /// Findings on what the owner gave the act that stopped none of it
-    /// (a word given to unban that was not banned), each with its move:
+    /// (a phrase given to unban that was not banned), each with its move:
     /// printed apart from the events, on standard error.
     pub input_findings: Vec<Line>,
 }
@@ -271,33 +271,24 @@ pub fn do_unban(root: &Path, input: &str) -> Result<Outcome, Stops> {
     // the ban list equal to the ledger?"), the set `ban` reads too: a ban
     // list that drifted from it, or cannot be read, changes nothing here.
     let banned_now = crate::banned::currently_banned(&led);
-    let is_banned = |h: &str| banned_now.iter().any(|(b, _)| b == h);
+    let is_banned = |h: &str| banned_now.iter().any(|e| e.hash == h);
 
-    // Each line given is one word (or phrase) and the hashes `ban` wrote
-    // for it: the line, and each run of letters in it.
-    let mut to_remove: Vec<String> = Vec::new();
+    // Each line given is one phrase, read as `ban` reads it, and lifts that
+    // phrase alone: a ban on one of its words is another phrase's.
+    let mut to_remove: BTreeSet<String> = BTreeSet::new();
     let mut not_banned = 0;
-    for line in input.lines() {
-        let hashes: Vec<String> = crate::banned::tokenize(line)
-            .iter()
-            .map(|t| record::sha256_hex(t))
-            .collect();
-        if hashes.is_empty() {
-            continue;
-        }
-        let hit: Vec<String> = hashes.into_iter().filter(|h| is_banned(h)).collect();
-        if hit.is_empty() {
+    for phrase in input
+        .lines()
+        .filter_map(|line| crate::banned::Entry::of_phrase(line, None))
+    {
+        if is_banned(&phrase.hash) {
+            to_remove.insert(phrase.hash);
+        } else {
             not_banned += 1;
         }
-        for h in hit {
-            if !to_remove.contains(&h) {
-                to_remove.push(h);
-            }
-        }
     }
-    to_remove.sort();
-    // The words given that were not banned: a finding on the input, as a
-    // count of the words given, never dropped without a word.
+    // The phrases given that were not banned: a finding on the input, as a
+    // count of the phrases given, never dropped without a word.
     let input_findings: Vec<Line> = if not_banned == 0 {
         Vec::new()
     } else {
@@ -338,9 +329,9 @@ pub fn do_unban(root: &Path, input: &str) -> Result<Outcome, Stops> {
             ),
         )
     })?;
-    let remaining: Vec<(String, Option<String>)> = banned_now
+    let remaining: Vec<crate::banned::Entry> = banned_now
         .into_iter()
-        .filter(|(h, _)| !to_remove.contains(h))
+        .filter(|e| !to_remove.contains(&e.hash))
         .collect();
     crate::banned::write_sorted(&banned_path, remaining).map_err(|e| {
         stop(

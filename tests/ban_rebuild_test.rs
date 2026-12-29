@@ -206,7 +206,7 @@ fn a_rebuild_recovers_from_a_garbage_file_with_conflict_markers() {
     );
 
     let lines = banned_lines(&dir);
-    assert_eq!(lines, vec![expected_hash], "{:?}", lines);
+    assert_eq!(lines, vec![format!("{} 1", expected_hash)], "{:?}", lines);
 
     let check_after = adr(&dir, &["check"], &[], "");
     let text = stdout(&check_after);
@@ -412,7 +412,7 @@ fn assert_merge_leaves_only_word2(
     let lines = banned_lines(dir);
     assert_eq!(
         lines,
-        vec![word2_hash.to_string()],
+        vec![format!("{} 1", word2_hash)],
         "expected only word2's hash after merging {} into {}: {:?}",
         other_branch,
         head_branch,
@@ -510,7 +510,7 @@ fn w3_a_hash_the_ledger_calls_unbanned_but_put_back_in_the_file_is_banned_again(
     );
 
     let lines = banned_lines(&dir);
-    assert_eq!(lines, vec![hash], "{:?}", lines);
+    assert_eq!(lines, vec![format!("{} 1", hash)], "{:?}", lines);
 
     let check_after = adr(&dir, &["check"], &[], "");
     assert!(
@@ -536,7 +536,7 @@ fn w5_ledger_says_banned_but_file_is_missing_it_gets_no_new_row_but_the_file_is_
 
     let ban_out = adr(&dir, &["ban"], &[], &format!("{}\n", word));
     assert!(ban_out.status.success(), "ban failed: {}", stderr(&ban_out));
-    assert_eq!(banned_lines(&dir), vec![hash.clone()]);
+    assert_eq!(banned_lines(&dir), vec![format!("{} 1", hash)]);
 
     // Drop the hash from the file by hand -- the ledger still calls it
     // banned. `check` must refuse this the other way round from (w3).
@@ -575,7 +575,7 @@ fn w5_ledger_says_banned_but_file_is_missing_it_gets_no_new_row_but_the_file_is_
     // The file this run wrote is still fixed, equal to the ledger, even
     // though nothing new was banned.
     let lines = banned_lines(&dir);
-    assert_eq!(lines, vec![hash], "{:?}", lines);
+    assert_eq!(lines, vec![format!("{} 1", hash)], "{:?}", lines);
 
     let check_after = adr(&dir, &["check"], &[], "");
     assert!(
@@ -607,5 +607,5 @@ fn e_rebuild_writes_the_file_when_it_is_missing() {
     );
 
     let lines = banned_lines(&dir);
-    assert_eq!(lines, vec![expected_hash], "{:?}", lines);
+    assert_eq!(lines, vec![format!("{} 1", expected_hash)], "{:?}", lines);
 }

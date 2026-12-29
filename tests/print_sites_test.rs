@@ -717,7 +717,7 @@ fn every_judged_state_prints_one_report_in_every_command() {
 // adr: 80b89c24-7d65-43f4-bb03-55e9d85c327d
 // adr: aac5c313-dedd-466b-a0c3-ead5e99ce913
 //
-// The terms file changed to hold a banned word: approve of the terms file
+// The terms file changed to hold a banned phrase: approve of the terms file
 // refuses on the word, so no command names the owner's approve of it;
 // show, plan, approve and check each name the word's line and its move.
 #[test]

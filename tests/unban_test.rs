@@ -2,8 +2,8 @@ mod common;
 
 use common::*;
 
-// adr: ef7ec04d-9cdd-40a1-8246-42a4a0200828
-// `unban` reads the word from standard input, removes its hash from the
+// adr: 947584e3-f15f-461a-b5d6-9bc6babf5936
+// `unban` reads the phrase from standard input, removes its hash from the
 // list, and writes an `unbanned` event to the ledger.
 #[test]
 fn unban_removes_hash_and_writes_row() {
@@ -20,7 +20,7 @@ fn unban_removes_hash_and_writes_row() {
     assert!(out.status.success(), "unban failed: {}", stderr(&out));
     // One line for the one unbanned row (per "What does a command that
     // writes print?", 069a6b4a A).
-    assert_eq!(stdout(&out), "unbanned: a word\n", "{}", stdout(&out));
+    assert_eq!(stdout(&out), "unbanned: a phrase\n", "{}", stdout(&out));
 
     let banned_after = std::fs::read_to_string(dir.join("adrdom/state/banned.sha256")).unwrap();
     assert!(
@@ -54,7 +54,7 @@ fn unban_of_a_word_not_banned_writes_no_row_and_says_so() {
 }
 
 #[test]
-fn unban_rewrites_two_column_lines() {
+fn unban_leaves_the_lines_of_the_other_bans() {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
 
@@ -78,12 +78,12 @@ fn unban_rewrites_two_column_lines() {
         before
             .lines()
             .any(|l| l.ends_with(&format!(" {}", term_id))),
-        "expected a two-column line before unban: {}",
+        "expected a line with the term before unban: {}",
         before
     );
     assert!(
-        before.lines().any(|l| !l.contains(' ')),
-        "expected a single-column line before unban: {}",
+        before.lines().any(|l| l.ends_with(" 1")),
+        "expected a line with no term before unban: {}",
         before
     );
 
@@ -98,13 +98,13 @@ fn unban_rewrites_two_column_lines() {
         after
     );
     assert!(
-        !after.trim().contains(' '),
+        after.trim().ends_with(" 1"),
         "remaining line should carry no uuid column: {}",
         after
     );
 }
 
-// adr: ef7ec04d-9cdd-40a1-8246-42a4a0200828
+// adr: 947584e3-f15f-461a-b5d6-9bc6babf5936
 // unban is an owner command: it refuses to run at all without owner
 // authorization, leaving the list and ledger untouched.
 #[test]

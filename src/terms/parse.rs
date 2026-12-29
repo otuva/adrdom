@@ -360,9 +360,9 @@ mod tests {
         assert!(tf.errors.iter().any(|e| e.contains("unknown line")));
     }
 
-    // adr: c6da863d-5085-402f-815a-9bb832b4df7e
+    // adr: 47ccb92f-169f-4282-9da9-e13e31c4cdcf
     // A term entry carries no `banned` field: the ban list is the only
-    // place a term's banned words are kept.
+    // place a term's banned phrases are kept.
     #[test]
     fn removed_fields_are_unknown_lines() {
         for field in ["test", "owner", "banned"] {

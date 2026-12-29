@@ -116,7 +116,7 @@ fn unban_prints_one_line_for_the_word_it_unbanned() {
     // One line for the one unbanned row; a word that was not banned writes
     // no row and prints nothing (per "What does a command that writes
     // print?", 069a6b4a A).
-    assert_eq!(stdout(&out), "unbanned: a word\n", "{}", stdout(&out));
+    assert_eq!(stdout(&out), "unbanned: a phrase\n", "{}", stdout(&out));
 
     let out = adr_owner(&dir, &["unban"], "quagga\n");
     assert!(out.status.success(), "{}", stderr(&out));

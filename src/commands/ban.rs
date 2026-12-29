@@ -1,14 +1,13 @@
-use crate::banned;
+use crate::banned::{self, Entry, Scan};
 use crate::commands::check::collect_targets;
 use crate::ledger;
 use crate::msg::{self, Actor};
 use crate::out::{self, Event};
-use crate::record;
 use crate::repo;
 use crate::rules;
 use crate::rules::Command;
 use crate::state;
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 use std::io::Read;
 
 /// Resolves `--term <name>` to that term's uuid, matched case-insensitively
@@ -110,24 +109,20 @@ pub fn run(term: Option<String>, rebuild: bool) -> i32 {
     // any more) hold it -- the file is brought back in line below either
     // way, through `banned::write_sorted` from this same set.
     let led = ledger::read(&ledger_path);
-    let banned_now: Vec<(String, Option<String>)> = banned::currently_banned(&led);
-    let banned_hashes: HashSet<String> = banned_now.iter().map(|(h, _)| h.clone()).collect();
-    let mut new_hashes: Vec<String> = Vec::new();
-    let mut seen_this_run: HashSet<String> = HashSet::new();
-
-    for line in input.lines() {
-        if line.trim().is_empty() {
-            continue;
-        }
-        for tok in banned::tokenize(line) {
-            let h = record::sha256_hex(&tok);
-            if !banned_hashes.contains(&h) && seen_this_run.insert(h.clone()) {
-                new_hashes.push(h);
-            }
+    let banned_now: Vec<Entry> = banned::currently_banned(&led);
+    // Each line given is one phrase, and each phrase one hash; a line with
+    // no word in it holds none.
+    let mut new: Vec<Entry> = Vec::new();
+    for phrase in input
+        .lines()
+        .filter_map(|line| Entry::of_phrase(line, uuid.clone()))
+    {
+        if !banned_now.iter().chain(&new).any(|e| e.hash == phrase.hash) {
+            new.push(phrase);
         }
     }
 
-    if new_hashes.is_empty() {
+    if new.is_empty() {
         // Nothing new to ban, but the file can still be stale against the
         // ledger -- a hash the ledger calls banned but the file is missing,
         // or a same-time `banned`/`unbanned` tie the ledger has since
@@ -154,26 +149,19 @@ pub fn run(term: Option<String>, rebuild: bool) -> i32 {
         };
     }
 
-    // Refuse before writing anything if any new word is already in use
+    // Refuse before writing anything if any new phrase is already in use
     // anywhere the non-staged `check` scan looks. Flagged once per line,
-    // even when more than one of the new words lands on it: this only
-    // ever needs a yes/no per line, never `banned::hits`' per-token/term
-    // detail, so a plain membership check over each line's tokens is all
-    // it takes.
-    let new_hash_set: HashSet<&str> = new_hashes.iter().map(|h| h.as_str()).collect();
+    // even when more than one of the new phrases begins on it.
+    let scan = Scan::of(new.clone());
     let mut hits: Vec<out::Line> = Vec::new();
     for (name, content) in collect_targets(&root, false, None) {
-        for (i, line) in content.lines().enumerate() {
-            if banned::tokenize(line)
-                .iter()
-                .any(|tok| new_hash_set.contains(record::sha256_hex(tok).as_str()))
-            {
-                hits.push(out::Line::Finding(rules::Finding::said(
-                    rules::Class::Banned,
-                    msg::in_use_at(&msg::location(&name, i + 1), again.clone()),
-                )));
-            }
-        }
+        let lines: BTreeSet<usize> = scan.hits(&content, &[]).map(|hit| hit.line).collect();
+        hits.extend(lines.into_iter().map(|line| {
+            out::Line::Finding(rules::Finding::said(
+                rules::Class::Banned,
+                msg::in_use_at(&msg::location(&name, line), again.clone()),
+            ))
+        }));
     }
 
     if !hits.is_empty() {
@@ -193,7 +181,7 @@ pub fn run(term: Option<String>, rebuild: bool) -> i32 {
     // run (ce19c883-c61d-477b-a6d4-fee5134c6e9a, f422c5db-13d0-4ff7-9e43-
     // b68ab44a7cb9).
     let mut entries = banned_now;
-    entries.extend(new_hashes.iter().map(|h| (h.clone(), uuid.clone())));
+    entries.extend(new.iter().cloned());
 
     if let Err(e) = banned::write_sorted(&banned_path, entries) {
         out::eprint_stop(
@@ -209,14 +197,14 @@ pub fn run(term: Option<String>, rebuild: bool) -> i32 {
     // ledger row below (nothing else here touches the ledger file), so the
     // earlier `led` still reflects it exactly.
     let write_time = ledger::write_time(&led);
-    let rows: Vec<ledger::Row> = new_hashes
+    let rows: Vec<ledger::Row> = new
         .iter()
-        .map(|h| ledger::Row {
+        .map(|e| ledger::Row {
             time: write_time.clone(),
             event: "banned".to_string(),
             id: "-".to_string(),
-            hash: h.clone(),
-            detail: uuid.clone().unwrap_or_default(),
+            hash: e.hash.clone(),
+            detail: e.carried(),
             version: crate::version::VERSION.to_string(),
         })
         .collect();
@@ -244,8 +232,9 @@ pub fn run(term: Option<String>, rebuild: bool) -> i32 {
 
 /// `adr ban --rebuild` (id f422c5db-13d0-4ff7-9e43-b68ab44a7cb9): rewrites
 /// `adrdom/state/banned.sha256` as exactly the hashes the ledger currently
-/// says are banned (`banned::currently_banned`, the same function `check`
-/// judges the file against, so the two can never disagree), sorted through
+/// says are banned, each with what its row carries
+/// (`banned::currently_banned`, the same function `check` judges the file
+/// against, so the two can never disagree), sorted through
 /// `banned::write_sorted`. Reads no stdin, ignores whatever the file
 /// currently holds -- conflict markers from a merge, or nothing at all --
 /// and writes no ledger row: this recomputes state the ledger already
@@ -281,10 +270,7 @@ fn run_rebuild(banned_path: &std::path::Path, ledger_path: &std::path::Path) -> 
 /// ledger's banned set by, so both treat a missing list alike, and a list
 /// already equal prints nothing (per "What does a command that writes
 /// print?", 069a6b4a A: one line per file written).
-fn bring_list_to(
-    banned_path: &std::path::Path,
-    entries: Vec<(String, Option<String>)>,
-) -> std::io::Result<bool> {
+fn bring_list_to(banned_path: &std::path::Path, entries: Vec<Entry>) -> std::io::Result<bool> {
     if std::fs::read_to_string(banned_path).ok() == Some(banned::sorted_content(&entries)) {
         return Ok(false);
     }

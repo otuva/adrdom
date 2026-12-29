@@ -173,7 +173,9 @@ impl Event {
                 line: crate::view::named(&row.detail, names),
             },
             "banned" => Event::Banned {
-                term: (!row.detail.is_empty()).then(|| name(&row.detail)),
+                term: crate::banned::Entry::read(&row.hash, &row.detail)
+                    .term
+                    .map(|id| name(&id)),
             },
             "unbanned" => Event::Unbanned,
             _ => return None,
@@ -217,9 +219,9 @@ impl Event {
             Event::Withdrawn { heading } => format!("withdrawn: \"{}\"", heading),
             Event::Dropped { heading } => format!("dropped: \"{}\"", heading),
             Event::Depends { heading, line } => format!("depends: \"{}\" on {}", heading, line),
-            Event::Banned { term: Some(t) } => format!("banned: a word of term \"{}\"", t),
-            Event::Banned { term: None } => "banned: a word".to_string(),
-            Event::Unbanned => "unbanned: a word".to_string(),
+            Event::Banned { term: Some(t) } => format!("banned: a phrase of term \"{}\"", t),
+            Event::Banned { term: None } => "banned: a phrase".to_string(),
+            Event::Unbanned => "unbanned: a phrase".to_string(),
             Event::FileWritten { path } => format!("written: {}", path),
             Event::FileRemoved { path } => format!("removed: {}", path),
             Event::ConfigSet { key, value } => format!("set: {} {}", key, value),

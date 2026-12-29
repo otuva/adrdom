@@ -18,7 +18,7 @@ fn terms_finding(said: msg::Said) -> Finding {
 
 /// Every refusal `adrdom/terms.md` earns under steps 1, 3, 4 and 5 of
 /// `do_approve_terms` (shape errors, circular definitions, a dependent's
-/// pairing that no longer holds, banned words in the file's own text),
+/// pairing that no longer holds, banned phrases in the file's own text),
 /// plus a definition running past two sentences
 /// (fcc1c1ec-d8e8-428e-9731-9817cdeb8e76, not one of the numbered steps
 /// above), collected all at once rather than returned at the first --
@@ -58,7 +58,7 @@ fn terms_finding(said: msg::Said) -> Finding {
 /// tracked file, so step 5 would otherwise report the same hit twice, once
 /// prefixed `banned:` and once prefixed `terms:`; `approve` (the one caller
 /// that never runs `check_banned` itself) always passes `true`, since step 5
-/// is its only banned-word gate on the file.
+/// is its only banned-phrase gate on the file.
 pub fn terms_refusals(
     root: &Path,
     records: &[RecordFile],
@@ -367,7 +367,7 @@ fn reach_faults(
     out
 }
 
-/// The banned words `adrdom/terms.md` holds, each by the line the file as
+/// The banned phrases `adrdom/terms.md` holds, each by the line the file as
 /// written holds it on: what `approve` refuses the terms file on, and what
 /// `check` reads to know whether `approve` would take it (`check_banned`
 /// names the hit itself, as it does in every tracked file).
@@ -380,17 +380,15 @@ pub fn terms_banned_hits(
     if banned_entries.is_empty() {
         return Vec::new();
     }
-    let hash_map: std::collections::HashMap<String, Option<String>> =
-        banned_entries.into_iter().collect();
     // The file as written, not the minted copy: an entry minted an id gains
     // a line, and a hit names the line the file holds.
     let text = source
         .read(root, crate::repo::TERMS_PATH)
         .unwrap_or_else(|| tf.lines.join("\n"));
-    crate::banned::hits(&text, &hash_map, &tf.terms)
-        .into_iter()
+    crate::banned::Scan::of(banned_entries)
+        .hits(&text, &tf.terms)
         .map(|hit| {
-            terms_finding(msg::terms_banned_word(
+            terms_finding(msg::terms_banned_phrase(
                 hit.line,
                 &msg::term_suffix(hit.term.as_deref()),
             ))

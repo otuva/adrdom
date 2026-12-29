@@ -78,9 +78,9 @@ enum Command {
         #[arg(long)]
         tree: bool,
     },
-    /// Ban words read from stdin
+    /// Ban phrases read from stdin, one a line
     Ban {
-        /// The term the banned words belong to, by name or alias, any case
+        /// The term the banned phrases belong to, by name or alias, any case
         #[arg(long, conflicts_with = "rebuild")]
         term: Option<String>,
         /// Rewrite the ban list from the ledger; reads nothing, bans nothing new
@@ -99,7 +99,7 @@ enum Command {
         /// Judge the files as staged for the commit, not as on disk
         #[arg(long, conflicts_with = "push")]
         staged: bool,
-        /// For the commit-msg hook: look for banned words in this message file
+        /// For the commit-msg hook: look for banned phrases in this message file
         #[arg(long, conflicts_with_all = ["push", "staged", "since"])]
         message: Option<PathBuf>,
         /// Also fail when a ledger line present at <commit> is gone

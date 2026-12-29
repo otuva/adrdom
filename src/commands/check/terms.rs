@@ -120,7 +120,7 @@ pub(super) fn check_terms(
     // it reads the file as approved.
     //
     // Shared with approve: every shape, circular-definition,
-    // dependent-pairing, and banned-word refusal `adrdom/terms.md` earns,
+    // dependent-pairing, and banned-phrase refusal `adrdom/terms.md` earns,
     // computed on a copy with every id minted in memory so a cycle or a
     // dependent's pairing in a terms file that has never been approved --
     // and so has no ids on disk -- is caught the same way `approve` catches
@@ -133,7 +133,7 @@ pub(super) fn check_terms(
     let minted = terms::minted_copy(&tf);
     let (refusals, _pairs) =
         rules::terms_refusals(root, records, &minted, led, source, false, approved_plans);
-    // A banned word in the file is printed by `check_banned`; approve
+    // A banned phrase in the file is printed by `check_banned`; approve
     // refuses on it all the same, so the owner's approve is not named
     // beside it.
     let refused =
