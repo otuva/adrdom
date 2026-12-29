@@ -116,12 +116,12 @@ pub fn judge_topic_file(j: &TopicFileJudge) -> Vec<Finding> {
     out
 }
 
-/// A banned word in the text of a question open to ask (per "What does the
-/// ban scan read?" and "Does ban refuse a word that appears in the
+/// A banned phrase in the text of a question open to ask (per "What does the
+/// ban scan read?" and "Does ban refuse a phrase that appears in the
 /// repository?"): one finding per question, naming the question and never
-/// the word. What `approve` refuses a question on, read by `show` and
+/// the phrase. What `approve` refuses a question on, read by `show` and
 /// `plan` too, so no command names the owner's approve for a plan holding
-/// one. `check` reports the word by file and line in
+/// one. `check` reports the phrase by file and line in
 /// its own scan of every tracked file and does not file these again.
 pub fn banned_in_questions(
     root: &Path,
@@ -129,21 +129,19 @@ pub fn banned_in_questions(
     terms_list: &[terms::Term],
     led: &Ledger,
 ) -> Vec<Finding> {
-    let entries: HashMap<String, Option<String>> =
-        crate::banned::read_entries(&root.join(crate::banned::BAN_LIST))
-            .into_iter()
-            .collect();
+    let entries = crate::banned::read_entries(&root.join(crate::banned::BAN_LIST));
     if entries.is_empty() {
         return Vec::new();
     }
+    let scan = crate::banned::Scan::of(entries);
     rf.sections
         .iter()
         .enumerate()
         .filter(|(_, sec)| status::open_to_ask_text(led, rf, sec))
         .filter_map(|(i, sec)| {
             let text = state::section_text_excluding_terms_line(&rf.lines, sec);
-            let hit = crate::banned::first_hit(&text, &entries, terms_list)?;
-            let said = msg::banned_word_in_candidate(
+            let hit = scan.hits(&text, terms_list).next()?;
+            let said = msg::banned_phrase_in_candidate(
                 &Entry::of_section(led, rf, sec),
                 &msg::term_suffix(hit.term.as_deref()),
             );
@@ -534,7 +532,7 @@ pub fn judge_removed_topic_file(
 }
 
 /// What approve would refuse in the terms file `tf` (minted) as it stands
-/// in the working tree, banned words in its text included: the one terms
+/// in the working tree, banned phrases in its text included: the one terms
 /// judgement `show` prints and the gate of `approve`, `answer` and the approve
 /// of a topic file names, so no command offers the owner's approve of the
 /// terms file while approve would refuse it.

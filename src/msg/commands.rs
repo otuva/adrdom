@@ -37,18 +37,18 @@ pub fn no_terms_file_for_term(name: &str) -> String {
 
 pub fn already_in_use() -> Said {
     said(
-        &crate::rule::BAN_NOT_ON_USED_WORD,
+        &crate::rule::BAN_NOT_ON_USED_PHRASE,
         "refusing: already in use",
-        Next::agent(Act::Removes(Part::Word)),
+        Next::agent(Act::Removes(Part::Phrase)),
     )
 }
 
-/// One place a word `ban` was given already stands: its file and line,
-/// with the move that clears it, as check names a banned word's place.
+/// One place a phrase `ban` was given already stands: its file and line,
+/// with the move that clears it, as check names a banned phrase's place.
 pub fn in_use_at(location: &str, again: Cmd) -> Said {
     said(
-        &crate::rule::BAN_NOT_ON_USED_WORD,
-        format!("{}: holds a word given", location),
+        &crate::rule::BAN_NOT_ON_USED_PHRASE,
+        format!("{}: holds a phrase given", location),
         Next::agent_then_runs(Act::Rewrites(Part::Line), again),
     )
 }

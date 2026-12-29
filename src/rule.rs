@@ -223,10 +223,10 @@ pub const BLAME_LINE_NOT_ON_SUPERSEDING: Rule = Rule {
     decisions: &["27ce61b1-dc7a-4cc7-b767-26a1a3628510"],
 };
 
-/// Decision: Does a banned word pass when it is only quoted?
-pub const BANNED_WORD_ABSENT_FROM_RECORDS: Rule = Rule {
-    name: "banned_word_absent_from_records",
-    decisions: &["735a32bd-db0c-428e-b65e-2acc750671b0"],
+/// Decision: Does a banned phrase pass when it is only quoted?
+pub const BANNED_PHRASE_ABSENT_FROM_RECORDS: Rule = Rule {
+    name: "banned_phrase_absent_from_records",
+    decisions: &["b2015069-81b4-4439-b139-cfb96b82d053"],
 };
 
 /// Decision: Does ask refuse a question with no term?
@@ -736,8 +736,8 @@ pub const SINCE_LEAVES_READER_ROWS_UNEDITED: Rule = Rule {
 };
 
 /// Decision: What does the ban scan read?
-pub const BANNED_WORD_ABSENT_FROM_FILES: Rule = Rule {
-    name: "banned_word_absent_from_files",
+pub const BANNED_PHRASE_ABSENT_FROM_FILES: Rule = Rule {
+    name: "banned_phrase_absent_from_files",
     decisions: &["d8a9dfff-de89-442c-a08c-8276efab3f36"],
 };
 
@@ -745,6 +745,12 @@ pub const BANNED_WORD_ABSENT_FROM_FILES: Rule = Rule {
 pub const BAN_LIST_MATCHES_LEDGER: Rule = Rule {
     name: "ban_list_matches_ledger",
     decisions: &["06b7e003-4d9f-427a-a798-c1af97865411"],
+};
+
+/// Decision: Does a line of the ban list hold the number of words of its phrase?
+pub const BAN_LINE_HOLDS_NUMBER_OF_WORDS: Rule = Rule {
+    name: "ban_line_holds_number_of_words",
+    decisions: &["85605a04-d003-4826-b9a3-64295cae47fb"],
 };
 
 /// Decision: Does answer remove a question whose answer set lacks the answer?
@@ -783,10 +789,10 @@ pub const ANSWER_NEVER_REMOVES_CLOSED_QUESTION: Rule = Rule {
     decisions: &["dad5273c-afe2-4ab1-a451-e2a5d4d9a26d"],
 };
 
-/// Decision: Does ban refuse a word that appears in the repository?
-pub const BAN_NOT_ON_USED_WORD: Rule = Rule {
-    name: "ban_not_on_used_word",
-    decisions: &["4f04bae4-98e3-48eb-9403-3257268e2d87"],
+/// Decision: Does ban refuse a phrase that appears in the repository?
+pub const BAN_NOT_ON_USED_PHRASE: Rule = Rule {
+    name: "ban_not_on_used_phrase",
+    decisions: &["b2980c57-a6de-4d3a-bc22-a55df97100aa"],
 };
 
 /// Decision: Does the tool print each pair the reader marks? A pair the
@@ -1162,7 +1168,7 @@ pub const ALL: &[&Rule] = &[
     &BLAME_LINE_NAMES_APPROVED_FILE,
     &BLAME_LINE_NAMES_ROW_RANGES,
     &BLAME_LINE_NOT_ON_SUPERSEDING,
-    &BANNED_WORD_ABSENT_FROM_RECORDS,
+    &BANNED_PHRASE_ABSENT_FROM_RECORDS,
     &QUESTION_PAIRS_TO_TERM,
     &ID_NAMES_ONE_QUESTION,
     &ASKED_QUESTION_LEAVES_BY_APPROVAL,
@@ -1238,8 +1244,9 @@ pub const ALL: &[&Rule] = &[
     &MERGE_LEAVES_READER_ROWS_UNEDITED,
     &PUSH_LEAVES_READER_ROWS_UNEDITED,
     &SINCE_LEAVES_READER_ROWS_UNEDITED,
-    &BANNED_WORD_ABSENT_FROM_FILES,
+    &BANNED_PHRASE_ABSENT_FROM_FILES,
     &BAN_LIST_MATCHES_LEDGER,
+    &BAN_LINE_HOLDS_NUMBER_OF_WORDS,
     &ANSWER_SET_FROZEN_AT_ASK,
     &TEST_TIE_NAMES_CURRENT_DECISION,
     &BRIEF_SENTENCE_HAS_SOURCE,
@@ -1248,7 +1255,7 @@ pub const ALL: &[&Rule] = &[
     &ANSWERED_TERMS_LINE_TERM_EXISTS,
     &ANSWERED_TERMS_LINE_TERM_IS_LIVE,
     &ANSWER_NEVER_REMOVES_CLOSED_QUESTION,
-    &BAN_NOT_ON_USED_WORD,
+    &BAN_NOT_ON_USED_PHRASE,
     &READ_PAIR_SAME,
     &READ_PAIR_INCONSISTENT,
     &READER_GIVES_A_WORD,

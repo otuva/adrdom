@@ -2,12 +2,12 @@ mod common;
 
 use common::*;
 
-// adr: 4f04bae4-98e3-48eb-9403-3257268e2d87
+// adr: b2980c57-a6de-4d3a-bc22-a55df97100aa
 //
-// "Does ban refuse a word that appears in the repository?": ban scans
+// "Does ban refuse a phrase that appears in the repository?": ban scans
 // every tracked file first, and a hit refuses naming the file and line --
 // never the matched word itself -- and writes nothing to either the
-// banned-word hash file or the ledger.
+// ban list or the ledger.
 #[test]
 fn ban_refuses_on_a_word_already_in_use_and_writes_nothing() {
     let dir = init_repo();
@@ -42,7 +42,7 @@ fn ban_refuses_on_a_word_already_in_use_and_writes_nothing() {
 }
 
 #[test]
-fn ban_writes_two_column_lines_with_term() {
+fn ban_writes_the_term_on_the_line() {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
 
@@ -61,13 +61,13 @@ fn ban_writes_two_column_lines_with_term() {
         banned
             .lines()
             .any(|l| l.ends_with(&format!(" {}", term_id))),
-        "expected a two-column line carrying the term uuid: {}",
+        "expected a line carrying the term uuid: {}",
         banned
     );
 
-    // adr: fcc5b6fe-9072-42ea-a25b-2be72e094bac
-    // The repository holds only the hash of a banned word, never the word
-    // itself: no plaintext of the banned word appears in the file, and
+    // adr: 375a51df-6817-40e5-afba-647a2147f3c2
+    // The repository holds only the hash of a banned phrase, never the word
+    // itself: no plaintext of the banned phrase appears in the file, and
     // every hash column is a 64-character hex sha256 digest.
     assert!(
         !banned.to_lowercase().contains("forbiddenword"),
@@ -90,8 +90,8 @@ fn ban_writes_two_column_lines_with_term() {
             .lines()
             // detail is the 5th (not last) tab-separated field now that
             // every row carries a trailing version column.
-            .any(|l| l.contains("\tbanned\t") && l.contains(&format!("\t{}\t", term_id))),
-        "expected a banned row with the term uuid as detail: {}",
+            .any(|l| l.contains("\tbanned\t") && l.contains(&format!("\t1 {}\t", term_id))),
+        "expected a banned row with the number of words and the term uuid as detail: {}",
         ledger
     );
 
@@ -126,8 +126,8 @@ fn ban_refuses_unknown_term() {
     assert!(!ledger.lines().any(|l| l.contains("\tbanned\t")));
 }
 
-// adr: c6da863d-5085-402f-815a-9bb832b4df7e
-// One hashed ban list carries both a term-tagged word (banned with
+// adr: 47ccb92f-169f-4282-9da9-e13e31c4cdcf
+// One hashed ban list carries both a term-tagged phrase (banned with
 // `--term`) and a plain one (banned with no term), and one `check` scan
 // over that single list catches both.
 #[test]
@@ -172,13 +172,13 @@ fn check_banned_scanner_names_the_term() {
     let text = stdout(&out);
     let hits: Vec<&str> = text
         .lines()
-        .filter(|l| l.starts_with("notes.txt:1: banned word"))
+        .filter(|l| l.starts_with("notes.txt:1: banned phrase"))
         .collect();
-    assert_eq!(hits.len(), 2, "expected one hit per word: {}", text);
+    assert_eq!(hits.len(), 2, "expected one hit per phrase: {}", text);
     assert!(hits.iter().any(|l| l.contains("(term widget)")), "{}", text);
     assert!(
         hits.iter()
-            .any(|l| l.starts_with("notes.txt:1: banned word;")),
+            .any(|l| l.starts_with("notes.txt:1: banned phrase;")),
         "{}",
         text
     );
@@ -197,13 +197,13 @@ fn check_fails_when_banned_file_and_ledger_disagree_both_ways() {
         "banned",
         "-",
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "",
+        "1",
     );
 
     // The file has a hash the ledger never recorded a `banned` row for.
     std::fs::write(
         dir.join("adrdom/state/banned.sha256"),
-        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n",
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 1\n",
     )
     .unwrap();
 

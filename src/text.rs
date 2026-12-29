@@ -1,5 +1,5 @@
 //! One shared notion of "a word": a maximal run of alphanumeric
-//! characters, no apostrophe or other exception. `banned::tokenize`,
+//! characters, no apostrophe or other exception. `banned::words_of`,
 //! `tells::words` and `terms::resolve`'s boundary check all go through
 //! this module, so a word is the same thing everywhere. The one count that
 //! differs is `word_count`, the word limit's: there an apostrophe between

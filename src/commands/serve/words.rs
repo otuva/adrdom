@@ -71,7 +71,7 @@ pub(super) fn section_words(
 
 /// Removes every dashed uuid (8-4-4-4-12 hex, case-insensitive, on a
 /// non-alphanumeric boundary) from `text`, replacing each with a single
-/// space. `tokenize` splits a dashed uuid into hex fragments at the
+/// space. `text::word_runs` splits a dashed uuid into hex fragments at the
 /// hyphens, so without this pass those fragments (not 32 characters long,
 /// and not necessarily all-digit) would otherwise show up as "no term"
 /// words.

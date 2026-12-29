@@ -1403,7 +1403,7 @@ fn post_unban_with_cookie_and_token_removes_a_banned_phrase_from_the_page() {
     );
     let followed = follow(port, &resp, &cookie);
     assert!(
-        page_lines(&followed.body).contains(&"unbanned: a word".to_string()),
+        page_lines(&followed.body).contains(&"unbanned: a phrase".to_string()),
         "body: {}",
         followed.body
     );
@@ -2060,7 +2060,7 @@ fn a_banner_with_events_and_input_findings_shows_both_and_is_no_stop() {
     );
     let lines = page_lines(banner);
     assert!(
-        lines.contains(&"unbanned: a word".to_string()),
+        lines.contains(&"unbanned: a phrase".to_string()),
         "{:?}",
         lines
     );

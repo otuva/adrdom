@@ -222,16 +222,16 @@ pub fn location(name: &str, line: usize) -> String {
     format!("{}:{}", name, line)
 }
 
-/// The `" (term {})"` suffix a banned-word hit carries when the word was
+/// The `" (term {})"` suffix a banned-phrase hit carries when the phrase was
 /// banned with `--term`; empty when it wasn't.
 pub fn term_suffix(term: Option<&str>) -> String {
     term.map(|n| format!(" (term {})", n)).unwrap_or_default()
 }
 
-pub fn banned_word_at(location: &str, suffix: &str) -> Said {
+pub fn banned_phrase_at(location: &str, suffix: &str) -> Said {
     said(
-        &crate::rule::BANNED_WORD_ABSENT_FROM_FILES,
-        format!("{}: banned word{}", location, suffix),
+        &crate::rule::BANNED_PHRASE_ABSENT_FROM_FILES,
+        format!("{}: banned phrase{}", location, suffix),
         Next::agent(Act::Rewrites(Part::Line)),
     )
 }
@@ -263,6 +263,30 @@ pub fn banned_unbanned_but_in_file(hash_prefix: &str) -> Said {
         &crate::rule::BAN_LIST_MATCHES_LEDGER,
         format!("{} in the ban list, ledger says unbanned", hash_prefix),
         Next::agent_runs(Cmd::adr("ban --rebuild")),
+    )
+}
+
+/// A hash whose line of the ban list holds another number of words than its
+/// ledger row, or none.
+pub fn banned_words_differ(hash_prefix: &str) -> Said {
+    said(
+        &crate::rule::BAN_LINE_HOLDS_NUMBER_OF_WORDS,
+        format!(
+            "{} in the ban list, not with the number of words in ledger",
+            hash_prefix
+        ),
+        Next::agent_runs(Cmd::adr("ban --rebuild")),
+    )
+}
+
+/// A hash whose `banned` row holds no number of words, as versions before
+/// the number wrote it: a row is never edited, so the owner lifts the ban,
+/// and the phrase banned again writes a row that holds it.
+pub fn banned_row_without_words(hash_prefix: &str) -> Said {
+    said(
+        &crate::rule::BAN_LINE_HOLDS_NUMBER_OF_WORDS,
+        format!("{} in ledger, without its number of words", hash_prefix),
+        Next::owner_runs(Cmd::adr("unban")),
     )
 }
 

@@ -143,9 +143,9 @@ fn every_writing_command_prints_one_line_per_row_it_writes() {
 
     // ban and unban: one row each.
     let out = prints_one_line_per_row(&dir, || adr(&dir, &["ban"], &[], "zebra\n"));
-    assert_eq!(stdout(&out), "banned: a word\n");
+    assert_eq!(stdout(&out), "banned: a phrase\n");
     let out = prints_one_line_per_row(&dir, || adr_owner(&dir, &["unban"], "zebra\n"));
-    assert_eq!(stdout(&out), "unbanned: a word\n");
+    assert_eq!(stdout(&out), "unbanned: a phrase\n");
 
     // A stop: nothing on standard output, the finding with its move on
     // standard error, and no row.
@@ -176,8 +176,8 @@ fn a_writing_command_prints_no_tier_and_no_move() {
 
 // adr: 8846f6d1-cd8c-4b87-b6f2-35bc8adf6763
 //
-// A ban after commits, with a line of two words one of which is banned
-// already: one line per row it appends, however many rows that is.
+// A ban after commits, of a phrase one word of which is banned already: one
+// line for the one row it appends.
 #[test]
 fn a_ban_after_commits_prints_one_line_per_row_it_appends() {
     let dir = init_repo();
@@ -192,8 +192,5 @@ fn a_ban_after_commits_prints_one_line_per_row_it_appends() {
         .status
         .success());
     let out = prints_one_line_per_row(&dir, || adr(&dir, &["ban"], &[], "zorblax quxworth\n"));
-    assert!(
-        !stdout(&out).is_empty(),
-        "a ban that appends rows prints them"
-    );
+    assert_eq!(stdout(&out), "banned: a phrase\n");
 }

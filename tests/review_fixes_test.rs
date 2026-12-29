@@ -89,7 +89,7 @@ fn unban_removes_a_word_once_when_the_ban_list_holds_it_twice() {
 
     let out = adr_owner(&dir, &["unban"], "zebra\nquagga\n");
     assert!(out.status.success(), "{}", stderr(&out));
-    assert_eq!(stdout(&out), "unbanned: a word\n", "{}", stdout(&out));
+    assert_eq!(stdout(&out), "unbanned: a phrase\n", "{}", stdout(&out));
     assert_eq!(std::fs::read_to_string(&list).unwrap(), "");
 }
 

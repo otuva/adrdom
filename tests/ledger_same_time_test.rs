@@ -73,7 +73,7 @@ fn a_banned_and_unbanned_for_one_hash_at_one_time_fails_then_a_later_ban_row_pas
     // `banned` sorts first and `unbanned` -- processed last by
     // `banned::currently_banned` -- is the one that (correctly) matches
     // `adrdom/state/banned.sha256` still holding nothing for this hash.
-    append_ledger_row_at(&dir, "banned", "-", &hash, "", tie_time);
+    append_ledger_row_at(&dir, "banned", "-", &hash, "1", tie_time);
     append_ledger_row_at(&dir, "unbanned", "-", &hash, "", tie_time);
 
     let tied = adr(&dir, &["check"], &[], "");
@@ -121,11 +121,11 @@ fn g_a_hand_tied_pair_with_the_hash_already_in_the_file_is_cleared_by_a_real_ban
 
     let hash = record::sha256_hex("sametimehashwordlab");
     let tie_time = "2024-01-01T00:00:00Z";
-    append_ledger_row_at(&dir, "banned", "-", &hash, "", tie_time);
+    append_ledger_row_at(&dir, "banned", "-", &hash, "1", tie_time);
     append_ledger_row_at(&dir, "unbanned", "-", &hash, "", tie_time);
     std::fs::write(
         dir.join("adrdom/state/banned.sha256"),
-        format!("{}\n", hash),
+        format!("{} 1\n", hash),
     )
     .unwrap();
 
@@ -162,7 +162,7 @@ fn g_a_hand_tied_pair_with_the_hash_already_in_the_file_is_cleared_by_a_real_ban
         .lines()
         .map(|s| s.to_string())
         .collect();
-    assert_eq!(lines, vec![hash], "{:?}", lines);
+    assert_eq!(lines, vec![format!("{} 1", hash)], "{:?}", lines);
 }
 
 // adr: ce19c883-c61d-477b-a6d4-fee5134c6e9a

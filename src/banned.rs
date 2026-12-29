@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
@@ -8,46 +8,87 @@ use std::path::Path;
 /// `unban`, `check --banned`, `terms_refusals`, `install`).
 pub use crate::repo::BAN_LIST;
 
-/// Same tokenization for `ban` and `check --banned`: the whole trimmed,
-/// lowercased line, plus each maximal run of Unicode alphanumerics in it
-/// (`crate::text::word_runs`).
-pub fn tokenize(line: &str) -> Vec<String> {
-    let trimmed = line.trim().to_lowercase();
-    if trimmed.is_empty() {
-        return Vec::new();
+/// Every word of `text` in order, lowercased, each with the 1-based line it
+/// stands on: what `ban`, `unban` and the scan all read a text as. A word is
+/// `text::word_runs`' (a maximal run of alphanumerics), so whatever stands
+/// between two words, a space, a mark or a line end, is part of neither.
+fn words_of(text: &str) -> Vec<(usize, String)> {
+    text.lines()
+        .enumerate()
+        .flat_map(|(i, line)| {
+            crate::text::word_runs(line)
+                .into_iter()
+                .map(move |w| (i + 1, w.to_lowercase()))
+        })
+        .collect()
+}
+
+/// The hash of the phrase `words` make in a row: the words alone, one space
+/// between each two, whatever stood between them in the text.
+fn hash_of(words: &[(usize, String)]) -> String {
+    let words: Vec<&str> = words.iter().map(|(_, w)| w.as_str()).collect();
+    crate::record::sha256_hex(&words.join(" "))
+}
+
+/// One banned phrase as the ban list and the ledger hold it.
+///
+/// The order is the ban list's own (per "Does the tool write the ban list in
+/// one fixed order?"): by hash, and within a hash by what the entry carries.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Entry {
+    pub hash: String,
+    /// How many words the phrase holds. `None` for a line or a ledger row
+    /// that holds no number: `check` reports it, and the scan, which hashes
+    /// runs of the lengths the list holds, cannot look for its phrase.
+    pub words: Option<usize>,
+    /// The identifier of the term it was banned under with `--term`.
+    pub term: Option<String>,
+}
+
+impl Entry {
+    /// The entry of the phrase `line` holds, banned under `term`; `None`
+    /// when the line holds no word, and so no phrase.
+    pub fn of_phrase(line: &str, term: Option<String>) -> Option<Entry> {
+        let words = words_of(line);
+        (!words.is_empty()).then(|| Entry {
+            hash: hash_of(&words),
+            words: Some(words.len()),
+            term,
+        })
     }
-    let mut tokens = vec![trimmed.clone()];
-    tokens.extend(crate::text::word_runs(&trimmed));
-    tokens
-}
 
-/// Parses one line of `adrdom/state/banned.sha256`: the hash, and the term
-/// uuid carried alongside it when the word was banned with `--term`.
-fn parse_line(line: &str) -> (String, Option<String>) {
-    let line = line.trim();
-    match line.split_once(' ') {
-        Some((hash, uuid)) => (hash.to_string(), Some(uuid.trim().to_string())),
-        None => (line.to_string(), None),
+    /// The entry of `hash` from what is written beside it, the form
+    /// `carried` writes: the rest of a ban-list line, or the `detail` column
+    /// of a `banned` row.
+    pub fn read(hash: &str, carried: &str) -> Entry {
+        let carried = carried.trim();
+        let (first, rest) = carried.split_once(' ').unwrap_or((carried, ""));
+        let (words, term) = match first.parse::<usize>() {
+            Ok(n) => (Some(n), rest.trim()),
+            Err(_) => (None, carried),
+        };
+        Entry {
+            hash: hash.to_string(),
+            words,
+            term: (!term.is_empty()).then(|| term.to_string()),
+        }
+    }
+
+    /// What is written beside the hash, on its line of the ban list and in
+    /// the `detail` column of its `banned` row alike: the number of words,
+    /// then the identifier of the term when there is one. The ledger holds
+    /// all a line of the list does, so the list can be written from the
+    /// ledger alone (per "Does the tool rewrite the ban list from the
+    /// ledger?").
+    pub fn carried(&self) -> String {
+        let words = self.words.map(|n| n.to_string());
+        let parts: Vec<&str> = words.iter().chain(&self.term).map(String::as_str).collect();
+        parts.join(" ")
     }
 }
 
-/// Formats one line of `adrdom/state/banned.sha256`: `<hash>` alone, or
-/// `<hash> <uuid>` when a term uuid is carried.
-pub fn format_line(hash: &str, uuid: &Option<String>) -> String {
-    match uuid {
-        Some(u) => format!("{} {}", hash, u),
-        None => hash.to_string(),
-    }
-}
-
-/// Every hash in the ban list, dropping the term uuid column.
-pub fn read_set(path: &Path) -> HashSet<String> {
-    read_entries(path).into_iter().map(|(h, _)| h).collect()
-}
-
-/// Every line of the ban list, in file order: the hash, and the term uuid
-/// on the line, if any.
-pub fn read_entries(path: &Path) -> Vec<(String, Option<String>)> {
+/// Every line of the ban list at `path`, in file order.
+pub fn read_entries(path: &Path) -> Vec<Entry> {
     parse_entries(&fs::read_to_string(path).unwrap_or_default())
 }
 
@@ -56,11 +97,15 @@ pub fn read_entries(path: &Path) -> Vec<(String, Option<String>)> {
 /// `fs::read_to_string`, split out so a caller reading through
 /// `repo::Source` (`check`, so a staged edit to the ban list is judged
 /// too) doesn't have to write the bytes to a temp file first.
-pub fn parse_entries(content: &str) -> Vec<(String, Option<String>)> {
+pub fn parse_entries(content: &str) -> Vec<Entry> {
     content
         .lines()
-        .filter(|l| !l.trim().is_empty())
-        .map(parse_line)
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(|l| {
+            let (hash, carried) = l.split_once(' ').unwrap_or((l, ""));
+            Entry::read(hash, carried)
+        })
         .collect()
 }
 
@@ -68,155 +113,125 @@ pub fn parse_entries(content: &str) -> Vec<(String, Option<String>)> {
 /// read the staged files?"): a staged edit to the ban list is judged, not
 /// whatever is left on disk. Every caller that scans on `check`'s behalf
 /// (directly or through `terms_refusals`) reads the list this way; every
-/// other caller (`ban`, `unban`, `approve`) keeps calling
-/// `read_entries`, which always wants the working tree.
-pub fn read_entries_via(
-    root: &Path,
-    source: &crate::repo::Source,
-) -> Vec<(String, Option<String>)> {
+/// other caller (`approve`) keeps calling `read_entries`, which always wants
+/// the working tree.
+pub fn read_entries_via(root: &Path, source: &crate::repo::Source) -> Vec<Entry> {
     parse_entries(&source.read(root, BAN_LIST).unwrap_or_default())
 }
 
-/// One line's hit against the ban list: the 1-based line number within the
-/// scanned text, the exact banned token as `tokenize` returns it, and the
-/// term name when the hash's ban-list entry carries a uuid that still names
-/// a term in `terms`.
+/// One place a banned phrase stands: the 1-based line of the scanned text
+/// its first word is on, and the name of the term it was banned under, when
+/// its entry carries an identifier that still names a term.
 pub struct Hit {
     pub line: usize,
-    pub token: String,
     pub term: Option<String>,
 }
 
-/// The name of the term a banned-list entry was banned under: `uuid` is
-/// the list's value for the hash (None for a word banned on its own), and
-/// `terms` the terms file it may name. Shared by `hits` and `first_hit` so
-/// every hit names its term the same way.
-fn term_name(uuid: Option<&str>, terms: &[crate::terms::Term]) -> Option<String> {
-    let uuid = uuid?;
-    terms
-        .iter()
-        .find(|t| t.id.as_deref() == Some(uuid))
-        .map(|t| t.name.clone())
+/// Banned phrases as the scan looks them up.
+pub struct Scan {
+    /// The term identifier of each hash, if any.
+    terms: HashMap<String, Option<String>>,
+    /// The numbers of words the phrases hold, each once: the scan hashes
+    /// runs of these lengths and no other (per "Does a line of the ban list
+    /// hold the number of words of its phrase?").
+    lengths: BTreeSet<usize>,
 }
 
-/// The one banned-word scan: split `text` into lines, tokenize each line
-/// with `tokenize`, hash every token and look it up in `hash_map` (a ban
-/// list hash to the term uuid it was banned under, if any, exactly as
-/// `read_entries`/`read_entries_via` return it, collected into a map). A
-/// token repeated on the same line is reported once; every distinct hit is
-/// returned in the order it appears. `terms` names a hit's term by its
-/// uuid; pass `&[]` when no terms file applies (a hit then never carries a
-/// name).
-pub fn hits(
-    text: &str,
-    hash_map: &HashMap<String, Option<String>>,
-    terms: &[crate::terms::Term],
-) -> Vec<Hit> {
-    let mut out = Vec::new();
-    for (i, line) in text.lines().enumerate() {
-        let mut seen: HashSet<String> = HashSet::new();
-        for tok in tokenize(line) {
-            let h = crate::record::sha256_hex(&tok);
-            let Some(uuid_opt) = hash_map.get(&h) else {
-                continue;
-            };
-            if !seen.insert(tok.clone()) {
-                continue;
-            }
-            let term = term_name(uuid_opt.as_deref(), terms);
-            out.push(Hit {
-                line: i + 1,
-                token: tok,
-                term,
-            });
+impl Scan {
+    pub fn of(entries: Vec<Entry>) -> Scan {
+        Scan {
+            lengths: entries.iter().filter_map(|e| e.words).collect(),
+            terms: entries.into_iter().map(|e| (e.hash, e.term)).collect(),
         }
     }
-    out
-}
 
-/// Like `hits`, but stops at the first hit instead of scanning the rest of
-/// `text`: for a caller (`approve`'s candidate-body scan) that only acts on
-/// whether a banned word is present at all, never on every place it
-/// appears, so it never pays to hash every remaining token once one hit is
-/// already enough to refuse.
-pub fn first_hit(
-    text: &str,
-    hash_map: &HashMap<String, Option<String>>,
-    terms: &[crate::terms::Term],
-) -> Option<Hit> {
-    for (i, line) in text.lines().enumerate() {
-        for tok in tokenize(line) {
-            let h = crate::record::sha256_hex(&tok);
-            let Some(uuid_opt) = hash_map.get(&h) else {
-                continue;
-            };
-            let term = term_name(uuid_opt.as_deref(), terms);
-            return Some(Hit {
-                line: i + 1,
-                token: tok,
-                term,
-            });
-        }
+    /// The one banned-phrase scan: every place in `text` a banned phrase
+    /// stands, its words in a row, whatever stands between them and
+    /// whichever lines they are on. In the order of the text, each phrase
+    /// once for a line it begins on. `terms` names a hit's term by its
+    /// identifier; pass `&[]` when no terms file applies (a hit then never
+    /// carries a name).
+    ///
+    /// Lazy: a caller that only acts on whether a phrase is there at all
+    /// takes the first hit, and the rest of the text is never hashed.
+    pub fn hits<'a>(
+        &'a self,
+        text: &str,
+        terms: &'a [crate::terms::Term],
+    ) -> impl Iterator<Item = Hit> + 'a {
+        let words = if self.lengths.is_empty() {
+            Vec::new()
+        } else {
+            words_of(text)
+        };
+        let mut seen: HashSet<(usize, String)> = HashSet::new();
+        (0..words.len())
+            .flat_map(|start| self.lengths.iter().map(move |n| (start, *n)))
+            .filter_map(move |(start, n)| {
+                let run = words[start..].get(..n)?;
+                let hash = hash_of(run);
+                let term = self.terms.get(&hash)?;
+                let line = run.first()?.0;
+                if !seen.insert((line, hash)) {
+                    return None;
+                }
+                let term = term.as_deref().and_then(|id| {
+                    terms
+                        .iter()
+                        .find(|t| t.id.as_deref() == Some(id))
+                        .map(|t| t.name.clone())
+                });
+                Some(Hit { line, term })
+            })
     }
-    None
 }
 
-/// Every hash the ledger currently says is banned (per "Does the tool
+/// Every phrase the ledger currently says is banned (per "Does the tool
 /// rewrite the ban list from the ledger?" and "Does check hold the ban list
 /// equal to the ledger?"): for each hash that ever carries a `banned` or
 /// `unbanned` row, its latest such row -- by the ledger's own order
 /// (`ledger::parse` already sorts `rows` by time, never by file position) --
-/// kept only when that latest row is `banned`, paired with the term uuid
-/// from that row's `detail` column when it carries one. Shared by
-/// `check_banned_ledger` (which only needs the hash) and `adr ban
-/// --rebuild` (which needs the uuid too, to carry it onto the rewritten
-/// file), so the two can never disagree about what "banned now" means.
-pub fn currently_banned(led: &crate::ledger::Ledger) -> Vec<(String, Option<String>)> {
-    let mut latest: HashMap<String, &crate::ledger::Row> = HashMap::new();
+/// kept only when that latest row is `banned`, with what its `detail` column
+/// carries. Shared by `check_banned_ledger` and `adr ban --rebuild`, so the
+/// two can never disagree about what "banned now" means.
+pub fn currently_banned(led: &crate::ledger::Ledger) -> Vec<Entry> {
+    let mut latest: HashMap<&str, &crate::ledger::Row> = HashMap::new();
     for row in &led.rows {
         if row.event == "banned" || row.event == "unbanned" {
-            latest.insert(row.hash.clone(), row);
+            latest.insert(&row.hash, row);
         }
     }
     latest
         .into_values()
         .filter(|row| row.event == "banned")
-        .map(|row| {
-            let uuid = if row.detail.is_empty() {
-                None
-            } else {
-                Some(row.detail.clone())
-            };
-            (row.hash.clone(), uuid)
-        })
+        .map(|row| Entry::read(&row.hash, &row.detail))
         .collect()
 }
 
-/// The exact bytes `write_sorted` writes for `entries` -- sorted by hash
-/// and, within a hash, by uuid (an entry with no uuid sorts first), then
-/// deduplicated to one line per hash -- without touching the filesystem.
-/// Split out from `write_sorted` so a caller that only wants to write when
-/// the result would actually differ from what's already on disk (`ban`,
-/// when it finds no new word to ban itself but the file may still be stale
-/// against the ledger) can compare first instead of writing speculatively.
+/// The exact bytes `write_sorted` writes for `entries` -- in `Entry`'s own
+/// order, then deduplicated to one line per hash -- without touching the
+/// filesystem. Split out from `write_sorted` so a caller that only wants to
+/// write when the result would actually differ from what's already on disk
+/// (`ban`, when it finds no new phrase to ban itself but the file may still
+/// be stale against the ledger) can compare first instead of writing
+/// speculatively.
 ///
 /// When two entries share one hash under different term uuids -- two
-/// branches banning the same word under two different `--term` calls, then
+/// branches banning the same phrase under two different `--term` calls, then
 /// merging -- which one survives can't depend on the order `entries` arrives
 /// in, or the file a merge produces would depend on which side's row a
 /// text merge happened to keep first. So entries are sorted by hash and
-/// then, within a hash, by uuid, before `dedup_by` keeps the first of each
-/// hash: the same input, in any order, always keeps the same uuid.
-pub fn sorted_content(entries: &[(String, Option<String>)]) -> String {
+/// then, within a hash, by what they carry (no uuid first), before
+/// `dedup_by` keeps the first of each hash: the same input, in any order,
+/// always keeps the same uuid.
+pub fn sorted_content(entries: &[Entry]) -> String {
     let mut entries = entries.to_vec();
-    entries.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
-    entries.dedup_by(|a, b| a.0 == b.0);
-    let mut content = String::new();
-    for (hash, uuid) in &entries {
-        content.push_str(&format_line(hash, uuid));
-        content.push('\n');
-    }
-    content
+    entries.sort();
+    entries.dedup_by(|a, b| a.hash == b.hash);
+    entries
+        .iter()
+        .map(|e| format!("{}\n", format!("{} {}", e.hash, e.carried()).trim_end()))
+        .collect()
 }
 
 /// Rewrites the whole ban list at `path` to `sorted_content(&entries)` (per
@@ -226,6 +241,84 @@ pub fn sorted_content(entries: &[(String, Option<String>)]) -> String {
 /// the existing entries minus the ones it removed; `--rebuild` calls it
 /// with the ledger's banned set alone. All end up writing the same sorted,
 /// deduplicated shape, so this is the one place that shape is written.
-pub fn write_sorted(path: &Path, entries: Vec<(String, Option<String>)>) -> std::io::Result<()> {
+pub fn write_sorted(path: &Path, entries: Vec<Entry>) -> std::io::Result<()> {
     fs::write(path, sorted_content(&entries))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scan(phrases: &[&str]) -> Scan {
+        Scan::of(
+            phrases
+                .iter()
+                .filter_map(|p| Entry::of_phrase(p, None))
+                .collect(),
+        )
+    }
+
+    fn lines(phrases: &[&str], text: &str) -> Vec<usize> {
+        scan(phrases).hits(text, &[]).map(|h| h.line).collect()
+    }
+
+    // adr: b2015069-81b4-4439-b139-cfb96b82d053
+    #[test]
+    fn a_phrase_is_found_whatever_stands_between_its_words() {
+        for text in [
+            "an alpha beta here",
+            "Alpha, BETA",
+            "alpha-beta",
+            "\"alpha beta\"",
+            "`alpha` beta",
+            "alpha  \t beta",
+        ] {
+            assert_eq!(lines(&["alpha beta"], text), vec![1], "{:?}", text);
+        }
+        for text in ["alpha", "beta alpha", "alpha or beta", "alphabeta"] {
+            assert!(lines(&["alpha beta"], text).is_empty(), "{:?}", text);
+        }
+    }
+
+    #[test]
+    fn a_phrase_over_a_line_end_is_named_by_the_line_it_begins_on() {
+        assert_eq!(
+            lines(&["alpha beta"], "one\n// see alpha\n// beta\n"),
+            vec![2]
+        );
+    }
+
+    #[test]
+    fn a_phrase_is_one_hit_for_a_line_and_each_phrase_has_its_own() {
+        assert_eq!(lines(&["alpha"], "alpha alpha\nalpha"), vec![1, 2]);
+        assert_eq!(lines(&["alpha beta", "beta"], "alpha beta"), vec![1, 1]);
+    }
+
+    #[test]
+    fn a_line_with_no_word_holds_no_phrase() {
+        assert_eq!(Entry::of_phrase("", None), None);
+        assert_eq!(Entry::of_phrase(" *** ", None), None);
+    }
+
+    #[test]
+    fn case_and_marks_are_no_part_of_a_phrase() {
+        let one = Entry::of_phrase("alpha beta", None).unwrap();
+        assert_eq!(one.words, Some(2));
+        assert_eq!(Entry::of_phrase("  Alpha:  Beta. ", None).unwrap(), one);
+        // One word, though its lowercase holds a mark that is no letter.
+        assert_eq!(
+            Entry::of_phrase("\u{130}stanbul", None).unwrap().words,
+            Some(1)
+        );
+    }
+
+    #[test]
+    fn what_an_entry_carries_reads_back_as_it_was_written() {
+        for carried in ["", "2", "2 some-uuid", "some-uuid"] {
+            assert_eq!(Entry::read("h", carried).carried(), carried);
+        }
+        let e = Entry::read("h", "2 some-uuid");
+        assert_eq!((e.words, e.term.as_deref()), (Some(2), Some("some-uuid")));
+        assert_eq!(Entry::read("h", "some-uuid").words, None);
+    }
 }

@@ -1,11 +1,11 @@
 use super::Failure;
-use crate::banned;
+use crate::banned::{self, Entry, Scan};
 use crate::ledger::Ledger;
 use crate::msg;
 use crate::repo::{self, Source};
 use crate::rules::Class;
 use crate::state;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
 pub(super) fn check_banned(
@@ -46,16 +46,16 @@ pub(super) fn check_banned_in(
     if entries.is_empty() {
         return out;
     }
-    let hash_map: HashMap<String, Option<String>> = entries.into_iter().collect();
+    let scan = Scan::of(entries);
     let tf = state::load_terms_via(record, record_source);
     let terms_list: &[crate::terms::Term] = tf.as_ref().map(|f| f.terms.as_slice()).unwrap_or(&[]);
 
     for (name, content) in collect_targets(root, staged, message) {
-        for hit in banned::hits(&content, &hash_map, terms_list) {
+        for hit in scan.hits(&content, terms_list) {
             let suffix = msg::term_suffix(hit.term.as_deref());
             out.push(Failure::said(
                 Class::Banned,
-                msg::banned_word_at(&msg::location(&name, hit.line), &suffix),
+                msg::banned_phrase_at(&msg::location(&name, hit.line), &suffix),
             ));
         }
     }
@@ -71,12 +71,17 @@ pub(super) fn check_banned_in(
 /// that the ledger's own latest row calls `unbanned` is flagged too, since
 /// the file and the ledger's current state must agree, not just the
 /// file and the ledger's history.
+///
+/// A hash both hold is judged on its number of words too (per "Does a line
+/// of the ban list hold the number of words of its phrase?"): the scan
+/// hashes runs of the lengths the list holds, so a phrase whose number is
+/// missing or wrong is one no scan finds.
 pub(super) fn check_banned_ledger(led: &Ledger, root: &Path, source: &Source) -> Vec<Failure> {
     let mut out = Vec::new();
-    let file_hashes: HashSet<String> = read_banned_entries(root, source)
-        .into_iter()
-        .map(|(h, _)| h)
-        .collect();
+    let by_hash = |entries: Vec<Entry>| -> BTreeMap<String, Entry> {
+        entries.into_iter().map(|e| (e.hash.clone(), e)).collect()
+    };
+    let in_file = by_hash(read_banned_entries(root, source));
 
     let mut ever_banned: HashSet<String> = HashSet::new();
     for row in &led.rows {
@@ -86,45 +91,47 @@ pub(super) fn check_banned_ledger(led: &Ledger, root: &Path, source: &Source) ->
     }
     // Shared with `adr ban --rebuild` (`banned::currently_banned`), so the
     // two can never disagree about what "banned now" means.
-    let currently_banned: HashSet<String> = banned::currently_banned(led)
-        .into_iter()
-        .map(|(h, _)| h)
-        .collect();
+    let currently_banned = by_hash(banned::currently_banned(led));
 
-    let mut missing_from_file: Vec<&String> = currently_banned
-        .iter()
-        .filter(|h| !file_hashes.contains(*h))
-        .collect();
-    missing_from_file.sort();
-    for h in missing_from_file {
+    for h in currently_banned
+        .keys()
+        .filter(|h| !in_file.contains_key(*h))
+    {
         out.push(Failure::said(
             Class::Banned,
             msg::banned_missing_from_file(hash_prefix(h)),
         ));
     }
 
-    let mut missing_from_ledger: Vec<&String> = file_hashes
-        .iter()
-        .filter(|h| !ever_banned.contains(*h))
-        .collect();
-    missing_from_ledger.sort();
-    for h in missing_from_ledger {
+    for h in in_file.keys().filter(|h| !ever_banned.contains(*h)) {
         out.push(Failure::said(
             Class::Banned,
             msg::banned_missing_from_ledger(hash_prefix(h)),
         ));
     }
 
-    let mut unbanned_but_in_file: Vec<&String> = file_hashes
-        .iter()
-        .filter(|h| ever_banned.contains(*h) && !currently_banned.contains(*h))
-        .collect();
-    unbanned_but_in_file.sort();
-    for h in unbanned_but_in_file {
+    for h in in_file
+        .keys()
+        .filter(|h| ever_banned.contains(*h) && !currently_banned.contains_key(*h))
+    {
         out.push(Failure::said(
             Class::Banned,
             msg::banned_unbanned_but_in_file(hash_prefix(h)),
         ));
+    }
+
+    for (h, row) in &currently_banned {
+        if row.words.is_none() {
+            out.push(Failure::said(
+                Class::Banned,
+                msg::banned_row_without_words(hash_prefix(h)),
+            ));
+        } else if in_file.get(h).is_some_and(|line| line.words != row.words) {
+            out.push(Failure::said(
+                Class::Banned,
+                msg::banned_words_differ(hash_prefix(h)),
+            ));
+        }
     }
 
     out
@@ -136,9 +143,9 @@ fn hash_prefix(h: &str) -> &str {
 
 /// `adrdom/state/banned.sha256` through `source` (per "Does check at a
 /// commit read the staged files?"): a staged edit to the ban list is
-/// judged, not whatever is left on disk. Every entry, hash plus term uuid;
-/// empty when the file doesn't exist in `source` at all.
-fn read_banned_entries(root: &Path, source: &Source) -> Vec<(String, Option<String>)> {
+/// judged, not whatever is left on disk. Every entry; empty when the file
+/// doesn't exist in `source` at all.
+fn read_banned_entries(root: &Path, source: &Source) -> Vec<Entry> {
     banned::read_entries_via(root, source)
 }
 
