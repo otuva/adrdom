@@ -112,8 +112,8 @@ aliases: checks, checked, checking
 
 ## term
 id: f590059d-b681-40ec-8a1c-c8916d71f6bb
-terms: aliases=1929dc82-4128-4621-af0e-043ac181459f, definition=607cb55f-c0fa-40af-b290-c17f3ba0f812, identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, phrase=3e7c1c10-c5d3-4b54-ab7a-636aecffd614, terms file=528fe6f6-6d77-42d5-9086-017048d1448d, word=3e7c1c10-c5d3-4b54-ab7a-636aecffd614
-definition: A word or phrase given one fixed meaning in the terms file, with an identifier, a definition, and aliases.
+terms: aliases=1929dc82-4128-4621-af0e-043ac181459f, definition=607cb55f-c0fa-40af-b290-c17f3ba0f812, identifier=e877e4a9-2caf-4fe6-9f82-5476a2abb00b, phrase=3e7c1c10-c5d3-4b54-ab7a-636aecffd614, terms file=528fe6f6-6d77-42d5-9086-017048d1448d
+definition: A phrase given one fixed meaning in the terms file, with an identifier, a definition, and aliases.
 aliases: terms
 
 ## definition
@@ -123,8 +123,8 @@ aliases: definitions
 
 ## alias
 id: 1929dc82-4128-4621-af0e-043ac181459f
-terms: phrase=3e7c1c10-c5d3-4b54-ab7a-636aecffd614, word=3e7c1c10-c5d3-4b54-ab7a-636aecffd614
-definition: Another word or phrase with the same fixed meaning as a name.
+terms: phrase=3e7c1c10-c5d3-4b54-ab7a-636aecffd614
+definition: Another phrase with the same fixed meaning as a name.
 aliases: aliases
 
 ## retire
@@ -297,4 +297,4 @@ aliases: topic summaries
 ## phrase
 id: 3e7c1c10-c5d3-4b54-ab7a-636aecffd614
 definition: One or more words in a row.
-aliases: phrases, word
+aliases: phrases

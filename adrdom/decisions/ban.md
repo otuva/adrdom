@@ -31,6 +31,25 @@ Standard: secret scanners keep plaintext patterns out of the scanned repository 
 
 **Answer:** A
 
+### What does the repository hold of a banned phrase?
+depends: ef83beae-6857-4200-b251-a0fcc3c72f9d
+supersedes: fcc5b6fe-9072-42ea-a25b-2be72e094bac, 47ccb92f-169f-4282-9da9-e13e31c4cdcf=A, bf27b020-4e60-48e0-8d3b-5f818e6bf6d8=A
+id: 375a51df-6817-40e5-afba-647a2147f3c2
+terms: agents=f90dbd5b-8fbe-4899-8588-f8762795c2e2, banned=ef83beae-6857-4200-b251-a0fcc3c72f9d, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, phrase=3e7c1c10-c5d3-4b54-ab7a-636aecffd614, phrases=3e7c1c10-c5d3-4b54-ab7a-636aecffd614
+
+Problem: a phrase that must never be public has to be listed somewhere for a scan to find it, and a plain list in a public repository publishes exactly what it guards.
+Standard: secret scanners keep plaintext patterns out of the scanned repository or store only digests.
+
+- A) Its hash alone, so the scan works on every clone.
+  Why: a public clone holds nothing to read, and the scan needs no setup per machine.
+  Costs: the hash of a short phrase can be guessed by trying phrases, so a short name is only lightly hidden.
+- B) Nothing: the list lives only on the owner's machine.
+  Why: no clone holds even a hash.
+  Costs: a fresh machine cannot scan until the owner puts the list there.
+- C) Its plain text, in one file that agents never read.
+  Why: the owner reviews the list by eye.
+  Costs: the list is in every public clone.
+
 ### Does a term carry its own banned phrases?
 depends: fcc5b6fe-9072-42ea-a25b-2be72e094bac
 supersedes: c6da863d-5085-402f-815a-9bb832b4df7e
@@ -48,6 +67,21 @@ Standard: one deny list and one scanner.
   Costs: two mechanisms to keep in step.
 
 **Answer:** A
+
+### Does a line of the ban list hold the number of words of its phrase?
+depends: 375a51df-6817-40e5-afba-647a2147f3c2=A
+id: 85605a04-d003-4826-b9a3-64295cae47fb
+terms: ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, banned=ef83beae-6857-4200-b251-a0fcc3c72f9d, phrase=3e7c1c10-c5d3-4b54-ab7a-636aecffd614
+
+Problem: a hash says nothing of how many words its phrase holds, so a scan cannot tell which runs of words to hash.
+Standard: multi-pattern hash matching (Rabin-Karp) hashes one window per pattern length, so the lengths are kept with the hashes.
+
+- A) Yes.
+  Why: the scan hashes only runs of the lengths the list holds.
+  Costs: the list shows how many words each banned phrase holds.
+- B) No.
+  Why: the list shows nothing of a phrase but its hash.
+  Costs: the scan hashes every run of words up to a length fixed in the tool.
 
 ### Does the tool write the ban list in one fixed order?
 depends: 47ccb92f-169f-4282-9da9-e13e31c4cdcf
@@ -141,6 +175,25 @@ Standard: deny lists in secret scanners are edited under the same review as addi
   Costs: the owner is walled in.
 
 **Answer:** A
+
+### What does lift a ban?
+depends: ef83beae-6857-4200-b251-a0fcc3c72f9d, 1d7e59ea-99e3-4d4b-9928-5dabca62723d
+supersedes: ef7ec04d-9cdd-40a1-8246-42a4a0200828, 06b7e003-4d9f-427a-a798-c1af97865411=A, f422c5db-13d0-4ff7-9e43-b68ab44a7cb9=A
+id: 947584e3-f15f-461a-b5d6-9bc6babf5936
+terms: ban=ef83beae-6857-4200-b251-a0fcc3c72f9d, ledger=e18b82d8-5271-4385-bbab-2b89e5da278f, move=d904dc0d-231f-4e93-ac74-7babe888107d, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d, phrases=3e7c1c10-c5d3-4b54-ab7a-636aecffd614, record=68536615-d17e-4399-ad6c-2a2cf8622b2b
+
+Problem: a ban with no way back leaves a hit the owner intends with no legal move.
+Standard: deny lists in secret scanners are edited under the same review as additions, and a removal is logged like an addition.
+
+- A) Unban, an owner command: reads phrases from standard input, removes their hashes, writes an unbanned event to the ledger.
+  Why: the mirror of ban, with the same input and the same kind of event.
+  Costs: one more owner command.
+- B) The owner's edit of the ban list by hand, with nothing written to the ledger.
+  Why: nothing new in the tool.
+  Costs: a ban lifts with no record of who lifted it.
+- C) Nothing: a ban lasts for good.
+  Why: nothing to guard.
+  Costs: the owner is walled in.
 
 ### Does check hold the ban list equal to the ledger?
 depends: ef7ec04d-9cdd-40a1-8246-42a4a0200828
