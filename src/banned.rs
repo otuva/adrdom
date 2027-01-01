@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::ops::Range;
 use std::path::Path;
@@ -39,14 +39,13 @@ fn words_of(text: &str) -> Vec<Word> {
 }
 
 /// `word` with its case folded: lowercased, and the four letters I, ı, İ and
-/// i one letter. Which of them is the capital of which depends on
-/// the language, and a text does not say its own: lowercased alone, a phrase
-/// in capitals is another phrase than the same one in small letters.
+/// i one letter. Which of them is the capital of which depends on the
+/// language, and a text does not say its own: lowercased alone, a phrase in
+/// capitals is another phrase than the same one in small letters.
 fn folded(word: &str) -> String {
     word.to_lowercase()
         .chars()
-        // The mark the lowercase of İ holds beside its i.
-        .filter(|c| *c != '\u{307}')
+        .filter(|c| *c != crate::text::DOT_ABOVE)
         .map(|c| if c == '\u{131}' { 'i' } else { c })
         .collect()
 }
@@ -119,23 +118,32 @@ impl Entry {
 /// the 1-based line it stands on. A blank line gives nothing.
 pub struct Given {
     pub phrases: Vec<(usize, Entry)>,
-    /// The lines that hold text and no word, and so no phrase.
-    pub without_word: Vec<usize>,
+    /// What is wrong with the input, by the line it is said of: a line that
+    /// holds text and no word, or an input that holds no phrase at all.
+    pub faults: BTreeMap<usize, String>,
 }
 
 impl Given {
-    /// Reads `input`, each phrase under `term`.
-    pub fn read(input: &str, term: Option<&str>) -> Given {
+    /// Reads `input`, each phrase under `term`; `next` is the move that
+    /// clears a fault.
+    pub fn read(input: &str, term: Option<&str>, next: &crate::msg::Next) -> Given {
         let mut given = Given {
             phrases: Vec::new(),
-            without_word: Vec::new(),
+            faults: BTreeMap::new(),
         };
-        for (i, line) in input.lines().enumerate() {
+        for (n, line) in (1..).zip(input.lines()) {
             match Entry::of_phrase(line, term.map(str::to_string)) {
-                Some(phrase) => given.phrases.push((i + 1, phrase)),
+                Some(phrase) => given.phrases.push((n, phrase)),
                 None if line.trim().is_empty() => {}
-                None => given.without_word.push(i + 1),
+                None => {
+                    let fault = crate::msg::input_line_without_word(n, next.clone());
+                    given.faults.insert(n, fault);
+                }
             }
+        }
+        if given.phrases.is_empty() && given.faults.is_empty() {
+            let fault = crate::msg::no_phrase_given(next.clone());
+            given.faults.insert(1, fault);
         }
         given
     }
@@ -305,11 +313,7 @@ pub fn currently_banned(led: &crate::ledger::Ledger) -> Vec<Entry> {
 
 /// The exact bytes `write_sorted` writes for `entries` -- in `Entry`'s own
 /// order, then deduplicated to one line per hash -- without touching the
-/// filesystem. Split out from `write_sorted` so a caller that only wants to
-/// write when the result would actually differ from what's already on disk
-/// (`ban`, when it finds no new phrase to ban itself but the file may still
-/// be stale against the ledger) can compare first instead of writing
-/// speculatively.
+/// filesystem: `write_list` compares it with the file first.
 ///
 /// When two entries share one hash under different term uuids -- two
 /// branches banning the same phrase under two different `--term` calls, then
@@ -331,13 +335,26 @@ pub fn sorted_content(entries: &[Entry]) -> String {
 
 /// Rewrites the whole ban list at `path` to `sorted_content(&entries)` (per
 /// "Does the tool write the ban list in one fixed order?"): one line per
-/// entry, no duplicate hashes. `ban` calls this with the ledger's own
-/// banned set plus the newly banned ones folded in; `unban` calls it with
-/// the existing entries minus the ones it removed; `--rebuild` calls it
-/// with the ledger's banned set alone. All end up writing the same sorted,
-/// deduplicated shape, so this is the one place that shape is written.
+/// entry, no duplicate hashes.
 pub fn write_sorted(path: &Path, entries: Vec<Entry>) -> std::io::Result<()> {
     fs::write(path, sorted_content(&entries))
+}
+
+/// Writes the ban list of `root` as what its ledger says is banned now,
+/// unless it already holds exactly that: whether it wrote. A list missing or
+/// unreadable is written, conflict markers from a merge are written over. The
+/// one way the list is ever changed: `ban` and `unban` write their rows first
+/// and call this, and `ban --rebuild` calls it alone (per "Does the tool
+/// rewrite the ban list from the ledger?").
+pub fn write_list(root: &Path) -> std::io::Result<bool> {
+    let led = crate::ledger::read(&root.join(crate::repo::LEDGER_PATH));
+    let entries = currently_banned(&led);
+    let path = root.join(BAN_LIST);
+    if fs::read_to_string(&path).ok() == Some(sorted_content(&entries)) {
+        return Ok(false);
+    }
+    write_sorted(&path, entries)?;
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -411,8 +428,11 @@ mod tests {
     #[test]
     fn a_phrase_is_found_in_capitals_whichever_i_its_language_writes() {
         let (small, title, capital) = ("iş bankası", "İş Bankası", "İŞ BANKASI");
-        for phrase in [small, title, capital] {
-            for text in [small, title, capital, "IŞ BANKASI"] {
+        // What a program that knows no Turkish makes of the title in small
+        // letters: an i and its dot, two characters.
+        let lowered = title.to_lowercase();
+        for phrase in [small, title, capital, &lowered] {
+            for text in [small, title, capital, &lowered, "IŞ BANKASI"] {
                 assert_eq!(lines(&[phrase], text), vec![1], "{} in {}", phrase, text);
             }
         }

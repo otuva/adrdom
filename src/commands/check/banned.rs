@@ -50,7 +50,7 @@ pub(super) fn check_banned_in(
     let tf = state::load_terms_via(record, record_source);
     let terms_list: &[crate::terms::Term] = tf.as_ref().map(|f| f.terms.as_slice()).unwrap_or(&[]);
 
-    for place in places(root, staged, message, &scan, terms_list) {
+    for place in places(root, staged, message, &scan, &scan, terms_list) {
         let suffix = msg::term_suffix(place.term.as_deref());
         let said = match place.line {
             Some(line) => msg::banned_phrase_at(&msg::location(&place.file, line), &suffix),
@@ -63,8 +63,8 @@ pub(super) fn check_banned_in(
 
 /// One place a phrase looked for stands in what the scan reads.
 pub(crate) struct Place {
-    /// The path of the file, each word of a phrase looked for masked in it: a
-    /// hit names the file and never the matched text (per "What does the ban
+    /// The path of the file, each word of a phrase to hide masked in it: a hit
+    /// names the file and never the matched text (per "What does the ban
     /// scan read?").
     pub(crate) file: String,
     /// The 1-based line the phrase begins on; `None` when it stands in the
@@ -77,17 +77,20 @@ pub(crate) struct Place {
 /// Every place a phrase of `scan` stands in the targets, in the path of a
 /// file as in its text: a banned phrase fails wherever it appears (per "Does
 /// a banned phrase pass when it is only quoted?"). The one reading `check`
-/// judges the repository by and `ban` refuses a phrase in use by.
+/// judges the repository by and `ban` refuses a phrase in use by. `hidden`
+/// holds every phrase a path may not print: the ones looked for, and for
+/// `ban` the ones banned before too.
 pub(crate) fn places(
     root: &Path,
     staged: bool,
     message: Option<&Path>,
     scan: &Scan,
+    hidden: &Scan,
     terms_list: &[crate::terms::Term],
 ) -> Vec<Place> {
     let mut out = Vec::new();
     for target in collect_targets(root, staged, message) {
-        let file = scan.masked(&target.path);
+        let file = hidden.masked(&target.path);
         let place = |line, term| Place {
             file: file.clone(),
             line,

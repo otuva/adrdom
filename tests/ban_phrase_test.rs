@@ -313,3 +313,23 @@ fn ban_refuses_a_phrase_that_stands_in_a_path() {
     std::fs::rename(dir.join("zorblax_quuxly.txt"), dir.join("free.txt")).unwrap();
     ban(&dir, "zorblax quuxly");
 }
+
+// adr: d8a9dfff-de89-442c-a08c-8276efab3f36
+//
+// A path ban names holds no banned phrase: not the one given, and not one
+// banned before it.
+#[test]
+fn ban_hides_a_phrase_banned_before_in_a_path_it_names() {
+    let dir = installed();
+    ban(&dir, "zorblax");
+    std::fs::create_dir_all(dir.join("docs")).unwrap();
+    std::fs::write(dir.join("docs/zorblax-frobnic.md"), "a frobnic\n").unwrap();
+    run_git(&dir, &["add", "docs"]);
+    let out = adr(&dir, &["ban"], &[], "frobnic\n");
+    assert_eq!(out.status.code(), Some(1), "{}", stdout(&out));
+    let said = stderr(&out);
+    assert_eq!(said.matches("docs/***-***.md").count(), 2, "{}", said);
+    for word in ["zorblax", "frobnic"] {
+        assert!(!said.contains(word), "{}", said);
+    }
+}

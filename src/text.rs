@@ -1,14 +1,19 @@
-//! One shared notion of "a word": a maximal run of alphanumeric
-//! characters, no apostrophe or other exception. `banned::words_of`,
+//! One shared notion of "a word": a maximal run of the characters
+//! `is_word_char` takes, no apostrophe or other exception. `banned::words_of`,
 //! `tells::words` and `terms::resolve`'s boundary check all go through
 //! this module, so a word is the same thing everywhere. The one count that
 //! differs is `word_count`, the word limit's: there an apostrophe between
 //! two word characters joins its runs, so "organization's" is one word, as
 //! an agent counts it.
 
-/// Whether `c` is part of a word: plain alphanumeric, nothing else.
+/// The dot Unicode writes over the letter before it: the lowercase of İ is an
+/// i and this mark, two characters.
+pub const DOT_ABOVE: char = '\u{307}';
+
+/// Whether `c` is part of a word: alphanumeric, or the dot of an i that was
+/// an İ, which would cut its word in two.
 pub fn is_word_char(c: char) -> bool {
-    c.is_alphanumeric()
+    c.is_alphanumeric() || c == DOT_ABOVE
 }
 
 /// Whether `a` and `b` hold the same lines once each line's trailing

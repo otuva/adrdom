@@ -259,7 +259,7 @@ fn an_input_with_no_phrase_stops_ban_and_unban() {
         ("\n  \n", "no phrase given; agent", "no phrase given; owner"),
         (
             "\n***\n",
-            "line 2 of the input: holds no word; agent rewrites the line, then",
+            "line 2 of the input: holds no word; agent",
             "line 2 of the input: holds no word; owner",
         ),
     ] {
@@ -279,7 +279,7 @@ fn an_input_with_no_phrase_stops_ban_and_unban() {
     assert_eq!(stdout(&out), "banned: a phrase\n");
     assert_eq!(
         stderr(&out),
-        "ban: line 2 of the input: holds no word; agent rewrites the line, then runs: adr ban\n"
+        "ban: line 2 of the input: holds no word; agent runs: adr ban\n"
     );
 }
 
@@ -371,4 +371,42 @@ fn a_crlf_hook_is_written_again_and_a_crlf_brief_is_found() {
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let after = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
     assert_eq!(after.matches("adrdom brief begin").count(), 1, "{}", after);
+}
+
+// adr: 06b7e003-4d9f-427a-a798-c1af97865411
+//
+// A ledger that refuses the row leaves the ban list as it was: a hash on the
+// list with no row would be lost at the next rebuild. A list that refuses
+// the write leaves the row, and a rebuild writes the list from it.
+#[cfg(unix)]
+#[test]
+fn ban_writes_the_ledger_before_the_list() {
+    let dir = widget_repo();
+    let (ledger, list) = (
+        dir.join("adrdom/state/ledger.tsv"),
+        dir.join("adrdom/state/banned.sha256"),
+    );
+    let read = |p: &Path| std::fs::read_to_string(p).unwrap();
+    let (rows, before) = (read(&ledger), read(&list));
+
+    set_mode(&ledger, 0o444);
+    let out = adr(&dir, &["ban"], &[], "zebra\n");
+    set_mode(&ledger, 0o644);
+    assert_eq!(out.status.code(), Some(1), "{}", stdout(&out));
+    assert_eq!((read(&ledger), read(&list)), (rows, before.clone()));
+
+    set_mode(&list, 0o444);
+    let out = adr(&dir, &["ban"], &[], "zebra\n");
+    set_mode(&list, 0o644);
+    assert_eq!(out.status.code(), Some(1), "{}", stdout(&out));
+    assert!(
+        stderr(&out).contains("adr ban --rebuild"),
+        "{}",
+        stderr(&out)
+    );
+    assert_eq!(read(&list), before);
+
+    let out = adr(&dir, &["ban", "--rebuild"], &[], "");
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(read(&list).lines().count(), 1, "{}", read(&list));
 }
