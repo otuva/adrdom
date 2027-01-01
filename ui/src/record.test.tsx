@@ -126,6 +126,11 @@ const told = page({
     },
   ],
 });
+/** A screen with no room for the list beside what is read. */
+function narrow() {
+  const wide = window.matchMedia;
+  vi.stubGlobal('matchMedia', (media: string) => ({ ...wide(media), matches: false }));
+}
 const tells = ['approved', 'explains the decisions', 'The kitchen cuts.', 'It cuts apples.'];
 
 it('reads the topic beside its questions until one is picked', async () => {
@@ -145,15 +150,32 @@ it('reads the topic beside its questions until one is picked', async () => {
 });
 
 it('folds the summary where the questions stand under it', async () => {
-  const wide = window.matchMedia;
-  vi.stubGlobal('matchMedia', (media: string) => ({ ...wide(media), matches: false }));
-  const { user } = open('/topic/fruit', told);
+  narrow();
+  const till = { ...told.topics[0], key: 'till', name: 'Till' };
+  const { user } = open('/topic/fruit', page({ topics: [told.topics[0], till] }));
   const fold = await screen.findByRole('button', { name: 'Topic summary' });
   expect(fold.getAttribute('aria-expanded')).toBe('false');
   expect(tree()).toBeDefined();
   await user.click(fold);
   expect(fold.getAttribute('aria-expanded')).toBe('true');
   expect(screen.getByText('The kitchen cuts.')).toBeDefined();
+  // Opened on one topic, it is not open on the next.
+  await user.click(screen.getByRole('link', { name: 'Till' }));
+  await screen.findByRole('heading', { name: 'Till', level: 1 });
+  const next = screen.getByRole('button', { name: 'Topic summary' });
+  expect(next.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('opens a question at its top where it takes the place of the list', async () => {
+  narrow();
+  const { user } = open('/topic/fruit', told);
+  const link = await screen.findByRole('link', { name: 'Does the kitchen cut an apple?' });
+  const scroll = vi.spyOn(window, 'scrollTo');
+  await user.click(link);
+  await heading('Does the kitchen cut an apple?');
+  expect(screen.queryByRole('tree')).toBeNull();
+  expect(scroll).toHaveBeenCalledWith(0, 0);
+  scroll.mockRestore();
 });
 
 it('cuts what a thing says to a line where the whole of it is a step away', async () => {

@@ -9,7 +9,7 @@ import {
   Stack,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { PartLines } from './Approval';
 import { Fold } from './fold';
@@ -70,6 +70,11 @@ function Panes({
   picked: { key: string; whole: ReactNode } | null;
 }) {
   const wide = useWide();
+  const shown = picked?.key ?? back;
+  // One column takes the place of another: it is read from its top.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [shown]);
   if (!wide) {
     return (
       <Reading>
@@ -105,7 +110,7 @@ function Panes({
         </ScrollArea>
       </Splitter.Pane>
       <Splitter.Pane defaultSize={60} min={25}>
-        <ScrollArea h="100%" key={picked?.key ?? back}>
+        <ScrollArea h="100%" key={shown}>
           <Reading>{picked?.whole ?? whole}</Reading>
         </ScrollArea>
       </Splitter.Pane>
@@ -252,7 +257,7 @@ export function TopicScreen() {
       <Panes
         name={topic.name}
         back={topicAddress(topic)}
-        whole={<TopicWhole topic={topic} />}
+        whole={<TopicWhole key={topic.key} topic={topic} />}
         list={<TopicList topic={topic} picked={question?.key} />}
         picked={
           question
