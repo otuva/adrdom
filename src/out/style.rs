@@ -95,9 +95,11 @@ pub enum Group {
 impl Group {
     fn of(line: &Line) -> Group {
         match line {
-            Line::Record { .. } | Line::Status { .. } | Line::Word { .. } | Line::Entry { .. } => {
-                Group::Questions
-            }
+            Line::Record { .. }
+            | Line::Change { .. }
+            | Line::Status { .. }
+            | Line::Word { .. }
+            | Line::Entry { .. } => Group::Questions,
             Line::Finding(_) | Line::Stop { .. } => Group::Findings,
             Line::Move(_) => Group::Moves,
             Line::Event(_) => Group::Events,
@@ -170,7 +172,7 @@ fn status_colour(status: &Status) -> Option<&'static str> {
 fn painted(line: &Line) -> String {
     let t = text(line);
     match line {
-        Line::Record { .. } => t,
+        Line::Record { .. } | Line::Change { .. } => t,
         Line::Status { status, mark, .. } => {
             let Some(code) = status_colour(status) else {
                 return t;

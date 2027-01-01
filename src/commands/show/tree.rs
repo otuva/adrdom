@@ -33,10 +33,9 @@ type Path<'a> = Vec<(&'a str, usize)>;
 /// The questions a walk printed, each as its file and its place there.
 type Walked = Vec<(String, usize)>;
 
-/// What the question `idx` of `rf` stands on, to the end, and the tree of
-/// what its supersedes line takes out of force: the blocks `whole` prints
-/// one level of.
-pub(super) fn references(r: &Records, rf: &RecordFile, idx: usize) -> Vec<Line> {
+/// What the question `idx` of `rf` stands on, to the end: the block `whole`
+/// prints one level of.
+pub(super) fn stands_on(r: &Records, rf: &RecordFile, idx: usize) -> Vec<Line> {
     let sec = &rf.sections[idx];
     let mut lines = Vec::new();
     let path: Path = vec![(&rf.rel, idx)];
@@ -46,7 +45,6 @@ pub(super) fn references(r: &Records, rf: &RecordFile, idx: usize) -> Vec<Line> 
             lines.extend(above(r, rf, d, 1, &path));
         }
     }
-    lines.extend(superseded(r, sec));
     lines
 }
 

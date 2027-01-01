@@ -22,49 +22,16 @@ fn common_words() -> &'static HashSet<&'static str> {
     })
 }
 
-/// One word on a section's terms line (or its live resolution), paired
-/// with the term it names.
-pub(super) struct WordPair {
-    pub word: String,
-    pub term_name: String,
-    pub definition: String,
-}
-
-/// Every word=term pairing for `sec` (from its terms line if it has one,
-/// else computed live over its text) plus the distinct words in that text
-/// that pair no term (7.9): not common English, not a uuid or number, not
-/// shorter than three letters, and not covered by a pairing. A word pairs
-/// to a term only by its name or an explicit alias
-/// (521e6211-344a-4b56-a1aa-07be956b3b29, mirrored from `terms::resolve`):
-/// an un-aliased plural of a term name is not covered, and still shows up
-/// here as "no term".
-pub(super) fn section_words(
-    rf: &RecordFile,
-    sec: &Section,
-    terms_list: &[Term],
-) -> (Vec<WordPair>, Vec<String>) {
-    let text = state::section_text_excluding_terms_line(&rf.lines, sec);
-    let pairs: Vec<(String, String)> = match sec.terms_line {
+/// Every word of `sec` paired with the term it names, the word lowercased:
+/// from its terms line if it has one, else resolved over its text.
+pub(super) fn pairs(rf: &RecordFile, sec: &Section, terms_list: &[Term]) -> Vec<(String, String)> {
+    match sec.terms_line {
         Some(tl) => terms::parse_terms_line(rf.lines[tl].trim_end()).unwrap_or_default(),
-        None => terms::resolve(&text, terms_list),
-    };
-
-    let mut words = Vec::new();
-    for (w, tid) in &pairs {
-        if let Some(t) = terms_list
-            .iter()
-            .find(|t| t.id.as_deref() == Some(tid.as_str()))
-        {
-            words.push(WordPair {
-                word: w.clone(),
-                term_name: t.name.clone(),
-                definition: t.definition.clone(),
-            });
-        }
+        None => terms::resolve(
+            &state::section_text_excluding_terms_line(&rf.lines, sec),
+            terms_list,
+        ),
     }
-
-    let no_entry = no_entry_words(&text, &pairs, terms_list);
-    (words, no_entry)
 }
 
 /// Removes every dashed uuid (8-4-4-4-12 hex, case-insensitive, on a
@@ -136,11 +103,21 @@ fn is_common_word(w: &str) -> bool {
     false
 }
 
-/// The words of `text` that pair no term and are not common. A word that is
+/// The distinct words of `sec` that pair no term and are not common: not a
+/// uuid or a number, not shorter than three letters, and in none of `pairs`.
+/// A word pairs to a term only by its name or an explicit alias
+/// (521e6211-344a-4b56-a1aa-07be956b3b29, mirrored from `terms::resolve`): an
+/// un-aliased plural of a term name pairs none. A word that is
 /// a name or an alias form of a term is checked against the paired terms
 /// before the common-word list: paired, it is left out; unpaired, it is
 /// named, however common it is in English.
-fn no_entry_words(text: &str, pairs: &[(String, String)], terms_list: &[Term]) -> Vec<String> {
+pub(super) fn no_entry_words(
+    rf: &RecordFile,
+    sec: &Section,
+    pairs: &[(String, String)],
+    terms_list: &[Term],
+) -> Vec<String> {
+    let text = state::section_text_excluding_terms_line(&rf.lines, sec);
     let term_forms: HashSet<String> = terms_list
         .iter()
         .filter(|t| !t.retired)
@@ -154,7 +131,7 @@ fn no_entry_words(text: &str, pairs: &[(String, String)], terms_list: &[Term]) -
         }
     }
 
-    let stripped = strip_uuid_tokens(text);
+    let stripped = strip_uuid_tokens(&text);
     let mut found: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for line in stripped.split('\n') {
         if crate::tells::starts_with_any(

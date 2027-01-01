@@ -1,6 +1,6 @@
 //! The file form: one file approve takes, its status line, changes and moves; the terms file, a removed topic file and a blame file.
 use super::findings::{blame_report, removed_report, terms_report};
-use super::topic::{is_answered, reference_and_body_lines, topic_file, topic_file_lines};
+use super::topic::{is_answered, reference_and_body_lines, topic_file};
 use super::{Records, Views};
 use crate::approval::{self, Change, Side};
 use crate::blame;
@@ -71,25 +71,6 @@ fn no_such_file(rel: &str) -> String {
     )
 }
 
-/// The file form of a topic file or the terms file without its findings and
-/// moves, for a caller that holds the report already (the ui reads each file's
-/// report once); any other file as `file_form` prints it.
-pub(crate) fn file_form_lines(r: &Records, rel: &str, views: Views) -> Result<Vec<Line>, String> {
-    if rel == repo::TERMS_PATH {
-        if let Some(tf) = &r.terms_file {
-            return Ok(terms_file_lines(
-                r,
-                tf,
-                status::terms_file_status(&r.led, tf),
-                false,
-            ));
-        }
-    } else if let Some(rf) = r.topic_files.iter().find(|rf| rf.rel == rel) {
-        return Ok(topic_file_lines(r, rf, views));
-    }
-    file_form(r, rel, views)
-}
-
 /// The status line of a topic file, as every command that names its status
 /// prints it.
 pub(crate) fn topic_file_status_line(led: &Ledger, rf: &RecordFile) -> Line {
@@ -98,10 +79,19 @@ pub(crate) fn topic_file_status_line(led: &Ledger, rf: &RecordFile) -> Line {
 
 /// A topic file as the status line names it: its topic and its path.
 pub(crate) fn topic_subject(rf: &RecordFile) -> String {
-    match rf.topic.as_deref() {
-        Some(t) if !t.is_empty() => format!("{} ({})", t, rf.rel),
-        _ => rf.rel.clone(),
+    let name = topic_name(rf);
+    if name == rf.rel {
+        return name.to_string();
     }
+    format!("{} ({})", name, rf.rel)
+}
+
+/// The topic of a topic file, its path when its heading line names none.
+pub(crate) fn topic_name(rf: &RecordFile) -> &str {
+    rf.topic
+        .as_deref()
+        .filter(|t| !t.is_empty())
+        .unwrap_or(&rf.rel)
 }
 
 /// The status line of a blame file, as every command that names its status
@@ -185,24 +175,24 @@ pub(super) fn change_lines(
             .lines
             .iter()
             .filter(|l| heading_changed || own != Some(l.text.as_str()))
-            .map(|l| Line::Record {
-                depth: 1,
-                text: reference_named(&l.marked(), &l.text, names),
+            .map(|l| Line::Change {
+                side: l.side,
+                text: reference_named(&l.text, names),
             }),
     );
     out
 }
 
-/// `printed`, the printed form of the record line `line`, with the
-/// identifiers turned back into words when `line` is a reference line
+/// The record line `line` with the identifiers turned back into words when
+/// it is a reference line
 /// (`depends:`, `supersedes:`, `blame:`, `decisions:`): what approve turns
 /// names into identifiers on, and nothing else. An identifier in a sentence stays
 /// as the file holds it, the text approve signs.
-fn reference_named(printed: &str, line: &str, names: &HashMap<String, String>) -> String {
+fn reference_named(line: &str, names: &HashMap<String, String>) -> String {
     if is_reference(line) {
-        named(printed, names)
+        named(line, names)
     } else {
-        printed.to_string()
+        line.to_string()
     }
 }
 
@@ -361,9 +351,9 @@ fn blame_change_lines(change: &Change) -> Vec<Line> {
             text: msg::show_no_baseline(),
         });
     }
-    out.extend(change.lines.iter().map(|l| Line::Record {
-        depth: 1,
-        text: l.marked(),
+    out.extend(change.lines.iter().map(|l| Line::Change {
+        side: l.side,
+        text: l.text.clone(),
     }));
     out
 }
@@ -390,6 +380,6 @@ pub(crate) fn neighbours_map(r: &Records, rf: &RecordFile) -> HashMap<String, Ve
 
 /// The neighbour lines `show --neighbours` prints under the question
 /// `heading` of `rf`.
-pub(crate) fn neighbours_of(r: &Records, rf: &RecordFile, heading: &str) -> Vec<String> {
+pub(super) fn neighbours_of(r: &Records, rf: &RecordFile, heading: &str) -> Vec<String> {
     neighbours_map(r, rf).remove(heading).unwrap_or_default()
 }

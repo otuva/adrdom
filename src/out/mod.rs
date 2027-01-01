@@ -30,6 +30,14 @@ pub enum Line {
         depth: usize,
         text: String,
     },
+    /// A line of a part of a file beyond its latest approval: the side of the
+    /// change it is on and the line as the file holds it, printed with the
+    /// marks of a diff (per "Does show print what changed in a file since its
+    /// latest approval?", a99d89df A).
+    Change {
+        side: Side,
+        text: String,
+    },
     /// A thing in the records and its status; `mark` is the side of a
     /// change beyond its latest approval the thing is on as a whole: a thing
     /// new since that approval (`Added`) or struck from it (`Removed`), the

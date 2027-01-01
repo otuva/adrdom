@@ -2,15 +2,16 @@
 //! on it runs the code its command runs, and answers with the lines the
 //! command prints (per "Does the ui render what the commands print?",
 //! a9e9e370 A).
-mod data;
+mod page;
 mod words;
 
 use crate::actions;
+use crate::commands::show::Records;
 use crate::msg::{self, Actor};
 use crate::out::{self, Line};
 use crate::repo;
 use crate::rules::Command;
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
 use tiny_http::{Header, Method, Request, Response, Server};
@@ -163,23 +164,24 @@ fn handle(mut request: Request, root: &Path, token: &str) {
     };
 
     let reply = match (method, path.as_str()) {
-        (Method::Post, "/api/approve") => act_reply(handle_approve(root, &act)),
-        (Method::Post, "/api/answer") => act_reply(handle_answer(root, &act)),
-        (Method::Post, "/api/unban") => act_reply(handle_unban(root, &act)),
+        (Method::Get, "/api/record") => {
+            json(&page::page(&Records::load(root.to_path_buf()), token))
+        }
+        (Method::Get, "/api/show") => json(&page::search(
+            &Records::load(root.to_path_buf()),
+            query.get("q").map_or("", String::as_str),
+        )),
+        (Method::Post, "/api/approve") => json(&page::done(&handle_approve(root, &act))),
+        (Method::Post, "/api/answer") => json(&page::done(&handle_answer(root, &act))),
+        (Method::Post, "/api/unban") => json(&page::done(&handle_unban(root, &act))),
         _ => Reply::Status(404),
     };
 
     send(request, reply);
 }
 
-/// What an act answers: the lines its command prints, and whether it wrote.
-fn act_reply(lines: Vec<Line>) -> Reply {
-    let wrote = lines.iter().any(|l| matches!(l, Line::Event(_)));
-    let lines: Vec<Value> = out::present(&lines)
-        .into_iter()
-        .map(|l| json!({ "text": out::text(l) }))
-        .collect();
-    Reply::Json(json!({ "wrote": wrote, "lines": lines }).to_string())
+fn json(value: &impl serde::Serialize) -> Reply {
+    Reply::Json(serde_json::to_string(value).expect("the page's types hold no map of other keys"))
 }
 
 fn send(request: Request, reply: Reply) {

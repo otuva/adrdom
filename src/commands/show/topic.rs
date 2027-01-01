@@ -32,7 +32,7 @@ pub(super) fn topic_file_lines(r: &Records, rf: &RecordFile, views: Views) -> Ve
     let TopicFileLines {
         mut listing,
         stays_current,
-    } = topic_file_parts(r, rf, views);
+    } = parts_of(r, rf, views, false);
     listing.extend(stays_current);
     listing
 }
@@ -77,9 +77,9 @@ pub(crate) struct TopicFileLines {
     pub(crate) stays_current: Vec<Line>,
 }
 
-/// `TopicFileLines` of `rf`.
-pub(crate) fn topic_file_parts(r: &Records, rf: &RecordFile, views: Views) -> TopicFileLines {
-    parts_of(r, rf, views, false)
+/// What the approval of `rf` reads, in the two parts of the file form.
+pub(crate) fn approval_parts(r: &Records, rf: &RecordFile) -> TopicFileLines {
+    parts_of(r, rf, Views::default(), true)
 }
 
 /// `TopicFileLines` of `rf`; with `open_only`, a question answered and

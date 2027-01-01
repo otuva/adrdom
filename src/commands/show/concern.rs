@@ -98,20 +98,15 @@ pub(super) fn of_printed(r: &Records, questions: &[Printed], terms: &[&Term]) ->
                 continue;
             }
             done.push(&rf.rel);
-            let mine: Vec<&Printed> = questions.iter().filter(|(f, _)| f.rel == rf.rel).collect();
+            let mine: Vec<usize> = questions
+                .iter()
+                .filter(|(f, _)| f.rel == rf.rel)
+                .map(|(_, i)| *i)
+                .collect();
             let (report, _) = topic_file_report_with(r, rf, &ties, r.builds());
-            merged.moves.extend(report.moves.into_iter().filter(|m| {
-                mine.iter().any(|(f, i)| {
-                    let sec = &f.sections[*i];
-                    is_for(m, f, sec, status_of(f, sec))
-                })
-            }));
-            merged
-                .findings
-                .extend(report.findings.into_iter().filter(|f| {
-                    f.subject == Subject::TopicFile(rf.rel.clone())
-                        && mine.iter().any(|(_, i)| f.sections.contains(i))
-                }));
+            let report = of_questions(r, &report, rf, &mine);
+            merged.moves.extend(report.moves);
+            merged.findings.extend(report.findings);
         }
     }
     if let (Some(tf), false) = (&r.terms_file, terms.is_empty()) {
@@ -123,6 +118,45 @@ pub(super) fn of_printed(r: &Records, questions: &[Printed], terms: &[&Term]) ->
     }
     dedupe(&mut merged.findings);
     out::report(&merged)
+}
+
+/// The findings and moves of `report`, the report of `rf`, whose subject is
+/// one of the questions `mine` of it.
+fn of_questions(r: &Records, report: &Report, rf: &RecordFile, mine: &[usize]) -> Report {
+    let is_mine = |m: &Move| {
+        mine.iter().any(|i| {
+            let sec = &rf.sections[*i];
+            is_for(m, rf, sec, status::question_status_in(&r.led, rf, sec))
+        })
+    };
+    let names_mine = |f: &Finding| {
+        f.subject == Subject::TopicFile(rf.rel.clone())
+            && mine.iter().any(|i| f.sections.contains(i))
+    };
+    Report {
+        stops: Vec::new(),
+        findings: report
+            .findings
+            .iter()
+            .filter(|f| names_mine(f))
+            .cloned()
+            .collect(),
+        moves: report
+            .moves
+            .iter()
+            .filter(|m| is_mine(m))
+            .cloned()
+            .collect(),
+    }
+}
+
+/// The findings and moves of the question `idx` of `rf` in `report`, the
+/// report of `rf` a caller holds already: the lines `show` prints last of a
+/// question asked for whole.
+pub(crate) fn of_question(r: &Records, report: &Report, rf: &RecordFile, idx: usize) -> Vec<Line> {
+    let mut mine = of_questions(r, report, rf, &[idx]);
+    dedupe(&mut mine.findings);
+    out::report(&mine)
 }
 
 fn dedupe(findings: &mut Vec<Finding>) {

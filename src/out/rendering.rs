@@ -7,6 +7,7 @@ use crate::approval::Side;
 pub fn text(line: &Line) -> String {
     visible(&match line {
         Line::Record { depth, text } => format!("{}{}", INDENT.repeat(*depth), text),
+        Line::Change { side, text } => format!("{}{} {}", INDENT, side.mark(), text),
         Line::Status {
             subject,
             status,

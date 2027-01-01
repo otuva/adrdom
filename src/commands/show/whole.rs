@@ -43,37 +43,74 @@ pub(super) fn targets(r: &Records, targets: &[Target], views: Views) -> Result<V
     Ok(lines)
 }
 
+/// A question asked for whole, in the blocks it is printed in: the terminal
+/// prints them one after another, the page lays them out.
+pub(crate) struct Blocks {
+    pub(crate) entry: Line,
+    /// The line on what binds, of an answered question alone: nothing binds
+    /// yet in an open one, nor any more in a superseded one.
+    pub(crate) binds: Option<Line>,
+    pub(crate) text: Vec<Line>,
+    pub(crate) stands_on: Vec<Line>,
+    pub(crate) supersedes: Vec<Line>,
+    pub(crate) stands_on_it: Vec<Line>,
+    pub(crate) replaced_by: Vec<Line>,
+    /// The reader's words on the question.
+    pub(crate) reader: Vec<Line>,
+}
+
+/// `Blocks` of the question `idx` of `rf`. Under `--tree` each block of what
+/// it stands on, supersedes or holds up is the same block walked to the end.
+pub(crate) fn blocks(r: &Records, rf: &RecordFile, idx: usize, views: Views) -> Blocks {
+    let sec = &rf.sections[idx];
+    let st = status::question_status_in(&r.led, rf, sec);
+    Blocks {
+        entry: Line::whole(Entry::of_section(&r.led, rf, sec)),
+        binds: (st == QuestionStatus::Answered).then(binds),
+        text: text_lines(r, rf, sec),
+        stands_on: if views.tree {
+            tree::stands_on(r, rf, idx)
+        } else {
+            stands_on(r, rf, sec)
+        },
+        supersedes: if views.tree {
+            tree::superseded(r, sec)
+        } else {
+            supersedes(r, sec)
+        },
+        stands_on_it: if views.tree {
+            tree::stands_on_it(r, rf, idx)
+        } else {
+            stands_on_it(r, rf, idx)
+        },
+        replaced_by: replaced_by(r, sec),
+        reader: if views.reader || !is_answered(st) {
+            reader_lines(r, rf, idx, views.reader, &plan::BodyIndex::of(rf))
+        } else {
+            Vec::new()
+        },
+    }
+}
+
 /// The question `idx` of `rf` whole.
 fn question(r: &Records, rf: &RecordFile, idx: usize, views: Views) -> Vec<Line> {
     let sec = &rf.sections[idx];
-    let st = status::question_status_in(&r.led, rf, sec);
-    let mut lines = vec![Line::whole(Entry::of_section(&r.led, rf, sec))];
-    // Nothing binds yet in an open question, nor any more in a superseded one.
-    if st == QuestionStatus::Answered {
-        lines.push(binds());
-    }
-    lines.extend(text_lines(r, rf, sec));
-    // Under `--tree` each block is the same block walked to the end.
-    if views.tree {
-        lines.extend(tree::references(r, rf, idx));
-        lines.extend(tree::stands_on_it(r, rf, idx));
-    } else {
-        lines.extend(references(r, rf, sec));
-        lines.extend(stands_on_it(r, rf, idx));
-    }
-    lines.extend(replaced_by(r, sec));
-    if views.reader || !is_answered(st) {
-        lines.extend(reader_lines(
-            r,
-            rf,
-            idx,
-            views.reader,
-            &plan::BodyIndex::of(rf),
-        ));
+    let b = blocks(r, rf, idx, views);
+    let mut lines = vec![b.entry];
+    lines.extend(b.binds);
+    for block in [
+        b.text,
+        b.stands_on,
+        b.supersedes,
+        b.stands_on_it,
+        b.replaced_by,
+        b.reader,
+    ] {
+        lines.extend(block);
     }
     if views.neighbours
         && matches!(
-            st,
+            status::question_status_in(&r.led, rf, sec),
             QuestionStatus::NoBody | QuestionStatus::NotAsked | QuestionStatus::Asked
         )
     {
@@ -99,7 +136,8 @@ fn past(r: &Records, id: &str) -> Vec<Line> {
         if let Some(old) = &old {
             if let Some(sec) = old.sections.iter().find(|s| s.id.as_deref() == Some(id)) {
                 lines.extend(text_lines(r, old, sec));
-                lines.extend(references(r, old, sec));
+                lines.extend(stands_on(r, old, sec));
+                lines.extend(supersedes(r, sec));
             }
         }
     }
@@ -209,8 +247,8 @@ fn is_listed(line: &str) -> bool {
         || line.starts_with(crate::tells::UNRELATED_PREFIX)
 }
 
-/// What `sec` stands on and what it supersedes, each as an entry.
-fn references(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
+/// What `sec` stands on, each as an entry.
+fn stands_on(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
     let mut lines = Vec::new();
     if !sec.depends.is_empty() {
         lines.push(Line::Record {
@@ -231,6 +269,12 @@ fn references(r: &Records, rf: &RecordFile, sec: &Section) -> Vec<Line> {
             lines.push(with_set(line, d.set()));
         }
     }
+    lines
+}
+
+/// What `sec` supersedes, each as an entry.
+fn supersedes(r: &Records, sec: &Section) -> Vec<Line> {
+    let mut lines = Vec::new();
     if !sec.supersedes.is_empty() {
         lines.push(Line::Record {
             depth: 0,

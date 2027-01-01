@@ -127,7 +127,7 @@ impl Served {
         let v: serde_json::Value = serde_json::from_str(&resp.body).unwrap();
         Act {
             wrote: v["wrote"].as_bool().unwrap(),
-            lines: v["lines"]
+            lines: v["rows"]
                 .as_array()
                 .unwrap()
                 .iter()
