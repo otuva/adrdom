@@ -763,7 +763,6 @@ mod tests {
             agents_md_missing_brief().text(),
             brief_file_differs().text(),
             brief_file_missing().text(),
-            claude_md_missing_import().text(),
             missing_deny_entry("Bash(adr approve*)").text(),
             settings_unparseable(".claude/settings.json").text(),
             codex_rules_stale().text(),

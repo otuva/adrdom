@@ -46,7 +46,7 @@ Inside the repository:
 
 ```sh
 adr install            # adrdom/, hooks, AGENTS.md
-adr install --claude   # + CLAUDE.md, deny rules in .claude/settings.json
+adr install --claude   # + deny rules in .claude/settings.json
 adr install --codex    # + .codex/rules/adrdom.rules
 adr install --planning # once per machine: embedding model + onnxruntime into the user cache
 adr install --satellite ../api   # ../api keeps no record: its hooks and tests read this one

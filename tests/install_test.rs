@@ -27,22 +27,20 @@ const ALL_DENY_ENTRIES: &[&str] = &[
 // that both --claude's deny entries and --codex's rules are derived from.
 const OWNER_COMMANDS: &[&str] = &["answer", "approve", "unban", "serve", "uninstall"];
 
-// adr: ae63df95-0643-4108-af65-1e7a0009d631
-// With --claude, Claude's own files come from the one owner-commands list:
-// CLAUDE.md imports AGENTS.md (created here since it was missing), and
-// .claude/settings.json's deny entries forbid every command in the list.
+// adr: 7f406200-8ffa-4c7d-9749-8507efb8465d
+// With --claude, install writes Claude's permission file alone beside what
+// it writes for every agent: .claude/settings.json, whose deny entries
+// forbid every command in the one owner-commands list.
 #[test]
-fn install_claude_flag_derives_claude_files_from_owner_commands() {
+fn install_claude_writes_the_permission_file_alone_from_owner_commands() {
     let dir = init_repo();
-    assert!(adr(&dir, &["install", "--claude"], &[], "")
-        .status
-        .success());
-
-    let claude_md = std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap();
+    assert!(adr(&dir, &["install"], &[], "").status.success());
+    let out = adr(&dir, &["install", "--claude"], &[], "");
+    assert!(out.status.success(), "install failed: {}", stderr(&out));
+    assert_eq!(stdout(&out), "written: .claude/settings.json\n");
     assert!(
-        claude_md.lines().any(|l| l == "@AGENTS.md"),
-        "CLAUDE.md must import AGENTS.md: {}",
-        claude_md
+        !dir.join("CLAUDE.md").exists(),
+        "install --claude must not create CLAUDE.md"
     );
 
     let settings: serde_json::Value =
@@ -99,10 +97,9 @@ fn install_creates_layout_and_is_idempotent() {
     assert!(dir.join(".githooks/commit-msg").is_file());
     assert!(dir.join(".claude/settings.json").is_file());
     assert!(dir.join("AGENTS.md").is_file());
-    assert_eq!(
-        std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap(),
-        "<!-- adrdom: the next line imports the agent brief; adr uninstall removes both lines -->\n@AGENTS.md\n",
-        "install --claude must create CLAUDE.md holding only the import"
+    assert!(
+        !dir.join("CLAUDE.md").exists(),
+        "install --claude must not create CLAUDE.md"
     );
 
     let hooks_cfg = run_git(&dir, &["config", "core.hooksPath"]);
@@ -446,101 +443,44 @@ fn install_replaces_an_old_full_brief_section_with_the_tag() {
 
 // --- CLAUDE.md -----------------------------------------------------------
 
-// adr: 4f925b13-ad16-48b8-acd1-3e30d6e308b6
-// Plain install (no --claude) is a no-op on an existing CLAUDE.md, even one
-// that doesn't import AGENTS.md yet: CLAUDE.md is Claude-specific, so it
-// only changes behind the --claude flag.
+// adr: 4f925b13-ad16-48b8-acd1-3e30d6e308b6, 7f406200-8ffa-4c7d-9749-8507efb8465d
+// A CLAUDE.md is the repository's own: install leaves it byte for byte as it
+// finds it, with the flag naming Claude and without, whether it imports
+// AGENTS.md or not.
 #[test]
-fn install_without_claude_flag_leaves_an_existing_claude_md_untouched() {
-    let dir = init_repo();
-    assert!(adr(&dir, &["install"], &[], "").status.success());
-    assert!(
-        !dir.join("CLAUDE.md").exists(),
-        "install without --claude must not create CLAUDE.md"
-    );
-
-    std::fs::write(dir.join("CLAUDE.md"), "# Notes\n\nSome text.\n").unwrap();
-    assert!(adr(&dir, &["install"], &[], "").status.success());
-
-    assert_eq!(
-        std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap(),
-        "# Notes\n\nSome text.\n",
-        "install without --claude must not add the import to an existing CLAUDE.md"
-    );
+fn install_leaves_a_claude_md_it_finds_untouched() {
+    for args in [vec!["install"], vec!["install", "--claude"]] {
+        for text in ["# Notes\n\nSome text.\n", "# Notes\n\n@AGENTS.md\n"] {
+            let dir = init_repo();
+            std::fs::write(dir.join("CLAUDE.md"), text).unwrap();
+            let out = adr(&dir, &args, &[], "");
+            assert!(out.status.success(), "install failed: {}", stderr(&out));
+            assert_eq!(
+                std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap(),
+                text,
+                "{:?}",
+                args
+            );
+        }
+    }
 }
 
+// adr: 7f406200-8ffa-4c7d-9749-8507efb8465d
+// An instruction file that imports AGENTS.md is the repository's own:
+// uninstall leaves it as it is.
 #[test]
-fn install_claude_appends_import_to_an_existing_claude_md_and_is_idempotent() {
-    let dir = init_repo();
-    assert!(adr(&dir, &["install"], &[], "").status.success());
-    assert!(
-        !dir.join("CLAUDE.md").exists(),
-        "install without --claude must not create CLAUDE.md"
-    );
-
-    std::fs::write(dir.join("CLAUDE.md"), "# Notes\n\nSome text.\n").unwrap();
-    assert!(adr(&dir, &["install", "--claude"], &[], "")
-        .status
-        .success());
-
-    let content = std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap();
-    assert!(content.starts_with("# Notes\n\nSome text.\n"));
-    assert!(content.lines().any(|l| l == "@AGENTS.md"));
-    assert!(content.contains("adrdom: the next line imports the agent brief"));
-
-    let first = std::fs::read(dir.join("CLAUDE.md")).unwrap();
-    assert!(adr(&dir, &["install", "--claude"], &[], "")
-        .status
-        .success());
-    let second = std::fs::read(dir.join("CLAUDE.md")).unwrap();
-    assert_eq!(
-        first, second,
-        "second install --claude must leave CLAUDE.md unchanged"
-    );
-}
-
-#[test]
-fn install_does_nothing_when_claude_md_already_imports_agents_md() {
-    let dir = init_repo();
-    std::fs::write(dir.join("CLAUDE.md"), "# Notes\n\n@AGENTS.md\n").unwrap();
-
-    assert!(adr(&dir, &["install"], &[], "").status.success());
-
-    let content = std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap();
-    assert_eq!(content, "# Notes\n\n@AGENTS.md\n");
-}
-
-// adr: c304b7da-1843-43ad-930c-b01b3310483d
-// A file (CLAUDE.md) that holds nothing but what install wrote is deleted
-// on uninstall, not just emptied.
-#[test]
-fn install_claude_creates_claude_md_and_uninstall_deletes_it() {
+fn uninstall_leaves_a_claude_md_that_imports_agents_md() {
     let dir = init_repo();
     assert!(adr(&dir, &["install", "--claude"], &[], "")
         .status
         .success());
-    let created = std::fs::read(dir.join("CLAUDE.md")).unwrap();
-
-    assert!(adr(&dir, &["install", "--claude"], &[], "")
-        .status
-        .success());
-    assert_eq!(
-        std::fs::read(dir.join("CLAUDE.md")).unwrap(),
-        created,
-        "second install --claude must leave CLAUDE.md unchanged"
-    );
-    assert!(adr(&dir, &["install"], &[], "").status.success());
-    assert_eq!(
-        std::fs::read(dir.join("CLAUDE.md")).unwrap(),
-        created,
-        "plain install must leave the created CLAUDE.md unchanged"
-    );
+    std::fs::write(dir.join("CLAUDE.md"), "@AGENTS.md\n").unwrap();
 
     let out = adr_owner(&dir, &["uninstall"], "");
     assert!(out.status.success(), "uninstall failed: {}", stderr(&out));
-    assert!(
-        !dir.join("CLAUDE.md").exists(),
-        "CLAUDE.md should be deleted once it holds only the import"
+    assert_eq!(
+        std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap(),
+        "@AGENTS.md\n"
     );
 }
 
@@ -559,23 +499,19 @@ fn install_without_codex_flag_leaves_no_codex_directory() {
     );
 }
 
-// adr: ae63df95-0643-4108-af65-1e7a0009d631
-// With --codex, Codex's permission file (.codex/rules/adrdom.rules)
-// forbids every command in the same owner-commands list --claude's deny
-// entries are derived from.
+// adr: 7f406200-8ffa-4c7d-9749-8507efb8465d
+// With --codex, install writes Codex's permission file alone beside what it
+// writes for every agent: .codex/rules/adrdom.rules, which forbids every
+// command in the same owner-commands list --claude's deny entries are
+// derived from.
 #[test]
-fn install_codex_writes_rules_file_and_is_idempotent() {
+fn install_codex_writes_the_rules_file_alone_and_is_idempotent() {
     let dir = init_repo();
+    assert!(adr(&dir, &["install"], &[], "").status.success());
 
     let out = adr(&dir, &["install", "--codex"], &[], "");
     assert!(out.status.success(), "install failed: {}", stderr(&out));
-    assert!(
-        stdout(&out)
-            .lines()
-            .any(|l| l == "written: .codex/rules/adrdom.rules"),
-        "{}",
-        stdout(&out)
-    );
+    assert_eq!(stdout(&out), "written: .codex/rules/adrdom.rules\n");
 
     let rules = std::fs::read_to_string(dir.join(".codex/rules/adrdom.rules")).unwrap();
     for cmd in OWNER_COMMANDS {
@@ -613,7 +549,7 @@ fn install_claude_and_codex_flags_combine() {
     let out = adr(&dir, &["install", "--claude", "--codex"], &[], "");
     assert!(out.status.success(), "install failed: {}", stderr(&out));
 
-    assert!(dir.join("CLAUDE.md").is_file());
+    assert!(dir.join(".claude/settings.json").is_file());
     assert!(dir.join(".codex/rules/adrdom.rules").is_file());
 }
 
@@ -814,7 +750,7 @@ fn uninstall_refuses_without_owner_authorization() {
 
 // adr: 292359a4-0512-465b-b6a7-79838e66e5a5
 // uninstall removes everything install wrote outside adrdom (hooks,
-// hooksPath, the AGENTS.md/CLAUDE.md pieces, the deny entries) and leaves
+// hooksPath, the AGENTS.md section, the deny entries) and leaves
 // adrdom itself in place.
 #[test]
 fn uninstall_removes_everything_install_wrote_outside_adrdom() {
@@ -823,15 +759,14 @@ fn uninstall_removes_everything_install_wrote_outside_adrdom() {
         .status
         .success());
 
-    // Layer install onto owner-written AGENTS.md/CLAUDE.md content, the
-    // same way a real repo would look after the owner added their own
-    // text and re-ran install.
+    // Layer install onto owner-written AGENTS.md content, the same way a
+    // real repo would look after the owner added their own text and re-ran
+    // install.
     std::fs::write(
         dir.join("AGENTS.md"),
         "# My repo\n\nOwner notes.\n\n<!-- adrdom brief begin -->\nstale\n<!-- adrdom brief end -->\n",
     )
     .unwrap();
-    std::fs::write(dir.join("CLAUDE.md"), "# Notes\n\nOwner text.\n").unwrap();
     assert!(adr(&dir, &["install"], &[], "").status.success());
 
     assert!(dir.join(".githooks/pre-commit").is_file());
@@ -843,11 +778,6 @@ fn uninstall_removes_everything_install_wrote_outside_adrdom() {
 
     let agents = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
     assert_eq!(agents, "# My repo\n\nOwner notes.\n");
-
-    // uninstall removes the marker comment line, the `@AGENTS.md` line,
-    // and the blank line install put before them, so the file byte-reverts.
-    let claude = std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap();
-    assert_eq!(claude, "# Notes\n\nOwner text.\n");
 
     assert!(!dir.join(".githooks/pre-commit").exists());
     assert!(!dir.join(".githooks/commit-msg").exists());
@@ -895,42 +825,6 @@ fn uninstall_deletes_agents_md_that_held_only_the_brief() {
         !dir.join("AGENTS.md").exists(),
         "AGENTS.md should be deleted once it holds only the brief"
     );
-}
-
-// adr: c304b7da-1843-43ad-930c-b01b3310483d
-// A file with more in it than what install wrote (CLAUDE.md with the
-// owner's own text around the marker/import pair) keeps the rest: only
-// install's own lines come out, the file itself stays.
-#[test]
-fn uninstall_removes_claude_md_pair_but_keeps_a_bare_agents_import() {
-    let dir = init_repo();
-    assert!(adr(&dir, &["install"], &[], "").status.success());
-
-    std::fs::write(dir.join("CLAUDE.md"), "# Notes\n\nSome text.\n").unwrap();
-    assert!(adr(&dir, &["install", "--claude"], &[], "")
-        .status
-        .success());
-    let with_pair = std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap();
-    assert!(with_pair.lines().any(|l| l == "@AGENTS.md"));
-
-    let out = adr_owner(&dir, &["uninstall"], "");
-    assert!(out.status.success(), "uninstall failed: {}", stderr(&out));
-    // uninstall byte-reverts CLAUDE.md: marker line, import line, and the
-    // blank line install put before them are all removed.
-    let after = std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap();
-    assert_eq!(after, "# Notes\n\nSome text.\n");
-
-    // A bare `@AGENTS.md` the owner wrote themselves (no marker comment
-    // above it) is theirs and stays, even after another uninstall.
-    std::fs::write(dir.join("CLAUDE.md"), "# Notes\n\n@AGENTS.md\n").unwrap();
-    let out2 = adr_owner(&dir, &["uninstall"], "");
-    assert!(
-        out2.status.success(),
-        "second uninstall failed: {}",
-        stderr(&out2)
-    );
-    let after2 = std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap();
-    assert_eq!(after2, "# Notes\n\n@AGENTS.md\n");
 }
 
 // adr: c304b7da-1843-43ad-930c-b01b3310483d

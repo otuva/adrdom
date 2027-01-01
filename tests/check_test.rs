@@ -771,28 +771,6 @@ fn check_install_fails_when_agents_md_brief_differs() {
 }
 
 // adr: 6ef9eca6-fd8b-4211-aae7-00b37a2a9245
-// check fails when the CLAUDE.md import (an agent's installed block, checked
-// once .claude/ exists) differs from what install writes; the move is
-// running install again.
-#[test]
-fn check_install_fails_when_claude_md_does_not_import_agents_md() {
-    let dir = init_repo();
-    assert!(adr(&dir, &["install", "--claude"], &[], "")
-        .status
-        .success());
-    std::fs::write(dir.join("CLAUDE.md"), "# Notes\n\nNo import here.\n").unwrap();
-
-    let out = adr(&dir, &["check"], &[], "");
-    assert!(!out.status.success());
-    assert!(
-        stdout(&out)
-            .contains("CLAUDE.md does not import AGENTS.md; agent runs: adr install --claude"),
-        "{}",
-        stdout(&out)
-    );
-}
-
-// adr: 6ef9eca6-fd8b-4211-aae7-00b37a2a9245
 // check fails when the pre-commit hook differs from what install writes
 // (an agent's installed block, extended by the owner to cover the git
 // hooks); the move is running install again, which restores it.
@@ -971,44 +949,30 @@ fn installed_brief_tells_the_agent_not_to_build_without_a_covering_decision() {
     );
 }
 
-// adr: 4f925b13-ad16-48b8-acd1-3e30d6e308b6, 6ef9eca6-fd8b-4211-aae7-00b37a2a9245
-// A CLAUDE.md the owner wrote by hand, with no .claude/ directory: plain
-// install (no --claude) leaves it untouched (still missing the import), and
-// check does not hold CLAUDE.md's import to any standard while .claude/
-// does not exist.
+// adr: 6ef9eca6-fd8b-4211-aae7-00b37a2a9245, 7f406200-8ffa-4c7d-9749-8507efb8465d
+// A CLAUDE.md is the repository's own and no file install writes: check
+// passes right after install beside one that does not import AGENTS.md, and
+// beside none, with the flag naming Claude and without.
 #[test]
-fn check_install_passes_right_after_install_with_a_claude_md_present() {
-    let dir = init_repo();
-    std::fs::write(dir.join("CLAUDE.md"), "# Notes\n\nOwner text.\n").unwrap();
-    assert!(adr(&dir, &["install"], &[], "").status.success());
-    assert_eq!(
-        std::fs::read_to_string(dir.join("CLAUDE.md")).unwrap(),
-        "# Notes\n\nOwner text.\n",
-        "plain install must not touch an existing CLAUDE.md"
-    );
+fn check_install_holds_no_claude_md_to_anything() {
+    for args in [vec!["install"], vec!["install", "--claude"]] {
+        for text in [None, Some("# Notes\n\nOwner text.\n")] {
+            let dir = init_repo();
+            if let Some(text) = text {
+                std::fs::write(dir.join("CLAUDE.md"), text).unwrap();
+            }
+            assert!(adr(&dir, &args, &[], "").status.success());
 
-    let out = adr(&dir, &["check"], &[], "");
-    assert!(
-        !stdout(&out).contains("agent runs: adr install"),
-        "check should pass right after install: {}",
-        stdout(&out)
-    );
-}
-
-#[test]
-fn check_install_passes_right_after_install_claude_created_claude_md() {
-    let dir = init_repo();
-    assert!(adr(&dir, &["install", "--claude"], &[], "")
-        .status
-        .success());
-    assert!(dir.join("CLAUDE.md").is_file());
-
-    let out = adr(&dir, &["check"], &[], "");
-    assert!(
-        !stdout(&out).contains("agent runs: adr install"),
-        "check should pass right after install --claude: {}",
-        stdout(&out)
-    );
+            let out = adr(&dir, &["check"], &[], "");
+            assert!(
+                !stdout(&out).contains("CLAUDE.md")
+                    && !stdout(&out).contains("agent runs: adr install"),
+                "check should pass right after {:?}: {}",
+                args,
+                stdout(&out)
+            );
+        }
+    }
 }
 
 #[test]

@@ -375,7 +375,7 @@ fn install_with_a_flag_in_a_satellite_refuses_and_writes_nothing() {
         );
     }
     assert_eq!(status(&sat), before);
-    assert!(!sat.join("CLAUDE.md").exists());
+    assert!(!sat.join(".claude").exists());
 }
 
 // adr: a8280dd1-4bfa-4eeb-9656-1cd06381590a

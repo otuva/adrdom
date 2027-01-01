@@ -27,22 +27,32 @@ impl Program {
 }
 
 /// The program of the agent installed in `root` ("What does the reader
-/// run?", 5418b256 A): `claude` when `CLAUDE.md` has the import line,
-/// else `codex` when its rules file is there, else none.
+/// run?", 5418b256 A): `claude` when `.claude/settings.json` holds a deny
+/// entry install writes, else `codex` when its rules file is there, else
+/// none.
 pub fn program(root: &Path) -> Option<Program> {
-    let imports = std::fs::read_to_string(root.join("CLAUDE.md"))
-        .map(|c| {
-            c.lines()
-                .any(|l| l == crate::commands::install::CLAUDE_MD_IMPORT)
-        })
-        .unwrap_or(false);
-    if imports {
+    if holds_deny_entries(root) {
         Some(Program::Claude)
     } else if root.join(".codex/rules/adrdom.rules").is_file() {
         Some(Program::Codex)
     } else {
         None
     }
+}
+
+/// Whether `.claude/settings.json` in `root` holds a deny entry in the form
+/// install writes, which tells a file install wrote into from a repository's
+/// own.
+fn holds_deny_entries(root: &Path) -> bool {
+    std::fs::read_to_string(root.join(".claude/settings.json"))
+        .ok()
+        .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
+        .and_then(|v| v.pointer("/permissions/deny")?.as_array().cloned())
+        .is_some_and(|deny| {
+            deny.iter()
+                .filter_map(|e| e.as_str())
+                .any(crate::commands::is_tool_deny_entry)
+        })
 }
 
 /// The model the rows of `root` are read with now: the installed
