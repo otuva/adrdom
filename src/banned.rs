@@ -44,6 +44,11 @@ fn words_of(text: &str) -> Vec<Word> {
 /// language, and a text does not say its own: lowercased alone, a phrase in
 /// capitals is another phrase than the same one in small letters.
 fn folded(word: &str) -> String {
+    // Nearly every word of a repository, and the fold below changes no more
+    // of it than this.
+    if word.is_ascii() {
+        return word.to_ascii_lowercase();
+    }
     let composed: String = word.nfc().collect();
     composed
         .to_lowercase()

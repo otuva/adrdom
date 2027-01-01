@@ -226,7 +226,15 @@ pub fn version_of(lines: &[String], sec: &Section) -> String {
 }
 
 pub fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{:02x}", b)).collect()
+    // The ban scan writes one of these for every word of the repository, and
+    // `format!` for each byte was most of its time.
+    const DIGITS: [char; 16] = [
+        '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f',
+    ];
+    bytes
+        .iter()
+        .flat_map(|b| [DIGITS[usize::from(b >> 4)], DIGITS[usize::from(b & 15)]])
+        .collect()
 }
 
 pub fn sha256_hex(text: &str) -> String {
