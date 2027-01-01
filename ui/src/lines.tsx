@@ -204,6 +204,6 @@ export function Lines({ rows, gap = 'xs' }: { rows: Row[]; gap?: MantineSpacing 
 
 /** A block may open at any depth: the first line of it stands at the edge. */
 function depthOf(row: Row, rows: Row[]) {
-  const depth = (r: Row) => ('depth' in r ? r.depth : 0);
+  const depth = (r: Row) => ('depth' in r ? r.depth : r.kind === 'word' ? 1 : 0);
   return depth(row) - Math.min(...rows.map(depth));
 }

@@ -23,7 +23,7 @@ function Changed({ part }: { part: Part }) {
             {!marked && <ChangeBadge change={part.change} />}
             {part.head && <Lines rows={[part.head]} />}
           </Stack>
-          <Lines rows={part.rows} gap={4} />
+          <Lines rows={question ? part.rows.filter((row) => row.kind !== 'word') : part.rows} gap={4} />
           {question && <Supersedes question={question} />}
           {question && <Behind question={question} />}
         </Stack>
@@ -32,8 +32,8 @@ function Changed({ part }: { part: Part }) {
   );
 }
 
-function entries(parts: Part[]): Row[] {
-  return parts.flatMap((part) => (part.head ? [part.head] : []));
+function lines(parts: Part[]): Row[] {
+  return parts.flatMap((part) => (part.head ? [part.head, ...part.rows] : part.rows));
 }
 
 /** What the approval of a file signs. */
@@ -61,7 +61,7 @@ export function Approval({ act }: { act: Approve }) {
           <Accordion.Item value="same">
             <Accordion.Control>Not changed</Accordion.Control>
             <Accordion.Panel>
-              <Lines rows={entries(same)} />
+              <Lines rows={lines(same)} />
             </Accordion.Panel>
           </Accordion.Item>
         </Accordion>

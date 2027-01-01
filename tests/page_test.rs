@@ -361,6 +361,23 @@ fn a_removal_is_signed_as_one() {
     assert_eq!(parts[0]["change"], "removed", "{act:#}");
 }
 
+// A blame file approved for the first time is new, and so is each line of it.
+#[test]
+fn a_new_blame_file_is_signed_as_new() {
+    let dir = blame_setup();
+    blame_file(
+        &dir,
+        "old",
+        "docs/old.md",
+        "a\nb\nc\n",
+        "1-2\tdecision\n3-3\tdetail\n",
+    );
+    let page = assert_page_is_terminal(&dir, "a new blame file");
+    let act = &work(&page, "approve")[0]["act"];
+    assert_eq!(act["status"]["name"], "new", "{act:#}");
+    assert_eq!(act["parts"][0]["change"], "added", "{act:#}");
+}
+
 // A line said of every question struck from a plan stands by itself, not
 // under the question it is printed after.
 #[test]

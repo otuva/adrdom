@@ -14,7 +14,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useAct, type Act as Sent } from './api';
 import { Approval } from './Approval';
-import { Lines, MOVER, Status } from './lines';
+import { ChangeBadge, Lines, MOVER, Status } from './lines';
 import { Outcome } from './Outcome';
 import { Question } from './Question';
 import { addressOf, useRecords } from './records';
@@ -181,6 +181,7 @@ function ApproveWork(acts: Acts) {
             {picked.title}
           </Title>
           {act.kind === 'approve' && <Status state={act.status} />}
+          {act.kind === 'approve_entry' && act.part && <ChangeBadge change={act.part.change} />}
         </Group>
         <Text size="xs">{act.file}</Text>
       </div>
@@ -270,8 +271,15 @@ export function WaitingScreen() {
     now.current = asked;
   }, [asked]);
   const owed = page.waiting.work.filter((w) => w.mover === 'owner');
-  const picked = owed.find((w) => w.key === asked) ?? owed[0];
+  // The move on the screen stays there while it waits, whatever comes to wait
+  // before it.
+  const [shown, setShown] = useState<string>();
+  const of = (key?: string | null) => owed.find((w) => w.key === key);
+  const picked = of(asked) ?? of(shown) ?? owed[0];
   const key = picked?.key;
+  if (key !== shown) {
+    setShown(key);
+  }
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [key]);

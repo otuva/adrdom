@@ -230,6 +230,48 @@ describe('an approval', () => {
     expect(screen.queryByText('Not changed')).toBeNull();
   });
 
+  it('keeps the word of the reader under a question not changed', async () => {
+    const plan = work('Fruit', {
+      kind: 'approve',
+      file: 'adrdom/decisions/fruit.md',
+      status: { name: 'changed', text: 'changed' },
+      parts: [
+        {
+          head: entry(thing('q1', 'Does the kitchen cut an apple?')),
+          question: 'q1',
+          change: 'none',
+          rows: [{ kind: 'word', text: '', word: 'inconsistent', thing: thing('q2', 'Does the customer pick a slice?') }],
+        },
+      ],
+      stays_current: [],
+    });
+    const { user } = open('/', page({ topics: [fruit] }, [plan]));
+    await user.click(await screen.findByRole('button', { name: 'Not changed' }));
+    expect(await screen.findByText('inconsistent')).toBeDefined();
+  });
+
+  it('stays on the screen when another comes to wait before it', async () => {
+    const { hold } = open('/', approve);
+    await heading('What does cut an apple?');
+    const before = work('pear', { kind: 'approve_entry', file: 'adrdom/terms.md', name: 'pear', part: null });
+    hold({ ...approve, waiting: { ...approve.waiting, work: [before, ...approve.waiting.work] } });
+    fireEvent.focus(window);
+    await within(moves()).findByText('pear');
+    await heading('What does cut an apple?');
+  });
+
+  it('of a term gone says so', async () => {
+    const gone = work('pear', {
+      kind: 'approve_entry',
+      file: 'adrdom/terms.md',
+      name: 'pear',
+      part: { head: null, question: null, change: 'removed', rows: [] },
+    });
+    open('/', page({}, [gone]));
+    await screen.findByRole('heading', { name: 'pear' });
+    expect(screen.getByText('Removed')).toBeDefined();
+  });
+
   it('marks a question struck from the plan once', async () => {
     const head: Row = { kind: 'entry', text: '', depth: 0, thing: thing('q9', 'Does the peel go?'), change: 'removed' };
     const plan = work('Fruit', {

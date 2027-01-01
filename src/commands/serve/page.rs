@@ -443,8 +443,14 @@ fn approval(r: &Records, names: &Names, path: &str) -> Option<Act> {
         return None;
     };
     // Of a file gone from disk the listing marks the file alone: everything
-    // in it goes with it.
-    let gone = matches!(status, out::Status::File(FileStatus::Removed));
+    // in it goes with it. The lines of a new file under no head are new.
+    let whole = |p: &Part| match status {
+        out::Status::File(FileStatus::Removed) => Change::Removed,
+        out::Status::File(FileStatus::New) if p.head.is_none() && p.change != Change::None => {
+            Change::Added
+        }
+        _ => p.change,
+    };
     Some(Act::Approve {
         file: path.to_string(),
         status: state(status),
@@ -452,7 +458,7 @@ fn approval(r: &Records, names: &Names, path: &str) -> Option<Act> {
             .into_iter()
             .map(|g| g.part(names))
             .map(|p| Part {
-                change: if gone { Change::Removed } else { p.change },
+                change: whole(&p),
                 ..p
             })
             .collect(),
