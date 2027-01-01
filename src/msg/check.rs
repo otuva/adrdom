@@ -236,6 +236,15 @@ pub fn banned_phrase_at(location: &str, suffix: &str) -> Said {
     )
 }
 
+/// A banned phrase in the path of a file, the phrase masked in `path`.
+pub fn banned_phrase_in_path(path: &str, suffix: &str) -> Said {
+    said(
+        &crate::rule::BANNED_PHRASE_ABSENT_FROM_FILES,
+        format!("{}: banned phrase in the path{}", path, suffix),
+        Next::agent(Act::Rewrites(Part::Path)),
+    )
+}
+
 pub fn banned_missing_from_file(hash_prefix: &str) -> Said {
     said(
         &crate::rule::BAN_LIST_MATCHES_LEDGER,

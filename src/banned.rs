@@ -1,5 +1,6 @@
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
+use std::ops::Range;
 use std::path::Path;
 
 /// Where the hashed ban list lives, relative to the repo root: the one
@@ -8,25 +9,51 @@ use std::path::Path;
 /// `unban`, `check --banned`, `terms_refusals`, `install`).
 pub use crate::repo::BAN_LIST;
 
-/// Every word of `text` in order, lowercased, each with the 1-based line it
-/// stands on: what `ban`, `unban` and the scan all read a text as. A word is
-/// `text::word_runs`' (a maximal run of alphanumerics), so whatever stands
-/// between two words, a space, a mark or a line end, is part of neither.
-fn words_of(text: &str) -> Vec<(usize, String)> {
-    text.lines()
-        .enumerate()
-        .flat_map(|(i, line)| {
-            crate::text::word_runs(line)
-                .into_iter()
-                .map(move |w| (i + 1, w.to_lowercase()))
+/// A word of a text as `ban`, `unban` and the scan all read it.
+struct Word {
+    /// The 1-based line it stands on.
+    line: usize,
+    /// The bytes of the text it spans.
+    span: Range<usize>,
+    /// The word with its case folded.
+    folded: String,
+}
+
+/// Every word of `text` in order. A word is `text::word_spans`' (a maximal
+/// run of alphanumerics), so whatever stands between two words, a space, a
+/// mark or a line end, is part of neither.
+fn words_of(text: &str) -> Vec<Word> {
+    let (mut line, mut read) = (1, 0);
+    crate::text::word_spans(text)
+        .into_iter()
+        .map(|span| {
+            line += text[read..span.start].matches('\n').count();
+            read = span.start;
+            Word {
+                line,
+                folded: folded(&text[span.clone()]),
+                span,
+            }
         })
+        .collect()
+}
+
+/// `word` with its case folded: lowercased, and the four letters I, ı, İ and
+/// i one letter. Which of them is the capital of which depends on the
+/// language, and a text does not say its own: lowercased alone, a phrase in
+/// capitals is another phrase than the same one in small letters.
+fn folded(word: &str) -> String {
+    word.to_lowercase()
+        .chars()
+        .filter(|c| *c != crate::text::DOT_ABOVE)
+        .map(|c| if c == '\u{131}' { 'i' } else { c })
         .collect()
 }
 
 /// The hash of the phrase `words` make in a row: the words alone, one space
 /// between each two, whatever stood between them in the text.
-fn hash_of(words: &[(usize, String)]) -> String {
-    let words: Vec<&str> = words.iter().map(|(_, w)| w.as_str()).collect();
+fn hash_of(words: &[Word]) -> String {
+    let words: Vec<&str> = words.iter().map(|w| w.folded.as_str()).collect();
     crate::record::sha256_hex(&words.join(" "))
 }
 
@@ -84,6 +111,41 @@ impl Entry {
         let words = self.words.map(|n| n.to_string());
         let parts: Vec<&str> = words.iter().chain(&self.term).map(String::as_str).collect();
         parts.join(" ")
+    }
+}
+
+/// What `ban` or `unban` was given on its input: one phrase a line, each with
+/// the 1-based line it stands on. A blank line gives nothing.
+pub struct Given {
+    pub phrases: Vec<(usize, Entry)>,
+    /// What is wrong with the input, by the line it is said of: a line that
+    /// holds text and no word, or an input that holds no phrase at all.
+    pub faults: BTreeMap<usize, String>,
+}
+
+impl Given {
+    /// Reads `input`, each phrase under `term`; `next` is the move that
+    /// clears a fault.
+    pub fn read(input: &str, term: Option<&str>, next: &crate::msg::Next) -> Given {
+        let mut given = Given {
+            phrases: Vec::new(),
+            faults: BTreeMap::new(),
+        };
+        for (n, line) in (1..).zip(input.lines()) {
+            match Entry::of_phrase(line, term.map(str::to_string)) {
+                Some(phrase) => given.phrases.push((n, phrase)),
+                None if line.trim().is_empty() => {}
+                None => {
+                    let fault = crate::msg::input_line_without_word(n, next.clone());
+                    given.faults.insert(n, fault);
+                }
+            }
+        }
+        if given.phrases.is_empty() && given.faults.is_empty() {
+            let fault = crate::msg::no_phrase_given(next.clone());
+            given.faults.insert(1, fault);
+        }
+        given
     }
 }
 
@@ -159,62 +221,99 @@ impl Scan {
         text: &str,
         terms: &'a [crate::terms::Term],
     ) -> impl Iterator<Item = Hit> + 'a {
-        let words = if self.lengths.is_empty() {
+        let words = self.words_of(text);
+        let mut seen: HashSet<(usize, String)> = HashSet::new();
+        self.runs(words.len()).filter_map(move |run| {
+            let run = &words[run];
+            let hash = hash_of(run);
+            let term = self.terms.get(&hash)?;
+            let line = run.first()?.line;
+            if !seen.insert((line, hash)) {
+                return None;
+            }
+            let term = term.as_deref().and_then(|id| {
+                terms
+                    .iter()
+                    .find(|t| t.id.as_deref() == Some(id))
+                    .map(|t| t.name.clone())
+            });
+            Some(Hit { line, term })
+        })
+    }
+
+    /// `text` with every word of a banned phrase in it put out of sight: what
+    /// a line that names a path or a heading prints of it, since a hit never
+    /// prints the matched text (per "What does the ban scan read?").
+    pub fn masked(&self, text: &str) -> String {
+        let words = self.words_of(text);
+        let hidden: BTreeSet<usize> = self
+            .runs(words.len())
+            .filter(|run| self.terms.contains_key(&hash_of(&words[run.clone()])))
+            .flatten()
+            .collect();
+        let mut out = String::with_capacity(text.len());
+        let mut read = 0;
+        for span in hidden.into_iter().map(|i| &words[i].span) {
+            out.push_str(&text[read..span.start]);
+            out.push_str("***");
+            read = span.end;
+        }
+        out.push_str(&text[read..]);
+        out
+    }
+
+    /// The words of `text`; none are read when nothing is looked for.
+    fn words_of(&self, text: &str) -> Vec<Word> {
+        if self.lengths.is_empty() {
             Vec::new()
         } else {
             words_of(text)
-        };
-        let mut seen: HashSet<(usize, String)> = HashSet::new();
-        (0..words.len())
-            .flat_map(|start| self.lengths.iter().map(move |n| (start, *n)))
-            .filter_map(move |(start, n)| {
-                let run = words[start..].get(..n)?;
-                let hash = hash_of(run);
-                let term = self.terms.get(&hash)?;
-                let line = run.first()?.0;
-                if !seen.insert((line, hash)) {
-                    return None;
-                }
-                let term = term.as_deref().and_then(|id| {
-                    terms
-                        .iter()
-                        .find(|t| t.id.as_deref() == Some(id))
-                        .map(|t| t.name.clone())
-                });
-                Some(Hit { line, term })
-            })
+        }
+    }
+
+    /// Every run of a text of `words` words that is as long as a phrase
+    /// looked for, in the order of the text.
+    fn runs(&self, words: usize) -> impl Iterator<Item = Range<usize>> + '_ {
+        (0..words)
+            .flat_map(|start| self.lengths.iter().map(move |n| start..start + n))
+            .filter(move |run| run.end <= words)
     }
 }
 
-/// Every phrase the ledger currently says is banned (per "Does the tool
-/// rewrite the ban list from the ledger?" and "Does check hold the ban list
-/// equal to the ledger?"): for each hash that ever carries a `banned` or
-/// `unbanned` row, its latest such row -- by the ledger's own order
-/// (`ledger::parse` already sorts `rows` by time, never by file position) --
-/// kept only when that latest row is `banned`, with what its `detail` column
-/// carries. Shared by `check_banned_ledger` and `adr ban --rebuild`, so the
-/// two can never disagree about what "banned now" means.
-pub fn currently_banned(led: &crate::ledger::Ledger) -> Vec<Entry> {
+/// The `banned` row of every phrase the ledger says is banned now (per "Does
+/// the tool rewrite the ban list from the ledger?" and "Does check hold the
+/// ban list equal to the ledger?"), the oldest first: for each hash that ever
+/// carries a `banned` or `unbanned` row, its latest such row -- by the
+/// ledger's own order (`ledger::parse` already sorts `rows` by time, never by
+/// file position) -- kept only when that latest row is `banned`. The one
+/// reading of "banned now": `check`, `ban`, `unban`, `ban --rebuild` and
+/// `show --bans` can never disagree about it.
+pub fn rows(led: &crate::ledger::Ledger) -> Vec<&crate::ledger::Row> {
     let mut latest: HashMap<&str, &crate::ledger::Row> = HashMap::new();
     for row in &led.rows {
         if row.event == "banned" || row.event == "unbanned" {
             latest.insert(&row.hash, row);
         }
     }
-    latest
+    let mut rows: Vec<&crate::ledger::Row> = latest
         .into_values()
         .filter(|row| row.event == "banned")
+        .collect();
+    rows.sort_by(|a, b| (&a.time, &a.hash).cmp(&(&b.time, &b.hash)));
+    rows
+}
+
+/// `rows`, each as the entry of the ban list its `detail` column carries.
+pub fn currently_banned(led: &crate::ledger::Ledger) -> Vec<Entry> {
+    rows(led)
+        .into_iter()
         .map(|row| Entry::read(&row.hash, &row.detail))
         .collect()
 }
 
 /// The exact bytes `write_sorted` writes for `entries` -- in `Entry`'s own
 /// order, then deduplicated to one line per hash -- without touching the
-/// filesystem. Split out from `write_sorted` so a caller that only wants to
-/// write when the result would actually differ from what's already on disk
-/// (`ban`, when it finds no new phrase to ban itself but the file may still
-/// be stale against the ledger) can compare first instead of writing
-/// speculatively.
+/// filesystem: `write_list` compares it with the file first.
 ///
 /// When two entries share one hash under different term uuids -- two
 /// branches banning the same phrase under two different `--term` calls, then
@@ -236,13 +335,26 @@ pub fn sorted_content(entries: &[Entry]) -> String {
 
 /// Rewrites the whole ban list at `path` to `sorted_content(&entries)` (per
 /// "Does the tool write the ban list in one fixed order?"): one line per
-/// entry, no duplicate hashes. `ban` calls this with the ledger's own
-/// banned set plus the newly banned ones folded in; `unban` calls it with
-/// the existing entries minus the ones it removed; `--rebuild` calls it
-/// with the ledger's banned set alone. All end up writing the same sorted,
-/// deduplicated shape, so this is the one place that shape is written.
+/// entry, no duplicate hashes.
 pub fn write_sorted(path: &Path, entries: Vec<Entry>) -> std::io::Result<()> {
     fs::write(path, sorted_content(&entries))
+}
+
+/// Writes the ban list of `root` as what its ledger says is banned now,
+/// unless it already holds exactly that: whether it wrote. A list missing or
+/// unreadable is written, conflict markers from a merge are written over. The
+/// one way the list is ever changed: `ban` and `unban` write their rows first
+/// and call this, and `ban --rebuild` calls it alone (per "Does the tool
+/// rewrite the ban list from the ledger?").
+pub fn write_list(root: &Path) -> std::io::Result<bool> {
+    let led = crate::ledger::read(&root.join(crate::repo::LEDGER_PATH));
+    let entries = currently_banned(&led);
+    let path = root.join(BAN_LIST);
+    if fs::read_to_string(&path).ok() == Some(sorted_content(&entries)) {
+        return Ok(false);
+    }
+    write_sorted(&path, entries)?;
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -310,6 +422,35 @@ mod tests {
             Entry::of_phrase("\u{130}stanbul", None).unwrap().words,
             Some(1)
         );
+    }
+
+    // adr: b2015069-81b4-4439-b139-cfb96b82d053
+    #[test]
+    fn a_phrase_is_found_in_capitals_whichever_i_its_language_writes() {
+        let (small, title, capital) = ("iş bankası", "İş Bankası", "İŞ BANKASI");
+        // What a program that knows no Turkish makes of the title in small
+        // letters: an i and its dot, two characters.
+        let lowered = title.to_lowercase();
+        for phrase in [small, title, capital, &lowered] {
+            for text in [small, title, capital, &lowered, "IŞ BANKASI"] {
+                assert_eq!(lines(&[phrase], text), vec![1], "{} in {}", phrase, text);
+            }
+        }
+    }
+
+    // adr: d8a9dfff-de89-442c-a08c-8276efab3f36
+    #[test]
+    fn a_masked_text_holds_no_word_of_a_phrase_found_in_it() {
+        let scan = scan(&["alpha beta", "beta gamma", "İş"]);
+        for (text, masked) in [
+            ("docs/alpha-beta.md", "docs/***-***.md"),
+            ("alpha beta gamma", "*** *** ***"),
+            ("alpha/gamma.md", "alpha/gamma.md"),
+            ("iş ALPHA_Beta x", "*** ***_*** x"),
+            ("", ""),
+        ] {
+            assert_eq!(scan.masked(text), masked);
+        }
     }
 
     #[test]

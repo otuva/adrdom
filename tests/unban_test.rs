@@ -43,9 +43,8 @@ fn unban_of_a_word_not_banned_writes_no_row_and_says_so() {
     assert!(adr(&dir, &["install"], &[], "").status.success());
 
     let out = adr_owner(&dir, &["unban"], "neverbanned\n");
-    assert!(out.status.success(), "unban failed: {}", stderr(&out));
-    // No row written, so nothing printed on standard output; the word given
-    // that was not banned is a finding on the input, on standard error.
+    // No row written: the finding on the input is what stopped it.
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
     assert_eq!(stdout(&out), "", "{}", stdout(&out));
     assert!(stderr(&out).contains("not banned"), "{}", stderr(&out));
 

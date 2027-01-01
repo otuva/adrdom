@@ -132,6 +132,7 @@ export function page(more: Partial<Page> = {}, moves: Work[] = [], findings: Row
     terms: null,
     others: [],
     check: { fails: 0, rows: [] },
+    bans: [record('nothing is banned')],
     ...more,
   };
 }

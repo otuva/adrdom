@@ -32,9 +32,9 @@ pub fn run() -> i32 {
         return 1;
     }
 
-    // One line per `unbanned` row, and on standard error the finding on
-    // the words given that were not banned (per "What does a command that
-    // writes print?", 069a6b4a A).
+    // One line per `unbanned` row, and on standard error the finding on each
+    // line of the input that lifted nothing (per "What does a writing command
+    // print?", 8846f6d1 A).
     match actions::do_unban(&root, &input) {
         Ok(outcome) => {
             out::print_events(&outcome.events);

@@ -114,6 +114,7 @@ $ tail -1 adrdom/state/ledger.tsv
 | `plan <file>` | do the file's next step, print the move |
 | `read` | read current decisions against each other |
 | `show [name or words]` | the moves; a decision, term or file by id, heading, name or words |
+| `show --bans` | what is banned: the day, the number of words and the term |
 | `check` | what the hooks run |
 | `ban` | ban the lines on stdin |
 
@@ -122,7 +123,7 @@ $ tail -1 adrdom/state/ledger.tsv
 | `approve <file> [entry]` | topic file (and ask its questions), terms entry or blame file |
 | `answer <id>@<version> <letter\|refuse>` | pick an option, or refuse the question |
 | `serve` | owner's page on 127.0.0.1 |
-| `unban` | lift a ban |
+| `unban` | unban the lines on stdin |
 | `uninstall` | remove what install wrote outside `adrdom/` |
 
 ## Contributing

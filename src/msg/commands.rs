@@ -53,6 +53,16 @@ pub fn in_use_at(location: &str, again: Cmd) -> Said {
     )
 }
 
+/// The path of a file a phrase `ban` was given stands in, the phrase masked
+/// in it.
+pub fn in_use_in_path(path: &str, again: Cmd) -> Said {
+    said(
+        &crate::rule::BAN_NOT_ON_USED_PHRASE,
+        format!("{}: its path holds a phrase given", path),
+        Next::agent_then_runs(Act::Rewrites(Part::Path), again),
+    )
+}
+
 // --- settings.json shape (install --claude / check / uninstall) -----------
 
 /// The move on a failure of an owner command the owner cannot clear by

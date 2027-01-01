@@ -721,7 +721,7 @@ mod tests {
             set_on_answered_question(&q("dependent"), &q("target")).text(),
             question_without_body(&q("heading")).text(),
             ask_supersedes_not_current(&q("heading"), "id-1", Some(&q("name"))).text(),
-            banned_phrase_in_candidate(&q("heading"), "").text(),
+            banned_phrase_in_candidate(&q("heading").inline(), "").text(),
             pairs_no_term(&q("heading")).text(),
             pairs_no_term_at_write(&q("heading")).text(),
             invalid_letter("z", "id-1@abcd1234"),
@@ -754,6 +754,7 @@ mod tests {
             answer_set_changed(&q("dependent"), &q("heading")).text(),
             answer_conflict(&q("heading"), "A", "B").text(),
             banned_phrase_at("x.md:3", "").text(),
+            banned_phrase_in_path("***.md", "").text(),
             banned_missing_from_file("abcdef123456").text(),
             banned_missing_from_ledger("abcdef123456").text(),
             banned_unbanned_but_in_file("abcdef123456").text(),
@@ -898,6 +899,7 @@ mod tests {
             // Added with the one-printer build: each names its move too.
             already_closed(&q("heading"), crate::status::QuestionStatus::Dropped),
             in_use_at("x.md:3", command(&["ban"])).text(),
+            in_use_in_path("***.md", command(&["ban"])).text(),
             supersedes_names_twice(&q("heading"), "entry").text(),
             depends_names_twice(&q("heading"), "entry").text(),
             stdout_write_failed(e, Actor::Owner, command(&["approve", "x.md"])),
@@ -957,7 +959,9 @@ mod tests {
             ledger_dropped_text_differs("id-1").text(),
             ledger_dropped_set_holds_letter("id-1", "A").text(),
             ledger_dropped_not_standing_on("id-1", "id-2").text(),
-            unban_not_banned(2),
+            unban_not_banned(2, Next::owner_runs(Cmd::adr("unban"))),
+            input_line_without_word(2, Next::owner_runs(Cmd::adr("unban"))),
+            no_phrase_given(Next::agent_runs(Cmd::adr("ban"))),
             message_file_unreadable("m.txt", e),
         ];
         for o in &outputs {

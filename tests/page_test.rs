@@ -98,6 +98,7 @@ fn printed(dir: &Path, args: &[&str]) -> Vec<String> {
 fn terminal(dir: &Path, page: &Value) -> Vec<String> {
     let mut lines = printed(dir, &["show", "--all"]);
     lines.extend(printed(dir, &["check"]));
+    lines.extend(printed(dir, &["show", "--bans"]));
     lines.extend(printed(dir, &["show", "adrdom/terms.md"]));
     for o in page["others"].as_array().unwrap() {
         lines.extend(printed(dir, &["show", o["file"].as_str().unwrap()]));
@@ -650,4 +651,27 @@ fn the_search_lists_what_show_prints() {
         let rows: Value = serde_json::from_str(&resp.body).unwrap();
         assert_eq!(lines_of(&rows), printed(&dir, &["show", words]), "{words}");
     }
+}
+
+// adr: a9e9e370-7768-4a79-b67b-7fe0926b5670
+//
+// The bans the page lists are the lines `show --bans` prints, with none
+// banned and with some.
+#[test]
+fn the_page_lists_the_bans_show_prints() {
+    let dir = drafted(&two());
+    let printed = || -> Vec<String> {
+        let out = adr(&dir, &["show", "--bans"], &[], "");
+        stdout(&out).lines().map(str::to_string).collect()
+    };
+    assert_eq!(lines_of(&record(&dir)["bans"]), printed());
+    for (args, phrase) in [
+        (vec!["ban"], "purple walrus\n"),
+        (vec!["ban", "--term", "other"], "zorblax\n"),
+    ] {
+        let out = adr(&dir, &args, &[], phrase);
+        assert!(out.status.success(), "{}", stderr(&out));
+    }
+    assert_eq!(printed().len(), 2);
+    assert_eq!(lines_of(&record(&dir)["bans"]), printed());
 }

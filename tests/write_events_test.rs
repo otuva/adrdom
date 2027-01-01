@@ -169,18 +169,22 @@ fn a_supersedes_line_naming_one_decision_twice_is_found() {
 
 // adr: 8846f6d1-cd8c-4b87-b6f2-35bc8adf6763
 //
-// Unban counts the phrases given, one a line: two phrases, none banned,
-// read as two; what is banned is what the ledger says, whatever the
-// ban list holds.
+// Unban names each line of its input that lifts nothing, by its number and
+// never the phrase, and lifts the rest; what is banned is what the ledger
+// says, whatever the ban list holds.
 #[test]
-fn unban_counts_phrases_and_reads_the_ledger() {
+fn unban_names_the_lines_that_lift_nothing_and_reads_the_ledger() {
     let dir = init_repo();
     assert!(adr(&dir, &["install"], &[], "").status.success());
-    let out = adr_owner(&dir, &["unban"], "alpha beta\ngamma\n");
-    assert!(
-        stderr(&out).contains("2 of the phrases given were not banned"),
-        "{}",
-        stderr(&out)
+    assert!(adr(&dir, &["ban"], &[], "quagga\n").status.success());
+    let out = adr_owner(&dir, &["unban"], "alpha beta\n\nquagga\n***\ngamma\n");
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(stdout(&out), "unbanned: a phrase\n");
+    assert_eq!(
+        stderr(&out),
+        "unban: line 1 of the input: not banned; owner runs: adr unban\n\
+         unban: line 4 of the input: holds no word; owner runs: adr unban\n\
+         unban: line 5 of the input: not banned; owner runs: adr unban\n"
     );
 
     assert!(adr(&dir, &["ban"], &[], "zorblax\n").status.success());
@@ -223,8 +227,9 @@ fn ban_and_rebuild_bring_a_missing_list_back_alike() {
     for args in [vec!["ban"], vec!["ban", "--rebuild"]] {
         let dir = init_repo();
         assert!(adr(&dir, &["install"], &[], "").status.success());
+        assert!(adr(&dir, &["ban"], &[], "zorblax\n").status.success());
         std::fs::remove_file(dir.join("adrdom/state/banned.sha256")).unwrap();
-        let out = adr(&dir, &args, &[], "");
+        let out = adr(&dir, &args, &[], "zorblax\n");
         assert!(out.status.success(), "{:?}: {}", args, stderr(&out));
         assert_eq!(
             stdout(&out),
@@ -232,8 +237,50 @@ fn ban_and_rebuild_bring_a_missing_list_back_alike() {
             "{:?}",
             args
         );
-        assert_eq!(stdout(&adr(&dir, &args, &[], "")), "", "{:?}", args);
+        let again = adr(&dir, &args, &[], "zorblax\n");
+        assert_eq!(stdout(&again), "", "{:?}", args);
     }
+}
+
+// adr: 8846f6d1-cd8c-4b87-b6f2-35bc8adf6763
+// adr: b0e865b4-9204-4c55-9f5b-dcb755b3a03b
+//
+// An input that gives no phrase stops ban and unban, each with its move and
+// nothing written; a line with no word beside a phrase is said by its
+// number, and the phrase is banned.
+#[test]
+fn an_input_with_no_phrase_stops_ban_and_unban() {
+    let dir = init_repo();
+    assert!(adr(&dir, &["install"], &[], "").status.success());
+    let ledger = || std::fs::read_to_string(dir.join("adrdom/state/ledger.tsv")).unwrap();
+    let before = ledger();
+    for (input, ban, unban) in [
+        ("", "no phrase given; agent", "no phrase given; owner"),
+        ("\n  \n", "no phrase given; agent", "no phrase given; owner"),
+        (
+            "\n***\n",
+            "line 2 of the input: holds no word; agent",
+            "line 2 of the input: holds no word; owner",
+        ),
+    ] {
+        let out = adr(&dir, &["ban"], &[], input);
+        assert_eq!(out.status.code(), Some(1), "{:?}", input);
+        assert_eq!(stdout(&out), "", "{:?}", input);
+        assert_eq!(stderr(&out), format!("ban: {} runs: adr ban\n", ban));
+        let out = adr_owner(&dir, &["unban"], input);
+        assert_eq!(out.status.code(), Some(1), "{:?}", input);
+        assert_eq!(stdout(&out), "", "{:?}", input);
+        assert_eq!(stderr(&out), format!("unban: {} runs: adr unban\n", unban));
+    }
+    assert_eq!(ledger(), before);
+
+    let out = adr(&dir, &["ban"], &[], "zorblax\n***\n");
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(stdout(&out), "banned: a phrase\n");
+    assert_eq!(
+        stderr(&out),
+        "ban: line 2 of the input: holds no word; agent runs: adr ban\n"
+    );
 }
 
 // adr: 8846f6d1-cd8c-4b87-b6f2-35bc8adf6763
@@ -324,4 +371,42 @@ fn a_crlf_hook_is_written_again_and_a_crlf_brief_is_found() {
     assert!(adr(&dir, &["install"], &[], "").status.success());
     let after = std::fs::read_to_string(dir.join("AGENTS.md")).unwrap();
     assert_eq!(after.matches("adrdom brief begin").count(), 1, "{}", after);
+}
+
+// adr: 06b7e003-4d9f-427a-a798-c1af97865411
+//
+// A ledger that refuses the row leaves the ban list as it was: a hash on the
+// list with no row would be lost at the next rebuild. A list that refuses
+// the write leaves the row, and a rebuild writes the list from it.
+#[cfg(unix)]
+#[test]
+fn ban_writes_the_ledger_before_the_list() {
+    let dir = widget_repo();
+    let (ledger, list) = (
+        dir.join("adrdom/state/ledger.tsv"),
+        dir.join("adrdom/state/banned.sha256"),
+    );
+    let read = |p: &Path| std::fs::read_to_string(p).unwrap();
+    let (rows, before) = (read(&ledger), read(&list));
+
+    set_mode(&ledger, 0o444);
+    let out = adr(&dir, &["ban"], &[], "zebra\n");
+    set_mode(&ledger, 0o644);
+    assert_eq!(out.status.code(), Some(1), "{}", stdout(&out));
+    assert_eq!((read(&ledger), read(&list)), (rows, before.clone()));
+
+    set_mode(&list, 0o444);
+    let out = adr(&dir, &["ban"], &[], "zebra\n");
+    set_mode(&list, 0o644);
+    assert_eq!(out.status.code(), Some(1), "{}", stdout(&out));
+    assert!(
+        stderr(&out).contains("adr ban --rebuild"),
+        "{}",
+        stderr(&out)
+    );
+    assert_eq!(read(&list), before);
+
+    let out = adr(&dir, &["ban", "--rebuild"], &[], "");
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(read(&list).lines().count(), 1, "{}", read(&list));
 }

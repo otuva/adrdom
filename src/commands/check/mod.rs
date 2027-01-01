@@ -15,7 +15,7 @@ mod terms;
 mod tests;
 mod waiting;
 
-pub(crate) use banned::collect_targets;
+pub(crate) use banned::places;
 pub(crate) use satellite::report as satellite_report;
 pub(crate) use tests::satellite_missing_finding;
 pub(crate) use waiting::work;
