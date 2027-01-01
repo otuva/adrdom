@@ -1,10 +1,9 @@
-import { ActionIcon, Anchor, Box, Group, Tree, useTree, type TreeNodeData } from '@mantine/core';
+import { ActionIcon, Box, Group, Tree, useTree, type TreeNodeData } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router';
-import { Closed, Opened, Status } from './icons';
+import { Closed, Opened } from './icons';
+import { Listed, ListRow } from './lines';
 import { topicAddress } from './records';
 import type { Row, Topic } from './record';
-import { Body, Note } from './type';
 
 type Entry = Extract<Row, { kind: 'entry' }>;
 
@@ -41,6 +40,7 @@ export function TopicTree({ topic, picked }: { topic: Topic; picked?: string }) 
   const rows = useMemo(() => topic.tree.filter((row) => row.kind === 'entry'), [topic]);
   const data = useMemo(() => nest(rows), [rows]);
   const places = rows.flatMap((row, i) => (row.thing.key === picked ? [i] : []));
+  const first = places[0] ?? -1;
   const [closed, setClosed] = useState<string[]>([]);
   const tree = useTree({
     expandedState: Object.fromEntries(rows.map((_, i) => [i, !closed.includes(String(i))])),
@@ -48,13 +48,15 @@ export function TopicTree({ topic, picked }: { topic: Topic; picked?: string }) 
     selectedState: places.map(String),
   });
   const root = useRef<HTMLUListElement>(null);
-  const first = places[0] ?? -1;
   useEffect(() => {
     const above = over(rows, first);
     setClosed((now) => now.filter((place) => !above.includes(Number(place))));
   }, [first, rows]);
   useEffect(() => {
-    root.current?.querySelector(`[data-value="${first}"]`)?.scrollIntoView({ block: 'nearest' });
+    // The row alone: an item holds what stands under it as well.
+    root.current
+      ?.querySelector(`[data-value="${first}"] > [data-value]`)
+      ?.scrollIntoView({ block: 'nearest' });
   }, [first]);
 
   return (
@@ -64,16 +66,22 @@ export function TopicTree({ topic, picked }: { topic: Topic; picked?: string }) 
       data={data}
       tree={tree}
       withLines
+      // The lines of a tree meet a text with no room over it: the rows, which
+      // have some, stand higher by as much.
+      pt={6}
       expandOnClick={false}
       renderNode={({ node, expanded, hasChildren, elementProps }) => {
         const { thing } = rows[Number(node.value)];
         return (
           <Group
             {...elementProps}
-            gap={6}
-            py={6}
-            pe="xs"
+            // The link in the row marks what is picked. The tree's own click
+            // would bring into view all that stands on the question.
+            data-selected={undefined}
+            onClick={undefined}
+            top={-6}
             bdrs="md"
+            gap={0}
             wrap="nowrap"
             align="flex-start"
           >
@@ -82,6 +90,7 @@ export function TopicTree({ topic, picked }: { topic: Topic; picked?: string }) 
                 variant="transparent"
                 c="inherit"
                 size="sm"
+                mt={6}
                 tabIndex={-1}
                 aria-label={expanded ? 'Close' : 'Open'}
                 onClick={() => tree.toggleExpanded(node.value)}
@@ -91,18 +100,13 @@ export function TopicTree({ topic, picked }: { topic: Topic; picked?: string }) 
             ) : (
               <Box w={22} flex="none" />
             )}
-            <div>
-              <Anchor
-                component={Link}
-                to={`${topicAddress(topic)}/${encodeURIComponent(thing.key)}`}
-                display="block"
-                aria-current={thing.key === picked ? 'page' : undefined}
-              >
-                <Body>{node.label}</Body>
-              </Anchor>
-              {thing.says && <Note cut>{thing.says}</Note>}
-              {thing.status && <Status state={thing.status} />}
-            </div>
+            <ListRow
+              to={`${topicAddress(topic)}/${encodeURIComponent(thing.key)}`}
+              picked={thing.key === picked}
+              px={6}
+            >
+              <Listed thing={thing} />
+            </ListRow>
           </Group>
         );
       }}

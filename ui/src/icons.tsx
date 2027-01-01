@@ -1,4 +1,4 @@
-import { Group, ThemeIcon, Tooltip } from '@mantine/core';
+import { Box, Group, ThemeIcon, Tooltip } from '@mantine/core';
 import {
   IconAlertCircle,
   IconArchive,
@@ -13,7 +13,6 @@ import {
   IconCirclePlus,
   IconCircleX,
   IconClock,
-  IconExclamationMark,
   IconHammer,
   IconHelpCircle,
   IconListTree,
@@ -23,8 +22,9 @@ import {
   IconTool,
   type Icon,
 } from '@tabler/icons-react';
-import type { Does, State } from './record';
-import { Label } from './type';
+import type { ReactNode } from 'react';
+import type { Change, Does, State } from './record';
+import { Body, Label } from './type';
 
 // Every icon of the page. One that stands without its word says it on hover
 // and to a screen reader.
@@ -45,9 +45,11 @@ const YELLOW = 'light-dark(var(--mantine-color-orange-text), var(--mantine-color
 
 const STATUS: Record<string, { icon: Icon; color?: string }> = {
   approved: { icon: IconCircleCheck, color: GREEN },
+  answered: { icon: IconCircleCheck, color: GREEN },
   asked: { icon: IconHelpCircle, color: YELLOW },
   'changed since asked': { icon: IconPencil, color: YELLOW },
   new: { icon: IconCirclePlus, color: YELLOW },
+  added: { icon: IconCirclePlus, color: YELLOW },
   changed: { icon: IconPencil, color: YELLOW },
   'not asked': { icon: IconCircleDashed },
   'no body': { icon: IconCircleDashed },
@@ -55,23 +57,21 @@ const STATUS: Record<string, { icon: Icon; color?: string }> = {
   removed: { icon: IconCircleMinus, color: RED },
 };
 
-/** The status of a thing, its word beside the icon; `version` is for the
-    thing itself, never for what names it. An answered question says it by its
-    option. */
+/** Where a thing stands, its word beside the icon; `version` is for the thing
+    itself, never for what names it. */
 export function Status({ state, version }: { state: State; version?: boolean }) {
   const { icon: Drawn, color } = STATUS[state.name] ?? { icon: IconArchive };
-  return state.name === 'answered' ? null : (
-    <Group component="span" gap={4} wrap="nowrap" display="inline-flex">
+  return (
+    <Group component="span" gap={4} wrap="nowrap">
       <Drawn size={SIZE} color={color} aria-hidden />
       <Label>{version ? state.text : state.name}</Label>
     </Group>
   );
 }
 
-/** The status of a file in a list, which marks what is not approved. */
-export function StatusIcon({ state }: { state: State }) {
-  const { icon, color } = STATUS[state.name] ?? { icon: IconArchive };
-  return state.name === 'approved' ? null : <Alone icon={icon} color={color} says={state.name} />;
+/** A change, as where it leaves the thing. */
+export function stateOf(change: Change): State | undefined {
+  return change === 'none' ? undefined : { name: change, text: change };
 }
 
 export const WORK: Record<Does, { icon: Icon; says: string }> = {
@@ -88,12 +88,17 @@ export function WorkIcon({ does }: { does: Does }) {
   return <Alone icon={WORK[does].icon} says={WORK[does].says} />;
 }
 
+const LINE = {
+  done: { icon: IconCircleCheck, color: GREEN },
+  fault: { icon: IconAlertCircle, color: RED },
+} as const;
+
 /** Whether check passes. */
 export function CheckIcon({ fails }: { fails: boolean }) {
   return fails ? (
-    <Alone icon={IconAlertCircle} color={RED} says="Check fails" />
+    <Alone {...LINE.fault} says="Check fails" />
   ) : (
-    <Alone icon={IconCircleCheck} color={GREEN} says="Check passes" />
+    <Alone {...LINE.done} says="Check passes" />
   );
 }
 
@@ -105,17 +110,41 @@ function Alone({ icon: Drawn, color, says }: { icon: Icon; color?: string; says:
   );
 }
 
-const MARK = {
-  done: { icon: IconCheck, color: 'green' },
-  fault: { icon: IconExclamationMark, color: 'red' },
-} as const;
-
-/** A sign at the head of a line: what is picked or written, or a fault. */
-export function Mark({ kind, says }: { kind: keyof typeof MARK; says?: string }) {
-  const { icon: Drawn, color } = MARK[kind];
+/** A text beside its icon, which stands at the height of the first line. */
+export function Beside({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <ThemeIcon color={color} size={18} radius="xl" mt={3} autoContrast aria-label={says}>
-      <Drawn size={12} />
+    <Group gap="xs" wrap="nowrap" align="flex-start">
+      <Box flex="none" lh={0} mt={4}>
+        {icon}
+      </Box>
+      <div>{children}</div>
+    </Group>
+  );
+}
+
+/** A line that says what is done, or a fault. */
+export function Marked({ kind, children }: { kind: keyof typeof LINE; children: ReactNode }) {
+  const { icon: Drawn, color } = LINE[kind];
+  return (
+    <Beside icon={<Drawn size={SIZE} color={color} aria-hidden />}>
+      <Body>{children}</Body>
+    </Beside>
+  );
+}
+
+/** The option picked, as the one chosen of several is marked: filled. */
+export function Picked() {
+  return (
+    <ThemeIcon
+      color="green"
+      size={18}
+      radius="xl"
+      mt={3}
+      autoContrast
+      role="img"
+      aria-label="Picked"
+    >
+      <IconCheck size={12} aria-hidden />
     </ThemeIcon>
   );
 }

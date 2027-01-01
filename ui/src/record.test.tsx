@@ -139,7 +139,7 @@ it('reads the topic beside its questions until one is picked', async () => {
   for (const text of tells) {
     expect(screen.getByText(text)).toBeDefined();
   }
-  await user.click(within(tree()).getByRole('link', { name: 'Does the kitchen cut an apple?' }));
+  await user.click(within(tree()).getByRole('link', { name: /^Does the kitchen cut an apple/ }));
   await heading('Does the kitchen cut an apple?');
   for (const text of tells) {
     expect(screen.queryByText(text)).toBeNull();
@@ -147,6 +147,49 @@ it('reads the topic beside its questions until one is picked', async () => {
   // The way back to it is the topic in the list.
   await user.click(screen.getByRole('link', { name: 'Fruit' }));
   expect(await screen.findByText('The kitchen cuts.')).toBeDefined();
+});
+
+it('opens a question by any part of its row', async () => {
+  const { user, at } = open('/topic/fruit', told);
+  await screen.findByRole('tree');
+  await user.click(within(tree()).getByText(answer));
+  await heading('Does the kitchen cut an apple?');
+  expect(at()).toBe('/topic/fruit/q1');
+  const row = within(tree()).getByRole('link', { name: /^Does the kitchen cut an apple/ });
+  expect(row.getAttribute('aria-current')).toBe('page');
+  expect(within(tree()).getByRole('treeitem', { selected: true }).contains(row)).toBe(true);
+});
+
+it('brings a question into view in the tree by its row, not by all that stands on it', async () => {
+  const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+  open('/topic/fruit/q2', record);
+  await heading('Does the customer pick a slice?');
+  const rows = scroll.mock.contexts as HTMLElement[];
+  expect(rows.map((row) => row.textContent)).toEqual(['Does the customer pick a slice?']);
+  scroll.mockRestore();
+});
+
+it('says in a list what a question waits for, in place of an answer', async () => {
+  const asked = entry(
+    thing('q1', 'Does the kitchen cut an apple?', { status: { name: 'asked', text: 'asked @1234' } }),
+  );
+  open('/topic/fruit', page({ topics: [{ ...told.topics[0], tree: [asked] }] }));
+  await screen.findByRole('tree');
+  expect(within(tree()).getByText('asked')).toBeDefined();
+});
+
+it('marks a file and a term that wait, by the same word in the list and alone', async () => {
+  const added = { ...term('t2', 'pome', 'A fruit with a core.'), part: part({ change: 'added' }) };
+  const terms = { ...record.terms!, status: { name: 'changed', text: 'changed' }, entries: [apple, added] };
+  const { user } = open('/terms', page({ ...record, terms }));
+  await screen.findByRole('heading', { name: 'Terms file' });
+  // The file in the list and in its own head; an approved one has no mark.
+  expect(screen.getAllByText('changed')).toHaveLength(2);
+  expect(within(screen.getByRole('navigation', { name: 'Topics' })).queryByText('approved')).toBeNull();
+  expect(screen.getAllByText('added')).toHaveLength(1);
+  await user.click(screen.getByRole('link', { name: /^pome/ }));
+  await heading('pome');
+  expect(screen.getAllByText('added')).toHaveLength(2);
 });
 
 it('folds the summary where the questions stand under it', async () => {
@@ -169,7 +212,7 @@ it('folds the summary where the questions stand under it', async () => {
 it('opens a question at its top where it takes the place of the list', async () => {
   narrow();
   const { user } = open('/topic/fruit', told);
-  const link = await screen.findByRole('link', { name: 'Does the kitchen cut an apple?' });
+  const link = await screen.findByRole('link', { name: /^Does the kitchen cut an apple/ });
   const scroll = vi.spyOn(window, 'scrollTo');
   await user.click(link);
   await heading('Does the kitchen cut an apple?');

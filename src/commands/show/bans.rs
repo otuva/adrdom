@@ -21,7 +21,7 @@ impl Ban {
         banned::opening(&self.hash)
     }
 
-    pub(crate) fn line(&self) -> Line {
+    fn line(&self) -> Line {
         record(msg::show_ban(self.name(), &self.says))
     }
 }

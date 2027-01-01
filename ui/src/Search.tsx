@@ -5,10 +5,10 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useShow } from './api';
 import { Search as Glass } from './icons';
-import { Entry } from './lines';
+import { Listed } from './lines';
 import { addressOf, useRecords } from './records';
 import type { Row } from './record';
-import { Body } from './type';
+import { Body, Note } from './type';
 
 function Found({ row }: { row: Row }) {
   const { held } = useRecords();
@@ -17,13 +17,15 @@ function Found({ row }: { row: Row }) {
   if ('thing' in row && at) {
     return (
       <Spotlight.Action onClick={() => navigate(addressOf(at))}>
-        <Entry thing={row.thing} word={row.kind === 'word' ? row.word : undefined} listed />
+        <Listed thing={row.thing} word={row.kind === 'word' ? row.word : undefined} />
       </Spotlight.Action>
     );
   }
+  // A line that names nothing is said of what was found.
+  const Said = 'thing' in row ? Body : Note;
   return (
     <Box px="md" py={4}>
-      <Body>{row.text}</Body>
+      <Said>{row.text}</Said>
     </Box>
   );
 }

@@ -1,18 +1,20 @@
-import { Box, Button, EmptyState, Group, NavLink } from '@mantine/core';
+import { Box, Button, Group } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useAct, type Act as Sent } from './api';
-import { Approval, PartLines, PartMark } from './Approval';
-import { Status } from './icons';
-import { Lines } from './lines';
+import { Approval, cameOrWent, PartLines } from './Approval';
+import { Head } from './Head';
+import { stateOf } from './icons';
+import { Lines, ListRow } from './lines';
 import { Moved, MOVERS } from './moves';
+import { Nothing } from './notices';
 import { Outcome } from './Outcome';
 import { Question } from './Question';
 import { addressOf, useRecords, workAddress } from './records';
 import type { Question as Asked, Work } from './record';
 import { Reading, Shell } from './Shell';
-import { Body, Heading, Label, Name, Note } from './type';
+import { Body, Label, Note } from './type';
 
 function Movers({ children }: { children: ReactNode }) {
   return (
@@ -47,15 +49,11 @@ function List({ picked }: { picked?: Work }) {
                   </Moved>
                 );
                 return to ? (
-                  <NavLink
-                    key={w.key}
-                    component={Link}
-                    to={to}
-                    label={move}
-                    active={w === picked}
-                  />
+                  <ListRow key={w.key} to={to} picked={w === picked}>
+                    {move}
+                  </ListRow>
                 ) : (
-                  <Box key={w.key} px="sm" py={8}>
+                  <Box key={w.key} px="sm" py={6}>
                     {move}
                   </Box>
                 );
@@ -115,7 +113,22 @@ function Frame({
   );
 }
 
+/** Whether a key pressed on `target` is for a dialog over the page. */
+function inDialog(target: EventTarget | null) {
+  return target instanceof Element && target.closest('[role="dialog"]') !== null;
+}
+
+/** What a key runs, unless it is for a dialog or an act is under way. */
+function onKey(pending: boolean, run: () => void) {
+  return (event: KeyboardEvent) => {
+    if (!pending && !inDialog(event.target)) {
+      run();
+    }
+  };
+}
+
 function Skip({ skip, pending }: Acts) {
+  useHotkeys([['s', onKey(pending, skip)]]);
   return (
     <Button variant="default" disabled={pending} onClick={skip}>
       Skip
@@ -134,6 +147,7 @@ function ApproveWork(acts: Acts) {
       </Frame>
     );
   }
+  const state = act.kind === 'approve' ? act.status : stateOf(act.part?.change ?? 'none');
   return (
     <Frame
       picked={picked}
@@ -156,16 +170,7 @@ function ApproveWork(acts: Acts) {
         </>
       }
     >
-      <div>
-        <Group gap="xs">
-          <Heading level={1}>{picked.title}</Heading>
-          {act.kind === 'approve' && act.status.name !== 'changed' && (
-            <Status state={act.status} />
-          )}
-          {act.kind === 'approve_entry' && act.part && <PartMark part={act.part} />}
-        </Group>
-        <Note>{act.file}</Note>
-      </div>
+      <Head level={1} name={picked.title} state={cameOrWent(state)} place={act.file} />
       {act.kind === 'approve' ? (
         <Approval act={act} />
       ) : (
@@ -175,8 +180,7 @@ function ApproveWork(acts: Acts) {
   );
 }
 
-/** Whether a key pressed on `target` is the page's to take: a dialog over
-    the page and a control that is not the option picked keep their own. */
+/** Whether a control takes the key pressed on it: any but the option picked. */
 function taken(target: EventTarget | null) {
   if (!(target instanceof Element)) {
     return false;
@@ -185,31 +189,25 @@ function taken(target: EventTarget | null) {
   return control !== null && control.getAttribute('aria-checked') !== 'true';
 }
 
-function inDialog(target: EventTarget | null) {
-  return target instanceof Element && target.closest('[role="dialog"]') !== null;
-}
-
 function AnswerWork({ question, version, ...acts }: Acts & { question: Asked; version: string }) {
-  const { picked, send, skip, pending, outcome } = acts;
+  const { picked, send, pending, outcome } = acts;
   const [letter, setLetter] = useState<string | null>(null);
   const answer = (given: string) =>
     send({ path: '/api/answer', id: question.key, version, answer: given });
-  const key = (run: () => void) => (event: KeyboardEvent) => {
-    if (!pending && !inDialog(event.target)) {
-      run();
-    }
-  };
   useHotkeys([
     ...question.options.map(
-      (o) => [o.letter, key(() => setLetter(o.letter))] as [string, (e: KeyboardEvent) => void],
+      (o) =>
+        [o.letter, onKey(pending, () => setLetter(o.letter))] as [
+          string,
+          (e: KeyboardEvent) => void,
+        ],
     ),
-    ['s', key(skip)],
     [
       'Enter',
       (event) => {
         if (letter !== null && !taken(event.target)) {
           event.preventDefault();
-          key(() => answer(letter))(event);
+          onKey(pending, () => answer(letter))(event);
         }
       },
       { preventDefault: false },
@@ -225,7 +223,11 @@ function AnswerWork({ question, version, ...acts }: Acts & { question: Asked; ve
           <Button variant="default" disabled={pending} onClick={() => answer('refuse')}>
             Refuse
           </Button>
-          <Button loading={pending} onClick={() => answer(letter ?? '')}>
+          <Button
+            loading={pending}
+            disabled={letter === null}
+            onClick={() => letter !== null && answer(letter)}
+          >
             {letter === null ? 'Answer' : `Answer ${letter}`}
           </Button>
         </>
@@ -265,16 +267,12 @@ export function WaitingScreen() {
     window.scrollTo(0, 0);
   }, [key]);
 
-  const outcome = (act.data || act.error) && <Outcome act={act} />;
+  const outcome = <Outcome act={act} />;
   if (!picked) {
     return (
       <Frame outcome={outcome}>
-        <EmptyState
-          title={
-            <Name>
-              {page.waiting.work.length > 0 ? 'Nothing waits for you' : page.waiting.nothing}
-            </Name>
-          }
+        <Nothing
+          says={page.waiting.work.length > 0 ? 'Nothing waits for you' : page.waiting.nothing}
         />
       </Frame>
     );

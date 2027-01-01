@@ -1,6 +1,6 @@
-import { Box, Group, Stack } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
-import { WORK, WorkIcon } from './icons';
+import { Beside, WORK, WorkIcon } from './icons';
 import { Lines, TextLink } from './lines';
 import { useRecords, workAddress } from './records';
 import type { Row, Who, Work } from './record';
@@ -16,14 +16,7 @@ export const MOVERS: [Who, string][] = [
 
 /** A move: what it does as its icon, and beside it what else there is to say. */
 export function Moved({ work, children }: { work: Work; children: ReactNode }) {
-  return (
-    <Group gap="xs" wrap="nowrap" align="flex-start">
-      <Box flex="none" mt={2}>
-        <WorkIcon does={work.does} />
-      </Box>
-      <div>{children}</div>
-    </Group>
-  );
+  return <Beside icon={<WorkIcon does={work.does} />}>{children}</Beside>;
 }
 
 /** A move where the thing `on` is on the screen: by who makes it, and by what

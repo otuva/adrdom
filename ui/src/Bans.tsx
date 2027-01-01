@@ -1,10 +1,12 @@
-import { Button, Divider, Drawer, Group, Select, Stack, Textarea } from '@mantine/core';
+import { Button, Divider, Group, Select, Stack, Textarea } from '@mantine/core';
 import { useState } from 'react';
 import { useAct, type Act } from './api';
-import { Lines } from './lines';
-import { useRecords } from './records';
+import { Words } from './lines';
+import { Nothing } from './notices';
 import { Outcome } from './Outcome';
-import { Name } from './type';
+import { Panel } from './Panel';
+import { useRecords } from './records';
+import { Body, Label, Note } from './type';
 
 /** The phrases typed, and the act on them. */
 function Phrases({ act }: { act: ReturnType<typeof useAct> }) {
@@ -27,7 +29,7 @@ function Phrases({ act }: { act: ReturnType<typeof useAct> }) {
   return (
     <Stack gap="sm">
       <Textarea
-        label="Phrases"
+        label={<Label>Phrases</Label>}
         description="One phrase a line"
         placeholder="A phrase to ban"
         autosize
@@ -38,7 +40,7 @@ function Phrases({ act }: { act: ReturnType<typeof useAct> }) {
       />
       {terms.length > 0 && (
         <Select
-          label="Term of a ban"
+          label={<Label>Related term (optional)</Label>}
           description="Shown beside the ban in the list"
           placeholder="No term"
           data={terms.map((entry) => entry.name)}
@@ -68,31 +70,33 @@ export function Bans({ opened, onClose }: { opened: boolean; onClose: () => void
   const { bans, token } = useRecords().page;
   const act = useAct(token);
   return (
-    <Drawer
-      opened={opened}
-      onClose={onClose}
-      position="right"
-      size="lg"
-      title={<Name>Bans</Name>}
-    >
-      <Stack gap="xl">
-        <Outcome act={act} nothing="Already banned" />
-        {bans.nothing && <Lines rows={[bans.nothing]} />}
-        {bans.banned.map((ban) => (
-          <Group key={ban.key} justify="space-between" wrap="nowrap">
-            <Lines rows={[ban.line]} />
-            <Button
-              variant="default"
-              disabled={act.isPending}
-              onClick={() => act.mutate({ path: '/api/unban', hash: ban.key })}
-            >
-              Unban
-            </Button>
-          </Group>
-        ))}
-        <Divider />
-        <Phrases act={act} />
-      </Stack>
-    </Drawer>
+    <Panel name="Bans" opened={opened} onClose={onClose}>
+      <Outcome act={act} nothing="Already banned" />
+      {bans.nothing && <Nothing says={bans.nothing.text} />}
+      {bans.banned.length > 0 && (
+        <Stack gap="sm">
+          {bans.banned.map((ban) => (
+            <Group key={ban.key} justify="space-between" wrap="nowrap">
+              <div>
+                <Body>
+                  <Words pieces={ban.says} />
+                </Body>
+                <Note>{ban.name}</Note>
+              </div>
+              <Button
+                variant="default"
+                flex="none"
+                disabled={act.isPending}
+                onClick={() => act.mutate({ path: '/api/unban', hash: ban.key })}
+              >
+                Unban
+              </Button>
+            </Group>
+          ))}
+        </Stack>
+      )}
+      <Divider />
+      <Phrases act={act} />
+    </Panel>
   );
 }

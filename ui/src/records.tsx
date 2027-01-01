@@ -1,8 +1,9 @@
-import { Alert, Center, Dialog, Loader } from '@mantine/core';
+import { Box, Center, Dialog, Loader } from '@mantine/core';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { usePage } from './api';
+import { Marked } from './icons';
+import { Notice } from './notices';
 import type { Page, Question, Term, Topic, Work } from './record';
-import { Body } from './type';
 
 /** A thing of the records that has an address on the page. */
 export type Held =
@@ -52,11 +53,14 @@ function index(page: Page): Map<string, Held> {
 export function RecordsProvider({ children }: { children: ReactNode }) {
   const { data, error } = usePage();
   const records = useMemo(() => data && { page: data, held: index(data) }, [data]);
+  const fault = error && (
+    <Notice title={records ? 'The page is not up to date' : 'The record did not load'}>
+      <Marked kind="fault">{error.message}</Marked>
+    </Notice>
+  );
   if (!records) {
-    return error ? (
-      <Alert variant="default" color="red" title="The record did not load" m="md">
-        {error.message}
-      </Alert>
+    return fault ? (
+      <Box p="md">{fault}</Box>
     ) : (
       <Center h="100dvh">
         <Loader />
@@ -66,8 +70,16 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider value={records}>
       {children}
-      <Dialog opened={error !== null}>
-        <Body>The page is not up to date: {error?.message}</Body>
+      <Dialog
+        opened={error !== null}
+        // Clear of the acts at the foot of the page.
+        position={{ bottom: 80, right: 16 }}
+        size="lg"
+        maw="calc(100vw - var(--mantine-spacing-md) * 2)"
+        p={0}
+        withBorder={false}
+      >
+        {fault}
       </Dialog>
     </Context.Provider>
   );

@@ -1,16 +1,19 @@
-import { Divider, Group, Stack } from '@mantine/core';
+import { Divider, Stack } from '@mantine/core';
+import type { ReactNode } from 'react';
 import { Fold } from './fold';
-import { ChangeBadge, Entry, Lines } from './lines';
+import { Head } from './Head';
+import { stateOf } from './icons';
+import { Entry, Lines, Linked } from './lines';
 import { Behind, Question, Supersedes } from './Question';
 import { useRecords } from './records';
-import type { Act, Part, Row, Stay } from './record';
-import { Label, Name, Note } from './type';
+import type { Act, Part, Row, State, Stay } from './record';
+import { Body, Label, Note } from './type';
 
 type Approve = Extract<Act, { kind: 'approve' }>;
 
 /** What came or went says so; what changed is told by its lines. */
-export function PartMark({ part }: { part: Part }) {
-  return part.change === 'changed' ? null : <ChangeBadge change={part.change} />;
+export function cameOrWent(state?: State) {
+  return state?.name === 'changed' ? undefined : state;
 }
 
 /** The changed lines of a part, and the rest of it folded. */
@@ -25,40 +28,68 @@ export function PartLines({ part }: { part: Part }) {
   );
 }
 
-function Head({ head, mark }: { head: Row; mark: boolean }) {
-  return head.kind === 'status' ? (
-    <Group gap="xs">
-      <Name>{head.subject}</Name>
-      {mark && <ChangeBadge change={head.change} />}
-    </Group>
-  ) : (
-    <Lines rows={[mark || !('change' in head) ? head : { ...head, change: 'none' }]} />
+/** The thing a part is of, over what it says. */
+function PartHead({ head, state }: { head: Row; state?: State }) {
+  if (head.kind === 'status') {
+    return <Head level={2} part name={head.subject} state={state} />;
+  }
+  if (head.kind !== 'entry') {
+    return <Lines rows={[head]} />;
+  }
+  const { thing } = head;
+  return (
+    <Stack gap={4}>
+      <Head
+        level={2}
+        part
+        name={<Linked thing={thing}>{thing.name}</Linked>}
+        state={state ?? thing.status ?? undefined}
+      />
+      {thing.says && <Body>{thing.says}</Body>}
+    </Stack>
   );
 }
 
-/** One thing of the file: a new question whole, any other by what changed.
-    `mark` is left out where the file says it of everything in it. */
+/** A thing of a file by what changed in it. `mark` is left out where the file
+    says it of everything in it. */
+export function PartWhole({
+  part,
+  mark = true,
+  children,
+}: {
+  part: Part;
+  mark?: boolean;
+  children?: ReactNode;
+}) {
+  const state = mark ? cameOrWent(stateOf(part.change)) : undefined;
+  return (
+    <Stack gap="md">
+      {part.head && <PartHead head={part.head} state={state} />}
+      <PartLines part={part} />
+      {children}
+    </Stack>
+  );
+}
+
+/** One thing of the file: a new question whole, any other by what changed. */
 function Changed({ part, mark, apart }: { part: Part; mark: boolean; apart: string[] }) {
   const { held } = useRecords();
   const at = part.question === null ? undefined : held.get(part.question);
   const question = at?.kind === 'question' ? at.question : undefined;
-  if (question && part.change === 'added') {
-    return (
-      <Question question={question} mark={mark && <PartMark part={part} />} apart={apart} />
-    );
+  if (!question) {
+    return <PartWhole part={part} mark={mark} />;
+  }
+  if (part.change === 'added') {
+    const state = mark ? stateOf(part.change) : undefined;
+    return <Question question={question} part={{ state }} apart={apart} />;
   }
   // The reader's word is drawn with the neighbours of the question.
-  const rows = question ? part.rows.filter((row) => row.kind !== 'word') : part.rows;
-  // A thing new or gone carries its mark in its own line.
-  const marked = part.head && 'change' in part.head && part.head.change !== 'none';
+  const rows = part.rows.filter((row) => row.kind !== 'word');
   return (
-    <Stack gap="md">
-      {mark && !marked && <PartMark part={part} />}
-      {part.head && <Head head={part.head} mark={mark} />}
-      <PartLines part={{ ...part, rows }} />
-      {question && <Supersedes question={question} apart={apart} />}
-      {question && <Behind question={question} />}
-    </Stack>
+    <PartWhole part={{ ...part, rows }} mark={mark}>
+      <Supersedes question={question} apart={apart} />
+      <Behind question={question} />
+    </PartWhole>
   );
 }
 
