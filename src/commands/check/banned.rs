@@ -50,14 +50,60 @@ pub(super) fn check_banned_in(
     let tf = state::load_terms_via(record, record_source);
     let terms_list: &[crate::terms::Term] = tf.as_ref().map(|f| f.terms.as_slice()).unwrap_or(&[]);
 
-    for (name, content) in collect_targets(root, staged, message) {
-        for hit in scan.hits(&content, terms_list) {
-            let suffix = msg::term_suffix(hit.term.as_deref());
-            out.push(Failure::said(
-                Class::Banned,
-                msg::banned_phrase_at(&msg::location(&name, hit.line), &suffix),
-            ));
+    for place in places(root, staged, message, &scan, terms_list) {
+        let suffix = msg::term_suffix(place.term.as_deref());
+        let said = match place.line {
+            Some(line) => msg::banned_phrase_at(&msg::location(&place.file, line), &suffix),
+            None => msg::banned_phrase_in_path(&place.file, &suffix),
+        };
+        out.push(Failure::said(Class::Banned, said));
+    }
+    out
+}
+
+/// One place a phrase looked for stands in what the scan reads.
+pub(crate) struct Place {
+    /// The path of the file, each word of a phrase looked for masked in it: a
+    /// hit names the file and never the matched text (per "What does the ban
+    /// scan read?").
+    pub(crate) file: String,
+    /// The 1-based line the phrase begins on; `None` when it stands in the
+    /// path itself.
+    pub(crate) line: Option<usize>,
+    /// The name of the term it was banned under, when there is one.
+    pub(crate) term: Option<String>,
+}
+
+/// Every place a phrase of `scan` stands in the targets, in the path of a
+/// file as in its text: a banned phrase fails wherever it appears (per "Does
+/// a banned phrase pass when it is only quoted?"). The one reading `check`
+/// judges the repository by and `ban` refuses a phrase in use by.
+pub(crate) fn places(
+    root: &Path,
+    staged: bool,
+    message: Option<&Path>,
+    scan: &Scan,
+    terms_list: &[crate::terms::Term],
+) -> Vec<Place> {
+    let mut out = Vec::new();
+    for target in collect_targets(root, staged, message) {
+        let file = scan.masked(&target.path);
+        let place = |line, term| Place {
+            file: file.clone(),
+            line,
+            term,
+        };
+        // The message is a file of git's own: its path is in no commit.
+        if message.is_none() {
+            out.extend(
+                scan.hits(&target.path, terms_list)
+                    .map(|hit| place(None, hit.term)),
+            );
         }
+        out.extend(
+            scan.hits(target.content.as_deref().unwrap_or_default(), terms_list)
+                .map(|hit| place(Some(hit.line), hit.term)),
+        );
     }
     out
 }
@@ -149,27 +195,34 @@ fn read_banned_entries(root: &Path, source: &Source) -> Vec<Entry> {
     banned::read_entries_via(root, source)
 }
 
-pub(crate) fn collect_targets(
-    root: &Path,
-    staged: bool,
-    message: Option<&Path>,
-) -> Vec<(String, String)> {
+/// A file the scan reads.
+struct Target {
+    path: String,
+    /// Its text; `None` when it holds none to read, an image say.
+    content: Option<String>,
+}
+
+fn collect_targets(root: &Path, staged: bool, message: Option<&Path>) -> Vec<Target> {
     let mut out = Vec::new();
     if let Some(msg_path) = message {
         if let Ok(content) = std::fs::read_to_string(msg_path) {
-            out.push((msg_path.display().to_string(), content));
+            out.push(Target {
+                path: msg_path.display().to_string(),
+                content: Some(content),
+            });
         }
         return out;
     }
     if staged {
         if let Some(list) = repo::staged_paths(root, false) {
-            for path in &list {
-                if skip_path(path) {
+            for path in list {
+                if skip_path(&path) {
                     continue;
                 }
-                if let Some(content) = Source::Index.read(root, path) {
-                    out.push((path.to_string(), content));
-                }
+                out.push(Target {
+                    content: Source::Index.read(root, &path),
+                    path,
+                });
             }
         }
         return out;
@@ -180,12 +233,15 @@ pub(crate) fn collect_targets(
         paths.extend(list);
     }
     for p in paths {
-        if skip_path(&p) {
+        // A file renamed or removed on disk and not staged yet is read as the
+        // working tree has it, by its name too.
+        if skip_path(&p) || root.join(&p).symlink_metadata().is_err() {
             continue;
         }
-        if let Some(content) = Source::WorkingTree.read(root, &p) {
-            out.push((p, content));
-        }
+        out.push(Target {
+            content: Source::WorkingTree.read(root, &p),
+            path: p,
+        });
     }
     out
 }

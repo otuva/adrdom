@@ -415,6 +415,28 @@ fn approve_refuses_on_a_banned_word_with_no_term_name() {
     );
 }
 
+// adr: d8a9dfff-de89-442c-a08c-8276efab3f36
+//
+// The line that names the question holds its heading, and no word of a
+// banned phrase the heading holds.
+#[test]
+fn approve_masks_a_banned_word_in_the_heading_it_names() {
+    let dir = init_repo();
+    assert!(adr(&dir, &["install"], &[], "").status.success());
+    approve_minimal_terms(&dir, "authority");
+    assert!(adr(&dir, &["ban"], &[], "zorblax\n").status.success());
+    let text = AUTHORITY_QUESTION.replacen("authority", "authority of zorblax", 1);
+    let record = write_record(&dir, "adrdom/decisions/example.md", &text);
+    approve_via_ledger(&dir, "adrdom/decisions/example.md", &text);
+
+    let out = adr_owner(&dir, &["approve", record.to_str().unwrap()], "");
+    assert!(!out.status.success());
+    let err = stderr(&out);
+    let hit = err.lines().find(|l| l.contains("banned phrase")).unwrap();
+    assert!(hit.contains("authority of ***"), "{}", err);
+    assert!(!hit.contains("zorblax"), "{}", err);
+}
+
 #[test]
 fn approve_pairs_nothing_for_a_word_only_on_a_retired_term() {
     // "authority" only appears on a retired term, and the question's own

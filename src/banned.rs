@@ -1,5 +1,6 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
+use std::ops::Range;
 use std::path::Path;
 
 /// Where the hashed ban list lives, relative to the repo root: the one
@@ -8,25 +9,52 @@ use std::path::Path;
 /// `unban`, `check --banned`, `terms_refusals`, `install`).
 pub use crate::repo::BAN_LIST;
 
-/// Every word of `text` in order, lowercased, each with the 1-based line it
-/// stands on: what `ban`, `unban` and the scan all read a text as. A word is
-/// `text::word_runs`' (a maximal run of alphanumerics), so whatever stands
-/// between two words, a space, a mark or a line end, is part of neither.
-fn words_of(text: &str) -> Vec<(usize, String)> {
-    text.lines()
-        .enumerate()
-        .flat_map(|(i, line)| {
-            crate::text::word_runs(line)
-                .into_iter()
-                .map(move |w| (i + 1, w.to_lowercase()))
+/// A word of a text as `ban`, `unban` and the scan all read it.
+struct Word {
+    /// The 1-based line it stands on.
+    line: usize,
+    /// The bytes of the text it spans.
+    span: Range<usize>,
+    /// The word with its case folded.
+    folded: String,
+}
+
+/// Every word of `text` in order. A word is `text::word_spans`' (a maximal
+/// run of alphanumerics), so whatever stands between two words, a space, a
+/// mark or a line end, is part of neither.
+fn words_of(text: &str) -> Vec<Word> {
+    let (mut line, mut read) = (1, 0);
+    crate::text::word_spans(text)
+        .into_iter()
+        .map(|span| {
+            line += text[read..span.start].matches('\n').count();
+            read = span.start;
+            Word {
+                line,
+                folded: folded(&text[span.clone()]),
+                span,
+            }
         })
+        .collect()
+}
+
+/// `word` with its case folded: lowercased, and the four letters I, ı, İ and
+/// i one letter. Which of them is the capital of which depends on
+/// the language, and a text does not say its own: lowercased alone, a phrase
+/// in capitals is another phrase than the same one in small letters.
+fn folded(word: &str) -> String {
+    word.to_lowercase()
+        .chars()
+        // The mark the lowercase of İ holds beside its i.
+        .filter(|c| *c != '\u{307}')
+        .map(|c| if c == '\u{131}' { 'i' } else { c })
         .collect()
 }
 
 /// The hash of the phrase `words` make in a row: the words alone, one space
 /// between each two, whatever stood between them in the text.
-fn hash_of(words: &[(usize, String)]) -> String {
-    let words: Vec<&str> = words.iter().map(|(_, w)| w.as_str()).collect();
+fn hash_of(words: &[Word]) -> String {
+    let words: Vec<&str> = words.iter().map(|w| w.folded.as_str()).collect();
     crate::record::sha256_hex(&words.join(" "))
 }
 
@@ -159,30 +187,62 @@ impl Scan {
         text: &str,
         terms: &'a [crate::terms::Term],
     ) -> impl Iterator<Item = Hit> + 'a {
-        let words = if self.lengths.is_empty() {
+        let words = self.words_of(text);
+        let mut seen: HashSet<(usize, String)> = HashSet::new();
+        self.runs(words.len()).filter_map(move |run| {
+            let run = &words[run];
+            let hash = hash_of(run);
+            let term = self.terms.get(&hash)?;
+            let line = run.first()?.line;
+            if !seen.insert((line, hash)) {
+                return None;
+            }
+            let term = term.as_deref().and_then(|id| {
+                terms
+                    .iter()
+                    .find(|t| t.id.as_deref() == Some(id))
+                    .map(|t| t.name.clone())
+            });
+            Some(Hit { line, term })
+        })
+    }
+
+    /// `text` with every word of a banned phrase in it put out of sight: what
+    /// a line that names a path or a heading prints of it, since a hit never
+    /// prints the matched text (per "What does the ban scan read?").
+    pub fn masked(&self, text: &str) -> String {
+        let words = self.words_of(text);
+        let hidden: BTreeSet<usize> = self
+            .runs(words.len())
+            .filter(|run| self.terms.contains_key(&hash_of(&words[run.clone()])))
+            .flatten()
+            .collect();
+        let mut out = String::with_capacity(text.len());
+        let mut read = 0;
+        for span in hidden.into_iter().map(|i| &words[i].span) {
+            out.push_str(&text[read..span.start]);
+            out.push_str("***");
+            read = span.end;
+        }
+        out.push_str(&text[read..]);
+        out
+    }
+
+    /// The words of `text`; none are read when nothing is looked for.
+    fn words_of(&self, text: &str) -> Vec<Word> {
+        if self.lengths.is_empty() {
             Vec::new()
         } else {
             words_of(text)
-        };
-        let mut seen: HashSet<(usize, String)> = HashSet::new();
-        (0..words.len())
-            .flat_map(|start| self.lengths.iter().map(move |n| (start, *n)))
-            .filter_map(move |(start, n)| {
-                let run = words[start..].get(..n)?;
-                let hash = hash_of(run);
-                let term = self.terms.get(&hash)?;
-                let line = run.first()?.0;
-                if !seen.insert((line, hash)) {
-                    return None;
-                }
-                let term = term.as_deref().and_then(|id| {
-                    terms
-                        .iter()
-                        .find(|t| t.id.as_deref() == Some(id))
-                        .map(|t| t.name.clone())
-                });
-                Some(Hit { line, term })
-            })
+        }
+    }
+
+    /// Every run of a text of `words` words that is as long as a phrase
+    /// looked for, in the order of the text.
+    fn runs(&self, words: usize) -> impl Iterator<Item = Range<usize>> + '_ {
+        (0..words)
+            .flat_map(|start| self.lengths.iter().map(move |n| start..start + n))
+            .filter(move |run| run.end <= words)
     }
 }
 
@@ -310,6 +370,32 @@ mod tests {
             Entry::of_phrase("\u{130}stanbul", None).unwrap().words,
             Some(1)
         );
+    }
+
+    // adr: b2015069-81b4-4439-b139-cfb96b82d053
+    #[test]
+    fn a_phrase_is_found_in_capitals_whichever_i_its_language_writes() {
+        let (small, title, capital) = ("iş bankası", "İş Bankası", "İŞ BANKASI");
+        for phrase in [small, title, capital] {
+            for text in [small, title, capital, "IŞ BANKASI"] {
+                assert_eq!(lines(&[phrase], text), vec![1], "{} in {}", phrase, text);
+            }
+        }
+    }
+
+    // adr: d8a9dfff-de89-442c-a08c-8276efab3f36
+    #[test]
+    fn a_masked_text_holds_no_word_of_a_phrase_found_in_it() {
+        let scan = scan(&["alpha beta", "beta gamma", "İş"]);
+        for (text, masked) in [
+            ("docs/alpha-beta.md", "docs/***-***.md"),
+            ("alpha beta gamma", "*** *** ***"),
+            ("alpha/gamma.md", "alpha/gamma.md"),
+            ("iş ALPHA_Beta x", "*** ***_*** x"),
+            ("", ""),
+        ] {
+            assert_eq!(scan.masked(text), masked);
+        }
     }
 
     #[test]

@@ -232,3 +232,84 @@ fn a_banned_phrase_in_the_message_stops_the_commit() {
     let c = run_git(&dir, &["commit", "-q", "-m", "docs: about zorblax"]);
     assert!(c.status.success(), "{}{}", stdout(&c), stderr(&c));
 }
+
+// adr: b2015069-81b4-4439-b139-cfb96b82d053
+//
+// A phrase in capitals is the phrase in small letters, whichever i the
+// language of the text writes.
+#[test]
+fn a_banned_phrase_fails_in_capitals_of_any_language() {
+    let dir = installed();
+    ban(&dir, "İş Zorblaxı");
+    for text in ["İŞ ZORBLAXI\n", "iş zorblaxı\n", "İş Zorblaxı\n"] {
+        assert_eq!(banned_at(&dir, text), ["notes.txt:1"], "{:?}", text);
+    }
+    let out = adr_owner(&dir, &["unban"], "İŞ ZORBLAXI\n");
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(list(&dir), "");
+}
+
+// adr: b2015069-81b4-4439-b139-cfb96b82d053
+// adr: d8a9dfff-de89-442c-a08c-8276efab3f36
+//
+// The path of a file is in the repository as its text is, and a line that
+// names the file prints no word of the phrase, for a hit in its text too.
+#[test]
+fn a_banned_phrase_in_a_path_fails_and_is_never_printed() {
+    let dir = installed();
+    ban(&dir, "zorblax quuxly\nfrobnic");
+    std::fs::create_dir_all(dir.join("docs")).unwrap();
+    std::fs::write(dir.join("docs/Zorblax-quuxly.md"), "one\na frobnic\n").unwrap();
+    // No text to read, and a name all the same.
+    std::fs::write(dir.join("docs/frobnic.png"), [0xff, 0xfe, 0x00]).unwrap();
+    std::fs::write(dir.join("docs/zorblax.md"), "free\n").unwrap();
+    run_git(&dir, &["add", "-A"]);
+
+    for args in [vec!["check"], vec!["check", "--staged"]] {
+        let out = adr(&dir, &args, &[], "");
+        assert!(!out.status.success(), "{:?}", args);
+        let said = stdout(&out);
+        for line in [
+            "docs/***-***.md: banned phrase in the path; agent rewrites the path\n",
+            "docs/***-***.md:2: banned phrase; agent rewrites the line\n",
+            "docs/***.png: banned phrase in the path; agent rewrites the path\n",
+        ] {
+            assert!(said.contains(line), "{:?}: {}", args, said);
+        }
+        assert!(!said.contains("docs/zorblax.md"), "{}", said);
+        let low = said.to_lowercase();
+        assert!(
+            !low.contains("quuxly") && !low.contains("frobnic"),
+            "{}",
+            said
+        );
+    }
+    let c = run_git(&dir, &["commit", "-q", "-m", "docs: one"]);
+    assert!(!c.status.success(), "the commit must be refused");
+}
+
+// adr: b2980c57-a6de-4d3a-bc22-a55df97100aa
+#[test]
+fn ban_refuses_a_phrase_that_stands_in_a_path() {
+    let dir = installed();
+    std::fs::write(dir.join("zorblax_quuxly.txt"), "free\n").unwrap();
+    run_git(&dir, &["add", "zorblax_quuxly.txt"]);
+    let rows = ledger(&dir);
+
+    let out = adr(&dir, &["ban"], &[], "zorblax quuxly\n");
+    assert!(!out.status.success());
+    let err = stderr(&out);
+    assert!(
+        err.contains(
+            "***_***.txt: its path holds a phrase given; agent rewrites the path, then runs: adr ban"
+        ),
+        "{}",
+        err
+    );
+    assert!(!err.contains("zorblax"), "{}", err);
+    assert_eq!((list(&dir), ledger(&dir)), (String::new(), rows));
+
+    // Renamed on disk, the old name is no longer in the way.
+    std::fs::rename(dir.join("zorblax_quuxly.txt"), dir.join("free.txt")).unwrap();
+    ban(&dir, "zorblax quuxly");
+}

@@ -1,5 +1,5 @@
 use crate::banned::{self, Entry, Scan};
-use crate::commands::check::collect_targets;
+use crate::commands::check::places;
 use crate::ledger;
 use crate::msg::{self, Actor};
 use crate::out::{self, Event};
@@ -7,7 +7,7 @@ use crate::repo;
 use crate::rules;
 use crate::rules::Command;
 use crate::state;
-use std::collections::BTreeSet;
+use std::collections::HashSet;
 use std::io::Read;
 
 /// Resolves `--term <name>` to that term's uuid, matched case-insensitively
@@ -153,16 +153,18 @@ pub fn run(term: Option<String>, rebuild: bool) -> i32 {
     // anywhere the non-staged `check` scan looks. Flagged once per line,
     // even when more than one of the new phrases begins on it.
     let scan = Scan::of(new.clone());
-    let mut hits: Vec<out::Line> = Vec::new();
-    for (name, content) in collect_targets(&root, false, None) {
-        let lines: BTreeSet<usize> = scan.hits(&content, &[]).map(|hit| hit.line).collect();
-        hits.extend(lines.into_iter().map(|line| {
-            out::Line::Finding(rules::Finding::said(
-                rules::Class::Banned,
-                msg::in_use_at(&msg::location(&name, line), again.clone()),
-            ))
-        }));
-    }
+    let mut flagged: HashSet<(String, Option<usize>)> = HashSet::new();
+    let hits: Vec<out::Line> = places(&root, false, None, &scan, &[])
+        .into_iter()
+        .filter(|place| flagged.insert((place.file.clone(), place.line)))
+        .map(|place| {
+            let said = match place.line {
+                Some(line) => msg::in_use_at(&msg::location(&place.file, line), again.clone()),
+                None => msg::in_use_in_path(&place.file, again.clone()),
+            };
+            out::Line::Finding(rules::Finding::said(rules::Class::Banned, said))
+        })
+        .collect();
 
     if !hits.is_empty() {
         let mut stop = vec![out::Line::Finding(rules::Finding::said(

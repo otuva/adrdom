@@ -25,22 +25,31 @@ pub fn lines_match_trimmed(a: &[&str], b: &[&str]) -> bool {
             .all(|(x, y)| x.trim_end() == y.trim_end())
 }
 
+/// Where every maximal run of word characters in `text` stands, in order, as
+/// the bytes it spans.
+pub fn word_spans(text: &str) -> Vec<std::ops::Range<usize>> {
+    let mut out = Vec::new();
+    let mut start = None;
+    for (at, c) in text.char_indices() {
+        if is_word_char(c) {
+            start.get_or_insert(at);
+        } else if let Some(from) = start.take() {
+            out.push(from..at);
+        }
+    }
+    if let Some(from) = start {
+        out.push(from..text.len());
+    }
+    out
+}
+
 /// Every maximal run of word characters in `text`, in order, case
 /// preserved.
 pub fn word_runs(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut cur = String::new();
-    for c in text.chars() {
-        if is_word_char(c) {
-            cur.push(c);
-        } else if !cur.is_empty() {
-            out.push(std::mem::take(&mut cur));
-        }
-    }
-    if !cur.is_empty() {
-        out.push(cur);
-    }
-    out
+    word_spans(text)
+        .into_iter()
+        .map(|span| text[span].to_string())
+        .collect()
 }
 
 /// Whether `c` is an apostrophe: the plain one or the typographic one.

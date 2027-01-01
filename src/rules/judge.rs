@@ -142,7 +142,7 @@ pub fn banned_in_questions(
             let text = state::section_text_excluding_terms_line(&rf.lines, sec);
             let hit = scan.hits(&text, terms_list).next()?;
             let said = msg::banned_phrase_in_candidate(
-                &Entry::of_section(led, rf, sec),
+                &scan.masked(&Entry::of_section(led, rf, sec).inline()),
                 &msg::term_suffix(hit.term.as_deref()),
             );
             Some(Finding::said(Class::Banned, said).in_section(i))
