@@ -1,0 +1,27 @@
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vitest/config';
+
+// The page is three files of fixed names: the binary holds them
+// (src/commands/serve/mod.rs).
+export default defineConfig({
+  plugins: [react()],
+  build: {
+    outDir: '../assets/page',
+    emptyOutDir: true,
+    cssCodeSplit: false,
+    modulePreload: false,
+    license: { fileName: 'licenses.md' },
+    chunkSizeWarningLimit: 1000,
+    rolldownOptions: {
+      output: {
+        codeSplitting: false,
+        entryFileNames: 'app.js',
+        assetFileNames: 'app[extname]',
+      },
+    },
+  },
+  test: {
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.ts',
+  },
+});

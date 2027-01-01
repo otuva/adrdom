@@ -167,6 +167,56 @@ fn an_act_without_the_cookie_or_the_token_writes_nothing() {
     assert!(act.wrote, "{:?}", act.lines);
 }
 
+// adr: ece60954-56d4-4622-883e-265f3b997c9f
+//
+// The binary holds the page whole: its document at every address of its own,
+// its script and its style, and a policy that lets it load nothing else. Who
+// has no cookie gets none of it.
+#[test]
+fn the_binary_serves_the_page() {
+    let dir = asked();
+    let served = Served::start(&dir);
+    for path in ["/", "/waiting?work=x", "/topic/example/some%20question%3F"] {
+        let resp = served.get(path);
+        assert_eq!(resp.status, 200, "{path}");
+        assert_eq!(
+            resp.header("Content-Type"),
+            Some("text/html; charset=utf-8"),
+            "{path}"
+        );
+        let policy = resp.header("Content-Security-Policy").unwrap();
+        for part in [
+            "default-src 'none'",
+            "script-src 'self'",
+            "connect-src 'self'",
+            "form-action 'none'",
+            "frame-ancestors 'none'",
+        ] {
+            assert!(policy.contains(part), "{path}: {policy}");
+        }
+        // What the document asks for is what the binary serves.
+        let asked: Vec<&str> = resp
+            .body
+            .split(['"', '\''])
+            .filter(|s| s.starts_with('/') || s.contains("//"))
+            .filter(|s| !s.starts_with("/>"))
+            .collect();
+        assert_eq!(asked, ["/app.js", "/app.css"], "{}", resp.body);
+    }
+    for (path, kind) in [
+        ("/app.js", "text/javascript; charset=utf-8"),
+        ("/app.css", "text/css; charset=utf-8"),
+    ] {
+        let resp = served.get(path);
+        assert_eq!(resp.status, 200, "{path}");
+        assert_eq!(resp.header("Content-Type"), Some(kind), "{path}");
+        assert!(!resp.body.is_empty(), "{path}");
+        assert_eq!(served.request("GET", path, &[], "").status, 403, "{path}");
+    }
+    assert_eq!(served.request("GET", "/", &[], "").status, 403);
+    assert_eq!(served.get("/api/other").status, 404);
+}
+
 // A body past what an act holds, or one that is no act, is refused unread.
 #[test]
 fn a_body_that_is_no_act_is_refused() {

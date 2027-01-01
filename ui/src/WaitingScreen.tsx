@@ -1,0 +1,292 @@
+import {
+  Button,
+  Container,
+  EmptyState,
+  Group,
+  NavLink,
+  Paper,
+  Stack,
+  Text,
+  Title,
+} from '@mantine/core';
+import { useHotkeys } from '@mantine/hooks';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useAct, type Act as Sent } from './api';
+import { Approval } from './Approval';
+import { Lines, MOVER } from './lines';
+import { Outcome } from './Outcome';
+import { Question } from './Question';
+import { addressOf, useRecords } from './records';
+import type { Question as Asked, Who, Work } from './record';
+import { Shell } from './Shell';
+
+function workAddress(work: Work) {
+  return `/waiting?work=${encodeURIComponent(work.key)}`;
+}
+
+const DOES: Record<Work['act']['kind'], string> = {
+  approve: 'Approve the file',
+  approve_entry: 'Approve the term',
+  answer: 'Answer',
+  none: '',
+};
+
+function Label({ children }: { children: ReactNode }) {
+  return (
+    <Text size="sm" fw="var(--mantine-font-weight-medium)" px="sm" pt="md" pb={4}>
+      {children}
+    </Text>
+  );
+}
+
+/** Every move: the owner's to pick, the others' to read. */
+function List({ picked }: { picked?: Work }) {
+  const { page, held } = useRecords();
+  const { work, findings } = page.waiting;
+  const of = (who: Who) => work.filter((w) => w.mover === who);
+  const owed = of('owner');
+  return (
+    <nav aria-label="Moves">
+      <Label>Waiting for you: {owed.length}</Label>
+      {owed.map((w) => (
+        <NavLink
+          key={w.key}
+          component={Link}
+          to={workAddress(w)}
+          label={w.title}
+          description={w.act.kind === 'answer' ? `Answer · ${w.place}` : DOES[w.act.kind]}
+          active={w === picked}
+        />
+      ))}
+      {findings.length > 0 && (
+        <>
+          <Label>Findings: {findings.length}</Label>
+          <Stack px="sm" py={4}>
+            <Lines rows={findings} />
+          </Stack>
+        </>
+      )}
+      {(['agent', 'builder', 'not_yet'] as const).map((who) => {
+        const moves = of(who);
+        return (
+          moves.length > 0 && (
+            <div key={who}>
+              <Label>
+                {MOVER[who]}: {moves.length}
+              </Label>
+              {moves.map((w) => {
+                const on = w.question === null ? undefined : held.get(w.question);
+                return on ? (
+                  <NavLink key={w.key} component={Link} to={addressOf(on)} label={w.title} />
+                ) : (
+                  <Text key={w.key} size="sm" px="sm" py={8}>
+                    {w.title}
+                  </Text>
+                );
+              })}
+            </div>
+          )
+        );
+      })}
+    </nav>
+  );
+}
+
+type Acts = {
+  send: (act: Sent) => void;
+  skip: () => void;
+  pending: boolean;
+  outcome: ReactNode;
+  picked: Work;
+};
+
+function Frame({
+  picked,
+  outcome,
+  acts,
+  children,
+}: {
+  picked?: Work;
+  outcome: ReactNode;
+  acts?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Shell
+      screen="waiting"
+      list={<List picked={picked} />}
+      acts={
+        acts && (
+          <Group h="100%" px="md" gap="sm" justify="flex-end" wrap="nowrap">
+            {acts}
+          </Group>
+        )
+      }
+    >
+      <Container size="md" py="lg">
+        <Stack gap="lg">
+          {outcome}
+          {children}
+        </Stack>
+      </Container>
+    </Shell>
+  );
+}
+
+function Skip({ skip, pending }: Acts) {
+  return (
+    <Button variant="default" disabled={pending} onClick={skip}>
+      Skip
+    </Button>
+  );
+}
+
+function ApproveWork(acts: Acts) {
+  const { picked, send, pending, outcome } = acts;
+  const { act } = picked;
+  if (act.kind !== 'approve' && act.kind !== 'approve_entry') {
+    return null;
+  }
+  return (
+    <Frame
+      picked={picked}
+      outcome={outcome}
+      acts={
+        <>
+          <Skip {...acts} />
+          <Button
+            loading={pending}
+            onClick={() =>
+              send({
+                path: '/api/approve',
+                file: act.file,
+                entry: act.kind === 'approve_entry' ? act.name : undefined,
+              })
+            }
+          >
+            Approve
+          </Button>
+        </>
+      }
+    >
+      <div>
+        <Title order={1} size="h2" c="var(--mantine-color-bright)">
+          {picked.title}
+        </Title>
+        <Text size="xs">{act.file}</Text>
+      </div>
+      {act.kind === 'approve' ? (
+        <Approval act={act} />
+      ) : (
+        act.part && (
+          <Paper withBorder p="lg">
+            <Lines rows={act.part.rows} gap={4} />
+          </Paper>
+        )
+      )}
+    </Frame>
+  );
+}
+
+/** Whether a key pressed on `target` is the page's to take: a dialog over
+    the page and a control that is not the option picked keep their own. */
+function taken(target: EventTarget | null) {
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  const control = target.closest('button, a');
+  return control !== null && control.getAttribute('aria-checked') !== 'true';
+}
+
+function inDialog(target: EventTarget | null) {
+  return target instanceof Element && target.closest('[role="dialog"]') !== null;
+}
+
+function AnswerWork({ question, version, ...acts }: Acts & { question: Asked; version: string }) {
+  const { picked, send, skip, pending, outcome } = acts;
+  const [letter, setLetter] = useState<string | null>(null);
+  const answer = (given: string) =>
+    send({ path: '/api/answer', id: question.key, version, answer: given });
+  const key = (run: () => void) => (event: KeyboardEvent) => {
+    if (!pending && !inDialog(event.target)) {
+      run();
+    }
+  };
+  useHotkeys([
+    ...question.options.map(
+      (o) => [o.letter, key(() => setLetter(o.letter))] as [string, (e: KeyboardEvent) => void],
+    ),
+    ['s', key(skip)],
+    [
+      'Enter',
+      (event) => {
+        if (letter !== null && !taken(event.target)) {
+          event.preventDefault();
+          key(() => answer(letter))(event);
+        }
+      },
+      { preventDefault: false },
+    ],
+  ]);
+  return (
+    <Frame
+      picked={picked}
+      outcome={outcome}
+      acts={
+        <>
+          <Skip {...acts} />
+          <Button variant="default" disabled={pending} onClick={() => answer('refuse')}>
+            Refuse
+          </Button>
+          <Button loading={pending} onClick={() => answer(letter ?? '')}>
+            {letter === null ? 'Answer' : `Answer ${letter}`}
+          </Button>
+        </>
+      }
+    >
+      <Text size="sm">{picked.place}</Text>
+      <Question question={question} pick={{ letter, onPick: setLetter }} />
+    </Frame>
+  );
+}
+
+export function WaitingScreen() {
+  const { page, held } = useRecords();
+  const act = useAct(page.token);
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const owed = page.waiting.work.filter((w) => w.mover === 'owner');
+  const picked = owed.find((w) => w.key === params.get('work')) ?? owed[0];
+  const key = picked?.key;
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [key]);
+
+  const outcome = (act.data || act.error) && <Outcome act={act} />;
+  if (!picked) {
+    return (
+      <Frame outcome={outcome}>
+        <EmptyState
+          title="Nothing waits for you"
+          description={page.waiting.work.length === 0 ? page.waiting.nothing : undefined}
+        />
+      </Frame>
+    );
+  }
+  const skip = () => navigate(workAddress(owed[(owed.indexOf(picked) + 1) % owed.length]));
+  const acts: Acts = {
+    picked,
+    outcome,
+    skip,
+    pending: act.isPending,
+    send: (sent) => act.mutate(sent, { onSuccess: (done) => done.wrote && skip() }),
+  };
+  const on = picked.question === null ? undefined : held.get(picked.question);
+  if (on?.kind === 'question' && on.question.version !== null) {
+    const { question } = on;
+    const version = on.question.version;
+    return <AnswerWork key={`${question.key}@${version}`} {...acts} question={question} version={version} />;
+  }
+  return <ApproveWork key={key} {...acts} />;
+}

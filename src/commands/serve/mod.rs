@@ -89,8 +89,22 @@ const TOKEN_HEADER: &str = "X-Adr-Token";
 /// hundred bytes.
 const BODY_LIMIT: u64 = 64 * 1024;
 
+/// The page: written from `ui/` by `npm run build`, and held in the binary.
+const INDEX: &str = include_str!("../../../assets/page/index.html");
+const SCRIPT: &str = include_str!("../../../assets/page/app.js");
+const STYLE: &str = include_str!("../../../assets/page/app.css");
+
+/// What the page may load and run: its own script and its own style, and no
+/// word to another host. Its components write style attributes, so a style
+/// written in the page is let through; a script never is.
+const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
+     img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; \
+     frame-ancestors 'none'";
+
 enum Reply {
     Text(u16, String),
+    /// A part of the page, with its content type.
+    Page(&'static str, &'static str),
     Json(String),
     /// To a path, with the cookie set.
     Redirect(String, String),
@@ -174,6 +188,12 @@ fn handle(mut request: Request, root: &Path, token: &str) {
         (Method::Post, "/api/approve") => done(root, &handle_approve(root, &act)),
         (Method::Post, "/api/answer") => done(root, &handle_answer(root, &act)),
         (Method::Post, "/api/unban") => done(root, &handle_unban(root, &act)),
+        (Method::Get, "/app.js") => Reply::Page("text/javascript; charset=utf-8", SCRIPT),
+        (Method::Get, "/app.css") => Reply::Page("text/css; charset=utf-8", STYLE),
+        // Every other address is one of the page's own: it reads it itself.
+        (Method::Get, path) if !path.starts_with("/api/") => {
+            Reply::Page("text/html; charset=utf-8", INDEX)
+        }
         _ => Reply::Status(404),
     };
 
@@ -195,6 +215,13 @@ fn send(request: Request, reply: Reply) {
             let resp = Response::from_string(body)
                 .with_status_code(code)
                 .with_header(header("Content-Type", "text/plain; charset=utf-8"));
+            let _ = request.respond(resp);
+        }
+        Reply::Page(kind, body) => {
+            let resp = Response::from_string(body)
+                .with_header(header("Content-Type", kind))
+                .with_header(header("Content-Security-Policy", POLICY))
+                .with_header(header("Cache-Control", "no-store"));
             let _ = request.respond(resp);
         }
         Reply::Json(body) => {

@@ -67,6 +67,31 @@ jobs:
             ./target/release/adr check
           fi
 
+  # The page of `adr serve`: its types, its tests, and the bundle the binary
+  # holds, built again from `ui/` and equal to the one in the repository.
+  ui:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+
+      - name: npm ci
+        run: npm ci
+
+      - name: npm run check
+        run: npm run check
+
+      - name: npm run build
+        run: |
+          npm run build
+          test -z "$(git status --porcelain ../assets/page)"
+
   # The dependencies in Cargo.lock against the RustSec advisory database: a
   # job of its own, so an advisory never hides what `adr check` reports.
   audit:
