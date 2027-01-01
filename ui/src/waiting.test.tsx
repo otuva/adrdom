@@ -476,13 +476,55 @@ it('passes the check when its lines are notes, and counts what fails it alone', 
   await waitFor(async () => expect((await button()).textContent).toBe('Check1'));
 });
 
-it('unbans the phrases typed in the check panel', async () => {
-  const { user, sent } = open('/waiting', page(), () => ({
-    done: { wrote: true, rows: [event('unbanned: 1 phrase')] },
-  }));
-  await user.click((await screen.findAllByRole('button', { name: /Check/ }))[0]);
-  await user.type(await screen.findByLabelText('Unban'), 'purple walrus');
-  await user.click(screen.getByRole('button', { name: 'Unban' }));
-  expect(await screen.findByText('unbanned: 1 phrase')).toBeDefined();
-  await waitFor(() => expect(sent[0].body).toEqual({ phrases: 'purple walrus' }));
+describe('the bans panel', () => {
+  const bansPanel = async (user: ReturnType<typeof open>['user']) => {
+    await user.click((await screen.findAllByRole('button', { name: 'Bans' }))[0]);
+    return within(await screen.findByRole('dialog'));
+  };
+
+  it('lists what is banned and lifts the phrases typed', async () => {
+    const one = record('banned 2026-03-01: a phrase of 1 word');
+    const two = record('banned 2026-03-02: a phrase of 2 words');
+    const { user, sent } = open('/waiting', page({ bans: [one, two] }), () => ({
+      done: { wrote: true, rows: [event('unbanned: a phrase')] },
+      then: page({ bans: [one] }),
+    }));
+    const panel = await bansPanel(user);
+    expect(panel.getByText(one.text)).toBeDefined();
+    const field = panel.getByLabelText<HTMLTextAreaElement>('Unban');
+    await user.type(field, 'purple walrus');
+    await user.click(panel.getByRole('button', { name: 'Unban' }));
+    expect(await panel.findByText('unbanned: a phrase')).toBeDefined();
+    expect(sent.map((s) => s.body)).toEqual([{ phrases: 'purple walrus' }]);
+    expect(panel.queryByText(two.text)).toBeNull();
+    expect(panel.getByText(one.text)).toBeDefined();
+    await waitFor(() => expect(field.value).toBe(''));
+  });
+
+  it('keeps what was typed beside a line that lifted nothing', async () => {
+    const { user } = open('/waiting', page(), () => ({
+      done: {
+        wrote: true,
+        rows: [event('unbanned: a phrase'), finding('line 2 of the input: not banned')],
+      },
+    }));
+    const panel = await bansPanel(user);
+    const field = panel.getByLabelText<HTMLTextAreaElement>('Unban');
+    await user.type(field, 'purple walrus{enter}purple walrsu');
+    await user.click(panel.getByRole('button', { name: 'Unban' }));
+    expect(await panel.findByText('line 2 of the input: not banned')).toBeDefined();
+    expect(field.value).toBe('purple walrus\npurple walrsu');
+  });
+
+  it('sends nothing while no phrase is typed', async () => {
+    const { user } = open('/waiting', page());
+    const panel = await bansPanel(user);
+    expect(panel.getByText('nothing is banned')).toBeDefined();
+    const button = panel.getByRole<HTMLButtonElement>('button', { name: 'Unban' });
+    expect(button.disabled).toBe(true);
+    await user.type(panel.getByLabelText('Unban'), '  {enter}');
+    expect(button.disabled).toBe(true);
+    await user.type(panel.getByLabelText('Unban'), 'walrus');
+    expect(button.disabled).toBe(false);
+  });
 });

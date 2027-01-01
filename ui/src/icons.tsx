@@ -3,6 +3,7 @@ import {
   IconAlertCircle,
   IconArchive,
   IconArrowLeft,
+  IconBan,
   IconCheck,
   IconChevronDown,
   IconChevronRight,
@@ -32,6 +33,7 @@ const SIZE = 16;
 
 const draw = (Drawn: Icon) => () => <Drawn size={SIZE} aria-hidden />;
 export const Back = draw(IconArrowLeft);
+export const Banned = draw(IconBan);
 export const Closed = draw(IconChevronRight);
 export const Opened = draw(IconChevronDown);
 export const Search = draw(IconSearch);

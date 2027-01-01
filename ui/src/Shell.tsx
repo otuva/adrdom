@@ -17,8 +17,9 @@ import { useDisclosure } from '@mantine/hooks';
 import { spotlight } from '@mantine/spotlight';
 import { useEffect, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { Bans } from './Bans';
 import { Check } from './Check';
-import { CheckIcon, Search } from './icons';
+import { Banned, CheckIcon, Search } from './icons';
 import { useRecords } from './records';
 
 /** The height of the bar at the top, which a screen of panes leaves out. */
@@ -48,6 +49,7 @@ export function Shell({
   const { page } = useRecords();
   const [listed, { toggle, close }] = useDisclosure();
   const [checked, check] = useDisclosure();
+  const [banned, bans] = useDisclosure();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   // What is picked in the list shows in its place on a small screen.
@@ -133,6 +135,23 @@ export function Shell({
             >
               Check
             </Button>
+            <ActionIcon
+              variant="default"
+              size="input-sm"
+              hiddenFrom="sm"
+              aria-label="Bans"
+              onClick={bans.open}
+            >
+              <Banned />
+            </ActionIcon>
+            <Button
+              variant="default"
+              visibleFrom="sm"
+              onClick={bans.open}
+              leftSection={<Banned />}
+            >
+              Bans
+            </Button>
           </Group>
         </Group>
       </AppShell.Header>
@@ -144,6 +163,7 @@ export function Shell({
       <AppShell.Main>{children}</AppShell.Main>
       {acts && <AppShell.Footer>{acts}</AppShell.Footer>}
       <Check opened={checked} onClose={check.close} />
+      <Bans opened={banned} onClose={bans.close} />
     </AppShell>
   );
 }

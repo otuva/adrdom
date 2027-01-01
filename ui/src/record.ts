@@ -9,7 +9,11 @@ token: string, waiting: Waiting, topics: Array<Topic>, terms: Terms | null,
  * The blame files, and the topic files gone from disk whose removal
  * waits, each in its file form.
  */
-others: Array<Other>, check: Check, };
+others: Array<Other>, check: Check, 
+/**
+ * What `adr show --bans` prints.
+ */
+bans: Array<Row>, };
 
 export type Check = { 
 /**

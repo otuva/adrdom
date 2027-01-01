@@ -53,6 +53,8 @@ struct Page {
     /// waits, each in its file form.
     others: Vec<Other>,
     check: Check,
+    /// What `adr show --bans` prints.
+    bans: Vec<Row>,
 }
 
 /// What `adr check` prints.
@@ -373,6 +375,7 @@ pub(super) fn page(r: &Records, token: &str) -> Page {
             })
             .collect(),
         check,
+        bans: names.rows(&show::bans(r)),
     }
 }
 
