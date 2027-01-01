@@ -4,8 +4,8 @@ The tool keeps everything it owns under one adrdom directory at the root, and gi
 decisions: 16a71892-b348-4b9b-82c5-a9d375187bd3, 0d977e39-a657-4596-8eca-8ceb335f3081
 Outside adrdom install writes two things: its git hooks, in a tracked .githooks directory that git's hooksPath points at, and the brief, a marked section of AGENTS.md whose every sentence comes from a decision.
 decisions: 4f925b13-ad16-48b8-acd1-3e30d6e308b6, de5ed5b1-3a83-4403-8953-941cb7e94390
-With a flag naming an agent it also writes that agent's instruction file, which imports AGENTS.md, and its permission file, which forbids every owner command.
-decisions: ae63df95-0643-4108-af65-1e7a0009d631
+With a flag naming an agent it also writes that agent's permission file alone, which forbids every owner command; the agent reads the brief from AGENTS.md.
+decisions: 7f406200-8ffa-4c7d-9749-8507efb8465d
 A repository keeps hooks of its own beside the tool's, and the tool's hook runs the repository's own hook once check passes.
 decisions: d6112bd7-1649-4a47-ab3f-0681e4d0e8f6, 6ac1dde1-fe11-47af-861a-334dbf917b11
 Check fails when the brief section or an agent's installed block differs from what install writes, and holds git's hooksPath too; install stops when hooksPath points away from its hook directory.
@@ -74,18 +74,19 @@ Standard: hook managers such as husky keep hooks in a tracked directory and poin
 
 ### What does install write for one agent?
 depends: 4f925b13-ad16-48b8-acd1-3e30d6e308b6
-id: ae63df95-0643-4108-af65-1e7a0009d631
-terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, agents=f90dbd5b-8fbe-4899-8588-f8762795c2e2, install=1b98cdea-dc1b-4789-8f67-68d130d7a49d, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d
+supersedes: ae63df95-0643-4108-af65-1e7a0009d631
+id: 7f406200-8ffa-4c7d-9749-8507efb8465d
+terms: agent=f90dbd5b-8fbe-4899-8588-f8762795c2e2, agents=f90dbd5b-8fbe-4899-8588-f8762795c2e2, brief=1d9df88a-40f6-4235-a083-e063fde634fe, check=78f2f2d0-cbef-40ef-ae75-cc2ff3f953de, install=1b98cdea-dc1b-4789-8f67-68d130d7a49d, owner=1d7e59ea-99e3-4d4b-9928-5dabca62723d
 
-Problem: each agent reads instructions and permission rules from its own files; without a block per agent, some agents never load the brief and nothing in their own rules forbids an owner command.
-Standard: tools that support several agents write each agent's own configuration in that agent's own format.
+Problem: an agent reads the brief from AGENTS.md, and nothing in the agent's own rules forbids an owner command.
+Standard: AGENTS.md is the one instruction file coding agents read; a tool writes an agent's own file only for what AGENTS.md cannot hold.
 
-- A) Each agent's own files, derived from the one list of owner commands: with the flag naming an agent, that agent's instruction file imports AGENTS.md, created when missing, and that agent's permission file forbids every owner command.
-  Why: one list feeds every agent's block, so a new owner command reaches all of them.
-  Costs: each new agent needs a flag and its own format in the tool.
-- B) The brief only; each agent's own files are the repository's business.
-  Why: the tool stays neutral between agents.
-  Costs: an agent that does not read AGENTS.md never sees the brief, and no agent's own rules forbid owner commands.
+- A) That agent's permission file alone, which forbids every owner command, derived from the one list of owner commands.
+  Why: the brief has one place, AGENTS.md, and one list feeds every agent's permission file.
+  Costs: an instruction file that imports AGENTS.md is the repository's own; install neither writes nor removes it.
+- B) That agent's permission file and its instruction file, which imports AGENTS.md and is created when missing.
+  Why: an agent that does not read AGENTS.md still loads the brief.
+  Costs: one more file per agent to write, check and remove, for a brief the agent reads anyway.
 
 **Answer:** A
 
