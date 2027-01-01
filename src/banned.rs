@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::ops::Range;
 use std::path::Path;
+use unicode_normalization::UnicodeNormalization;
 
 /// Where the hashed ban list lives, relative to the repo root: the one
 /// constant for this path (defined in `repo.rs` alongside every other
@@ -38,14 +39,22 @@ fn words_of(text: &str) -> Vec<Word> {
         .collect()
 }
 
-/// `word` with its case folded: lowercased, and the four letters I, ı, İ and
-/// i one letter. Which of them is the capital of which depends on the
+/// `word` with its case folded: each letter and its marks one character,
+/// lowercased, and the four letters I, ı, İ and i one letter. Which of them is the capital of which depends on the
 /// language, and a text does not say its own: lowercased alone, a phrase in
 /// capitals is another phrase than the same one in small letters.
 fn folded(word: &str) -> String {
-    word.to_lowercase()
+    // Nearly every word of a repository, and the fold below changes no more
+    // of it than this.
+    if word.is_ascii() {
+        return word.to_ascii_lowercase();
+    }
+    let composed: String = word.nfc().collect();
+    composed
+        .to_lowercase()
         .chars()
-        .filter(|c| *c != crate::text::DOT_ABOVE)
+        // The mark the lowercase of İ holds beside its i.
+        .filter(|c| *c != '\u{307}')
         .map(|c| if c == '\u{131}' { 'i' } else { c })
         .collect()
 }
@@ -431,8 +440,11 @@ mod tests {
         // What a program that knows no Turkish makes of the title in small
         // letters: an i and its dot, two characters.
         let lowered = title.to_lowercase();
-        for phrase in [small, title, capital, &lowered] {
-            for text in [small, title, capital, &lowered, "IŞ BANKASI"] {
+        // And each letter written apart from its marks.
+        let apart: String = title.nfd().collect();
+        assert_ne!(apart, title);
+        for phrase in [small, title, capital, &lowered, &apart] {
+            for text in [small, title, capital, &lowered, &apart, "IŞ BANKASI"] {
                 assert_eq!(lines(&[phrase], text), vec![1], "{} in {}", phrase, text);
             }
         }

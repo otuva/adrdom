@@ -6,14 +6,11 @@
 //! two word characters joins its runs, so "organization's" is one word, as
 //! an agent counts it.
 
-/// The dot Unicode writes over the letter before it: the lowercase of İ is an
-/// i and this mark, two characters.
-pub const DOT_ABOVE: char = '\u{307}';
-
-/// Whether `c` is part of a word: alphanumeric, or the dot of an i that was
-/// an İ, which would cut its word in two.
+/// Whether `c` is part of a word: alphanumeric, or a mark over or under the
+/// letter before it. One letter may be written as two characters, ş as an s
+/// and its cedilla, and the mark would cut its word in two.
 pub fn is_word_char(c: char) -> bool {
-    c.is_alphanumeric() || c == DOT_ABOVE
+    c.is_alphanumeric() || unicode_normalization::char::is_combining_mark(c)
 }
 
 /// Whether `a` and `b` hold the same lines once each line's trailing

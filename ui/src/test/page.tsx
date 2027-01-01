@@ -100,6 +100,7 @@ export function term(key: string, name: string, definition: string): Term {
     name,
     definition,
     aliases: [],
+    takes_ban: true,
     part: part(),
     stands_on_it: [],
   };

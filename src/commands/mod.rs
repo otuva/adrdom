@@ -52,6 +52,24 @@ pub(crate) fn refused_in_satellite(
     true
 }
 
+/// Prints what an act of `ban` or `unban` came to and gives its exit code:
+/// one line per event, and on standard error the finding on each line of the
+/// input that gave nothing, or what stopped the act (per "What does a writing
+/// command print?", 8846f6d1 A).
+fn print_outcome(result: Result<crate::actions::Outcome, crate::actions::Stops>) -> i32 {
+    match result {
+        Ok(outcome) => {
+            crate::out::print_events(&outcome.events);
+            crate::out::eprint(&outcome.input_findings);
+            0
+        }
+        Err(stops) => {
+            crate::out::eprint(&stops);
+            1
+        }
+    }
+}
+
 /// The five commands only the owner runs (matches the brief's "Commands"
 /// section and `repo::owner_authorized`'s callers): the one list the Claude
 /// deny entries and the Codex rules are both derived from.

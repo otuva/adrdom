@@ -185,6 +185,10 @@ parts: Array<Part>, entries: Array<Term>, concerns: Array<Row>, };
 
 export type Term = { key: string, name: string, definition: string, aliases: Array<string>, 
 /**
+ * Whether `adr ban --term` takes it: it is approved and not retired.
+ */
+takes_ban: boolean, 
+/**
  * The entry and the lines printed under it.
  */
 part: Part, stands_on_it: Array<Row>, };

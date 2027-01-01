@@ -1,7 +1,7 @@
 import { act as settled, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Page, Row } from './record';
-import { entry, event, finding, open, page, part, question, record, thing, topic, work } from './test/page';
+import { entry, event, finding, open, page, part, question, record, term, thing, topic, work } from './test/page';
 
 const cut = question('q1', 'Does the kitchen cut an apple?');
 const pick = question('q2', 'Does the customer pick a slice?');
@@ -491,7 +491,7 @@ describe('the bans panel', () => {
     }));
     const panel = await bansPanel(user);
     expect(panel.getByText(one.text)).toBeDefined();
-    const field = panel.getByLabelText<HTMLTextAreaElement>('Unban');
+    const field = panel.getByLabelText<HTMLTextAreaElement>('Phrases');
     await user.type(field, 'purple walrus');
     await user.click(panel.getByRole('button', { name: 'Unban' }));
     expect(await panel.findByText('unbanned: a phrase')).toBeDefined();
@@ -509,22 +509,87 @@ describe('the bans panel', () => {
       },
     }));
     const panel = await bansPanel(user);
-    const field = panel.getByLabelText<HTMLTextAreaElement>('Unban');
+    const field = panel.getByLabelText<HTMLTextAreaElement>('Phrases');
     await user.type(field, 'purple walrus{enter}purple walrsu');
     await user.click(panel.getByRole('button', { name: 'Unban' }));
     expect(await panel.findByText('line 2 of the input: not banned')).toBeDefined();
     expect(field.value).toBe('purple walrus\npurple walrsu');
   });
 
+  it('bans the phrases typed, under the term picked', async () => {
+    const one = record('banned 2026-03-01: a phrase of 2 words, term "apple"');
+    const retired = { ...term('t2', 'pear', 'A fruit.'), takes_ban: false };
+    const terms = {
+      file: 'adrdom/terms.md',
+      status: { name: 'approved', text: 'approved' },
+      parts: [],
+      entries: [term('t1', 'apple', 'The fruit.'), retired],
+      concerns: [],
+    };
+    const { user, sent } = open('/waiting', page({ terms }), () => ({
+      done: { wrote: true, rows: [event('banned: a phrase')] },
+      then: page({ terms, bans: [one] }),
+    }));
+    const panel = await bansPanel(user);
+    const field = panel.getByLabelText<HTMLTextAreaElement>('Phrases');
+    await user.type(field, 'purple walrus');
+    await user.click(panel.getByRole('combobox', { name: 'Term of a ban' }));
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['apple']);
+    await user.click(screen.getByRole('option', { name: 'apple' }));
+    await user.click(panel.getByRole('button', { name: 'Ban' }));
+    expect(await panel.findByText('banned: a phrase')).toBeDefined();
+    expect(sent.map((s) => [s.path, s.body])).toEqual([
+      ['/api/ban', { phrases: 'purple walrus', term: 'apple' }],
+    ]);
+    expect(panel.getByText(one.text)).toBeDefined();
+    await waitFor(() => expect(field.value).toBe(''));
+  });
+
+  it('says where a phrase in use stands and keeps it', async () => {
+    const { user, sent } = open('/waiting', page(), () => ({
+      done: { wrote: false, rows: [finding('docs/a.md:3: holds a phrase given')] },
+    }));
+    const panel = await bansPanel(user);
+    const field = panel.getByLabelText<HTMLTextAreaElement>('Phrases');
+    await user.type(field, 'walrus');
+    await user.click(panel.getByRole('button', { name: 'Ban' }));
+    expect(await panel.findByText('docs/a.md:3: holds a phrase given')).toBeDefined();
+    expect(panel.getByText('Refused, nothing written')).toBeDefined();
+    expect(field.value).toBe('walrus');
+    expect(sent.map((s) => s.body)).toEqual([{ phrases: 'walrus' }]);
+  });
+
+  it('draws the first lines of a common word and counts the rest', async () => {
+    const rows = Array.from({ length: 250 }, (_, i) => finding(`a.md:${i + 1}: in use`));
+    const { user } = open('/waiting', page(), () => ({ done: { wrote: false, rows } }));
+    const panel = await bansPanel(user);
+    await user.type(panel.getByLabelText('Phrases'), 'the');
+    await user.click(panel.getByRole('button', { name: 'Ban' }));
+    expect(await panel.findByText('150 more lines')).toBeDefined();
+    expect(panel.getAllByText(/in use$/)).toHaveLength(100);
+  });
+
+  it('calls a phrase banned before no refusal', async () => {
+    const { user } = open('/waiting', page(), () => ({ done: { wrote: false, rows: [] } }));
+    const panel = await bansPanel(user);
+    await user.type(panel.getByLabelText('Phrases'), 'walrus');
+    await user.click(panel.getByRole('button', { name: 'Ban' }));
+    expect(await panel.findByText('Already banned')).toBeDefined();
+    expect(panel.queryByText('Refused, nothing written')).toBeNull();
+  });
+
   it('sends nothing while no phrase is typed', async () => {
     const { user } = open('/waiting', page());
     const panel = await bansPanel(user);
     expect(panel.getByText('nothing is banned')).toBeDefined();
-    const button = panel.getByRole<HTMLButtonElement>('button', { name: 'Unban' });
-    expect(button.disabled).toBe(true);
-    await user.type(panel.getByLabelText('Unban'), '  {enter}');
-    expect(button.disabled).toBe(true);
-    await user.type(panel.getByLabelText('Unban'), 'walrus');
-    expect(button.disabled).toBe(false);
+    const closed = () =>
+      ['Ban', 'Unban'].map(
+        (name) => panel.getByRole<HTMLButtonElement>('button', { name }).disabled,
+      );
+    expect(closed()).toEqual([true, true]);
+    await user.type(panel.getByLabelText('Phrases'), '  {enter}');
+    expect(closed()).toEqual([true, true]);
+    await user.type(panel.getByLabelText('Phrases'), 'walrus');
+    expect(closed()).toEqual([false, false]);
   });
 });
