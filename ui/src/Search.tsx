@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useShow } from './api';
 import { Search as Glass } from './icons';
+import { Entry } from './lines';
 import { addressOf, useRecords } from './records';
 import type { Row } from './record';
 import { Body } from './type';
@@ -15,13 +16,9 @@ function Found({ row }: { row: Row }) {
   const at = 'thing' in row ? held.get(row.thing.key) : undefined;
   if ('thing' in row && at) {
     return (
-      <Spotlight.Action
-        label={row.thing.name}
-        description={[row.kind === 'word' && row.word, row.thing.says ?? row.thing.status?.text]
-          .filter(Boolean)
-          .join(' · ')}
-        onClick={() => navigate(addressOf(at))}
-      />
+      <Spotlight.Action onClick={() => navigate(addressOf(at))}>
+        <Entry thing={row.thing} word={row.kind === 'word' ? row.word : undefined} link={false} />
+      </Spotlight.Action>
     );
   }
   return (

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
-import { entry, open, page, question, term, thing, topic } from './test/page';
+import { entry, finding, open, page, part, question, record as said, term, thing, topic, work } from './test/page';
 
 const apple = term('t1', 'apple', 'The fruit of the tree Malus domestica.');
 const cut = question('q1', 'Does the kitchen cut an apple?', {
@@ -60,10 +60,9 @@ it('opens the tree down to a question found by the search', async () => {
 });
 
 it('marks a retired term, in the list and alone', async () => {
-  const said = { kind: 'record' as const, text: 'retired: yes', depth: 1, pieces: [{ text: 'retired: yes', names: null }] };
   const retired = {
     ...term('t2', 'pome', 'A fruit with a core.'),
-    part: { head: null, question: null, change: 'none' as const, rows: [said] },
+    part: part({ rows: [said('retired: yes')] }),
   };
   open('/terms/t2', page({ ...record, terms: { ...record.terms!, entries: [apple, retired] } }));
   await heading('pome');
@@ -71,12 +70,11 @@ it('marks a retired term, in the list and alone', async () => {
 });
 
 it('shows an entry gone from the terms file', async () => {
-  const gone = {
+  const gone = part({
     head: entry(thing('t3', 'pear')),
-    question: null,
-    change: 'removed' as const,
-    rows: [{ kind: 'change' as const, text: '- ## pear', change: 'removed' as const }],
-  };
+    change: 'removed',
+    rows: [{ kind: 'change', text: '- ## pear', change: 'removed' }],
+  });
   open('/terms', page({ ...record, terms: { ...record.terms!, parts: [gone] } }));
   expect(await screen.findByText('pear')).toBeDefined();
   expect(screen.getByText('- ## pear')).toBeDefined();
@@ -92,4 +90,29 @@ it('goes to the record for an address it does not hold', async () => {
   const { at } = open('/topic/gone/q9', record);
   await screen.findByRole('tree');
   expect(at()).toBe('/topic/fruit');
+});
+
+it('says the status of what waits alone: an answered question has its option', async () => {
+  const answered = question('q1', 'Does the kitchen cut an apple?', {
+    status: { name: 'answered', text: 'answered A' },
+    version: null,
+    options: cut.options.map((o) => ({ ...o, picked: o.letter === 'A' })),
+  });
+  open('/topic/fruit/q1', page({ topics: [topic('fruit', 'Fruit', [[answered, 0]])] }));
+  await heading('Does the kitchen cut an apple?');
+  expect(screen.queryByText(/answered/)).toBeNull();
+  expect(screen.queryByText('approved')).toBeNull();
+  expect(screen.getAllByLabelText('Picked')).toHaveLength(1);
+});
+
+it('says a move of the question by who makes it, and a finding whole', async () => {
+  const builds = work('Does the kitchen cut an apple?', { kind: 'none' }, { mover: 'agent', question: 'q1' });
+  const concerned = question('q1', 'Does the kitchen cut an apple?', {
+    concerns: [finding('a fault in it'), builds.line],
+  });
+  open('/topic/fruit/q1', page({ topics: [topic('fruit', 'Fruit', [[concerned, 0]])] }, [builds]));
+  await heading('Does the kitchen cut an apple?');
+  expect(screen.getByText('a fault in it')).toBeDefined();
+  expect(screen.getByRole('img', { name: 'Build' })).toBeDefined();
+  expect(screen.getByText('Agent: build')).toBeDefined();
 });

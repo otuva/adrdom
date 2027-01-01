@@ -9,7 +9,7 @@ use super::concern::{subject, For};
 use super::file::{blame_file_status_line, file_status, terms_file_lines};
 use super::findings::{blame_report, removed_report, terms_report};
 use super::listing::{listed_report_judged, unreadable_blame_lines, unreadable_topic_lines};
-use super::topic::{parts_of, reader_lines, reference_and_body_lines};
+use super::topic::{parts_of, reader_lines, reference_and_body_lines, Stays};
 use super::{Records, Views};
 use crate::commands::check::Waiting;
 use crate::entry::Entry;
@@ -324,7 +324,7 @@ fn approval_of(r: &Records, path: &str, views: Views) -> Vec<Line> {
     if let Some(rf) = r.topic_files.iter().find(|rf| rf.rel == path) {
         let parts = parts_of(r, rf, views, true);
         let mut lines = parts.listing;
-        lines.extend(parts.stays_current);
+        lines.extend(parts.stays_current.iter().map(Stays::line));
         return lines;
     }
     if path == repo::TERMS_PATH {

@@ -16,7 +16,7 @@ import { spotlight } from '@mantine/spotlight';
 import { useEffect, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Check } from './Check';
-import { Search, Shield } from './icons';
+import { CheckIcon, Search } from './icons';
 import { useRecords } from './records';
 
 /** The height of the bar at the top, which a screen of panes leaves out. */
@@ -104,17 +104,20 @@ export function Shell({
               autoContrast
             >
               <ActionIcon variant="default" size="input-sm" aria-label="Check" onClick={check.open}>
-                <Shield />
+                <CheckIcon fails={failing > 0} />
               </ActionIcon>
             </Indicator>
             <Button
               variant="default"
               visibleFrom="sm"
               onClick={check.open}
+              leftSection={<CheckIcon fails={failing > 0} />}
               rightSection={
-                <Badge size="sm" color={failing > 0 ? 'red' : 'green'} autoContrast>
-                  {failing > 0 ? failing : 'ok'}
-                </Badge>
+                failing > 0 && (
+                  <Badge size="sm" color="red" autoContrast>
+                    {failing}
+                  </Badge>
+                )
               }
             >
               Check

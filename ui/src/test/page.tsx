@@ -4,7 +4,21 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { vi } from 'vitest';
 import { App } from '../App';
 import { Providers } from '../Providers';
-import type { Act, Done, Page, Piece, Question, Row, Term, Thing, Topic, Who, Work } from '../record';
+import type {
+  Act,
+  Does,
+  Done,
+  Page,
+  Part,
+  Piece,
+  Question,
+  Row,
+  Term,
+  Thing,
+  Topic,
+  Who,
+  Work,
+} from '../record';
 
 const words = (text: string): Piece[] => [{ text, names: null }];
 
@@ -36,7 +50,6 @@ export function question(key: string, heading: string, more: Partial<Question> =
     key,
     heading: words(heading),
     status: { name: 'asked', text: 'asked @1234' },
-    tier: 1,
     binds: null,
     problem: words('a problem'),
     standard: words('a standard'),
@@ -46,9 +59,7 @@ export function question(key: string, heading: string, more: Partial<Question> =
     supersedes: [],
     stands_on_it: [],
     replaced_by: [],
-    reader: [],
-    neighbours: [],
-    terms: [],
+    near: [],
     no_term: [],
     concerns: [],
     version: '1234',
@@ -74,13 +85,21 @@ export function topic(key: string, name: string, held: [Question, number][]): To
   };
 }
 
+export function record(text: string, note = false): Row {
+  return { kind: 'record', text, depth: 0, pieces: words(text), note };
+}
+
+export function part(more: Partial<Part> = {}): Part {
+  return { head: null, question: null, change: 'none', rows: [], same: [], ...more };
+}
+
 export function term(key: string, name: string, definition: string): Term {
   return {
     key,
     name,
     definition,
     aliases: [],
-    part: { head: null, question: null, change: 'none', rows: [] },
+    part: part(),
     stands_on_it: [],
   };
 }
@@ -88,14 +107,16 @@ export function term(key: string, name: string, definition: string): Term {
 export function work(
   title: string,
   act: Act,
-  more: { mover?: Who; question?: string; place?: string } = {},
+  more: { mover?: Who; does?: Does; note?: string; question?: string; place?: string } = {},
 ): Work {
   const mover = more.mover ?? 'owner';
   return {
     key: title,
     mover,
+    does: more.does ?? (act.kind === 'answer' ? 'answer' : act.kind === 'none' ? 'build' : 'approve'),
     place: more.place ?? 'Fruit',
     title,
+    note: more.note ?? null,
     question: more.question ?? null,
     line: { kind: 'move', text: title, pieces: words(title), mover },
     act,

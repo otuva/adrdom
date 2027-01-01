@@ -1,5 +1,6 @@
 import { Group, ThemeIcon, Tooltip } from '@mantine/core';
 import {
+  IconAlertCircle,
   IconArchive,
   IconArrowLeft,
   IconCheck,
@@ -10,14 +11,18 @@ import {
   IconCircleMinus,
   IconCirclePlus,
   IconCircleX,
+  IconClock,
   IconExclamationMark,
+  IconHammer,
   IconHelpCircle,
+  IconListTree,
   IconPencil,
+  IconRubberStamp,
   IconSearch,
-  IconShieldCheck,
+  IconTool,
   type Icon,
 } from '@tabler/icons-react';
-import type { State } from './record';
+import type { Does, State } from './record';
 import { Label } from './type';
 
 // Every icon of the page. One that stands without its word says it on hover
@@ -30,7 +35,6 @@ export const Back = draw(IconArrowLeft);
 export const Closed = draw(IconChevronRight);
 export const Opened = draw(IconChevronDown);
 export const Search = draw(IconSearch);
-export const Shield = draw(IconShieldCheck);
 
 const GREEN = 'var(--mantine-color-green-text)';
 const RED = 'var(--mantine-color-red-text)';
@@ -38,8 +42,6 @@ const RED = 'var(--mantine-color-red-text)';
 const YELLOW = 'light-dark(var(--mantine-color-orange-text), var(--mantine-color-yellow-text))';
 
 const STATUS: Record<string, { icon: Icon; color?: string }> = {
-  approved: { icon: IconCircleCheck, color: GREEN },
-  answered: { icon: IconCircleCheck, color: GREEN },
   asked: { icon: IconHelpCircle, color: YELLOW },
   'changed since asked': { icon: IconPencil, color: YELLOW },
   new: { icon: IconCirclePlus, color: YELLOW },
@@ -50,10 +52,15 @@ const STATUS: Record<string, { icon: Icon; color?: string }> = {
   removed: { icon: IconCircleMinus, color: RED },
 };
 
-/** The status of a thing, its word beside the icon. */
+/** What waits for nothing says nothing: a file approved, and a question
+    answered, whose option says it. */
+const atRest = (state: State) => state.name === 'approved' || state.name === 'answered';
+
+/** The status of a thing, its word beside the icon; `version` is for the
+    thing itself, never for what names it. */
 export function Status({ state, version }: { state: State; version?: boolean }) {
   const { icon: Drawn, color } = STATUS[state.name] ?? { icon: IconArchive };
-  return (
+  return atRest(state) ? null : (
     <Group component="span" gap={4} wrap="nowrap" display="inline-flex">
       <Drawn size={SIZE} color={color} aria-hidden />
       <Label>{version ? state.text : state.name}</Label>
@@ -64,7 +71,30 @@ export function Status({ state, version }: { state: State; version?: boolean }) 
 /** The status of a thing where a list has room for the icon alone. */
 export function StatusIcon({ state }: { state: State }) {
   const { icon, color } = STATUS[state.name] ?? { icon: IconArchive };
-  return <Alone icon={icon} color={color} says={state.name} />;
+  return atRest(state) ? null : <Alone icon={icon} color={color} says={state.name} />;
+}
+
+export const WORK: Record<Does, { icon: Icon; says: string }> = {
+  approve: { icon: IconRubberStamp, says: 'Approve' },
+  answer: { icon: IconHelpCircle, says: 'Answer' },
+  build: { icon: IconHammer, says: 'Build' },
+  plan: { icon: IconListTree, says: 'Plan' },
+  fix: { icon: IconTool, says: 'Fix' },
+  wait: { icon: IconClock, says: 'Wait' },
+};
+
+/** What a move does. */
+export function WorkIcon({ does }: { does: Does }) {
+  return <Alone icon={WORK[does].icon} says={WORK[does].says} />;
+}
+
+/** Whether check passes. */
+export function CheckIcon({ fails }: { fails: boolean }) {
+  return fails ? (
+    <Alone icon={IconAlertCircle} color={RED} says="Check fails" />
+  ) : (
+    <Alone icon={IconCircleCheck} color={GREEN} says="Check passes" />
+  );
 }
 
 function Alone({ icon: Drawn, color, says }: { icon: Icon; color?: string; says: string }) {

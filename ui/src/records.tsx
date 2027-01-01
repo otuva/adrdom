@@ -1,7 +1,7 @@
 import { Alert, Center, Dialog, Loader } from '@mantine/core';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { usePage } from './api';
-import type { Page, Question, Term, Topic } from './record';
+import type { Page, Question, Term, Topic, Work } from './record';
 import { Body } from './type';
 
 /** A thing of the records that has an address on the page. */
@@ -19,6 +19,10 @@ export function useRecords(): Records {
     throw new Error('no records above');
   }
   return records;
+}
+
+export function workAddress(work: Work) {
+  return `/waiting?work=${encodeURIComponent(work.key)}`;
 }
 
 export function topicAddress(topic: Topic) {

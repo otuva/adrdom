@@ -1,11 +1,9 @@
 import {
   Anchor,
-  Badge,
   Box,
   EmptyState,
   Group,
   NavLink,
-  Paper,
   ScrollArea,
   Splitter,
   Stack,
@@ -15,6 +13,7 @@ import type { ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { Back, Status, StatusIcon } from './icons';
 import { ChangeBadge, Lines } from './lines';
+import { Concerns } from './moves';
 import { Question } from './Question';
 import { addressOf, topicAddress, useRecords } from './records';
 import type { Row, State, Term, Terms, Topic } from './record';
@@ -35,7 +34,7 @@ function List({ at }: { at: string }) {
       to={to}
       label={<Name>{label}</Name>}
       active={to === at}
-      rightSection={state && state.name !== 'approved' && <StatusIcon state={state} />}
+      rightSection={state && <StatusIcon state={state} />}
     />
   );
   return (
@@ -91,7 +90,7 @@ function Panes({
       </Splitter.Pane>
       <Splitter.Pane defaultSize={55} min={25}>
         <ScrollArea h="100%" key={picked?.key}>
-          <Box p="lg">{picked?.whole ?? <EmptyState title={none} />}</Box>
+          <Box p="lg">{picked?.whole ?? <EmptyState title={<Label>{none}</Label>} />}</Box>
         </ScrollArea>
       </Splitter.Pane>
     </Splitter>
@@ -107,16 +106,6 @@ function Head({ name, file, status }: { name: string; file: string; status: Stat
       </Group>
       <Note>{file}</Note>
     </Stack>
-  );
-}
-
-function Concerns({ rows }: { rows: Row[] }) {
-  return (
-    rows.length > 0 && (
-      <Paper withBorder p="md">
-        <Lines rows={rows} />
-      </Paper>
-    )
   );
 }
 
@@ -157,11 +146,7 @@ function TermMark({ term }: { term: Term }) {
   return change !== 'none' ? (
     <ChangeBadge change={change} />
   ) : (
-    rows.map((row) => (
-      <Badge key={row.text} variant="default" size="sm">
-        {row.text}
-      </Badge>
-    ))
+    rows.map((row) => <Note key={row.text}>{row.text}</Note>)
   );
 }
 
@@ -176,8 +161,12 @@ function TermsWhole({ terms, picked }: { terms: Terms; picked?: string }) {
             key={term.key}
             component={Link}
             to={addressOf({ kind: 'term', term })}
-            label={<Name>{term.name}</Name>}
-            description={<Body>{term.definition}</Body>}
+            label={
+              <>
+                <Name>{term.name}</Name>
+                <Body>{term.definition}</Body>
+              </>
+            }
             active={term.key === picked}
             rightSection={<TermMark term={term} />}
           />
@@ -293,7 +282,7 @@ export function RecordHome() {
   }
   return (
     <Shell screen="record" list={<List at="" />}>
-      <EmptyState title="No topic in the record" p="xl" />
+      <EmptyState title={<Label>No topic in the record</Label>} p="xl" />
     </Shell>
   );
 }

@@ -244,12 +244,13 @@ fn the_page_shows_what_the_commands_print_at_every_step() {
         "the second waits for the first or is asked with it: {page:#}"
     );
 
-    // A line names a question by its name alone, and the page knows which.
+    // A move stands under who makes it, by what it is on and what else it
+    // says: each question by its name alone, and the page knows which.
     let waits = work(&page, "none")[0];
-    assert_eq!(
-        waits["title"],
-        "not yet: \"Does a decision last?\" waits for \"Does a decision hold?\""
-    );
+    assert_eq!(waits["mover"], "not_yet");
+    assert_eq!(waits["does"], "wait");
+    assert_eq!(waits["title"], "Does a decision last?");
+    assert_eq!(waits["note"], "waits for \"Does a decision hold?\"");
     let ids = extract_ids(&std::fs::read_to_string(dir.join(REL)).unwrap());
     assert_eq!(waits["question"], ids[1]);
     let named: Vec<&str> = waits["line"]["pieces"]
@@ -275,6 +276,10 @@ fn the_page_shows_what_the_commands_print_at_every_step() {
     }
     commit(&dir, "answer");
     let page = assert_page_is_terminal(&dir, "answered");
+    let builds = work(&page, "none")[0];
+    assert_eq!(builds["does"], "build");
+    assert_eq!(builds["title"], "Does a decision hold?");
+    assert!(builds["note"].is_null(), "{builds:#}");
     let first = &page["topics"][0]["questions"][0];
     assert_eq!(first["status"]["text"], "answered A");
     assert_eq!(first["options"][0]["picked"], true);
@@ -289,7 +294,7 @@ fn the_page_shows_what_the_commands_print_at_every_step() {
         "\n{}",
         question(
             "What does a decision hold?",
-            "depends: decision\nsupersedes: Does a decision hold?, Does a decision last?"
+            "depends: decision\nsupersedes: Does a decision hold?, Does a decision last?=A"
         )
     ));
     std::fs::write(dir.join(REL), &text).unwrap();
@@ -308,6 +313,15 @@ fn the_page_shows_what_the_commands_print_at_every_step() {
         ["Does a decision hold?", "Does a decision last?"],
         "{superseding:#}"
     );
+    // The one that stays current at an answer says at which, there and apart.
+    assert!(superseding["supersedes"][0]["thing"]["set"].is_null());
+    assert_eq!(superseding["supersedes"][1]["thing"]["set"], "=A");
+    let stays = act["stays_current"].as_array().unwrap();
+    assert_eq!(stays.len(), 1, "{act:#}");
+    assert_eq!(stays[0]["thing"]["name"], "Does a decision last?");
+    assert_eq!(stays[0]["thing"]["set"], "=A");
+    assert_eq!(stays[0]["by"], "What does a decision hold?");
+    assert_eq!(stays[0]["off"], json!(["Does a decision hold?"]));
 
     // A fault in the file: the finding, and no approval offered.
     std::fs::write(
@@ -335,6 +349,108 @@ fn a_note_of_check_is_no_failure_on_the_page() {
     let check = &page["check"];
     assert!(!lines_of(check).is_empty());
     assert_eq!(check["fails"], 0, "{check:#}");
+}
+
+// A finding stands in one place: among the lines of check, and on the list of
+// what waits only where check does not print it. So does a move of a file: one
+// of a question is on the question, the approval of the file on the file.
+#[test]
+fn a_finding_and_a_move_stand_in_one_place() {
+    let dir = drafted(&two());
+    approve_record(&dir, REL);
+    let text = std::fs::read_to_string(dir.join(REL)).unwrap();
+    std::fs::write(
+        dir.join(REL),
+        text.replacen("Standard: s1.\n", "Standard: s1.\nstray\n", 1),
+    )
+    .unwrap();
+    let page = assert_page_is_terminal(&dir, "an asked text is broken");
+    let of = |v: &Value| lines_of(v);
+    let check = of(&page["check"]);
+    assert!(check.iter().any(|l| l.contains("stray")), "{check:#?}");
+    for l in of(&page["waiting"]["findings"]) {
+        assert!(!check.contains(&l), "{l:?} is in check too");
+    }
+    let topic = &page["topics"][0];
+    for q in topic["questions"].as_array().unwrap() {
+        for l in of(&q["concerns"]) {
+            assert!(!of(&topic["concerns"]).contains(&l), "{l:?} is twice");
+        }
+    }
+
+    let dir = drafted(&two());
+    let page = record(&dir);
+    let topic = &page["topics"][0];
+    let approve = format!("owner runs: adr approve {REL}");
+    assert_eq!(of(&topic["concerns"]), [approve]);
+    for q in topic["questions"].as_array().unwrap() {
+        assert!(of(&q["concerns"]).is_empty(), "{q:#}");
+    }
+}
+
+// Of a question that changed the approval reads the changed lines, a Costs
+// under the option it is of; every other line of it is there apart.
+#[test]
+fn a_changed_line_is_read_under_what_it_is_of() {
+    let dir = drafted(&two());
+    approve_record(&dir, REL);
+    commit(&dir, "asked");
+    let text = std::fs::read_to_string(dir.join(REL)).unwrap();
+    let costs = text.lines().filter(|l| l.starts_with("  Costs: ")).nth(1);
+    let costs = costs.unwrap().to_string();
+    let at = text.match_indices(&costs).nth(1).unwrap().0;
+    let new = format!(
+        "{}  Costs: another cost.{}",
+        &text[..at],
+        &text[at + costs.len()..]
+    );
+    std::fs::write(dir.join(REL), new).unwrap();
+    plan_record(&dir, REL);
+    let page = assert_page_is_terminal(&dir, "a changed cost");
+    let parts = work(&page, "approve")[0]["act"]["parts"].clone();
+    let changed: Vec<&Value> = parts
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| p["change"] == "changed")
+        .collect();
+    assert_eq!(changed.len(), 1, "{parts:#}");
+    let rows = lines_of(&changed[0]["rows"]);
+    let option = text.lines().find(|l| l.starts_with("- B) ")).unwrap();
+    assert_eq!(
+        rows,
+        [
+            option.to_string(),
+            format!("- {costs}"),
+            "+   Costs: another cost.".to_string()
+        ],
+        "{parts:#}"
+    );
+    let same = lines_of(&changed[0]["same"]);
+    assert!(same.contains(&"Problem: p1.".to_string()), "{same:#?}");
+    assert!(!same.contains(&option.to_string()), "{same:#?}");
+}
+
+// A neighbour found by the heading and by the body is one neighbour, with the
+// word and the reason of the reader.
+#[test]
+fn a_neighbour_of_both_steps_stands_once() {
+    let dir = drafted(&two());
+    let page = record(&dir);
+    let mut read = 0;
+    for q in page["topics"][0]["questions"].as_array().unwrap() {
+        let near = q["near"].as_array().unwrap();
+        let mut keys: Vec<&str> = near
+            .iter()
+            .map(|n| n["thing"]["key"].as_str().unwrap())
+            .collect();
+        read += near.iter().filter(|n| n["word"].is_string()).count();
+        let all = keys.len();
+        keys.sort();
+        keys.dedup();
+        assert_eq!(keys.len(), all, "{q:#}");
+    }
+    assert!(read > 0, "the reader read no pair: {page:#}");
 }
 
 // adr: 644b43ce-be10-4e9a-a7d5-71b27c51e365
@@ -465,7 +581,10 @@ fn a_decision_that_stays_current_stands_apart() {
     change_second_line(&dir, &text, &ids, off_first, true);
     let page = assert_page_is_terminal(&dir, "stays current");
     let act = &work(&page, "approve")[0]["act"];
-    assert_eq!(act["stays_current"][0]["text"], stays_line(&ids), "{act:#}");
+    let stays = &act["stays_current"][0];
+    assert_eq!(stays["line"]["text"], stays_line(&ids), "{act:#}");
+    assert_eq!(stays["thing"]["key"], ids[1], "{act:#}");
+    assert!(stays["by"].is_null(), "{act:#}");
     let parts = lines_of(&act["parts"]);
     assert!(
         !parts.contains(&stays_line(&ids)),

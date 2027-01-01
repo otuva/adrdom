@@ -358,28 +358,25 @@ fn blame_change_lines(change: &Change) -> Vec<Line> {
     out
 }
 
-/// The neighbour lines `show --neighbours` prints under each question of
-/// `rf`, by heading, read the way it reads them: the file's neighbours are
-/// computed once and each heading is looked up in them.
-pub(crate) fn neighbours_map(r: &Records, rf: &RecordFile) -> HashMap<String, Vec<String>> {
-    let shown = plan::load_shown_with(rf, &r.terms_list, &r.led, &r.index().planning);
-    shown
+/// Each question of `rf` with the neighbours `show --neighbours` prints
+/// under it, by heading: the file's neighbours are computed once and each
+/// heading is looked up in them.
+pub(crate) fn neighbours_map(r: &Records, rf: &RecordFile) -> HashMap<String, plan::Question> {
+    plan::load_shown_with(rf, &r.terms_list, &r.led, &r.index().planning)
         .questions
-        .iter()
-        .map(|q| {
-            (
-                q.heading.clone(),
-                plan::neighbour_lines(q)
-                    .into_iter()
-                    .map(|l| l.trim_start().to_string())
-                    .collect(),
-            )
-        })
+        .into_iter()
+        .map(|q| (q.heading.clone(), q))
         .collect()
 }
 
 /// The neighbour lines `show --neighbours` prints under the question
 /// `heading` of `rf`.
 pub(super) fn neighbours_of(r: &Records, rf: &RecordFile, heading: &str) -> Vec<String> {
-    neighbours_map(r, rf).remove(heading).unwrap_or_default()
+    neighbours_map(r, rf)
+        .get(heading)
+        .map(plan::neighbour_lines)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|l| l.trim_start().to_string())
+        .collect()
 }

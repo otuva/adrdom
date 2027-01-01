@@ -1,28 +1,18 @@
-import { Box, Button, Container, EmptyState, Group, NavLink, Paper, Stack } from '@mantine/core';
+import { Box, Button, Container, EmptyState, Group, NavLink, Stack } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useAct, type Act as Sent } from './api';
-import { Approval } from './Approval';
+import { Approval, PartLines, PartMark } from './Approval';
 import { Status } from './icons';
-import { ChangeBadge, Lines, MOVER } from './lines';
+import { Lines } from './lines';
+import { Moved, MOVERS } from './moves';
 import { Outcome } from './Outcome';
 import { Question } from './Question';
-import { addressOf, useRecords } from './records';
-import type { Question as Asked, Who, Work } from './record';
+import { addressOf, useRecords, workAddress } from './records';
+import type { Question as Asked, Work } from './record';
 import { Shell } from './Shell';
-import { Body, Heading, Label, Name, Note } from './type';
-
-function workAddress(work: Work) {
-  return `/waiting?work=${encodeURIComponent(work.key)}`;
-}
-
-const DOES: Record<Work['act']['kind'], string> = {
-  approve: 'Approve the file',
-  approve_entry: 'Approve the term',
-  answer: 'Answer',
-  none: '',
-};
+import { Heading, Label, Name, Note } from './type';
 
 function Movers({ children }: { children: ReactNode }) {
   return (
@@ -32,50 +22,36 @@ function Movers({ children }: { children: ReactNode }) {
   );
 }
 
-/** Every move: the owner's to pick, the others' to read. */
+/** Every move under who makes it: the owner's to pick, the others' to read. */
 function List({ picked }: { picked?: Work }) {
   const { page, held } = useRecords();
   const { work, findings } = page.waiting;
-  const of = (who: Who) => work.filter((w) => w.mover === who);
-  const owed = of('owner');
+  const address = (w: Work) => {
+    const on = w.question === null ? undefined : held.get(w.question);
+    return w.mover === 'owner' ? workAddress(w) : on && addressOf(on);
+  };
   return (
     <nav aria-label="Moves">
-      <Movers>Waiting for you: {owed.length}</Movers>
-      {owed.map((w) => (
-        <NavLink
-          key={w.key}
-          component={Link}
-          to={workAddress(w)}
-          label={<Name>{w.title}</Name>}
-          description={
-            <Note>{w.act.kind === 'answer' ? `Answer · ${w.place}` : DOES[w.act.kind]}</Note>
-          }
-          active={w === picked}
-        />
-      ))}
-      {findings.length > 0 && (
-        <>
-          <Movers>Findings: {findings.length}</Movers>
-          <Stack px="sm" py={4}>
-            <Lines rows={findings} />
-          </Stack>
-        </>
-      )}
-      {(['agent', 'builder', 'not_yet'] as const).map((who) => {
-        const moves = of(who);
+      {MOVERS.map(([who, label]) => {
+        const moves = work.filter((w) => w.mover === who);
         return (
           moves.length > 0 && (
             <div key={who}>
-              <Movers>
-                {MOVER[who]}: {moves.length}
-              </Movers>
+              <Movers>{label}</Movers>
               {moves.map((w) => {
-                const on = w.question === null ? undefined : held.get(w.question);
-                return on ? (
-                  <NavLink key={w.key} component={Link} to={addressOf(on)} label={<Name>{w.title}</Name>} />
+                const to = address(w);
+                const move = <Moved work={w} name={w.title} />;
+                return to ? (
+                  <NavLink
+                    key={w.key}
+                    component={Link}
+                    to={to}
+                    label={move}
+                    active={w === picked}
+                  />
                 ) : (
                   <Box key={w.key} px="sm" py={8}>
-                    <Body>{w.title}</Body>
+                    {move}
                   </Box>
                 );
               })}
@@ -83,6 +59,14 @@ function List({ picked }: { picked?: Work }) {
           )
         );
       })}
+      {findings.length > 0 && (
+        <>
+          <Movers>Findings</Movers>
+          <Box px="sm" py={4}>
+            <Lines rows={findings} />
+          </Box>
+        </>
+      )}
     </nav>
   );
 }
@@ -172,19 +156,17 @@ function ApproveWork(acts: Acts) {
       <div>
         <Group gap="xs">
           <Heading level={1}>{picked.title}</Heading>
-          {act.kind === 'approve' && <Status state={act.status} />}
-          {act.kind === 'approve_entry' && act.part && <ChangeBadge change={act.part.change} />}
+          {act.kind === 'approve' && act.status.name !== 'changed' && (
+            <Status state={act.status} />
+          )}
+          {act.kind === 'approve_entry' && act.part && <PartMark part={act.part} />}
         </Group>
         <Note>{act.file}</Note>
       </div>
       {act.kind === 'approve' ? (
         <Approval act={act} />
       ) : (
-        act.part && (
-          <Paper withBorder p="lg">
-            <Lines rows={act.part.rows} gap={4} />
-          </Paper>
-        )
+        act.part && <PartLines part={act.part} />
       )}
     </Frame>
   );
@@ -246,8 +228,11 @@ function AnswerWork({ question, version, ...acts }: Acts & { question: Asked; ve
         </>
       }
     >
-      <Note>{picked.place}</Note>
-      <Question question={question} pick={{ letter, onPick: setLetter }} />
+      <Question
+        question={question}
+        place={picked.place}
+        pick={{ letter, onPick: setLetter }}
+      />
     </Frame>
   );
 }
@@ -282,7 +267,7 @@ export function WaitingScreen() {
     return (
       <Frame outcome={outcome}>
         <EmptyState
-          title="Nothing waits for you"
+          title={<Name>Nothing waits for you</Name>}
           description={page.waiting.work.length === 0 ? page.waiting.nothing : undefined}
         />
       </Frame>

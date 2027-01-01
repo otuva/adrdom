@@ -11,10 +11,12 @@ use super::words;
 use crate::approval::Side;
 use crate::commands::check;
 use crate::commands::show::{self, Item, Records, TopicFileLines, Views};
+use crate::depends;
 use crate::entry::{Entry, Tail};
 use crate::moves::{Move, MoveKind, Mover};
 use crate::msg;
 use crate::out::{self, visible, Line};
+use crate::plan;
 use crate::record::{self, Detail, RecordFile};
 use crate::repo;
 use crate::status::{self, FileStatus, QuestionStatus};
@@ -62,6 +64,7 @@ struct Check {
 
 /// What `adr show` prints with no argument.
 struct Waiting {
+    /// The findings check does not print: the others are in its rows.
     findings: Vec<Row>,
     work: Vec<Work>,
     /// What `adr show` prints when nothing has a move.
@@ -72,11 +75,14 @@ struct Waiting {
 struct Work {
     key: String,
     mover: Who,
+    does: Does,
     /// The topic the move is filed under, its path when it has none.
     place: String,
-    /// What the act is on; of a move of another, the move with each thing
-    /// it names by its name alone.
+    /// What the act is on; of a move on no one thing, the move itself.
     title: String,
+    /// What the move says beside what it does and what it is on: what it
+    /// waits for, each thing by its name alone.
+    note: Option<String>,
     /// The key of the question the move is for.
     question: Option<String>,
     /// The move as printed.
@@ -93,6 +99,18 @@ enum Who {
     NotYet,
 }
 
+/// What the move does.
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum Does {
+    Approve,
+    Answer,
+    Build,
+    Plan,
+    Fix,
+    Wait,
+}
+
 /// The owner's act a move names, with what it signs: the page offers no act
 /// it does not show the matter of.
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -104,7 +122,7 @@ enum Act {
         parts: Vec<Part>,
         /// The decisions that stay current through a changed depends line,
         /// apart from every other change.
-        stays_current: Vec<Row>,
+        stays_current: Vec<Stay>,
     },
     ApproveEntry {
         file: String,
@@ -125,6 +143,21 @@ struct Part {
     question: Option<String>,
     change: Change,
     rows: Vec<Row>,
+    /// Of a part that changed, the lines that did not and that no line of
+    /// `rows` is read under.
+    same: Vec<Row>,
+}
+
+/// A decision that stays current.
+struct Stay {
+    /// The decision, with the answers it stays current under.
+    thing: Thing,
+    /// The superseded questions it stands on no more, by name.
+    off: Vec<String>,
+    /// The question the answers are of, by name.
+    by: Option<String>,
+    /// The line as printed.
+    line: Row,
 }
 
 /// How a part differs from its latest approval.
@@ -149,7 +182,8 @@ struct Topic {
     tree: Vec<Row>,
     /// The questions the tree leaves out: refused, superseded, withdrawn.
     out_of_plan: Vec<Row>,
-    /// The findings and moves of the file.
+    /// The findings and moves of the file, those of its questions left to
+    /// them.
     concerns: Vec<Row>,
     questions: Vec<Question>,
 }
@@ -161,7 +195,6 @@ struct Question {
     key: String,
     heading: Vec<Piece>,
     status: State,
-    tier: Option<usize>,
     /// The line on what binds, of an answered question.
     binds: Option<String>,
     problem: Option<Vec<Piece>>,
@@ -173,10 +206,9 @@ struct Question {
     supersedes: Vec<Row>,
     stands_on_it: Vec<Row>,
     replaced_by: Vec<Row>,
-    reader: Vec<Row>,
-    neighbours: Vec<Row>,
-    /// The terms its words pair, each with the forms it uses.
-    terms: Vec<Used>,
+    /// The questions and terms near it, each once, those the reader's word is
+    /// printed of first.
+    near: Vec<Near>,
     /// Its words that pair no term.
     no_term: Vec<String>,
     /// The findings and moves of the question.
@@ -203,9 +235,16 @@ struct Piece {
     names: Option<String>,
 }
 
-struct Used {
-    term: String,
-    forms: Vec<String>,
+/// A neighbour of a question.
+struct Near {
+    thing: Thing,
+    /// The reader's word on the pair, and its reason.
+    word: Option<String>,
+    reason: Option<String>,
+    /// The line of the question that names it.
+    on: Option<String>,
+    /// Whether `adr show` prints the word under the question.
+    shown: bool,
 }
 
 /// The terms file.
@@ -260,7 +299,8 @@ struct Thing {
 /// its file left out.
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum Row {
-    Record { text: String, depth: usize, pieces: Vec<Piece> },
+    /// A `note` says what the lines beside it are.
+    Record { text: String, depth: usize, pieces: Vec<Piece>, note: bool },
     Change { text: String, change: Change },
     Status { text: String, subject: String, status: State, change: Change },
     Word { text: String, word: String, thing: Box<Thing> },
@@ -305,9 +345,13 @@ pub(super) fn page(r: &Records, token: &str) -> Page {
     let judged: Vec<&[crate::rules::Finding]> = reports.iter().map(|(_, j)| &j[..]).collect();
     let names = &Names::of(r);
     let report = check::collect_from(r, &judged);
+    let check = Check {
+        fails: report.failures.len() + report.stops.len(),
+        rows: names.rows(&check::report_lines(report)),
+    };
     Page {
         token: token.to_string(),
-        waiting: waiting(r, names),
+        waiting: waiting(r, names, &check),
         topics: r
             .topic_files
             .iter()
@@ -326,25 +370,30 @@ pub(super) fn page(r: &Records, token: &str) -> Page {
                 file: visible(&rel),
             })
             .collect(),
-        check: Check {
-            fails: report.failures.len() + report.stops.len(),
-            rows: names.rows(&check::report_lines(report)),
-        },
+        check,
     }
 }
 
 // --- what waits -----------------------------------------------------------
 
-fn waiting(r: &Records, names: &Names) -> Waiting {
+fn waiting(r: &Records, names: &Names, check: &Check) -> Waiting {
     let show::Listing { findings, items } = show::listing(r);
+    let in_check = |l: &&Line| {
+        let text = said(l);
+        check.rows.iter().any(|row| *row.text() == text)
+    };
     Waiting {
-        findings: names.rows(&findings),
+        findings: names.rows(findings.iter().filter(|l| !in_check(l))),
         work: items
             .iter()
             .map(|(file, item)| match item {
                 Item::Move(m) => work(r, names, file, m),
                 // A tie out of force: the move is in its line.
-                Item::Finding(f) => other(r, names, file, &Line::Finding(f.clone()), Who::Agent),
+                Item::Finding(f) => {
+                    let line = Line::Finding(f.clone());
+                    let title = names.named(&said(&line));
+                    other(r, names, file, &line, Who::Agent, (Does::Fix, title, None))
+                }
             })
             .collect(),
         nothing: msg::show_nothing_has_a_move(),
@@ -360,30 +409,102 @@ fn topic_file<'a>(r: &'a Records, rel: &str) -> Option<&'a RecordFile> {
     r.topic_files.iter().find(|rf| rf.rel == rel)
 }
 
+/// What a move does, what it is on, and what else it says.
+type Said = (Does, String, Option<String>);
+
 /// A move of another than the owner: nothing of it is the page's to do.
-fn other(r: &Records, names: &Names, file: &str, line: &Line, mover: Who) -> Work {
-    let pieces = names.cut(&said(line), false);
+fn other(
+    r: &Records,
+    names: &Names,
+    file: &str,
+    line: &Line,
+    mover: Who,
+    (does, title, note): Said,
+) -> Work {
     Work {
         key: said(line),
         mover,
+        does,
         place: place(r, file),
-        title: pieces.iter().map(|p| p.text.as_str()).collect(),
-        question: pieces.into_iter().find_map(|p| p.names),
+        title,
+        note,
+        question: names
+            .cut(&said(line), false)
+            .into_iter()
+            .find_map(|p| p.names),
         line: names.row(line),
         act: Act::None {},
     }
 }
 
+/// `Said` of the move `m`, its mover left to the list it is in: the words of
+/// its line, less those of what it does and what it is on.
+fn said_of(r: &Records, names: &Names, file: &str, m: &Move) -> Said {
+    let text = m.text();
+    let text = ["agent ", "builder ", msg::NOT_YET]
+        .iter()
+        .find_map(|who| text.strip_prefix(who))
+        .unwrap_or(&text);
+    let all = names.named(text);
+    let after = |name: &str| {
+        let rest = all.split_once(&format!("\"{name}\"")).map(|(_, rest)| rest);
+        rest.map(|t| t.trim_start_matches(',').trim().to_string())
+            .filter(|t| !t.is_empty())
+    };
+    match &m.kind {
+        MoveKind::Build { entry } => {
+            let name = visible(&entry.name);
+            let note = after(&name);
+            (Does::Build, name, note)
+        }
+        MoveKind::AnswerWaits { entry, .. }
+        | MoveKind::BuildWaits { entry, .. }
+        | MoveKind::BuildWaitsRefused { entry, .. }
+        | MoveKind::BuildWaitsTiers { entry } => {
+            let name = visible(&entry.name);
+            let note = after(&name);
+            (Does::Wait, name, note)
+        }
+        MoveKind::Refused { entry } => (Does::Plan, visible(&entry.name), Some(all)),
+        MoveKind::Plan { .. } | MoveKind::WriteBodies { .. } | MoveKind::PlanUnresolved => {
+            (Does::Plan, place(r, file), Some(all))
+        }
+        MoveKind::SupersedeMarkedPairs => (Does::Plan, all, None),
+        MoveKind::CommitWaits => (Does::Wait, all, None),
+        // The owner's, where the page cannot show what the act signs.
+        MoveKind::Approve { .. } | MoveKind::ApproveEntry { .. } => (Does::Approve, all, None),
+        MoveKind::Answer { .. } => (Does::Answer, all, None),
+        MoveKind::Retie { .. }
+        | MoveKind::BriefTieWrite
+        | MoveKind::BriefTieFix
+        | MoveKind::BriefTieRetie { .. } => (Does::Fix, all, None),
+    }
+}
+
 fn work(r: &Records, names: &Names, file: &str, m: &Move) -> Work {
     let line = Line::Move(m.clone());
-    let (key, title, question, act) = match &m.kind {
+    let plain = || {
+        let said = said_of(r, names, file, m);
+        other(r, names, file, &line, who(m), said)
+    };
+    let (does, key, title, note, question, act) = match &m.kind {
         MoveKind::Approve { path } => match approval(r, names, path) {
-            Some(act) => (format!("approve {path}"), place(r, path), None, act),
-            None => return other(r, names, file, &line, who(m)),
+            Some(act) => (
+                Does::Approve,
+                format!("approve {path}"),
+                place(r, path),
+                None,
+                None,
+                act,
+            ),
+            None => return plain(),
         },
         MoveKind::ApproveEntry { name } => (
+            Does::Approve,
             format!("approve {} {name}", repo::TERMS_PATH),
             visible(name),
+            // A term may bear the name of a topic.
+            Some(repo::TERMS_PATH.to_string()),
             None,
             Act::ApproveEntry {
                 file: repo::TERMS_PATH.to_string(),
@@ -399,21 +520,25 @@ fn work(r: &Records, names: &Names, file: &str, m: &Move) -> Work {
                 .and_then(|rf| rf.sections.iter().find(|s| s.id.as_ref() == Some(id)));
             match held {
                 Some(sec) => (
+                    Does::Answer,
                     format!("answer {id}"),
                     visible(&sec.heading_text),
+                    None,
                     Some(id.clone()),
                     Act::Answer {},
                 ),
-                None => return other(r, names, file, &line, who(m)),
+                None => return plain(),
             }
         }
-        _ => return other(r, names, file, &line, who(m)),
+        _ => return plain(),
     };
     Work {
         key,
         mover: who(m),
+        does,
         place: place(r, file),
         title,
+        note,
         question,
         line: names.row(&line),
         act,
@@ -462,8 +587,23 @@ fn approval(r: &Records, names: &Names, path: &str) -> Option<Act> {
                 ..p
             })
             .collect(),
-        stays_current: names.rows(&stays_current),
+        stays_current: stays_current.iter().map(|s| stay(names, s)).collect(),
     })
+}
+
+fn stay(names: &Names, s: &show::Stays) -> Stay {
+    let set = s.carried.as_ref().map(|(_, set)| set.clone());
+    Stay {
+        thing: thing(
+            &s.decision,
+            Some(record::set_suffix(&set))
+                .filter(|t| !t.is_empty())
+                .as_deref(),
+        ),
+        off: s.off.iter().map(|e| visible(&e.name)).collect(),
+        by: s.carried.as_ref().map(|(by, _)| visible(&by.name)),
+        line: names.row(&s.line()),
+    }
 }
 
 /// A head of a listing and the lines under it.
@@ -492,17 +632,64 @@ impl Group {
             .lines
             .iter()
             .any(|l| matches!(l, Line::Change { side, .. } if *side != Side::Both));
+        let change = if whole == Change::None && touched {
+            Change::Changed
+        } else {
+            whole
+        };
+        let read = match change {
+            Change::Changed => read_with_changes(&self.lines),
+            _ => vec![true; self.lines.len()],
+        };
+        let of = |with: bool| {
+            let lines = self.lines.iter().zip(&read);
+            names.rows(lines.filter(|(_, read)| **read == with).map(|(l, _)| l))
+        };
         Part {
-            change: if whole == Change::None && touched {
-                Change::Changed
-            } else {
-                whole
-            },
+            change,
             head: self.head.as_ref().map(|l| names.row(l)),
             question: self.question,
-            rows: names.rows(&self.lines),
+            rows: of(true),
+            same: of(false),
         }
     }
+}
+
+/// Of the lines of a part that changed, those its changes are read from: each
+/// changed line, the option a changed Why or Costs is of, and of a sentence of
+/// the topic summary and the decisions under it, both when one changed.
+fn read_with_changes(lines: &[Line]) -> Vec<bool> {
+    let of = |l: &Line| match l {
+        Line::Change { side, text } => Some((*side != Side::Both, text.clone())),
+        _ => None,
+    };
+    let lines: Vec<_> = lines.iter().map(of).collect();
+    let mut read: Vec<bool> = lines
+        .iter()
+        .map(|l| l.as_ref().is_none_or(|(changed, _)| *changed))
+        .collect();
+    let (mut option, mut sentence) = (None, None);
+    for (i, line) in lines.iter().enumerate() {
+        let Some((changed, text)) = line else {
+            continue;
+        };
+        let over = if record::parse_option_line(text).is_some() {
+            option = Some(i);
+            None
+        } else if record::detail_line(text).is_some() {
+            option.filter(|_| *changed)
+        } else if text.starts_with("decisions:") {
+            sentence.filter(|&at: &usize| *changed || read[at])
+        } else {
+            sentence = Some(i);
+            None
+        };
+        if let Some(at) = over {
+            read[at] = true;
+            read[i] = true;
+        }
+    }
+    read
 }
 
 /// The listing of a file in two: the line that heads it, and each thing of
@@ -575,10 +762,22 @@ fn topic(r: &Records, names: &Names, rf: &RecordFile, report: &crate::moves::Rep
     };
     // The neighbours `show --neighbours` prints, of the questions it prints
     // them under, read only for a file that holds one.
-    let mut neighbours = if (0..rf.sections.len()).any(open) {
+    let neighbours = if (0..rf.sections.len()).any(open) {
         show::neighbours_map(r, rf)
     } else {
         HashMap::new()
+    };
+    let questions: Vec<Question> = (0..rf.sections.len())
+        .map(|i| {
+            let near = neighbours
+                .get(&rf.sections[i].heading_text)
+                .filter(|_| open(i));
+            question(r, names, rf, i, report, near)
+        })
+        .collect();
+    let of_a_question = |row: &Row| {
+        let mut theirs = questions.iter().flat_map(|q| &q.concerns);
+        theirs.any(|c| c.text() == row.text())
     };
     let status_line = show::topic_file_status_line(&r.led, rf);
     Topic {
@@ -601,19 +800,12 @@ fn topic(r: &Records, names: &Names, rf: &RecordFile, report: &crate::moves::Rep
                 .map(|i| Line::whole(Entry::of_section(&r.led, rf, &rf.sections[i])))
                 .collect::<Vec<_>>(),
         ),
-        concerns: names.rows(&out::report(report)),
-        questions: (0..rf.sections.len())
-            .map(|i| {
-                let near = if open(i) {
-                    neighbours
-                        .remove(&rf.sections[i].heading_text)
-                        .unwrap_or_default()
-                } else {
-                    Vec::new()
-                };
-                question(r, names, rf, i, report, near)
-            })
+        concerns: names
+            .rows(&out::report(report))
+            .into_iter()
+            .filter(|row| !of_a_question(row))
             .collect(),
+        questions,
     }
 }
 
@@ -623,49 +815,45 @@ fn question(
     rf: &RecordFile,
     idx: usize,
     report: &crate::moves::Report,
-    neighbours: Vec<String>,
+    planned: Option<&plan::Question>,
 ) -> Question {
     let sec = &rf.sections[idx];
     let blocks = show::blocks(r, rf, idx, Views::default());
     let pairs = words::pairs(rf, sec, &r.terms_list);
     let said = |text: &str| pieces(text, &pairs);
-    let mut q = Question {
-        key: question_key(sec),
-        heading: said(sec.heading_text.trim()),
-        status: state(&crate::entry::question_status_of(&r.led, rf, sec)),
-        tier: rf.tier_of(idx),
-        binds: blocks.binds.as_ref().map(out::text),
-        problem: None,
-        standard: None,
-        options: Vec::new(),
-        rest: Vec::new(),
-        stands_on: entries(names, &blocks.stands_on),
-        supersedes: entries(names, &show::tree_superseded(r, sec)),
-        stands_on_it: entries(names, &blocks.stands_on_it),
-        replaced_by: entries(names, &blocks.replaced_by),
-        reader: names.rows(&blocks.reader),
-        neighbours: names.rows(
-            &neighbours
-                .into_iter()
-                .map(|text| Line::Record { depth: 0, text })
-                .collect::<Vec<_>>(),
-        ),
-        terms: used(rf, sec, &pairs),
-        no_term: words::no_entry_words(rf, sec, &pairs, &r.terms_list),
-        concerns: names.rows(&show::of_question(r, report, rf, idx)),
-        version: report.moves.iter().find_map(|m| match &m.kind {
-            MoveKind::Answer { id, version, .. } if sec.id.as_ref() == Some(id) => {
-                Some(version.clone())
-            }
-            _ => None,
-        }),
-        tests: sec
-            .id
-            .as_ref()
-            .and_then(|id| r.ties().get(id))
-            .map(|at| at.iter().map(|t| visible(t)).collect())
-            .unwrap_or_default(),
-    };
+    let mut q =
+        Question {
+            key: question_key(sec),
+            heading: said(sec.heading_text.trim()),
+            status: state(&crate::entry::question_status_of(&r.led, rf, sec)),
+            binds: blocks.binds.as_ref().map(out::text),
+            problem: None,
+            standard: None,
+            options: Vec::new(),
+            rest: Vec::new(),
+            stands_on: entries(names, &blocks.stands_on),
+            supersedes: superseded(r, names, sec),
+            stands_on_it: entries(names, &blocks.stands_on_it),
+            replaced_by: entries(names, &blocks.replaced_by),
+            near: near(planned, &blocks.reader),
+            no_term: words::no_entry_words(rf, sec, &pairs, &r.terms_list),
+            // The approval of the file is the file's, whatever waits for it.
+            concerns: names.rows(show::of_question(r, report, rf, idx).iter().filter(
+                |l| !matches!(l, Line::Move(m) if matches!(m.kind, MoveKind::Approve { .. })),
+            )),
+            version: report.moves.iter().find_map(|m| match &m.kind {
+                MoveKind::Answer { id, version, .. } if sec.id.as_ref() == Some(id) => {
+                    Some(version.clone())
+                }
+                _ => None,
+            }),
+            tests: sec
+                .id
+                .as_ref()
+                .and_then(|id| r.ties().get(id))
+                .map(|at| at.iter().map(|t| visible(t)).collect())
+                .unwrap_or_default(),
+        };
     // The lines of its text, each where the page draws it; one that is no
     // line of a question's shape is kept as it is, never dropped.
     for line in &blocks.text {
@@ -712,18 +900,71 @@ fn entries(names: &Names, lines: &[Line]) -> Vec<Row> {
     names.rows(lines.iter().skip(1))
 }
 
-/// The terms of `pairs`, each once with the forms the question uses.
-fn used(rf: &RecordFile, sec: &record::Section, pairs: &[(String, String)]) -> Vec<Used> {
-    let text = crate::state::section_text_excluding_terms_line(&rf.lines, sec);
-    let mut out: Vec<Used> = Vec::new();
-    for span in terms::spans(&text, pairs) {
-        let form = visible(&span.phrase);
-        match out.iter_mut().find(|u| u.term == span.id) {
-            Some(u) if u.forms.contains(&form) => {}
-            Some(u) => u.forms.push(form),
-            None => out.push(Used {
-                term: span.id,
-                forms: vec![form],
+/// What `sec` supersedes, each decision with the answers it stays current
+/// under.
+fn superseded(r: &Records, names: &Names, sec: &record::Section) -> Vec<Row> {
+    let mut sets: Vec<(String, record::AnswerSet)> = sec
+        .supersedes
+        .iter()
+        .filter_map(|e| {
+            let set = record::supersedes_set(e)?;
+            Some((record::supersedes_name(e).to_string(), set))
+        })
+        .collect();
+    // Before its approval the line names a decision by its heading.
+    if !sets.is_empty() {
+        let headings = depends::cross_file_heading_index(&r.topic_files, &r.led);
+        sets.extend(depends::supersedes_carries(
+            &sec.supersedes,
+            &headings,
+            &r.led,
+        ));
+    }
+    let mut rows = entries(names, &show::tree_superseded(r, sec));
+    for row in &mut rows {
+        if let Row::Entry { thing, .. } = row {
+            let set = sets.iter().find(|(id, _)| *id == thing.key);
+            thing.set = set.map(|(_, set)| record::set_suffix(&Some(set.clone())));
+        }
+    }
+    rows
+}
+
+/// The neighbours of a question from its two steps, each once, and the word
+/// of the reader `show` prints of one (`printed`) before the rest.
+fn near(planned: Option<&plan::Question>, printed: &[Line]) -> Vec<Near> {
+    let mut out: Vec<Near> = printed
+        .iter()
+        .filter_map(|l| match l {
+            Line::Word { word, entry } => Some(Near {
+                thing: thing(entry, None),
+                word: Some(visible(word)),
+                reason: None,
+                on: None,
+                shown: true,
+            }),
+            _ => None,
+        })
+        .collect();
+    // The body step has the reader's word; the heading step has none.
+    let steps = planned
+        .into_iter()
+        .flat_map(|q| q.body_neighbours.iter().chain(&q.heading_neighbours));
+    for n in steps {
+        let thing = thing(&n.entry, None);
+        let reason = n.reason.as_deref().map(visible).filter(|t| !t.is_empty());
+        let on = n.line.map(|l| l.label().to_string());
+        match out.iter_mut().find(|o| o.thing.key == thing.key) {
+            Some(o) => {
+                o.reason = o.reason.take().or(reason);
+                o.on = o.on.take().or(on);
+            }
+            None => out.push(Near {
+                thing,
+                word: n.word.as_deref().map(visible),
+                reason,
+                on,
+                shown: false,
             }),
         }
     }
@@ -896,6 +1137,11 @@ impl Names {
         out
     }
 
+    /// `text` with each thing it names by its name alone.
+    fn named(&self, text: &str) -> String {
+        self.cut(text, false).into_iter().map(|p| p.text).collect()
+    }
+
     fn rows<'a>(&self, lines: impl IntoIterator<Item = &'a Line>) -> Vec<Row> {
         lines.into_iter().map(|l| self.row(l)).collect()
     }
@@ -905,6 +1151,7 @@ impl Names {
         match line {
             Line::Record { depth, .. } => Row::Record {
                 pieces: self.cut(&text, true),
+                note: text == msg::show_binds() || text == msg::show_summary_explains(),
                 text,
                 depth: *depth,
             },
@@ -956,6 +1203,22 @@ impl Names {
                 pieces: self.cut(&text, true),
                 text,
             },
+        }
+    }
+}
+
+impl Row {
+    fn text(&self) -> &String {
+        match self {
+            Row::Record { text, .. }
+            | Row::Change { text, .. }
+            | Row::Status { text, .. }
+            | Row::Word { text, .. }
+            | Row::Entry { text, .. }
+            | Row::Finding { text, .. }
+            | Row::Stop { text, .. }
+            | Row::Move { text, .. }
+            | Row::Event { text, .. } => text,
         }
     }
 }
@@ -1058,6 +1321,30 @@ mod tests {
                 ("topic".to_string(), id("t1")),
                 ("\\u{202e}.".to_string(), None),
             ]
+        );
+    }
+
+    // A sentence of the topic summary is read with the decisions under it,
+    // whichever of the two changed; a sentence and decisions that stand are not.
+    #[test]
+    fn a_sentence_and_its_decisions_are_read_together() {
+        let line = |side: Side, text: &str| Line::Change {
+            side,
+            text: text.to_string(),
+        };
+        let lines = [
+            line(Side::Both, "One."),
+            line(Side::Removed, "decisions: a"),
+            line(Side::Added, "decisions: a, b"),
+            line(Side::Removed, "Two."),
+            line(Side::Added, "Two and more."),
+            line(Side::Both, "decisions: c"),
+            line(Side::Both, "Three."),
+            line(Side::Both, "decisions: d"),
+        ];
+        assert_eq!(
+            read_with_changes(&lines),
+            [true, true, true, true, true, true, false, false]
         );
     }
 }

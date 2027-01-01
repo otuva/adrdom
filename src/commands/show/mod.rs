@@ -49,7 +49,7 @@ pub(crate) use file::{
     file_form, neighbours_map, terms_file_lines, topic_file_status_line, topic_name,
 };
 pub(crate) use findings::{terms_report, topic_file_report_judged};
-pub(crate) use topic::{approval_parts, summary_lines, term_dependents, TopicFileLines};
+pub(crate) use topic::{approval_parts, summary_lines, term_dependents, Stays, TopicFileLines};
 pub(crate) use tree::{file_lines as tree_file_lines, superseded as tree_superseded};
 pub(crate) use whole::blocks;
 

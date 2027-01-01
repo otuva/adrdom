@@ -4,7 +4,7 @@ import { useAct } from './api';
 import { Lines } from './lines';
 import { useRecords } from './records';
 import { Outcome } from './Outcome';
-import { Body } from './type';
+import { Body, Name } from './type';
 
 function Unban() {
   const act = useAct(useRecords().page.token);
@@ -49,7 +49,7 @@ export function Check({ opened, onClose }: { opened: boolean; onClose: () => voi
       onClose={onClose}
       position="right"
       size="lg"
-      title="Check"
+      title={<Name>Check</Name>}
     >
       <Stack gap="xl">
         {check.fails === 0 && <Body>Check passes.</Body>}

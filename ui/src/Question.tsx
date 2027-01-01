@@ -1,10 +1,9 @@
-import { Accordion, Anchor, Badge, Box, Group, Paper, Radio, Stack } from '@mantine/core';
+import { Box, Group, Paper, Radio, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Fold } from './fold';
 import { Mark, Status } from './icons';
-import { ChangeBadge, Lines, Words } from './lines';
-import { addressOf, useRecords } from './records';
-import type { Change, Choice, Piece, Question as Asked, Row } from './record';
+import { Entry, Lines, Words } from './lines';
+import type { Choice, Near, Piece, Question as Asked, Row } from './record';
 import { Body, Heading, Label, Name, Note } from './type';
 
 /** A line of a question: what it is, in a column of its own, and the line. */
@@ -55,6 +54,8 @@ function Options({ options, pick }: { options: Choice[]; pick?: Pick }) {
       </Radio.Group>
     );
   }
+  // Beside the one picked the others stand at the same edge.
+  const answered = options.some((option) => option.picked);
   return (
     <Stack gap="sm">
       {options.map((option) => (
@@ -62,7 +63,11 @@ function Options({ options, pick }: { options: Choice[]; pick?: Pick }) {
           <Option
             option={option}
             mark={
-              option.picked && <Mark kind="done" says="Picked" />
+              option.picked ? (
+                <Mark kind="done" says="Picked" />
+              ) : (
+                answered && <Box w={18} flex="none" />
+              )
             }
           />
         </Paper>
@@ -82,100 +87,81 @@ function Block({ label, rows }: { label: string; rows: Row[] }) {
   );
 }
 
-function Fold({ label, count, children }: { label: string; count: number; children: ReactNode }) {
-  return (
-    count > 0 && (
-      <Accordion.Item value={label}>
-        <Accordion.Control>
-          <Group gap="xs">
-            <Label>{label}</Label>
-            <Badge variant="default" size="sm">
-              {count}
-            </Badge>
-          </Group>
-        </Accordion.Control>
-        <Accordion.Panel>{children}</Accordion.Panel>
-      </Accordion.Item>
-    )
+/** The decisions a question replaces; one with an answer set stays current
+    under those answers. Those in `apart` are told of elsewhere. */
+export function Supersedes({ question, apart = [] }: { question: Asked; apart?: string[] }) {
+  const rows = question.supersedes.filter(
+    (row) => !('thing' in row && apart.includes(row.thing.key)),
   );
+  return <Block label="Supersedes" rows={rows} />;
 }
 
-function Terms({ question }: { question: Asked }) {
-  const { held } = useRecords();
+/** What is near a question, with the word of the reader on the pair. */
+function Neighbours({ near }: { near: Near[] }) {
   return (
-    <Stack gap="xs">
-      {question.terms.map(({ term: key, forms }) => {
-        const thing = held.get(key);
-        return (
-          thing?.kind === 'term' && (
-            <div key={key}>
-              <Anchor component={Link} to={addressOf(thing)}>
-                <Name>{thing.term.name}</Name>
-              </Anchor>
-              <Note>{forms.join(', ')}</Note>
-              <Body>{thing.term.definition}</Body>
-            </div>
-          )
-        );
-      })}
+    <Stack gap="sm">
+      {near.map(({ thing, word, reason, on }) => (
+        <div key={thing.key}>
+          <Entry thing={thing} word={word ?? undefined} />
+          {on && <Note>on the {on} line</Note>}
+          {reason && <Note>{reason}</Note>}
+        </div>
+      ))}
     </Stack>
   );
 }
 
-/** The decisions a question replaces; one with an answer set stays current
-    under those answers. */
-export function Supersedes({ question }: { question: Asked }) {
-  return <Block label="Supersedes" rows={question.supersedes} />;
-}
-
-/** What stands behind a question, folded. */
+/** What stands behind a question: what the reader marked, then the rest,
+    folded. */
 export function Behind({ question }: { question: Asked }) {
+  const marked = question.near.filter((n) => n.shown);
+  const near = question.near.filter((n) => !n.shown);
   return (
-    <Accordion multiple variant="separated">
-      <Fold label="Reader" count={question.reader.length}>
-        <Lines rows={question.reader} />
-      </Fold>
-      <Fold label="Neighbours" count={question.neighbours.length}>
-        <Lines rows={question.neighbours} />
-      </Fold>
-      <Fold label="Terms" count={question.terms.length}>
-        <Terms question={question} />
-      </Fold>
-      <Fold label="Words of no term" count={question.no_term.length}>
-        <Body>{question.no_term.join(', ')}</Body>
-      </Fold>
-      <Fold label="Tests" count={question.tests.length}>
-        <Stack gap={4}>
+    <>
+      {marked.length > 0 && (
+        <Stack gap="xs">
+          <Label over={3}>Reader</Label>
+          <Neighbours near={marked} />
+        </Stack>
+      )}
+      <div>
+        <Fold label="Neighbours" count={near.length}>
+          <Neighbours near={near} />
+        </Fold>
+        <Fold label="Words of no term" count={question.no_term.length}>
+          <Body>{question.no_term.join(', ')}</Body>
+        </Fold>
+        <Fold label="Tests" count={question.tests.length}>
           {question.tests.map((test) => (
             <Body key={test}>{test}</Body>
           ))}
-        </Stack>
-      </Fold>
-    </Accordion>
+        </Fold>
+      </div>
+    </>
   );
 }
 
-/** A question whole: the one place it is drawn, read, signed or answered. */
+/** A question whole: the one place it is drawn, read, signed or answered.
+    `mark` is what an approval says of it, in place of its status. */
 export function Question({
   question,
-  change = 'none',
+  place,
+  mark,
+  apart,
   pick,
 }: {
   question: Asked;
-  change?: Change;
+  place?: string;
+  mark?: ReactNode;
+  apart?: string[];
   pick?: Pick;
 }) {
   return (
     <Stack gap="lg">
-      <Stack gap="xs">
+      <Stack gap={4}>
         <Group gap="xs">
-          <Status state={question.status} version />
-          {question.tier !== null && (
-            <Badge variant="default" size="sm">
-              tier {question.tier}
-            </Badge>
-          )}
-          <ChangeBadge change={change} />
+          {place && <Label>{place}</Label>}
+          {mark === undefined ? <Status state={question.status} version /> : mark}
         </Group>
         <Heading level={2}>
           <Words pieces={question.heading} />
@@ -193,7 +179,7 @@ export function Question({
         {question.binds && <Note>{question.binds}</Note>}
       </Stack>
       <Block label="Stands on" rows={question.stands_on} />
-      <Supersedes question={question} />
+      <Supersedes question={question} apart={apart} />
       <Block label="Stands on it" rows={question.stands_on_it} />
       <Block label="Replaced by" rows={question.replaced_by} />
       <Behind question={question} />

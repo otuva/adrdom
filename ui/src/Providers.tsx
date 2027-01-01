@@ -18,7 +18,7 @@ const theme = createTheme({
   headings: { fontWeight: '600' },
   // Blue is left to the option picked and to the act of the view.
   components: {
-    Accordion: Accordion.extend({ defaultProps: { chevronPosition: 'left' } }),
+    Accordion: Accordion.extend({ defaultProps: { chevronPosition: 'left', variant: 'filled' } }),
     Anchor: Anchor.extend({ defaultProps: { c: 'inherit', underline: 'hover' } }),
     Tabs: Tabs.extend({
       // The bar draws the one line under the tabs.

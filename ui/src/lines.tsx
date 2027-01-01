@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Mark, Status } from './icons';
 import { addressOf, useRecords } from './records';
-import type { Change, Piece, Row, Term, Thing, Who } from './record';
-import { Body, Name } from './type';
+import type { Change, Piece, Row, Term, Thing } from './record';
+import { Body, Name, Note } from './type';
 
 const CHANGE = {
   added: { label: 'Added', color: 'green' },
@@ -19,13 +19,6 @@ export function ChangeBadge({ change }: { change: Change }) {
     </Badge>
   );
 }
-
-export const MOVER: Record<Who, string> = {
-  owner: 'Owner',
-  agent: 'Agent',
-  builder: 'Builder',
-  not_yet: 'Not yet',
-};
 
 function TermWord({ term, children }: { term: Term; children: ReactNode }) {
   return (
@@ -69,10 +62,21 @@ export function Words({ pieces }: { pieces: Piece[] }) {
   });
 }
 
-/** A thing by its name, a link when the page holds it, and what it says;
+/** A thing by its name, a `link` when the page holds it, and what it says;
     `word` is the reader's on it. */
-function Entry({ thing, change, word }: { thing: Thing; change?: Change; word?: string }) {
-  const held = useRecords().held.get(thing.key);
+export function Entry({
+  thing,
+  change,
+  word,
+  link = true,
+}: {
+  thing: Thing;
+  change?: Change;
+  word?: string;
+  link?: boolean;
+}) {
+  const at = useRecords().held.get(thing.key);
+  const held = link ? at : undefined;
   return (
     <div>
       <Group gap="xs">
@@ -123,8 +127,11 @@ function Line({ row }: { row: Row }) {
       return (
         <Group gap="xs">
           <Name>{row.subject}</Name>
-          <Status state={row.status} />
-          <ChangeBadge change={row.change} />
+          {row.change === 'none' ? (
+            <Status state={row.status} />
+          ) : (
+            <ChangeBadge change={row.change} />
+          )}
         </Group>
       );
     case 'change':
@@ -135,17 +142,19 @@ function Line({ row }: { row: Row }) {
     case 'event':
       return <Marked kind="done" pieces={row.pieces} />;
     case 'move':
-    case 'record':
+    case 'record': {
+      const Said = row.kind === 'record' && row.note ? Note : Body;
       return (
-        <Body>
+        <Said>
           <Words pieces={row.pieces} />
-        </Body>
+        </Said>
       );
+    }
   }
 }
 
 /** The lines of a command, each under the one it stands on. */
-export function Lines({ rows, gap = 'xs' }: { rows: Row[]; gap?: MantineSpacing }) {
+export function Lines({ rows, gap = 'sm' }: { rows: Row[]; gap?: MantineSpacing }) {
   return (
     <Stack gap={gap}>
       {rows.map((row, i) => (

@@ -17,22 +17,30 @@ export type Check = {
  */
 fails: number, rows: Array<Row>, };
 
-export type Waiting = { findings: Array<Row>, work: Array<Work>, 
+export type Waiting = { 
+/**
+ * The findings check does not print: the others are in its rows.
+ */
+findings: Array<Row>, work: Array<Work>, 
 /**
  * What `adr show` prints when nothing has a move.
  */
 nothing: string, };
 
-export type Work = { key: string, mover: Who, 
+export type Work = { key: string, mover: Who, does: Does, 
 /**
  * The topic the move is filed under, its path when it has none.
  */
 place: string, 
 /**
- * What the act is on; of a move of another, the move with each thing
- * it names by its name alone.
+ * What the act is on; of a move on no one thing, the move itself.
  */
 title: string, 
+/**
+ * What the move says beside what it does and what it is on: what it
+ * waits for, each thing by its name alone.
+ */
+note: string | null, 
 /**
  * The key of the question the move is for.
  */
@@ -44,6 +52,8 @@ line: Row, act: Act, };
 
 export type Who = "owner" | "agent" | "builder" | "not_yet";
 
+export type Does = "approve" | "answer" | "build" | "plan" | "fix" | "wait";
+
 export type Act = { "kind": "approve", file: string, 
 /**
  * Of the file: a removed one is signed as gone.
@@ -53,13 +63,36 @@ status: State, parts: Array<Part>,
  * The decisions that stay current through a changed depends line,
  * apart from every other change.
  */
-stays_current: Array<Row>, } | { "kind": "approve_entry", file: string, name: string, part: Part | null, } | { "kind": "answer", } | { "kind": "none", };
+stays_current: Array<Stay>, } | { "kind": "approve_entry", file: string, name: string, part: Part | null, } | { "kind": "answer", } | { "kind": "none", };
 
 export type Part = { head: Row | null, 
 /**
  * The key of the question the part is, when the file holds it.
  */
-question: string | null, change: Change, rows: Array<Row>, };
+question: string | null, change: Change, rows: Array<Row>, 
+/**
+ * Of a part that changed, the lines that did not and that no line of
+ * `rows` is read under.
+ */
+same: Array<Row>, };
+
+export type Stay = { 
+/**
+ * The decision, with the answers it stays current under.
+ */
+thing: Thing, 
+/**
+ * The superseded questions it stands on no more, by name.
+ */
+off: Array<string>, 
+/**
+ * The question the answers are of, by name.
+ */
+by: string | null, 
+/**
+ * The line as printed.
+ */
+line: Row, };
 
 export type Change = "added" | "removed" | "changed" | "none";
 
@@ -77,7 +110,8 @@ tree: Array<Row>,
  */
 out_of_plan: Array<Row>, 
 /**
- * The findings and moves of the file.
+ * The findings and moves of the file, those of its questions left to
+ * them.
  */
 concerns: Array<Row>, questions: Array<Question>, };
 
@@ -86,7 +120,7 @@ export type Question = {
  * Its identifier, its heading while it has none: its address in the
  * topic.
  */
-key: string, heading: Array<Piece>, status: State, tier: number | null, 
+key: string, heading: Array<Piece>, status: State, 
 /**
  * The line on what binds, of an answered question.
  */
@@ -94,11 +128,12 @@ binds: string | null, problem: Array<Piece> | null, standard: Array<Piece> | nul
 /**
  * Every other line of its text, as the file holds it.
  */
-rest: Array<string>, stands_on: Array<Row>, supersedes: Array<Row>, stands_on_it: Array<Row>, replaced_by: Array<Row>, reader: Array<Row>, neighbours: Array<Row>, 
+rest: Array<string>, stands_on: Array<Row>, supersedes: Array<Row>, stands_on_it: Array<Row>, replaced_by: Array<Row>, 
 /**
- * The terms its words pair, each with the forms it uses.
+ * The questions and terms near it, each once, those the reader's word is
+ * printed of first.
  */
-terms: Array<Used>, 
+near: Array<Near>, 
 /**
  * Its words that pair no term.
  */
@@ -120,7 +155,19 @@ export type Choice = { letter: string, sentence: Array<Piece>, why: Array<Piece>
 
 export type Piece = { text: string, names: string | null, };
 
-export type Used = { term: string, forms: Array<string>, };
+export type Near = { thing: Thing, 
+/**
+ * The reader's word on the pair, and its reason.
+ */
+word: string | null, reason: string | null, 
+/**
+ * The line of the question that names it.
+ */
+on: string | null, 
+/**
+ * Whether `adr show` prints the word under the question.
+ */
+shown: boolean, };
 
 export type Terms = { file: string, status: State, 
 /**
@@ -156,6 +203,6 @@ says: string | null,
  */
 set: string | null, };
 
-export type Row = { "kind": "record", text: string, depth: number, pieces: Array<Piece>, } | { "kind": "change", text: string, change: Change, } | { "kind": "status", text: string, subject: string, status: State, change: Change, } | { "kind": "word", text: string, word: string, thing: Thing, } | { "kind": "entry", text: string, depth: number, thing: Thing, change: Change, } | { "kind": "finding", text: string, pieces: Array<Piece>, } | { "kind": "stop", text: string, pieces: Array<Piece>, } | { "kind": "move", text: string, pieces: Array<Piece>, mover: Who, } | { "kind": "event", text: string, pieces: Array<Piece>, };
+export type Row = { "kind": "record", text: string, depth: number, pieces: Array<Piece>, note: boolean, } | { "kind": "change", text: string, change: Change, } | { "kind": "status", text: string, subject: string, status: State, change: Change, } | { "kind": "word", text: string, word: string, thing: Thing, } | { "kind": "entry", text: string, depth: number, thing: Thing, change: Change, } | { "kind": "finding", text: string, pieces: Array<Piece>, } | { "kind": "stop", text: string, pieces: Array<Piece>, } | { "kind": "move", text: string, pieces: Array<Piece>, mover: Who, } | { "kind": "event", text: string, pieces: Array<Piece>, };
 
 export type Done = { wrote: boolean, rows: Array<Row>, };
