@@ -40,6 +40,7 @@ export function useShow(words: string) {
 export type Act =
   | { path: '/api/approve'; file: string; entry?: string }
   | { path: '/api/answer'; id: string; version: string; answer: string }
+  | { path: '/api/ban'; phrases: string; term?: string }
   | { path: '/api/unban'; phrases: string };
 
 /** An owner's act. It settles once the page holds the record the act left. */

@@ -14,16 +14,23 @@ export function Outcome({ act }: { act: ReturnType<typeof useAct> }) {
   if (!act.data) {
     return null;
   }
+  const { wrote, rows } = act.data;
+  // A command that had nothing left to do prints nothing: no refusal.
+  const title = wrote
+    ? 'Written'
+    : rows.length > 0
+      ? 'Refused, nothing written'
+      : 'Nothing new to write';
   return (
     <Alert
       variant="default"
-      color={act.data.wrote ? 'green' : 'red'}
-      title={act.data.wrote ? 'Written' : 'Refused, nothing written'}
+      color={wrote || rows.length === 0 ? 'green' : 'red'}
+      title={title}
       withCloseButton
       closeButtonLabel="Close"
       onClose={act.reset}
     >
-      <Lines rows={act.data.rows} />
+      {rows.length > 0 && <Lines rows={rows} />}
     </Alert>
   );
 }

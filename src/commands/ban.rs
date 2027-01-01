@@ -1,54 +1,16 @@
 use crate::actions;
-use crate::banned::{self, Entry, Given, Scan};
-use crate::commands::check::places;
-use crate::ledger;
-use crate::msg::{self, Actor, Next};
-use crate::out::{self, Event};
+use crate::msg::{self, Actor};
+use crate::out;
 use crate::repo;
-use crate::rules;
 use crate::rules::Command;
-use crate::state;
 use std::io::Read;
 
-/// Resolves `--term <name>` to that term's uuid, matched case-insensitively
-/// by name or alias. Only `state::load_terms` plus the term's `id`/`name`/
-/// `aliases`/`retired` are used here, so this keeps working whatever else
-/// changes in the terms file's shape. A retired term is never matched
-/// (per "Does a retired term keep its words?"): this pairing sees current terms only, same as `terms::resolve`.
-fn resolve_term_uuid(tf: &crate::terms::TermsFile, name: &str) -> Option<String> {
-    let needle = name.trim().to_lowercase();
-    for t in &tf.terms {
-        if t.retired {
-            continue;
-        }
-        if t.name.trim().to_lowercase() == needle {
-            return t.id.clone();
-        }
-        if t.aliases.iter().any(|a| a.trim().to_lowercase() == needle) {
-            return t.id.clone();
-        }
-    }
-    None
-}
-
-/// The arguments `ban` ran with, as a move names them: a term name of
-/// several words is quoted, so the move runs as printed.
-fn ban_args(term: &Option<String>, rebuild: bool) -> Vec<String> {
-    match (term, rebuild) {
-        (_, true) => vec!["--rebuild".to_string()],
-        (Some(t), false) => vec!["--term".to_string(), t.clone()],
-        (None, false) => Vec::new(),
-    }
-}
-
 pub fn run(term: Option<String>, rebuild: bool) -> i32 {
-    let args = ban_args(&term, rebuild);
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    // The command line every move of this run names to run again, each
-    // word quoted as a shell reads it.
-    let mut words = vec!["ban"];
-    words.extend_from_slice(&args);
-    let again = crate::moves::command(&words);
+    let args: Vec<&str> = match &term {
+        _ if rebuild => vec!["--rebuild"],
+        Some(name) => vec!["--term", name],
+        None => Vec::new(),
+    };
     let root = match repo::find_root() {
         Some(r) => r,
         None => {
@@ -59,180 +21,24 @@ pub fn run(term: Option<String>, rebuild: bool) -> i32 {
     if super::refused_in_satellite(&root, Command::Ban, &args, Actor::Agent) {
         return 1;
     }
-
     if rebuild {
-        return bring_list(&root);
+        return super::print_outcome(actions::rebuild_ban_list(&root));
     }
 
-    // The term's identifier, and its name as the terms file holds it (the
-    // name the event line prints, whatever spelling was given).
-    let (uuid, term_name): (Option<String>, Option<String>) = match &term {
-        Some(name) => {
-            let Some(tf) = state::load_terms(&root) else {
-                out::eprint_stop(Command::Ban, &msg::no_terms_file_for_term(name));
-                return 1;
-            };
-            match resolve_term_uuid(&tf, name) {
-                Some(u) => {
-                    let held = tf
-                        .terms
-                        .iter()
-                        .find(|t| t.id.as_deref() == Some(u.as_str()))
-                        .map(|t| t.name.clone());
-                    (Some(u), held.or_else(|| Some(name.clone())))
-                }
-                None => {
-                    out::eprint_stop(Command::Ban, &msg::no_such_term(name));
-                    return 1;
-                }
-            }
-        }
-        None => (None, None),
-    };
-
-    let mut input = String::new();
-    if std::io::stdin().read_to_string(&mut input).is_err() {
-        out::eprint_stop(
-            Command::Ban,
-            &msg::stdin_read_failed(msg::after_fix_agent_runs(again.clone())),
-        );
-        return 1;
-    }
-
-    // Each line given is one phrase, and each phrase one hash; a line that
-    // gives none is said: nothing of it is banned.
-    let given = Given::read(&input, uuid.as_deref(), &Next::agent_runs(again.clone()));
-    for fault in given.faults.values() {
-        out::eprint_stop(Command::Ban, fault);
-    }
-    if given.phrases.is_empty() {
-        return 1;
-    }
-
-    // "Banned now" comes from the ledger, not the file (ce19c883-c61d-477b-
-    // a6d4-fee5134c6e9a, f422c5db-13d0-4ff7-9e43-b68ab44a7cb9): the ledger
-    // is the source of what is banned, and the file is only its present
-    // result. A hash the ledger already calls banned is skipped here as
-    // already-banned even on a run where the file itself doesn't (yet, or
-    // any more) hold it.
-    let banned_now = banned::currently_banned(&ledger::read(&root.join(repo::LEDGER_PATH)));
-    let mut new: Vec<Entry> = Vec::new();
-    for (_, phrase) in given.phrases {
-        if !banned_now.iter().chain(&new).any(|e| e.hash == phrase.hash) {
-            new.push(phrase);
-        }
-    }
-    if new.is_empty() {
-        // Nothing new to ban, but the file can still be stale against the
-        // ledger: brought back to it, as `--rebuild` would.
-        return bring_list(&root);
-    }
-
-    // Refuse before writing anything if any new phrase is already in use
-    // anywhere the non-staged `check` scan looks. A path it names hides every
-    // banned phrase, not the new ones alone.
-    let scan = Scan::of(new.clone());
-    let hidden = Scan::of(banned_now.into_iter().chain(new.clone()).collect());
-    let hits: Vec<out::Line> = places(&root, false, None, &scan, &hidden, &[])
-        .into_iter()
-        .map(|place| {
-            let said = match place.line {
-                Some(line) => msg::in_use_at(&msg::location(&place.file, line), again.clone()),
-                None => msg::in_use_in_path(&place.file, again.clone()),
-            };
-            out::Line::Finding(rules::Finding::said(rules::Class::Banned, said))
-        })
-        .collect();
-
-    if !hits.is_empty() {
-        let mut stop = vec![out::Line::Finding(rules::Finding::said(
-            rules::Class::Banned,
-            msg::already_in_use(),
-        ))];
-        stop.extend(hits);
-        out::eprint(&stop);
-        return 1;
-    }
-
-    let rows = match actions::write_bans(
-        &root,
-        Command::Ban,
-        "banned",
-        new.into_iter().map(|e| {
-            let carried = e.carried();
-            (e.hash, carried)
-        }),
-        msg::after_fix_agent_runs(again),
-    ) {
-        Ok(rows) => rows,
-        Err(stops) => {
+    // The term first: a name no term has stops before a phrase is typed.
+    let under = match term.as_deref().map(|name| actions::ban_term(&root, name)) {
+        Some(Err(stops)) => {
             out::eprint(&stops);
             return 1;
         }
+        Some(Ok(under)) => Some(under),
+        None => None,
     };
-
-    // A row names a term by its identifier: the term given, when one was.
-    let names: std::collections::HashMap<String, String> = uuid
-        .iter()
-        .zip(term_name.iter())
-        .map(|(id, name)| (id.clone(), name.clone()))
-        .collect();
-    out::print_events(&actions::Outcome::of_rows(&rows, &names).events);
-    0
-}
-
-/// Brings the ban list to what the ledger says is banned, and prints the
-/// file when it wrote it: all of `adr ban --rebuild` (id
-/// f422c5db-13d0-4ff7-9e43-b68ab44a7cb9), and what `adr ban` does when it is
-/// given nothing new. It writes no ledger row: this recomputes state the
-/// ledger already carries, it doesn't record a new event. A list already
-/// equal prints nothing (per "What does a writing command print?", 8846f6d1
-/// A: one line per file written).
-fn bring_list(root: &std::path::Path) -> i32 {
-    match actions::write_ban_list(root, Command::Ban) {
-        Ok(written) => {
-            if written {
-                out::print_events(&[Event::FileWritten {
-                    path: banned::BAN_LIST.to_string(),
-                }]);
-            }
-            0
-        }
-        Err(stops) => {
-            out::eprint(&stops);
-            1
-        }
+    let mut input = String::new();
+    if std::io::stdin().read_to_string(&mut input).is_err() {
+        let again = msg::after_fix_agent_runs(actions::ban_command(term.as_deref()));
+        out::eprint_stop(Command::Ban, &msg::stdin_read_failed(again));
+        return 1;
     }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    // adr: b0e865b4-9204-4c55-9f5b-dcb755b3a03b
-    //
-    // The command line a move of ban names is the one it ran with, so it
-    // runs as printed: the term and the rebuild flag kept, a term name of
-    // several words quoted.
-    #[test]
-    fn the_arguments_a_move_names_run_as_printed() {
-        let line = |term: Option<&str>, rebuild: bool| {
-            let args = ban_args(&term.map(str::to_string), rebuild);
-            let mut words = vec!["ban"];
-            words.extend(args.iter().map(String::as_str));
-            crate::moves::command(&words).to_string()
-        };
-        assert_eq!(line(None, false), "adr ban");
-        assert_eq!(line(None, true), "adr ban --rebuild");
-        assert_eq!(line(Some("widget"), false), "adr ban --term widget");
-        assert_eq!(
-            line(Some("answer set"), false),
-            "adr ban --term 'answer set'"
-        );
-        assert_eq!(
-            line(Some("owner's act"), false),
-            "adr ban --term 'owner'\\''s act'"
-        );
-        assert_eq!(line(Some("a;b"), false), "adr ban --term 'a;b'");
-    }
+    super::print_outcome(actions::do_ban(&root, &input, under.as_ref()))
 }

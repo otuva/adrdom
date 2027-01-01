@@ -32,18 +32,5 @@ pub fn run() -> i32 {
         return 1;
     }
 
-    // One line per `unbanned` row, and on standard error the finding on each
-    // line of the input that lifted nothing (per "What does a writing command
-    // print?", 8846f6d1 A).
-    match actions::do_unban(&root, &input) {
-        Ok(outcome) => {
-            out::print_events(&outcome.events);
-            out::eprint(&outcome.input_findings);
-            0
-        }
-        Err(e) => {
-            out::eprint(&e);
-            1
-        }
-    }
+    super::print_outcome(actions::do_unban(&root, &input))
 }

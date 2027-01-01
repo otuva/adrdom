@@ -151,7 +151,7 @@ fn an_act_without_the_cookie_or_the_token_writes_nothing() {
         vec![("Cookie", cookie.as_str())],
         vec![("Cookie", cookie.as_str()), ("X-Adr-Token", "wrong")],
     ] {
-        for path in ["/api/answer", "/api/approve", "/api/unban"] {
+        for path in ["/api/answer", "/api/approve", "/api/ban", "/api/unban"] {
             let resp = served.request("POST", path, &headers, &body);
             assert_eq!(resp.status, 403, "{path} {headers:?}: {}", resp.body);
         }
@@ -256,8 +256,8 @@ fn a_body_that_is_no_act_is_refused() {
 // adr: ece60954-56d4-4622-883e-265f3b997c9f
 // adr: a9e9e370-7768-4a79-b67b-7fe0926b5670
 //
-// Approve, answer, refuse and unban run from the page as their commands run:
-// on two copies of one repository the act and the command print the same
+// Approve, answer, refuse, ban and unban run from the page as their commands
+// run: on two copies of one repository the act and the command print the same
 // lines and write the same rows.
 #[test]
 fn an_act_prints_and_writes_what_its_command_does() {
@@ -296,6 +296,36 @@ fn an_act_prints_and_writes_what_its_command_does() {
         assert!(act.wrote, "{answer}: {:?}", act.lines);
         assert_eq!(trimmed(&act.lines), printed(&out), "{answer}");
         assert_eq!(rows_since(&page, &p), rows_since(&terminal, &c), "{answer}");
+    }
+
+    // Ban: under a term, of a phrase in use, of a phrase banned before, of
+    // a line with no word, and under a name no term has.
+    for (phrases, term) in [
+        ("purple walrus\ngrey seal", ""),
+        ("purple walrus", "example"),
+        ("example", ""),
+        ("***\npurple walrus", ""),
+        ("", ""),
+        ("purple walrus", "no such name"),
+    ] {
+        let (page, terminal) = (asked(), asked());
+        let (p, c) = (ledger(&page), ledger(&terminal));
+        let act = Served::start(&page).act("/api/ban", json!({ "phrases": phrases, "term": term }));
+        let args = [
+            vec!["ban"],
+            if term.is_empty() {
+                vec![]
+            } else {
+                vec!["--term", term]
+            },
+        ]
+        .concat();
+        let out = command(&terminal, &args, phrases);
+        let case = format!("{phrases:?} under {term:?}: {:?}", act.lines);
+        assert_eq!(act.wrote, out.status.success(), "{case}");
+        assert!(!act.lines.is_empty(), "{case}");
+        assert_eq!(trimmed(&act.lines), printed(&out), "{case}");
+        assert_eq!(rows_since(&page, &p), rows_since(&terminal, &c), "{case}");
     }
 
     // Unban, of a phrase banned.

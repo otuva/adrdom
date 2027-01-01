@@ -266,6 +266,8 @@ struct Term {
     name: String,
     definition: String,
     aliases: Vec<String>,
+    /// Whether `adr ban --term` takes it: it is approved and not retired.
+    takes_ban: bool,
     /// The entry and the lines printed under it.
     part: Part,
     stands_on_it: Vec<Row>,
@@ -1041,6 +1043,7 @@ fn terms(r: &Records, names: &Names, tf: &terms::TermsFile) -> Terms {
                 name: visible(&t.name),
                 definition: visible(&t.definition),
                 aliases: t.aliases.iter().map(|a| visible(a)).collect(),
+                takes_ban: t.id.is_some() && !t.retired,
                 part: parts.remove(at).part(names),
                 stands_on_it: names.rows(
                     &show::term_dependents(r, t)

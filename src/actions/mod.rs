@@ -5,12 +5,13 @@ mod approve;
 mod approve_record;
 mod approve_terms;
 mod ask;
+mod ban;
 mod spent;
 
 pub use answer::{do_answer, do_refuse};
 pub use approve::do_approve;
+pub(crate) use ban::{ban_command, ban_term, do_ban, do_unban, rebuild_ban_list};
 
-use crate::banned::Given;
 use crate::ledger::{self, Ledger};
 use crate::msg;
 use crate::out::Line;
@@ -18,7 +19,7 @@ use crate::record::{self, RecordFile};
 use crate::rules::{self, Class, Command, Finding};
 use crate::state::{self, TermsLoad};
 use crate::terms;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::path::Path;
 
 /// What an owner act wrote: one event per ledger row it appended, in the
@@ -262,90 +263,4 @@ pub fn parse_letter(s: &str) -> Option<char> {
     } else {
         None
     }
-}
-
-pub fn do_unban(root: &Path, input: &str) -> Result<Outcome, Stops> {
-    let led = ledger::read(&root.join(crate::repo::LEDGER_PATH));
-    // What is banned is what the ledger says is banned (per "Does check hold
-    // the ban list equal to the ledger?"), the set `ban` reads too: a ban
-    // list that drifted from it, or cannot be read, changes nothing here.
-    let banned_now = crate::banned::currently_banned(&led);
-    let is_banned = |h: &str| banned_now.iter().any(|e| e.hash == h);
-
-    // Each line given is one phrase, read as `ban` reads it, and lifts that
-    // phrase alone: a ban on one of its words is another phrase's. A line
-    // that lifts nothing is a finding on the input, in the order of its
-    // lines, never dropped without a word.
-    let again = msg::Next::owner_runs(crate::moves::Cmd::adr("unban"));
-    let Given {
-        phrases,
-        mut faults,
-    } = Given::read(input, None, &again);
-    let mut lifted: BTreeSet<String> = BTreeSet::new();
-    for (n, phrase) in phrases {
-        if is_banned(&phrase.hash) {
-            lifted.insert(phrase.hash);
-        } else {
-            faults.insert(n, msg::unban_not_banned(n, again.clone()));
-        }
-    }
-    let input_findings: Vec<Line> = faults
-        .values()
-        .flat_map(|fault| stop(Command::Unban, fault))
-        .collect();
-    if lifted.is_empty() {
-        return Err(input_findings);
-    }
-
-    let rows = write_bans(
-        root,
-        Command::Unban,
-        "unbanned",
-        lifted.into_iter().map(|hash| (hash, String::new())),
-        msg::after_fix_owner_runs(crate::moves::Cmd::adr("unban")),
-    )?;
-    let mut outcome = Outcome::of_rows(&rows, &HashMap::new());
-    outcome.input_findings = input_findings;
-    Ok(outcome)
-}
-
-/// Writes one ledger row of `event`, `banned` or `unbanned`, for each hash
-/// and detail of `phrases`, then the ban list from the ledger. The ledger
-/// first: it says what is banned, and a list a failed write leaves behind is
-/// brought back from it, where a hash on the list with no row is lost at the
-/// next rebuild. `next` is the move after a ledger that refused the rows.
-pub(crate) fn write_bans(
-    root: &Path,
-    cmd: Command,
-    event: &str,
-    phrases: impl Iterator<Item = (String, String)>,
-    next: msg::Next,
-) -> Result<Vec<ledger::Row>, Stops> {
-    let ledger_path = root.join(crate::repo::LEDGER_PATH);
-    // One time for every row this run writes (per "Does a command write a
-    // time later than the last ledger row?", aefa7f3c-70c3-412e-8d73-16ff9e2b703a
-    // A), whichever hash each row names.
-    let time = ledger::write_time(&ledger::read(&ledger_path));
-    let rows: Vec<ledger::Row> = phrases
-        .map(|(hash, detail)| ledger::Row {
-            time: time.clone(),
-            event: event.to_string(),
-            id: "-".to_string(),
-            hash,
-            detail,
-            version: crate::version::VERSION.to_string(),
-        })
-        .collect();
-    ledger::append(&ledger_path, &rows)
-        .map_err(|e| stop(cmd, msg::update_failed(crate::repo::LEDGER_PATH, e, next)))?;
-    write_ban_list(root, cmd)?;
-    Ok(rows)
-}
-
-/// `banned::write_list`, its failure the stop of `cmd`.
-pub(crate) fn write_ban_list(root: &Path, cmd: Command) -> Result<bool, Stops> {
-    crate::banned::write_list(root).map_err(|e| {
-        let next = msg::after_fix_agent_runs(crate::moves::Cmd::adr("ban --rebuild"));
-        stop(cmd, msg::update_failed("banned list", e, next))
-    })
 }
