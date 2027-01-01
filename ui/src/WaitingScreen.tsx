@@ -267,7 +267,7 @@ export function WaitingScreen() {
     window.scrollTo(0, 0);
   }, [key]);
 
-  const outcome = (act.data || act.error) && <Outcome act={act} />;
+  const outcome = <Outcome act={act} />;
   if (!picked) {
     return (
       <Frame outcome={outcome}>

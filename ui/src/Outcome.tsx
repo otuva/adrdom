@@ -1,5 +1,6 @@
 import { Stack } from '@mantine/core';
-import { useEffect, useRef } from 'react';
+import { useDidUpdate } from '@mantine/hooks';
+import { useRef } from 'react';
 import type { useAct } from './api';
 import { Marked } from './icons';
 import { Lines } from './lines';
@@ -21,14 +22,14 @@ export function Outcome({
 }) {
   const { data, error, reset } = act;
   // It stands over what was read: whoever acts at the end of that is brought up
-  // to it.
-  const notice = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    notice.current?.scrollIntoView({ block: 'center' });
+  // to where it begins, and by an act alone, not by one drawn again.
+  const head = useRef<HTMLSpanElement>(null);
+  useDidUpdate(() => {
+    head.current?.scrollIntoView({ block: 'center' });
   }, [data, error]);
   if (error) {
     return (
-      <Notice ref={notice} title="The act did not reach the tool" onClose={reset}>
+      <Notice head={head} title="The act did not reach the tool" onClose={reset}>
         <Marked kind="fault">{error.message}</Marked>
       </Notice>
     );
@@ -44,7 +45,7 @@ export function Outcome({
       ? 'Refused, nothing written'
       : nothing;
   return (
-    <Notice ref={notice} title={title} onClose={reset}>
+    <Notice head={head} title={title} onClose={reset}>
       {rows.length > 0 && (
         <Stack gap="sm">
           <Lines rows={rows.slice(0, DRAWN)} />

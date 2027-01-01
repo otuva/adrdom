@@ -3,23 +3,26 @@ import type { ReactNode, Ref } from 'react';
 import { Name } from './type';
 
 /** What came of an act, or a fault of the page, over what there is to say of
-    it. */
+    it; `head` is where it begins. */
 export function Notice({
-  ref,
+  head,
   title,
   onClose,
   children,
 }: {
-  ref?: Ref<HTMLDivElement>;
+  head?: Ref<HTMLSpanElement>;
   title: string;
   onClose?: () => void;
   children?: ReactNode;
 }) {
   return (
     <Alert
-      ref={ref}
       variant="default"
-      title={<Name>{title}</Name>}
+      title={
+        <span ref={head}>
+          <Name>{title}</Name>
+        </span>
+      }
       withCloseButton={onClose !== undefined}
       closeButtonLabel="Close"
       onClose={onClose}

@@ -39,11 +39,13 @@ function over(rows: Entry[], place: number) {
 export function TopicTree({ topic, picked }: { topic: Topic; picked?: string }) {
   const rows = useMemo(() => topic.tree.filter((row) => row.kind === 'entry'), [topic]);
   const data = useMemo(() => nest(rows), [rows]);
-  const first = rows.findIndex((row) => row.thing.key === picked);
+  const places = rows.flatMap((row, i) => (row.thing.key === picked ? [i] : []));
+  const first = places[0] ?? -1;
   const [closed, setClosed] = useState<string[]>([]);
   const tree = useTree({
     expandedState: Object.fromEntries(rows.map((_, i) => [i, !closed.includes(String(i))])),
     onExpandedStateChange: (now) => setClosed(Object.keys(now).filter((place) => !now[place])),
+    selectedState: places.map(String),
   });
   const root = useRef<HTMLUListElement>(null);
   useEffect(() => {
@@ -51,7 +53,10 @@ export function TopicTree({ topic, picked }: { topic: Topic; picked?: string }) 
     setClosed((now) => now.filter((place) => !above.includes(Number(place))));
   }, [first, rows]);
   useEffect(() => {
-    root.current?.querySelector(`[data-value="${first}"]`)?.scrollIntoView({ block: 'nearest' });
+    // The row alone: an item holds what stands under it as well.
+    root.current
+      ?.querySelector(`[data-value="${first}"] > [data-value]`)
+      ?.scrollIntoView({ block: 'nearest' });
   }, [first]);
 
   return (
@@ -61,11 +66,25 @@ export function TopicTree({ topic, picked }: { topic: Topic; picked?: string }) 
       data={data}
       tree={tree}
       withLines
+      // The lines of a tree meet a text with no room over it: the rows, which
+      // have some, stand higher by as much.
+      pt={6}
       expandOnClick={false}
       renderNode={({ node, expanded, hasChildren, elementProps }) => {
         const { thing } = rows[Number(node.value)];
         return (
-          <Group {...elementProps} gap={0} wrap="nowrap" align="flex-start">
+          <Group
+            {...elementProps}
+            // The link in the row marks what is picked. The tree's own click
+            // would bring into view all that stands on the question.
+            data-selected={undefined}
+            onClick={undefined}
+            top={-6}
+            bdrs="md"
+            gap={0}
+            wrap="nowrap"
+            align="flex-start"
+          >
             {hasChildren ? (
               <ActionIcon
                 variant="transparent"

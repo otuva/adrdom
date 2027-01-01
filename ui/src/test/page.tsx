@@ -93,8 +93,7 @@ export function record(text: string, note = false): Row {
 
 /** A ban by its hash, of which the first twelve letters name it. */
 export function ban(key: string, says: string): Ban {
-  const name = key.slice(0, 12);
-  return { key, name, says: words(says), line: record(`${name} ${says}`) };
+  return { key, name: key.slice(0, 12), says: words(says) };
 }
 
 export function part(more: Partial<Part> = {}): Part {

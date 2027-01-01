@@ -2,6 +2,7 @@ import {
   ActionIcon,
   AppShell,
   Badge,
+  Box,
   Burger,
   Button,
   Container,
@@ -25,8 +26,9 @@ import { useRecords } from './records';
 /** The height of the bar at the top, which a screen of panes leaves out. */
 export const BAR = 56;
 
-/** The sides of a tab: the whole of the bar has to fit on a small screen. */
-const TAB = { base: 'xs', sm: 'md' };
+/** The sides of a tab: as a row of the list under it has them, and less on a
+    small screen, where the whole of the bar has to fit. */
+const TAB = { base: 'xs', sm: 'sm' };
 
 /** What is read, on either screen: one column, as wide as a line is read. */
 export function Reading({ children }: { children: ReactNode }) {
@@ -104,7 +106,7 @@ export function Shell({
       footer={acts ? { height: 64 } : undefined}
     >
       <AppShell.Header>
-        <Group h="100%" px="md" gap="xs" wrap="nowrap" justify="space-between">
+        <Group h="100%" ps="xs" pe="md" gap="xs" wrap="nowrap" justify="space-between">
           <Group h="100%" gap="xs" wrap="nowrap">
             <Burger opened={listed} onClick={toggle} hiddenFrom="md" size="sm" aria-label="List" />
             <Tabs
@@ -151,8 +153,8 @@ export function Shell({
         </Group>
       </AppShell.Header>
       <AppShell.Navbar>
-        <ScrollArea h="100%" p="xs">
-          {list}
+        <ScrollArea h="100%">
+          <Box p="xs">{list}</Box>
         </ScrollArea>
       </AppShell.Navbar>
       <AppShell.Main>{children}</AppShell.Main>

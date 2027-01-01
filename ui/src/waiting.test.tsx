@@ -142,18 +142,24 @@ describe('an answer', () => {
   });
 
   it('that is refused shows the finding over the same question', async () => {
-    const { user } = open('/', both, () => ({
+    const { user, hold } = open('/', both, () => ({
       done: { wrote: false, rows: [finding('not a valid version')] },
     }));
     await heading('Does the kitchen cut an apple?');
-    // Whoever reads the end of a long question is brought up to it.
+    // Whoever reads the end of a long question is brought up to where the
+    // finding begins, and once: the question written again leaves them be.
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
     await user.keyboard('a{Enter}');
     expect(await screen.findByText('not a valid version')).toBeDefined();
-    const brought = scroll.mock.contexts.at(-1) as HTMLElement;
-    expect(within(brought).getByText('Refused, nothing written')).toBeDefined();
-    scroll.mockRestore();
     await heading('Does the kitchen cut an apple?');
+    const again = question('q1', 'Does the kitchen cut an apple at noon?', { version: '5678' });
+    hold(page({ topics: [topic('fruit', 'Fruit', [[again, 0], [pick, 1]])] }, answers));
+    fireEvent.focus(window);
+    await heading('Does the kitchen cut an apple at noon?');
+    expect(screen.getByText('not a valid version')).toBeDefined();
+    const brought = scroll.mock.contexts as HTMLElement[];
+    expect(brought.map((at) => at.textContent)).toEqual(['Refused, nothing written']);
+    scroll.mockRestore();
   });
 
   it('is skipped by S, round to the first again', async () => {

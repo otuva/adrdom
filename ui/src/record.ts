@@ -29,11 +29,7 @@ name: string,
 /**
  * The day, the number of words and the term.
  */
-says: Array<Piece>, 
-/**
- * The line as printed.
- */
-line: Row, };
+says: Array<Piece>, };
 
 export type Check = { 
 /**

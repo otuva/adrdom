@@ -181,7 +181,9 @@ function TermsWhole({ terms }: { terms: Terms }) {
 
 function TermsList({ terms, picked }: { terms: Terms; picked?: string }) {
   return (
-    <nav aria-label="Terms">
+    // Under the head, where there is no column for it, its text starts where
+    // the head does.
+    <Box component="nav" aria-label="Terms" mx={{ base: '-sm', lg: 0 }}>
       {terms.entries.map((term) => (
         <ListRow
           key={term.key}
@@ -192,7 +194,7 @@ function TermsList({ terms, picked }: { terms: Terms; picked?: string }) {
           <Listed thing={{ name: term.name, says: term.definition }} />
         </ListRow>
       ))}
-    </nav>
+    </Box>
   );
 }
 

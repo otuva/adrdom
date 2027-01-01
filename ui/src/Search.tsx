@@ -8,7 +8,7 @@ import { Search as Glass } from './icons';
 import { Listed } from './lines';
 import { addressOf, useRecords } from './records';
 import type { Row } from './record';
-import { Body } from './type';
+import { Body, Note } from './type';
 
 function Found({ row }: { row: Row }) {
   const { held } = useRecords();
@@ -21,9 +21,11 @@ function Found({ row }: { row: Row }) {
       </Spotlight.Action>
     );
   }
+  // A line that names nothing is said of what was found.
+  const Said = 'thing' in row ? Body : Note;
   return (
     <Box px="md" py={4}>
-      <Body>{row.text}</Body>
+      <Said>{row.text}</Said>
     </Box>
   );
 }

@@ -655,8 +655,8 @@ fn the_search_lists_what_show_prints() {
 
 // adr: a9e9e370-7768-4a79-b67b-7fe0926b5670
 //
-// The bans the page lists are the lines `show --bans` prints, with none
-// banned and with some.
+// The bans the page lists are the lines `show --bans` prints, each in its two
+// parts, with none banned and with some.
 #[test]
 fn the_page_lists_the_bans_show_prints() {
     let dir = drafted(&two());
@@ -664,7 +664,17 @@ fn the_page_lists_the_bans_show_prints() {
         let out = adr(&dir, &["show", "--bans"], &[], "");
         stdout(&out).lines().map(str::to_string).collect()
     };
-    assert_eq!(lines_of(&record(&dir)["bans"]), printed());
+    let listed = || -> Vec<String> {
+        let bans = record(&dir)["bans"].take();
+        let mut lines = lines_of(&bans["nothing"]);
+        for ban in bans["banned"].as_array().unwrap() {
+            let said = ban["says"].as_array().unwrap().iter();
+            let said: String = said.map(|p| p["text"].as_str().unwrap()).collect();
+            lines.push(format!("{} {said}", ban["name"].as_str().unwrap()));
+        }
+        lines
+    };
+    assert_eq!(listed(), printed());
     for (args, phrase) in [
         (vec!["ban"], "purple walrus\n"),
         (vec!["ban", "--term", "other"], "zorblax\n"),
@@ -673,5 +683,5 @@ fn the_page_lists_the_bans_show_prints() {
         assert!(out.status.success(), "{}", stderr(&out));
     }
     assert_eq!(printed().len(), 2);
-    assert_eq!(lines_of(&record(&dir)["bans"]), printed());
+    assert_eq!(listed(), printed());
 }

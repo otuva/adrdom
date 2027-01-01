@@ -26,6 +26,7 @@ const theme = createTheme({
   // Blue is left to the option picked and to the act of the view.
   components: {
     Accordion: Accordion.extend({ defaultProps: { chevronPosition: 'left', variant: 'filled' } }),
+    AccordionControl: Accordion.Control.extend({ defaultProps: { bdrs: 'md' } }),
     Anchor: Anchor.extend({ defaultProps: { c: 'inherit', underline: 'hover' } }),
     // A count, or a word the tool prints, which is in lower case.
     Badge: Badge.extend({

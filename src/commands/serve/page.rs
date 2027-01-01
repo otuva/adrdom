@@ -71,8 +71,6 @@ struct Ban {
     name: String,
     /// The day, the number of words and the term.
     says: Vec<Piece>,
-    /// The line as printed.
-    line: Row,
 }
 
 /// What `adr check` prints.
@@ -403,7 +401,6 @@ fn bans(r: &Records, names: &Names) -> Bans {
     let banned: Vec<Ban> = show::bans(r)
         .into_iter()
         .map(|ban| Ban {
-            line: names.row(&ban.line()),
             says: names.cut(&ban.says, true),
             name: ban.name().to_string(),
             key: ban.hash,

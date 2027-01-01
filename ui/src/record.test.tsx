@@ -157,6 +157,16 @@ it('opens a question by any part of its row', async () => {
   expect(at()).toBe('/topic/fruit/q1');
   const row = within(tree()).getByRole('link', { name: /^Does the kitchen cut an apple/ });
   expect(row.getAttribute('aria-current')).toBe('page');
+  expect(within(tree()).getByRole('treeitem', { selected: true }).contains(row)).toBe(true);
+});
+
+it('brings a question into view in the tree by its row, not by all that stands on it', async () => {
+  const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+  open('/topic/fruit/q2', record);
+  await heading('Does the customer pick a slice?');
+  const rows = scroll.mock.contexts as HTMLElement[];
+  expect(rows.map((row) => row.textContent)).toEqual(['Does the customer pick a slice?']);
+  scroll.mockRestore();
 });
 
 it('says in a list what a question waits for, in place of an answer', async () => {

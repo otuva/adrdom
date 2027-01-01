@@ -74,6 +74,8 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
         opened={error !== null}
         // Clear of the acts at the foot of the page.
         position={{ bottom: 80, right: 16 }}
+        size="lg"
+        maw="calc(100vw - var(--mantine-spacing-md) * 2)"
         p={0}
         withBorder={false}
       >
