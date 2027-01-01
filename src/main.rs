@@ -18,7 +18,7 @@ struct Cli {
 enum Command {
     /// Put the hooks and the brief into this repository
     Install {
-        /// Also write CLAUDE.md and the deny entries in .claude/settings.json
+        /// Also write the deny entries in .claude/settings.json against the owner's commands
         #[arg(long)]
         claude: bool,
         /// Also write .codex/rules/adrdom.rules against the owner's commands

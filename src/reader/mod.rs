@@ -27,8 +27,8 @@
 //!
 //! "What does the reader run?" (5418b256-dfae-439a-96c1-57d82380cd1e A):
 //! the program of the agent named at install, found by the files install
-//! wrote for it: `CLAUDE.md` importing `AGENTS.md` for `claude`, else
-//! `.codex/rules/adrdom.rules` for `codex`. A repository installed for no
+//! wrote for it: the deny entries in `.claude/settings.json` for `claude`,
+//! else `.codex/rules/adrdom.rules` for `codex`. A repository installed for no
 //! agent has no reader, and with both the tool picks `claude`.
 //!
 //! "Does planning stop when the reader is missing?"

@@ -1,7 +1,5 @@
 use crate::commands::deny_entries;
-use crate::commands::install::{
-    self, CLAUDE_MD_IMPORT, CLAUDE_MD_MARKER, COMMIT_MSG_HOOK, PRE_COMMIT_HOOK, PRE_PUSH_HOOK,
-};
+use crate::commands::install::{self, COMMIT_MSG_HOOK, PRE_COMMIT_HOOK, PRE_PUSH_HOOK};
 use crate::msg::{self, Actor, Next};
 use crate::out::{self, Event};
 use crate::repo;
@@ -182,13 +180,6 @@ fn remove_all(root: &Path, events: &mut Vec<Event>) -> Result<(), String> {
             msg::after_fix_owner_runs(crate::moves::Cmd::adr("uninstall")),
         )
     })?);
-    events.extend(remove_claude_md_import(root).map_err(|e| {
-        msg::update_failed(
-            "CLAUDE.md",
-            e,
-            msg::after_fix_owner_runs(crate::moves::Cmd::adr("uninstall")),
-        )
-    })?);
     remove_hooks(root, events)?;
     remove_settings_deny(root, events)?;
     remove_codex_rules(root, events)
@@ -242,49 +233,6 @@ fn remove_agents_md_section(root: &Path) -> Result<Option<Event>, String> {
     }
     fs::write(&path, &new_content).map_err(|e| e.to_string())?;
     Ok(Some(written("AGENTS.md")))
-}
-
-/// Removes the marker comment line and the `@AGENTS.md` line right after
-/// it from CLAUDE.md, plus the one blank line install put before it if
-/// present, and deletes the file when nothing else is in it (the case
-/// where `adr install --claude` created it). This byte-reverts the file when it already ended with a
-/// single trailing newline (the common case); a file install found with
-/// no trailing newline, or with more than one blank line at the end,
-/// canonicalizes to a single trailing newline instead of restoring
-/// exactly, because install's blank-line insertion collapses those cases
-/// to the same on-disk text. A bare `@AGENTS.md` line with no marker
-/// above it is the owner's own and is left alone.
-fn remove_claude_md_import(root: &Path) -> Result<Option<Event>, String> {
-    let path = root.join("CLAUDE.md");
-    let Some(existing) = read_if_present(&path)? else {
-        return Ok(None);
-    };
-    let parts: Vec<&str> = existing.split('\n').collect();
-    let Some(marker_idx) = parts.iter().position(|l| *l == CLAUDE_MD_MARKER) else {
-        return Ok(None);
-    };
-    if parts.get(marker_idx + 1).copied() != Some(CLAUDE_MD_IMPORT) {
-        return Ok(None);
-    }
-
-    let remove_from = if marker_idx > 0 && parts[marker_idx - 1].is_empty() {
-        marker_idx - 1
-    } else {
-        marker_idx
-    };
-
-    let mut new_parts: Vec<&str> = Vec::new();
-    new_parts.extend_from_slice(&parts[..remove_from]);
-    new_parts.extend_from_slice(&parts[marker_idx + 2..]);
-    let new_content = new_parts.join("\n");
-
-    if new_content.trim().is_empty() {
-        fs::remove_file(&path).map_err(|e| e.to_string())?;
-        return Ok(Some(removed("CLAUDE.md")));
-    }
-
-    fs::write(&path, &new_content).map_err(|e| e.to_string())?;
-    Ok(Some(written("CLAUDE.md")))
 }
 
 /// Deletes the three hooks only when their content still matches exactly

@@ -9,7 +9,7 @@ const CODEX_RULES: &str = ".codex/rules/adrdom.rules";
 
 /// Read through `source` -- the index when `check` is judging a commit,
 /// the working tree otherwise (per "Does check at a commit read the
-/// staged files?"): AGENTS.md/CLAUDE.md/settings.json/the Codex rules are
+/// staged files?"): AGENTS.md/settings.json/the Codex rules are
 /// files `check` judges the same as any other, so a copy `adr install`
 /// wrote but the owner hasn't yet staged doesn't satisfy a staged check --
 /// matching the answer's own "a fix left unstaged does not count until it
@@ -158,10 +158,9 @@ fn judge(root: &Path, source: &Source, satellite: bool) -> Vec<(&'static str, Fa
         }
     }
 
-    // AGENTS.md is checked unconditionally; CLAUDE.md's import is checked
-    // only when .claude/ exists, the same condition used below for the
-    // deny entries (4f925b13-ad16-48b8-acd1-3e30d6e308b6, answer A: the
-    // CLAUDE.md import is Claude-specific, gated on --claude at install).
+    // AGENTS.md is checked unconditionally; the deny entries below only when
+    // .claude/ exists (4f925b13-ad16-48b8-acd1-3e30d6e308b6, answer A:
+    // anything for one agent is gated on its flag at install).
     let agents_content = source.read(root, "AGENTS.md");
     match &agents_content {
         Some(content) => {
@@ -191,18 +190,6 @@ fn judge(root: &Path, source: &Source, satellite: bool) -> Vec<(&'static str, Fa
     }
 
     if source.is_dir(root, ".claude") {
-        if let Some(content) = source.read(root, "CLAUDE.md") {
-            if !content
-                .lines()
-                .any(|l| l == crate::commands::install::CLAUDE_MD_IMPORT)
-            {
-                out.push((
-                    "CLAUDE.md",
-                    Failure::said(Class::Install, msg::claude_md_missing_import()),
-                ));
-            }
-        }
-
         let content = source
             .read(root, ".claude/settings.json")
             .unwrap_or_default();

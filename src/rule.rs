@@ -610,15 +610,9 @@ pub const SATELLITE_FOUND_AT_PATH: Rule = Rule {
 };
 
 /// Decision: What does install write for one agent?
-pub const AGENT_FILE_IMPORTS_AGENTS_MD: Rule = Rule {
-    name: "agent_file_imports_agents_md",
-    decisions: &["ae63df95-0643-4108-af65-1e7a0009d631"],
-};
-
-/// Decision: What does install write for one agent?
 pub const AGENT_SETTINGS_DENY_OWNER_COMMANDS: Rule = Rule {
     name: "agent_settings_deny_owner_commands",
-    decisions: &["ae63df95-0643-4108-af65-1e7a0009d631"],
+    decisions: &["7f406200-8ffa-4c7d-9749-8507efb8465d"],
 };
 
 /// Decision: Does check hold the files install writes?
@@ -1223,7 +1217,6 @@ pub const ALL: &[&Rule] = &[
     &AGENTS_BRIEF_MATCHES_INSTALL,
     &SATELLITE_BRIEF_MATCHES_PRIMARY,
     &SATELLITE_FOUND_AT_PATH,
-    &AGENT_FILE_IMPORTS_AGENTS_MD,
     &AGENT_SETTINGS_DENY_OWNER_COMMANDS,
     &AGENT_SETTINGS_FILE_PARSES,
     &CODEX_RULES_MATCH_INSTALL,

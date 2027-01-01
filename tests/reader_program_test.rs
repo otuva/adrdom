@@ -68,6 +68,26 @@ fn a_repository_installed_for_no_agent_has_no_reader() {
 }
 
 // adr: 5418b256-dfae-439a-96c1-57d82380cd1e
+// "What does the reader run?": the agent is found by what install wrote for it, not by the
+// repository's own files for that agent.
+#[test]
+fn a_file_for_claude_that_install_did_not_write_names_no_reader() {
+    let dir = installed(&[]);
+    std::fs::write(dir.join("CLAUDE.md"), "@AGENTS.md\n").unwrap();
+    std::fs::create_dir(dir.join(".claude")).unwrap();
+    let settings = dir.join(".claude/settings.json");
+    std::fs::write(&settings, r#"{"permissions":{"deny":["Bash(rm *)"]}}"#).unwrap();
+    assert_eq!(reader::program(&dir), None);
+
+    let out = adr(&dir, &["install", "--claude"], &[], "");
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert!(std::fs::read_to_string(&settings)
+        .unwrap()
+        .contains("Bash(rm *)"));
+    assert_eq!(reader::program(&dir), Some(Program::Claude));
+}
+
+// adr: 5418b256-dfae-439a-96c1-57d82380cd1e
 // "What does the reader run?": the program is the installed agent's, found on PATH, else named missing.
 #[test]
 fn the_missing_program_named_is_the_installed_agents() {

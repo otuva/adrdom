@@ -446,14 +446,6 @@ pub fn brief_file_missing() -> Said {
     )
 }
 
-pub fn claude_md_missing_import() -> Said {
-    said(
-        &crate::rule::AGENT_FILE_IMPORTS_AGENTS_MD,
-        "CLAUDE.md does not import AGENTS.md",
-        Next::agent_runs(Cmd::adr("install --claude")),
-    )
-}
-
 pub fn missing_deny_entry(entry: &str) -> Said {
     said(
         &crate::rule::AGENT_SETTINGS_DENY_OWNER_COMMANDS,

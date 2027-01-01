@@ -89,10 +89,6 @@ pub(crate) const TAG: &str = "# adrdom\nThis repository is governed by `adr`. Re
 pub(crate) const BRIEF_BEGIN: &str = "<!-- adrdom brief begin -->";
 pub(crate) const BRIEF_END: &str = "<!-- adrdom brief end -->";
 
-pub(crate) const CLAUDE_MD_MARKER: &str =
-    "<!-- adrdom: the next line imports the agent brief; adr uninstall removes both lines -->";
-pub(crate) const CLAUDE_MD_IMPORT: &str = "@AGENTS.md";
-
 /// The commit hooks run check as it is by hand: a pass prints nothing, and
 /// every line is a finding with its move (per "What does a command print of
 /// what it reads in the records?", f699dd2d A). Once check passes, each hook runs the
@@ -295,11 +291,6 @@ fn install_all(
     events.extend(
         install_agents_md(root).map_err(|e| {
             msg::update_failed("AGENTS.md", e, msg::after_fix_agent_runs(cmd.clone()))
-        })?,
-    );
-    events.extend(
-        install_claude_md(root, claude).map_err(|e| {
-            msg::update_failed("CLAUDE.md", e, msg::after_fix_agent_runs(cmd.clone()))
         })?,
     );
 
@@ -658,7 +649,7 @@ fn make_executable(path: &Path) -> Result<(), String> {
 /// (no event) when it already holds exactly that text -- the same
 /// missing/stale/current shape `install_codex_rules` already uses for its
 /// own whole, tool-owned file (there is no marked section inside this one
-/// to preserve, unlike AGENTS.md/CLAUDE.md).
+/// to preserve, unlike AGENTS.md).
 fn install_gitattributes(root: &Path) -> Result<Option<Event>, String> {
     write_whole(root, repo::GITATTRIBUTES_PATH, GITATTRIBUTES_CONTENT)
 }
@@ -783,47 +774,6 @@ fn install_agents_md(root: &Path) -> Result<Option<Event>, String> {
             Ok(written("AGENTS.md"))
         }
     }
-}
-
-/// Adds the `@AGENTS.md` import to CLAUDE.md at the repo root, but only
-/// with `--claude`: without the flag, CLAUDE.md is untouched whether it's
-/// missing or already exists (4f925b13-ad16-48b8-acd1-3e30d6e308b6,
-/// answer A -- nothing for one agent without a flag naming it). With
-/// `--claude`, a missing CLAUDE.md is created holding only the marker and
-/// the import; an existing one gets the import appended unless it already
-/// has a line equal to `@AGENTS.md`.
-fn install_claude_md(root: &Path, create: bool) -> Result<Option<Event>, String> {
-    if !create {
-        return Ok(None);
-    }
-    let path = root.join("CLAUDE.md");
-    let created = !path.exists();
-
-    let existing = if created {
-        String::new()
-    } else {
-        fs::read_to_string(&path).map_err(|e| e.to_string())?
-    };
-    if existing.lines().any(|l| l == CLAUDE_MD_IMPORT) {
-        return Ok(None);
-    }
-
-    let mut new_content = existing;
-    if !new_content.is_empty() {
-        if !new_content.ends_with('\n') {
-            new_content.push('\n');
-        }
-        if !new_content.ends_with("\n\n") {
-            new_content.push('\n');
-        }
-    }
-    new_content.push_str(CLAUDE_MD_MARKER);
-    new_content.push('\n');
-    new_content.push_str(CLAUDE_MD_IMPORT);
-    new_content.push('\n');
-
-    fs::write(&path, &new_content).map_err(|e| e.to_string())?;
-    Ok(written("CLAUDE.md"))
 }
 
 /// Writes install's block of `.claude/settings.json`'s `permissions.deny`
