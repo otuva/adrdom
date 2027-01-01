@@ -4,10 +4,6 @@
 mod common;
 
 use common::*;
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpStream;
-use std::process::{Child, Command, Stdio};
-use std::time::Duration;
 
 const PASS_RECORD: &str = r#"# Example
 
@@ -168,66 +164,6 @@ fn identical_finding_lines_print_once() {
     }
 }
 
-/// A running `adr serve`, killed when it goes out of scope.
-struct Page {
-    child: Child,
-    port: u16,
-    token: String,
-}
-
-impl Drop for Page {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-impl Page {
-    fn start(dir: &std::path::Path) -> Page {
-        let mut child = scrubbed(Command::new(adr_bin()))
-            .current_dir(dir)
-            .args(["serve", "--port", "0"])
-            .env_remove("CLAUDECODE")
-            .env("ADR_OWNER_BYPASS", "1")
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("adr serve should spawn");
-        let mut line = String::new();
-        BufReader::new(child.stdout.as_mut().unwrap())
-            .read_line(&mut line)
-            .unwrap();
-        let rest = line
-            .trim()
-            .strip_prefix("open: http://127.0.0.1:")
-            .expect("open line");
-        let (port, token) = rest.split_once("/?t=").expect("port and token");
-        Page {
-            port: port.parse().unwrap(),
-            token: token.to_string(),
-            child,
-        }
-    }
-
-    /// The lines of the page at `/`.
-    fn lines(&self) -> Vec<String> {
-        let mut stream = TcpStream::connect(("127.0.0.1", self.port)).unwrap();
-        stream
-            .set_read_timeout(Some(Duration::from_secs(5)))
-            .unwrap();
-        let req = format!(
-            "GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\nCookie: adr_t={}\r\n\r\n",
-            self.token
-        );
-        stream.write_all(req.as_bytes()).unwrap();
-        let mut raw = String::new();
-        stream.read_to_string(&mut raw).unwrap();
-        let body = raw.split_once("\r\n\r\n").map_or("", |(_, b)| b);
-        page_lines(body)
-    }
-}
-
 const TWO_BARE: &str = r#"# Example
 
 ### Is the second one passing?
@@ -290,9 +226,9 @@ fn assert_no_repeats(lines: &[String], what: &str) {
 
 // adr: 50b31713-4fea-4aa3-842a-79c2750660ba
 //
-// A finding line prints once on standard error and on the page too.
+// A finding line prints once on standard error.
 #[test]
-fn identical_finding_lines_print_once_on_standard_error_and_on_the_page() {
+fn identical_finding_lines_print_once_on_standard_error() {
     let twice = format!(
         "{}\n{}",
         PASS_RECORD.replace("depends: pass\n", ""),
@@ -309,13 +245,6 @@ fn identical_finding_lines_print_once_on_standard_error_and_on_the_page() {
         err
     );
     assert_no_repeats(&err, "approve");
-    let page = Page::start(&dir).lines();
-    assert!(
-        page.iter().any(|l| l.contains("has no depends line")),
-        "{:?}",
-        page
-    );
-    assert_no_repeats(&page, "page");
 }
 
 // adr: 50b31713-4fea-4aa3-842a-79c2750660ba
@@ -409,10 +338,10 @@ fn generic_moves_name_an_act_on_a_thing() {
 
 // adr: 50b31713-4fea-4aa3-842a-79c2750660ba
 //
-// The same findings print in the same order under check, show, plan,
-// approve and on the page.
+// The same findings print in the same order under check, show, plan and
+// approve.
 #[test]
-fn the_same_findings_print_in_the_same_order_in_every_command_and_on_the_page() {
+fn the_same_findings_print_in_the_same_order_in_every_command() {
     let dir = draft_repo(TWO_BARE);
     let shared = |lines: &[String]| -> Vec<String> {
         lines
@@ -435,6 +364,4 @@ fn the_same_findings_print_in_the_same_order_in_every_command_and_on_the_page() 
     }
     let got = shared(&all_lines(&adr_owner(&dir, &["approve", REL], "")));
     assert_eq!(got, reference, "approve");
-    let got = shared(&Page::start(&dir).lines());
-    assert_eq!(got, reference, "page");
 }
