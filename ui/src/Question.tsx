@@ -76,12 +76,12 @@ function Options({ options, pick }: { options: Choice[]; pick?: Pick }) {
   );
 }
 
-function Block({ label, rows }: { label: string; rows: Row[] }) {
+function Block({ label, rows, brief }: { label: string; rows: Row[]; brief?: boolean }) {
   return (
     rows.length > 0 && (
       <Stack gap="xs">
         <Label over={3}>{label}</Label>
-        <Lines rows={rows} />
+        <Lines rows={rows} brief={brief} />
       </Stack>
     )
   );
@@ -89,20 +89,28 @@ function Block({ label, rows }: { label: string; rows: Row[] }) {
 
 /** The decisions a question replaces; one with an answer set stays current
     under those answers. Those in `apart` are told of elsewhere. */
-export function Supersedes({ question, apart = [] }: { question: Asked; apart?: string[] }) {
+export function Supersedes({
+  question,
+  apart = [],
+  brief,
+}: {
+  question: Asked;
+  apart?: string[];
+  brief?: boolean;
+}) {
   const rows = question.supersedes.filter(
     (row) => !('thing' in row && apart.includes(row.thing.key)),
   );
-  return <Block label="Supersedes" rows={rows} />;
+  return <Block label="Supersedes" rows={rows} brief={brief} />;
 }
 
 /** What is near a question, with the word of the reader on the pair. */
-function Neighbours({ near }: { near: Near[] }) {
+function Neighbours({ near, brief }: { near: Near[]; brief?: boolean }) {
   return (
     <Stack gap="sm">
       {near.map(({ thing, word, reason, on }) => (
         <div key={thing.key}>
-          <Entry thing={thing} word={word ?? undefined} />
+          <Entry thing={thing} word={word ?? undefined} brief={brief} />
           {on && <Note>on the {on} line</Note>}
           {reason && <Note>{reason}</Note>}
         </div>
@@ -113,7 +121,7 @@ function Neighbours({ near }: { near: Near[] }) {
 
 /** What stands behind a question: what the reader marked, then the rest,
     folded. */
-export function Behind({ question }: { question: Asked }) {
+export function Behind({ question, brief }: { question: Asked; brief?: boolean }) {
   const marked = question.near.filter((n) => n.shown);
   const near = question.near.filter((n) => !n.shown);
   return (
@@ -121,13 +129,13 @@ export function Behind({ question }: { question: Asked }) {
       {marked.length > 0 && (
         <Stack gap="xs">
           <Label over={3}>Reader</Label>
-          <Neighbours near={marked} />
+          <Neighbours near={marked} brief={brief} />
         </Stack>
       )}
       {question.near_none && <Note>{question.near_none}</Note>}
       <div>
         <Fold label="Neighbours" count={near.length}>
-          <Neighbours near={near} />
+          <Neighbours near={near} brief={brief} />
         </Fold>
         <Fold label="Words of no term" count={question.no_term.length}>
           <Body>{question.no_term.join(', ')}</Body>
@@ -143,19 +151,22 @@ export function Behind({ question }: { question: Asked }) {
 }
 
 /** A question whole: the one place it is drawn, read, signed or answered.
-    `mark` is what an approval says of it, in place of its status. */
+    `mark` is what an approval says of it, in place of its status. Where it is
+    read and not acted on, what it names is `brief`. */
 export function Question({
   question,
   place,
   mark,
   apart,
   pick,
+  brief,
 }: {
   question: Asked;
   place?: string;
   mark?: ReactNode;
   apart?: string[];
   pick?: Pick;
+  brief?: boolean;
 }) {
   return (
     <Stack gap="lg">
@@ -179,11 +190,11 @@ export function Question({
         <Options options={question.options} pick={pick} />
         {question.binds && <Note>{question.binds}</Note>}
       </Stack>
-      <Block label="Stands on" rows={question.stands_on} />
-      <Supersedes question={question} apart={apart} />
-      <Block label="Stands on it" rows={question.stands_on_it} />
-      <Block label="Replaced by" rows={question.replaced_by} />
-      <Behind question={question} />
+      <Block label="Stands on" rows={question.stands_on} brief={brief} />
+      <Supersedes question={question} apart={apart} brief={brief} />
+      <Block label="Stands on it" rows={question.stands_on_it} brief={brief} />
+      <Block label="Replaced by" rows={question.replaced_by} brief={brief} />
+      <Behind question={question} brief={brief} />
     </Stack>
   );
 }

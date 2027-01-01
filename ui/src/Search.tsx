@@ -17,7 +17,7 @@ function Found({ row }: { row: Row }) {
   if ('thing' in row && at) {
     return (
       <Spotlight.Action onClick={() => navigate(addressOf(at))}>
-        <Entry thing={row.thing} word={row.kind === 'word' ? row.word : undefined} link={false} />
+        <Entry thing={row.thing} word={row.kind === 'word' ? row.word : undefined} listed />
       </Spotlight.Action>
     );
   }

@@ -1,4 +1,4 @@
-import { Box, Button, Container, EmptyState, Group, NavLink, Stack } from '@mantine/core';
+import { Box, Button, EmptyState, Group, NavLink } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -11,8 +11,8 @@ import { Outcome } from './Outcome';
 import { Question } from './Question';
 import { addressOf, useRecords, workAddress } from './records';
 import type { Question as Asked, Work } from './record';
-import { Shell } from './Shell';
-import { Heading, Label, Name, Note } from './type';
+import { Reading, Shell } from './Shell';
+import { Body, Heading, Label, Name, Note } from './type';
 
 function Movers({ children }: { children: ReactNode }) {
   return (
@@ -40,7 +40,12 @@ function List({ picked }: { picked?: Work }) {
               <Movers>{label}</Movers>
               {moves.map((w) => {
                 const to = address(w);
-                const move = <Moved work={w} />;
+                const move = (
+                  <Moved work={w}>
+                    <Body>{w.title}</Body>
+                    {w.note && <Note>{w.note}</Note>}
+                  </Moved>
+                );
                 return to ? (
                   <NavLink
                     key={w.key}
@@ -102,12 +107,10 @@ function Frame({
         )
       }
     >
-      <Container size="md" py="lg">
-        <Stack gap="lg">
-          {outcome}
-          {children}
-        </Stack>
-      </Container>
+      <Reading>
+        {outcome}
+        {children}
+      </Reading>
     </Shell>
   );
 }

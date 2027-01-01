@@ -70,30 +70,33 @@ export function Words({ pieces }: { pieces: Piece[] }) {
   });
 }
 
-/** A thing by its name, a `link` when the page holds it, and what it says;
-    `word` is the reader's on it. */
+/** A thing by its name, a link when the page holds it, and what it says: whole,
+    or one line of it where it is `brief`. `listed` it is a row of a list, which
+    is the link itself. `word` is the reader's on it. */
 export function Entry({
   thing,
   change,
   word,
-  link = true,
+  brief,
+  listed,
 }: {
   thing: Thing;
   change?: Change;
   word?: string;
-  link?: boolean;
+  brief?: boolean;
+  listed?: boolean;
 }) {
-  const at = useRecords().held.get(thing.key);
-  const held = link ? at : undefined;
+  const held = useRecords().held.get(thing.key);
+  const name = listed ? <Body>{thing.name}</Body> : <Name>{thing.name}</Name>;
   return (
     <div>
       <Group gap="xs">
-        {held ? (
+        {held && !listed ? (
           <Anchor component={Link} to={addressOf(held)}>
-            <Name>{thing.name}</Name>
+            {name}
           </Anchor>
         ) : (
-          <Name>{thing.name}</Name>
+          name
         )}
         {thing.set && (
           <Badge variant="default" size="sm">
@@ -108,7 +111,8 @@ export function Entry({
         {thing.status && <Status state={thing.status} />}
         {change && <ChangeBadge change={change} />}
       </Group>
-      {thing.says && <Body>{thing.says}</Body>}
+      {thing.says &&
+        (brief || listed ? <Note cut>{thing.says}</Note> : <Body>{thing.says}</Body>)}
     </div>
   );
 }
@@ -125,12 +129,12 @@ function Marked({ kind, pieces }: { kind: 'done' | 'fault'; pieces: Piece[] }) {
 }
 
 /** One line a command prints, drawn by what it is. */
-function Line({ row }: { row: Row }) {
+function Line({ row, brief }: { row: Row; brief?: boolean }) {
   switch (row.kind) {
     case 'entry':
-      return <Entry thing={row.thing} change={row.change} />;
+      return <Entry thing={row.thing} change={row.change} brief={brief} />;
     case 'word':
-      return <Entry thing={row.thing} word={row.word} />;
+      return <Entry thing={row.thing} word={row.word} brief={brief} />;
     case 'status':
       return (
         <Group gap="xs">
@@ -162,12 +166,20 @@ function Line({ row }: { row: Row }) {
 }
 
 /** The lines of a command, each under the one it stands on. */
-export function Lines({ rows, gap = 'sm' }: { rows: Row[]; gap?: MantineSpacing }) {
+export function Lines({
+  rows,
+  gap = 'sm',
+  brief,
+}: {
+  rows: Row[];
+  gap?: MantineSpacing;
+  brief?: boolean;
+}) {
   return (
     <Stack gap={gap}>
       {rows.map((row, i) => (
         <Box key={i} ps={`calc(var(--mantine-spacing-md) * ${depthOf(row, rows)})`}>
-          <Line row={row} />
+          <Line row={row} brief={brief} />
         </Box>
       ))}
     </Stack>

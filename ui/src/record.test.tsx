@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
   entry,
   finding,
@@ -113,8 +113,69 @@ it('says the status of what waits alone: an answered question has its option', a
   open('/topic/fruit/q1', page({ topics: [topic('fruit', 'Fruit', [[answered, 0]])] }));
   await heading('Does the kitchen cut an apple?');
   expect(screen.queryByText(/answered/)).toBeNull();
-  expect(screen.getAllByText('approved')).toHaveLength(1);
   expect(screen.getAllByLabelText('Picked')).toHaveLength(1);
+});
+
+const answer = 'Yes: a slice is eaten whole, and nothing of the apple comes back.';
+const told = page({
+  topics: [
+    {
+      ...topic('fruit', 'Fruit', [[question('q1', 'Does the kitchen cut an apple?'), 0]]),
+      summary: [said('explains the decisions', true), said('The kitchen cuts.'), said('It cuts apples.')],
+      tree: [entry(thing('q1', 'Does the kitchen cut an apple?', { says: answer }))],
+    },
+  ],
+});
+const tells = ['approved', 'explains the decisions', 'The kitchen cuts.', 'It cuts apples.'];
+
+it('reads the topic beside its questions until one is picked', async () => {
+  const { user } = open('/topic/fruit', told);
+  await screen.findByRole('heading', { name: 'Fruit', level: 1 });
+  for (const text of tells) {
+    expect(screen.getByText(text)).toBeDefined();
+  }
+  await user.click(within(tree()).getByRole('link', { name: 'Does the kitchen cut an apple?' }));
+  await heading('Does the kitchen cut an apple?');
+  for (const text of tells) {
+    expect(screen.queryByText(text)).toBeNull();
+  }
+  // The way back to it is the topic in the list.
+  await user.click(screen.getByRole('link', { name: 'Fruit' }));
+  expect(await screen.findByText('The kitchen cuts.')).toBeDefined();
+});
+
+it('folds the summary where the questions stand under it', async () => {
+  const wide = window.matchMedia;
+  vi.stubGlobal('matchMedia', (media: string) => ({ ...wide(media), matches: false }));
+  const { user } = open('/topic/fruit', told);
+  const fold = await screen.findByRole('button', { name: 'Topic summary' });
+  expect(fold.getAttribute('aria-expanded')).toBe('false');
+  expect(tree()).toBeDefined();
+  await user.click(fold);
+  expect(fold.getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getByText('The kitchen cuts.')).toBeDefined();
+});
+
+it('cuts what a thing says to a line where the whole of it is a step away', async () => {
+  const says = (key: string, name: string) => entry(thing(key, name, { says: `${name} says` }));
+  const named = question('q1', 'Does the kitchen cut an apple?', {
+    stands_on: [says('q2', 'above')],
+    stands_on_it: [says('q3', 'under')],
+    supersedes: [says('q4', 'before')],
+    replaced_by: [says('q5', 'after')],
+  });
+  const fruit = { ...told.topics[0], questions: [named] };
+  const names = ['above', 'under', 'before', 'after'];
+  const isCut = (text: string) => screen.getByText(text).hasAttribute('data-line-clamp');
+  const answers = work('cut?', { kind: 'answer' }, { question: 'q1' });
+  const { user } = open('/topic/fruit/q1', page({ topics: [fruit] }, [answers]));
+  await heading('Does the kitchen cut an apple?');
+  expect(names.map((name) => isCut(`${name} says`))).toEqual([true, true, true, true]);
+  expect(isCut(answer)).toBe(true);
+  // What the owner acts on is read whole.
+  await user.click(screen.getByRole('tab', { name: /Waiting/ }));
+  await screen.findByRole('radiogroup');
+  expect(names.map((name) => isCut(`${name} says`))).toEqual([false, false, false, false]);
 });
 
 it('says a move of the question by who makes it, and a finding whole', async () => {

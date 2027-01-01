@@ -30,7 +30,7 @@ pub fn show_binds() -> String {
 /// The line a topic summary is printed under (per the same decision): it
 /// says what the lines after it are and what binds, before they are read.
 pub fn show_summary_explains() -> String {
-    "topic summary: explains the decisions below".to_string()
+    "topic summary: explains the decisions".to_string()
 }
 
 /// Under a question asked for whole: the things it stands on, as entries.

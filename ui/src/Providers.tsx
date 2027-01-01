@@ -31,8 +31,8 @@ const theme = createTheme({
       defaultProps: { variant: 'filled', bdrs: 'md' },
       vars: () => ({
         root: {
-          '--nl-bg': 'light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5))',
-          '--nl-hover': 'light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5))',
+          '--nl-bg': 'light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5))',
+          '--nl-hover': 'light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5))',
           '--nl-color': 'var(--mantine-color-bright)',
         },
         children: {},

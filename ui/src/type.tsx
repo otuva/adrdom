@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import type { Change } from './record';
 
 // Every text of the page is one of the five below. A screen picks which of
-// them a text is, never a size, a weight or a color.
+// them a text is, never a size, a weight or a color. What is gone through, a
+// list or the tree, is a Body over a Note; what is read holds the rest.
 
 const MEDIUM = 'var(--mantine-font-weight-medium)';
 const BRIGHT = 'var(--mantine-color-bright)';
@@ -59,10 +60,11 @@ export function Label({ over, children }: Said & { over?: 2 | 3 }) {
   );
 }
 
-/** What is said of a text and is none of it: a file, a version, what binds. */
-export function Note({ children }: Said) {
+/** What is said beside a text: a file, a version, what binds; `cut` to one line
+    it is what a thing says, where the whole of it is a step away. */
+export function Note({ cut, children }: Said & { cut?: boolean }) {
   return (
-    <Text size="xs" c={QUIET}>
+    <Text size="xs" c={QUIET} lineClamp={cut ? 1 : undefined}>
       {children}
     </Text>
   );

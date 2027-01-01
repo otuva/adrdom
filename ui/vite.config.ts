@@ -25,5 +25,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
+    // A style sheet is read as it is: rules.test.ts looks names up in it.
+    css: true,
   },
 });

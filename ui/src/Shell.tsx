@@ -4,11 +4,13 @@ import {
   Badge,
   Burger,
   Button,
+  Container,
   Group,
   Indicator,
   Input,
   Kbd,
   ScrollArea,
+  Stack,
   Tabs,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
@@ -21,6 +23,15 @@ import { useRecords } from './records';
 
 /** The height of the bar at the top, which a screen of panes leaves out. */
 export const BAR = 56;
+
+/** What is read, on either screen: one column, as wide as a line is read. */
+export function Reading({ children }: { children: ReactNode }) {
+  return (
+    <Container size="md" py="lg">
+      <Stack gap="lg">{children}</Stack>
+    </Container>
+  );
+}
 
 /** The frame of both screens: the bar, the list on the left, the acts below. */
 export function Shell({

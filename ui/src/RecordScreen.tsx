@@ -12,15 +12,16 @@ import { useMediaQuery } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { PartLines } from './Approval';
+import { Fold } from './fold';
 import { Back, Status, StatusIcon } from './icons';
 import { ChangeBadge, Lines } from './lines';
 import { Concerns } from './moves';
 import { Question } from './Question';
 import { addressOf, topicAddress, useRecords } from './records';
 import type { Row, State, Term, Terms, Topic } from './record';
-import { BAR, Shell } from './Shell';
+import { BAR, Reading, Shell } from './Shell';
 import { TopicTree } from './TopicTree';
-import { Body, Heading, Label, Name, Note } from './type';
+import { Body, Heading, Label, Note } from './type';
 
 function fileAddress(file: string) {
   return `/file/${encodeURIComponent(file)}`;
@@ -33,7 +34,7 @@ function List({ at }: { at: string }) {
       key={to}
       component={Link}
       to={to}
-      label={<Name>{label}</Name>}
+      label={<Body>{label}</Body>}
       active={to === at}
       rightSection={state && <StatusIcon state={state} />}
     />
@@ -47,27 +48,33 @@ function List({ at }: { at: string }) {
   );
 }
 
-/** The list beside what it holds: two panes, or one over the other where the
-    screen has no room for both. */
+/** Whether the screen has room for the list beside what it holds. */
+function useWide() {
+  return useMediaQuery('(min-width: 75em)', true, { getInitialValueInEffect: false });
+}
+
+/** The list beside what is read: the thing picked in it, or the file `whole`.
+    Without the room for both, the thing picked alone, or the file over its
+    list. */
 function Panes({
   name,
-  none,
   back,
+  whole,
   list,
   picked,
 }: {
   name: string;
-  none: string;
   back: string;
+  whole: ReactNode;
   list: ReactNode;
   picked: { key: string; whole: ReactNode } | null;
 }) {
-  const wide = useMediaQuery('(min-width: 75em)', true, { getInitialValueInEffect: false });
+  const wide = useWide();
   if (!wide) {
     return (
-      <Box p="md">
+      <Reading>
         {picked ? (
-          <Stack gap="md">
+          <>
             <Anchor component={Link} to={back}>
               <Group gap={6}>
                 <Back />
@@ -75,23 +82,31 @@ function Panes({
               </Group>
             </Anchor>
             {picked.whole}
-          </Stack>
+          </>
         ) : (
-          list
+          <>
+            {whole}
+            {list}
+          </>
         )}
-      </Box>
+      </Reading>
     );
   }
   return (
-    <Splitter h={`calc(100dvh - ${BAR}px)`} lineSize={1} handleColor="var(--mantine-color-border)">
-      <Splitter.Pane defaultSize={45} min={25}>
+    <Splitter
+      h={`calc(100dvh - ${BAR}px)`}
+      lineSize={1}
+      // The line the frame draws beside its list.
+      handleColor="light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4))"
+    >
+      <Splitter.Pane defaultSize={40} min={25}>
         <ScrollArea h="100%" key={back}>
-          <Box p="lg">{list}</Box>
+          <Box p="xs">{list}</Box>
         </ScrollArea>
       </Splitter.Pane>
-      <Splitter.Pane defaultSize={55} min={25}>
-        <ScrollArea h="100%" key={picked?.key}>
-          <Box p="lg">{picked?.whole ?? <EmptyState title={<Label>{none}</Label>} />}</Box>
+      <Splitter.Pane defaultSize={60} min={25}>
+        <ScrollArea h="100%" key={picked?.key ?? back}>
+          <Reading>{picked?.whole ?? whole}</Reading>
         </ScrollArea>
       </Splitter.Pane>
     </Splitter>
@@ -110,30 +125,43 @@ function Head({ name, file, status }: { name: string; file: string; status: Stat
   );
 }
 
-/** The summary as the prose it is: its first line says what it is. */
+/** The summary, a sentence a line: the first line says what it is. */
 function Summary({ rows }: { rows: Row[] }) {
+  const wide = useWide();
   const [head, ...sentences] = rows;
-  return (
-    head && (
-      <Stack gap={4}>
-        <Body>{sentences.map((row) => row.text).join(' ')}</Body>
-        <Note>{head.text}</Note>
-      </Stack>
-    )
+  if (!head) {
+    return null;
+  }
+  const summary = (
+    <Stack gap="sm">
+      {sentences.map((row, i) => (
+        <Body key={i}>{row.text}</Body>
+      ))}
+      <Note>{head.text}</Note>
+    </Stack>
   );
+  // Over the questions it would keep them off a small screen.
+  return wide ? summary : <Fold label="Topic summary">{summary}</Fold>;
 }
 
-function TopicWhole({ topic, picked }: { topic: Topic; picked?: string }) {
+function TopicWhole({ topic }: { topic: Topic }) {
   return (
-    <Stack gap="lg">
+    <>
       <Head name={topic.name} file={topic.file} status={topic.status} />
       <Concerns rows={topic.concerns} on={topic.name} />
       <Summary rows={topic.summary} />
+    </>
+  );
+}
+
+function TopicList({ topic, picked }: { topic: Topic; picked?: string }) {
+  return (
+    <Stack gap="lg">
       <TopicTree key={topic.key} topic={topic} picked={picked} />
       {topic.out_of_plan.length > 0 && (
-        <Stack gap="xs">
+        <Stack gap="xs" px="sm">
           <Label over={2}>Out of the plan</Label>
-          <Lines rows={topic.out_of_plan} />
+          <Lines rows={topic.out_of_plan} brief />
         </Stack>
       )}
     </Stack>
@@ -151,35 +179,40 @@ function TermMark({ term }: { term: Term }) {
   );
 }
 
-function TermsWhole({ terms, picked }: { terms: Terms; picked?: string }) {
+function TermsWhole({ terms }: { terms: Terms }) {
   return (
-    <Stack gap="lg">
+    <>
       <Head name="Terms file" file={terms.file} status={terms.status} />
       <Concerns rows={terms.concerns} on={terms.file} />
-      <div>
-        {terms.entries.map((term) => (
-          <NavLink
-            key={term.key}
-            component={Link}
-            to={addressOf({ kind: 'term', term })}
-            label={
-              <>
-                <Name>{term.name}</Name>
-                <Body>{term.definition}</Body>
-              </>
-            }
-            active={term.key === picked}
-            rightSection={<TermMark term={term} />}
-          />
-        ))}
-      </div>
       {terms.parts.map((part, i) => (
         <Stack key={i} gap={4}>
           {part.head && <Lines rows={[part.head]} />}
           <PartLines part={part} />
         </Stack>
       ))}
-    </Stack>
+    </>
+  );
+}
+
+function TermsList({ terms, picked }: { terms: Terms; picked?: string }) {
+  return (
+    <nav aria-label="Terms">
+      {terms.entries.map((term) => (
+        <NavLink
+          key={term.key}
+          component={Link}
+          to={addressOf({ kind: 'term', term })}
+          label={
+            <>
+              <Body>{term.name}</Body>
+              <Note cut>{term.definition}</Note>
+            </>
+          }
+          active={term.key === picked}
+          rightSection={<TermMark term={term} />}
+        />
+      ))}
+    </nav>
   );
 }
 
@@ -198,7 +231,7 @@ function TermWhole({ term }: { term: Term }) {
       {term.stands_on_it.length > 0 && (
         <Stack gap="xs">
           <Label over={3}>Stands on it</Label>
-          <Lines rows={term.stands_on_it} />
+          <Lines rows={term.stands_on_it} brief />
         </Stack>
       )}
     </Stack>
@@ -218,9 +251,9 @@ export function TopicScreen() {
     <Shell screen="record" list={<List at={topicAddress(topic)} />}>
       <Panes
         name={topic.name}
-        none="No question picked"
         back={topicAddress(topic)}
-        list={<TopicWhole topic={topic} picked={question?.key} />}
+        whole={<TopicWhole topic={topic} />}
+        list={<TopicList topic={topic} picked={question?.key} />}
         picked={
           question
             ? {
@@ -228,7 +261,7 @@ export function TopicScreen() {
                 whole: (
                   <Stack gap="lg">
                     <Concerns rows={question.concerns} on={question.key} />
-                    <Question question={question} />
+                    <Question question={question} brief />
                   </Stack>
                 ),
               }
@@ -250,9 +283,9 @@ export function TermsScreen() {
     <Shell screen="record" list={<List at="/terms" />}>
       <Panes
         name="Terms file"
-        none="No term picked"
         back="/terms"
-        list={<TermsWhole terms={terms} picked={term?.key} />}
+        whole={<TermsWhole terms={terms} />}
+        list={<TermsList terms={terms} picked={term?.key} />}
         picked={term ? { key: term.key, whole: <TermWhole term={term} /> } : null}
       />
     </Shell>
@@ -265,10 +298,10 @@ export function FileScreen() {
   const other = others.find((o) => o.file === params.file);
   return other ? (
     <Shell screen="record" list={<List at={fileAddress(other.file)} />}>
-      <Stack gap="lg" p="lg">
+      <Reading>
         <Heading level={1}>{other.file}</Heading>
         <Lines rows={other.rows} />
-      </Stack>
+      </Reading>
     </Shell>
   ) : (
     <Navigate to="/record" replace />

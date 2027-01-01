@@ -1,3 +1,4 @@
+import mantine from '@mantine/core/styles.css?raw';
 import { expect, it } from 'vitest';
 
 // The page writes no style and no component Mantine has, and leaves out the
@@ -31,6 +32,14 @@ it('takes every text from type.tsx and every icon from icons.tsx', () => {
     }
     if (file !== './icons.tsx') {
       expect(text, file).not.toMatch(/@tabler\/icons-react/);
+    }
+  }
+});
+
+it('names no variable Mantine does not have', () => {
+  for (const [file, text] of Object.entries(sources)) {
+    for (const [name] of text.matchAll(/--mantine-[a-z0-9-]+/g)) {
+      expect(mantine.includes(`${name}:`), `${file} ${name}`).toBe(true);
     }
   }
 });

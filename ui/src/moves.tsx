@@ -14,25 +14,14 @@ export const MOVERS: [Who, string][] = [
   ['not_yet', 'Not yet'],
 ];
 
-/** A move: what it does as its icon, and what else there is to say of it. */
-export function Moved({
-  work,
-  name = work.title,
-  note = work.note,
-}: {
-  work: Work;
-  name?: ReactNode;
-  note?: string | null;
-}) {
+/** A move: what it does as its icon, and beside it what else there is to say. */
+export function Moved({ work, children }: { work: Work; children: ReactNode }) {
   return (
     <Group gap="xs" wrap="nowrap" align="flex-start">
       <Box flex="none" mt={2}>
         <WorkIcon does={work.does} />
       </Box>
-      <div>
-        <Name>{name}</Name>
-        {note && <Note>{note}</Note>}
-      </div>
+      <div>{children}</div>
     </Group>
   );
 }
@@ -46,12 +35,14 @@ function MoveOn({ work, on }: { work: Work; on: string }) {
   const name = own ? act : work.title;
   // The place of a move is on the screen already.
   const rest = work.note === work.place ? null : work.note;
+  const note = own ? rest : [act, rest].filter(Boolean).join(', ');
   return (
-    <Moved
-      work={work}
-      name={work.mover === 'owner' ? <TextLink to={workAddress(work)}>{name}</TextLink> : name}
-      note={own ? rest : [act, rest].filter(Boolean).join(', ')}
-    />
+    <Moved work={work}>
+      <Name>
+        {work.mover === 'owner' ? <TextLink to={workAddress(work)}>{name}</TextLink> : name}
+      </Name>
+      {note && <Note>{note}</Note>}
+    </Moved>
   );
 }
 

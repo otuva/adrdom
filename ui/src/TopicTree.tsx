@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { Closed, Opened, Status } from './icons';
 import { topicAddress } from './records';
 import type { Row, Topic } from './record';
-import { Body, Name } from './type';
+import { Body, Note } from './type';
 
 type Entry = Extract<Row, { kind: 'entry' }>;
 
@@ -68,7 +68,15 @@ export function TopicTree({ topic, picked }: { topic: Topic; picked?: string }) 
       renderNode={({ node, expanded, hasChildren, elementProps }) => {
         const { thing } = rows[Number(node.value)];
         return (
-          <Group {...elementProps} gap={6} py={6} pe="xs" wrap="nowrap" align="flex-start">
+          <Group
+            {...elementProps}
+            gap={6}
+            py={6}
+            pe="xs"
+            bdrs="md"
+            wrap="nowrap"
+            align="flex-start"
+          >
             {hasChildren ? (
               <ActionIcon
                 variant="transparent"
@@ -90,9 +98,9 @@ export function TopicTree({ topic, picked }: { topic: Topic; picked?: string }) 
                 display="block"
                 aria-current={thing.key === picked ? 'page' : undefined}
               >
-                <Name>{node.label}</Name>
+                <Body>{node.label}</Body>
               </Anchor>
-              {thing.says && <Body>{thing.says}</Body>}
+              {thing.says && <Note cut>{thing.says}</Note>}
               {thing.status && <Status state={thing.status} />}
             </div>
           </Group>
