@@ -143,7 +143,10 @@ it('names what a move is on where that is not the thing on the screen', async ()
   await screen.findByRole('heading', { name: 'Terms file' });
   expect(screen.getAllByText('You: approve')).toHaveLength(2);
   expect(screen.getByText(commit.title)).toBeDefined();
-  await user.click(screen.getByRole('link', { name: 'slice' }));
+  const link = screen.getByRole('link', { name: 'slice' });
+  // Marked where it stands: a touch screen has no hover to show it by.
+  expect(link.getAttribute('style')).toContain('underline');
+  await user.click(link);
   expect(at()).toBe('/waiting?work=slice');
 });
 
