@@ -77,6 +77,9 @@ enum Command {
         /// What each thing named stands on and what stands on it, to the end, as a tree
         #[arg(long)]
         tree: bool,
+        /// Every phrase banned now: the day, how many words it holds and its term
+        #[arg(long, conflicts_with_all = ["args", "all", "neighbours", "questions", "reader", "tree"])]
+        bans: bool,
     },
     /// Ban phrases read from stdin, one a line
     Ban {
@@ -140,6 +143,7 @@ fn main() {
             questions,
             reader,
             tree,
+            bans,
         } => commands::show::run(
             args,
             all,
@@ -148,6 +152,7 @@ fn main() {
                 questions,
                 reader,
                 tree,
+                bans,
             },
         ),
         Command::Ban { term, rebuild } => commands::ban::run(term, rebuild),

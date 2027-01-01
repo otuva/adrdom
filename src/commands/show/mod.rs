@@ -27,11 +27,13 @@
 //! under a question not yet answered in the plain listing, every word under
 //! `--reader` (per "What does show print of the word a reader gave on a
 //! question?", 4e2c1edd A), and under `--tree` what each thing named stands
-//! on and what stands on it, to the end (`tree`). The reference lines of an answered question
+//! on and what stands on it, to the end (`tree`), and `--bans`, every phrase
+//! banned now (`bans`). The reference lines of an answered question
 //! print when it is asked for whole (per "Does show print an answered
 //! question's reference lines?", 852f2fcc A). Every line goes through `out`
 //! (per "What does a command print of what it reads in the records?",
 //! f699dd2d A).
+mod bans;
 mod bare;
 mod concern;
 mod file;
@@ -43,6 +45,7 @@ mod tree;
 mod whole;
 mod words;
 
+pub(crate) use bans::bans;
 pub(crate) use bare::{listing, Item, Listing};
 pub(crate) use concern::of_question;
 pub(crate) use file::{
@@ -84,6 +87,9 @@ pub struct Views {
     /// What each thing named stands on and what stands on it, level after
     /// level to the end, as a tree (`tree`).
     pub tree: bool,
+    /// Every phrase banned now (`bans`), a view of the record as a whole that
+    /// takes no argument.
+    pub bans: bool,
 }
 
 /// Everything `show` reads, loaded once; the page reads its lines from the
@@ -339,6 +345,9 @@ fn show_args(args: &[String], all: bool, views: &Views) -> Vec<String> {
     if views.tree {
         out.push("--tree".to_string());
     }
+    if views.bans {
+        out.push("--bans".to_string());
+    }
     out
 }
 
@@ -393,7 +402,9 @@ pub(crate) fn printed(
     all: bool,
     views: Views,
 ) -> Result<Vec<Line>, String> {
-    let lines = if args.is_empty() {
+    let lines = if views.bans {
+        bans(r)
+    } else if args.is_empty() {
         bare::bare(r, all, views)
     } else {
         match name::resolve(r, args) {

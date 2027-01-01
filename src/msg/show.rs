@@ -66,6 +66,25 @@ pub fn show_nothing_has_a_move() -> String {
     "nothing has a move".to_string()
 }
 
+/// A phrase banned now: the day it was banned, how many words it holds when
+/// its row says so, and the name of its term when it has one.
+pub fn show_ban(day: &str, words: Option<usize>, term: Option<&str>) -> String {
+    let words = match words {
+        Some(1) => " of 1 word".to_string(),
+        Some(n) => format!(" of {} words", n),
+        None => String::new(),
+    };
+    let term = term
+        .map(|t| format!(", term \"{}\"", t))
+        .unwrap_or_default();
+    format!("banned {}: a phrase{}{}", day, words, term)
+}
+
+/// With no phrase banned.
+pub fn show_nothing_is_banned() -> String {
+    "nothing is banned".to_string()
+}
+
 /// When the words given to show match no question (per "What does show print
 /// when words match nothing in the records?", ca2ec4d5 A).
 pub fn show_no_match(words: &[String]) -> String {
