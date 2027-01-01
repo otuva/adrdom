@@ -1,5 +1,6 @@
 import {
   Anchor,
+  Badge,
   Box,
   EmptyState,
   Group,
@@ -15,7 +16,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { IconArrowLeft } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
-import { Lines, Status } from './lines';
+import { ChangeBadge, Lines, Status } from './lines';
 import { Question } from './Question';
 import { addressOf, topicAddress, useRecords } from './records';
 import type { Row, State, Term, Terms, Topic } from './record';
@@ -154,6 +155,21 @@ function TopicWhole({ topic, picked }: { topic: Topic; picked?: string }) {
   );
 }
 
+/** How an entry differs from its approval, else what its line adds to it:
+    that it is retired. */
+function TermMark({ term }: { term: Term }) {
+  const { change, rows } = term.part;
+  return change !== 'none' ? (
+    <ChangeBadge change={change} />
+  ) : (
+    rows.map((row) => (
+      <Badge key={row.text} variant="default" size="sm">
+        {row.text}
+      </Badge>
+    ))
+  );
+}
+
 function TermsWhole({ terms, picked }: { terms: Terms; picked?: string }) {
   return (
     <Stack gap="lg">
@@ -168,9 +184,13 @@ function TermsWhole({ terms, picked }: { terms: Terms; picked?: string }) {
             label={term.name}
             description={term.definition}
             active={term.key === picked}
+            rightSection={<TermMark term={term} />}
           />
         ))}
       </div>
+      {terms.parts.map((part, i) => (
+        <Lines key={i} rows={part.head ? [part.head, ...part.rows] : part.rows} gap={4} />
+      ))}
     </Stack>
   );
 }
@@ -183,7 +203,7 @@ function TermWhole({ term }: { term: Term }) {
       </Title>
       <Text>{term.definition}</Text>
       {term.aliases.length > 0 && <Text size="sm">Aliases: {term.aliases.join(', ')}</Text>}
-      {term.part.change !== 'none' && <Lines rows={term.part.rows} />}
+      {term.part.rows.length > 0 && <Lines rows={term.part.rows} gap={4} />}
       {term.stands_on_it.length > 0 && (
         <Stack gap="xs">
           <Title order={3} size="h4">

@@ -137,14 +137,10 @@ function Terms({ question }: { question: Asked }) {
   );
 }
 
-/** The decisions a question replaces: with its answer, while it is open. */
-export function Supersedes({ question, open }: { question: Asked; open: boolean }) {
-  return (
-    <Block
-      label={open ? 'Leaves force once it is answered' : 'Supersedes'}
-      rows={question.supersedes}
-    />
-  );
+/** The decisions a question replaces; one with an answer set stays current
+    under those answers. */
+export function Supersedes({ question }: { question: Asked }) {
+  return <Block label="Supersedes" rows={question.supersedes} />;
 }
 
 /** What stands behind a question, folded. */
@@ -216,7 +212,7 @@ export function Question({
         {question.binds && <Text size="xs">{question.binds}</Text>}
       </Stack>
       <Block label="Stands on" rows={question.stands_on} />
-      <Supersedes question={question} open={pick !== undefined || change !== 'none'} />
+      <Supersedes question={question} />
       <Block label="Stands on it" rows={question.stands_on_it} />
       <Block label="Replaced by" rows={question.replaced_by} />
       <Behind question={question} />

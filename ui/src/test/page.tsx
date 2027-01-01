@@ -109,19 +109,21 @@ export function page(more: Partial<Page> = {}, moves: Work[] = [], findings: Row
     topics: [],
     terms: null,
     others: [],
-    check: [],
+    check: { fails: 0, rows: [] },
     ...more,
   };
 }
 
 export type Sent = { path: string; token: string | null; body: unknown };
+type Answer = { done: Done; then?: Page };
 
-/** The page at `path` over a server that holds `first`: each act is kept in
-    `sent` and answered by `act`, which may leave another record. */
+/** The page at `path` over a server that holds `first`, or what `hold` gives
+    it after: each act is kept in `sent` and answered by `act`, which may leave
+    another record. */
 export function open(
   path: string,
   first: Page,
-  act: (sent: Sent) => { done: Done; then?: Page } = () => {
+  act: (sent: Sent) => Answer | Promise<Answer> = () => {
     throw new Error('no act is expected');
   },
   show: Row[] = [],
@@ -136,7 +138,7 @@ export function open(
         body: JSON.parse(String(init.body)),
       };
       sent.push(one);
-      const { done, then } = act(one);
+      const { done, then } = await act(one);
       held = then ?? held;
       return Response.json(done);
     }
@@ -156,5 +158,8 @@ export function open(
       </MemoryRouter>
     </Providers>,
   );
-  return { user: userEvent.setup(), sent, at: () => at };
+  const hold = (next: Page) => {
+    held = next;
+  };
+  return { user: userEvent.setup(), sent, at: () => at, hold };
 }

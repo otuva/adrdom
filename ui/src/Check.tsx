@@ -4,12 +4,6 @@ import { useAct } from './api';
 import { Lines } from './lines';
 import { useRecords } from './records';
 import { Outcome } from './Outcome';
-import type { Row } from './record';
-
-/** The lines of check that fail it. */
-export function faults(rows: Row[]) {
-  return rows.filter((row) => row.kind === 'finding' || row.kind === 'stop');
-}
 
 function Unban() {
   const act = useAct(useRecords().page.token);
@@ -61,8 +55,8 @@ export function Check({ opened, onClose }: { opened: boolean; onClose: () => voi
       }
     >
       <Stack gap="xl">
-        {faults(check).length === 0 && <Text size="sm">Check passes.</Text>}
-        {check.length > 0 && <Lines rows={check} />}
+        {check.fails === 0 && <Text size="sm">Check passes.</Text>}
+        {check.rows.length > 0 && <Lines rows={check.rows} />}
         <Divider />
         <Unban />
       </Stack>

@@ -108,8 +108,9 @@ export function Words({ pieces }: { pieces: Piece[] }) {
   });
 }
 
-/** A thing by its name, a link when the page holds it, and what it says. */
-export function Entry({ thing, change = 'none' }: { thing: Thing; change?: Change }) {
+/** A thing by its name, a link when the page holds it, and what it says;
+    `word` is the reader's on it. */
+function Entry({ thing, change, word }: { thing: Thing; change?: Change; word?: string }) {
   const held = useRecords().held.get(thing.key);
   return (
     <div>
@@ -123,11 +124,16 @@ export function Entry({ thing, change = 'none' }: { thing: Thing; change?: Chang
         )}
         {thing.set && (
           <Badge variant="default" size="sm">
-            at {thing.set}
+            {thing.set}
+          </Badge>
+        )}
+        {word && (
+          <Badge variant="default" size="sm">
+            {word}
           </Badge>
         )}
         {thing.status && <Status state={thing.status} />}
-        <ChangeBadge change={change} />
+        {change && <ChangeBadge change={change} />}
       </Group>
       {thing.says && <Text size="sm">{thing.says}</Text>}
     </div>
@@ -153,7 +159,7 @@ function Line({ row }: { row: Row }) {
     case 'entry':
       return <Entry thing={row.thing} change={row.change} />;
     case 'word':
-      return <Entry thing={row.thing} />;
+      return <Entry thing={row.thing} word={row.word} />;
     case 'status':
       return (
         <Group gap="xs">

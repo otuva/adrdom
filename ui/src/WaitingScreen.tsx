@@ -10,11 +10,11 @@ import {
   Title,
 } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useAct, type Act as Sent } from './api';
 import { Approval } from './Approval';
-import { Lines, MOVER } from './lines';
+import { Lines, MOVER, Status } from './lines';
 import { Outcome } from './Outcome';
 import { Question } from './Question';
 import { addressOf, useRecords } from './records';
@@ -146,7 +146,12 @@ function ApproveWork(acts: Acts) {
   const { picked, send, pending, outcome } = acts;
   const { act } = picked;
   if (act.kind !== 'approve' && act.kind !== 'approve_entry') {
-    return null;
+    // Nothing the page can offer: the move as the tool prints it.
+    return (
+      <Frame picked={picked} outcome={outcome} acts={<Skip {...acts} />}>
+        <Lines rows={[picked.line]} />
+      </Frame>
+    );
   }
   return (
     <Frame
@@ -171,9 +176,12 @@ function ApproveWork(acts: Acts) {
       }
     >
       <div>
-        <Title order={1} size="h2" c="var(--mantine-color-bright)">
-          {picked.title}
-        </Title>
+        <Group gap="xs">
+          <Title order={1} size="h2" c="var(--mantine-color-bright)">
+            {picked.title}
+          </Title>
+          {act.kind === 'approve' && <Status state={act.status} />}
+        </Group>
         <Text size="xs">{act.file}</Text>
       </div>
       {act.kind === 'approve' ? (
@@ -256,8 +264,13 @@ export function WaitingScreen() {
   const act = useAct(page.token);
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const asked = params.get('work');
+  const now = useRef(asked);
+  useEffect(() => {
+    now.current = asked;
+  }, [asked]);
   const owed = page.waiting.work.filter((w) => w.mover === 'owner');
-  const picked = owed.find((w) => w.key === params.get('work')) ?? owed[0];
+  const picked = owed.find((w) => w.key === asked) ?? owed[0];
   const key = picked?.key;
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -280,7 +293,9 @@ export function WaitingScreen() {
     outcome,
     skip,
     pending: act.isPending,
-    send: (sent) => act.mutate(sent, { onSuccess: (done) => done.wrote && skip() }),
+    // The next one opens, unless the owner went to another meanwhile.
+    send: (sent) =>
+      act.mutate(sent, { onSuccess: (done) => done.wrote && now.current === asked && skip() }),
   };
   const on = picked.question === null ? undefined : held.get(picked.question);
   if (on?.kind === 'question' && on.question.version !== null) {

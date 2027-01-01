@@ -121,9 +121,16 @@ fn terminal(dir: &Path, page: &Value) -> Vec<String> {
 
 /// The page shows only lines a command prints, and every line `adr show`
 /// and `adr check` print: a line of a question's text as the question's
-/// text, a reference line as the things it names.
+/// text, a reference line as the things it names. Check passes on the page
+/// where the command exits 0, whatever it notes.
 fn assert_page_is_terminal(dir: &Path, what: &str) -> Value {
     let page = record(dir);
+    assert_eq!(
+        page["check"]["fails"] == 0,
+        adr(dir, &["check"], &[], "").status.success(),
+        "{what}: {:#}",
+        page["check"]
+    );
     let terminal = terminal(dir, &page);
     let lines = lines_of(&page);
     for l in &lines {
@@ -252,6 +259,16 @@ fn the_page_shows_what_the_commands_print_at_every_step() {
         .filter_map(|p| p["names"].as_str())
         .collect();
     assert_eq!(named, [ids[1].as_str(), ids[0].as_str()]);
+    // What the line says of a question stays in it.
+    let said = texts_of(&json!([waits["line"]["pieces"]]));
+    let version = id_at_version(&dir, &ids[1]);
+    let version = version.split_once('@').unwrap().1;
+    assert!(
+        said.iter().any(|t| t.starts_with(&format!(
+            "not yet: \"Does a decision last?\" (asked @{version}) waits for"
+        ))),
+        "{said:#?}"
+    );
 
     for id in &ids {
         assert!(adr_answer(&dir, id, "A").status.success());
@@ -300,11 +317,88 @@ fn the_page_shows_what_the_commands_print_at_every_step() {
     .unwrap();
     let page = assert_page_is_terminal(&dir, "faulty");
     assert!(work(&page, "approve").is_empty(), "{page:#}");
-    assert!(!page["check"].as_array().unwrap().is_empty());
 
     std::fs::remove_file(dir.join(REL)).unwrap();
     let page = assert_page_is_terminal(&dir, "removed");
     assert_eq!(page["others"][0]["file"], REL);
+}
+
+// adr: 644b43ce-be10-4e9a-a7d5-71b27c51e365
+// adr: 05141f49-d9d2-407c-b60c-ebb195a05864
+//
+// A fault of a draft is on the page among the lines of check, and not among
+// those that fail it.
+#[test]
+fn a_note_of_check_is_no_failure_on_the_page() {
+    let dir = drafted(&two().replace("Standard: s1.\n", "Standard: s1.\nstray\n"));
+    let page = assert_page_is_terminal(&dir, "a faulty draft");
+    let check = &page["check"];
+    assert!(!lines_of(check).is_empty());
+    assert_eq!(check["fails"], 0, "{check:#}");
+}
+
+// adr: 644b43ce-be10-4e9a-a7d5-71b27c51e365
+//
+// The approval of a file gone says that it signs a removal, of the file and
+// of each question in it.
+#[test]
+fn a_removal_is_signed_as_one() {
+    let dir = drafted(&format!(
+        "# Example\n\n{}",
+        question("Does a decision hold?", "depends: decision")
+    ));
+    approve_record(&dir, REL);
+    let id = extract_ids(&std::fs::read_to_string(dir.join(REL)).unwrap())[0].clone();
+    assert!(adr_answer(&dir, &id, "refuse").status.success());
+    commit(&dir, "refused");
+    std::fs::remove_file(dir.join(REL)).unwrap();
+    let page = assert_page_is_terminal(&dir, "the removal waits");
+    let act = &work(&page, "approve")[0]["act"];
+    assert_eq!(act["status"]["name"], "removed", "{act:#}");
+    let parts = act["parts"].as_array().unwrap();
+    assert_eq!(parts.len(), 1, "{act:#}");
+    assert_eq!(parts[0]["head"]["thing"]["name"], "Does a decision hold?");
+    assert_eq!(parts[0]["change"], "removed", "{act:#}");
+}
+
+// A line said of every question struck from a plan stands by itself, not
+// under the question it is printed after.
+#[test]
+fn a_line_on_the_questions_struck_is_no_questions_own() {
+    let dir = drafted(&two());
+    approve_record(&dir, REL);
+    for i in 0..13 {
+        append_ledger_row_at(
+            &dir,
+            "approved",
+            &format!("aaaaaaaa-0000-4000-8000-{i:012}"),
+            &format!("{:064}", 1),
+            REL,
+            "2999-01-01T00:00:00Z",
+        );
+    }
+    append_ledger_row_at(
+        &dir,
+        "approved",
+        "-",
+        &format!("{:064}", 2),
+        REL,
+        "2999-01-01T00:00:01Z",
+    );
+    let page = record(&dir);
+    let parts = work(&page, "approve")[0]["act"]["parts"].clone();
+    let said: Vec<&Value> = parts
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|p| {
+            lines_of(&p["rows"])
+                .iter()
+                .any(|l| l.contains("in no commit: every question"))
+        })
+        .collect();
+    assert_eq!(said.len(), 1, "{parts:#}");
+    assert!(said[0]["head"].is_null(), "{parts:#}");
 }
 
 // adr: da0dc8b1-58cd-4a16-8e64-234e4bfd5320

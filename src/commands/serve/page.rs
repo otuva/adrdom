@@ -17,7 +17,7 @@ use crate::msg;
 use crate::out::{self, visible, Line};
 use crate::record::{self, Detail, RecordFile};
 use crate::repo;
-use crate::status::{self, QuestionStatus};
+use crate::status::{self, FileStatus, QuestionStatus};
 use crate::terms;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -50,8 +50,14 @@ struct Page {
     /// The blame files, and the topic files gone from disk whose removal
     /// waits, each in its file form.
     others: Vec<Other>,
-    /// What `adr check` prints.
-    check: Vec<Row>,
+    check: Check,
+}
+
+/// What `adr check` prints.
+struct Check {
+    /// How many of its lines fail it: none when it passes, whatever it notes.
+    fails: usize,
+    rows: Vec<Row>,
 }
 
 /// What `adr show` prints with no argument.
@@ -93,6 +99,8 @@ enum Who {
 enum Act {
     Approve {
         file: String,
+        /// Of the file: a removed one is signed as gone.
+        status: State,
         parts: Vec<Part>,
         /// The decisions that stay current through a changed depends line,
         /// apart from every other change.
@@ -248,7 +256,8 @@ struct Thing {
 
 /// One line a command prints: `text` is the line, the indent left to the
 /// page; the rest is what the page draws apart. The `pieces` are the line
-/// with each thing it names by its name alone.
+/// with each thing it names by its name and what it says, its identifier and
+/// its file left out.
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum Row {
     Record { text: String, depth: usize, pieces: Vec<Piece> },
@@ -295,6 +304,7 @@ pub(super) fn page(r: &Records, token: &str) -> Page {
         .collect();
     let judged: Vec<&[crate::rules::Finding]> = reports.iter().map(|(_, j)| &j[..]).collect();
     let names = &Names::of(r);
+    let report = check::collect_from(r, &judged);
     Page {
         token: token.to_string(),
         waiting: waiting(r, names),
@@ -316,7 +326,10 @@ pub(super) fn page(r: &Records, token: &str) -> Page {
                 file: visible(&rel),
             })
             .collect(),
-        check: names.rows(&check::report_lines(check::collect_from(r, &judged))),
+        check: Check {
+            fails: report.failures.len() + report.stops.len(),
+            rows: names.rows(&check::report_lines(report)),
+        },
     }
 }
 
@@ -349,7 +362,7 @@ fn topic_file<'a>(r: &'a Records, rel: &str) -> Option<&'a RecordFile> {
 
 /// A move of another than the owner: nothing of it is the page's to do.
 fn other(r: &Records, names: &Names, file: &str, line: &Line, mover: Who) -> Work {
-    let pieces = names.cut(&said(line));
+    let pieces = names.cut(&said(line), false);
     Work {
         key: said(line),
         mover,
@@ -364,12 +377,10 @@ fn other(r: &Records, names: &Names, file: &str, line: &Line, mover: Who) -> Wor
 fn work(r: &Records, names: &Names, file: &str, m: &Move) -> Work {
     let line = Line::Move(m.clone());
     let (key, title, question, act) = match &m.kind {
-        MoveKind::Approve { path } => (
-            format!("approve {path}"),
-            place(r, path),
-            None,
-            approval(r, names, path),
-        ),
+        MoveKind::Approve { path } => match approval(r, names, path) {
+            Some(act) => (format!("approve {path}"), place(r, path), None, act),
+            None => return other(r, names, file, &line, who(m)),
+        },
         MoveKind::ApproveEntry { name } => (
             format!("approve {} {name}", repo::TERMS_PATH),
             visible(name),
@@ -409,37 +420,44 @@ fn work(r: &Records, names: &Names, file: &str, m: &Move) -> Work {
     }
 }
 
-/// What the approval of the file at `path` signs.
-fn approval(r: &Records, names: &Names, path: &str) -> Act {
-    let Some(rf) = topic_file(r, path) else {
-        let lines = if path == repo::TERMS_PATH {
-            terms_parts(r, true)
-        } else {
-            groups(
-                show::file_form(r, path, Views::default()).unwrap_or_default(),
-                None,
-            )
-            .1
-        };
-        return Act::Approve {
-            file: path.to_string(),
-            parts: lines.into_iter().map(|g| g.part(names)).collect(),
-            stays_current: Vec::new(),
-        };
-    };
+/// What the approval of the file at `path` signs; of a file `show` cannot
+/// list, nothing.
+fn approval(r: &Records, names: &Names, path: &str) -> Option<Act> {
+    let rf = topic_file(r, path);
     let TopicFileLines {
         listing,
         stays_current,
-    } = show::approval_parts(r, rf);
-    Act::Approve {
+    } = match rf {
+        Some(rf) => show::approval_parts(r, rf),
+        None => TopicFileLines {
+            listing: if path == repo::TERMS_PATH {
+                terms_lines(r, true)
+            } else {
+                show::file_form(r, path, Views::default()).unwrap_or_default()
+            },
+            stays_current: Vec::new(),
+        },
+    };
+    let (first, parts) = groups(listing, rf);
+    let Some(Line::Status { status, .. }) = &first else {
+        return None;
+    };
+    // Of a file gone from disk the listing marks the file alone: everything
+    // in it goes with it.
+    let gone = matches!(status, out::Status::File(FileStatus::Removed));
+    Some(Act::Approve {
         file: path.to_string(),
-        parts: groups(listing, Some(rf))
-            .1
+        status: state(status),
+        parts: parts
             .into_iter()
             .map(|g| g.part(names))
+            .map(|p| Part {
+                change: if gone { Change::Removed } else { p.change },
+                ..p
+            })
             .collect(),
         stays_current: names.rows(&stays_current),
-    }
+    })
 }
 
 /// A head of a listing and the lines under it.
@@ -495,6 +513,12 @@ fn groups(lines: Vec<Line>, rf: Option<&RecordFile>) -> (Option<Line>, Vec<Group
     for l in lines {
         match &l {
             Line::Finding(_) | Line::Stop { .. } | Line::Move(_) => {}
+            // Said of the questions struck, not of the one it stands after.
+            Line::Record { text, .. } if *text == msg::show_struck_unsure() => out.push(Group {
+                head: None,
+                question: None,
+                lines: vec![l],
+            }),
             Line::Status { .. } | Line::Entry { depth: 0, .. } => {
                 let question = match &l {
                     Line::Entry { entry, .. } => rf
@@ -730,14 +754,16 @@ fn pieces(text: &str, pairs: &[(String, String)]) -> Vec<Piece> {
 
 // --- the terms file -------------------------------------------------------
 
-/// The listing of the terms file by entry; with `open_only`, of the entries
-/// beyond their latest approval alone.
+/// The listing of the terms file; with `open_only`, of the entries beyond
+/// their latest approval alone.
+fn terms_lines(r: &Records, open_only: bool) -> Vec<Line> {
+    r.terms_file.as_ref().map_or_else(Vec::new, |tf| {
+        show::terms_file_lines(r, tf, status::terms_file_status(&r.led, tf), open_only)
+    })
+}
+
 fn terms_parts(r: &Records, open_only: bool) -> Vec<Group> {
-    let Some(tf) = &r.terms_file else {
-        return Vec::new();
-    };
-    let st = status::terms_file_status(&r.led, tf);
-    groups(show::terms_file_lines(r, tf, st, open_only), None).1
+    groups(terms_lines(r, open_only), None).1
 }
 
 fn term_key(t: &terms::Term) -> String {
@@ -792,6 +818,9 @@ struct Names(Vec<Name>);
 struct Name {
     key: String,
     name: String,
+    /// What the line says of it after its name, in brackets.
+    tail: String,
+    /// The first form holds the tail.
     forms: [String; 3],
 }
 
@@ -812,14 +841,20 @@ impl Names {
                 .map(|(key, e)| Name {
                     key,
                     name: format!("\"{}\"", visible(&e.name)),
+                    tail: e
+                        .inline()
+                        .strip_prefix(&e.head())
+                        .map(visible)
+                        .unwrap_or_default(),
                     forms: [e.inline(), e.head(), e.quoted()].map(|f| visible(&f)),
                 })
                 .collect(),
         )
     }
 
-    /// `text` with each thing it names by its name alone.
-    fn cut(&self, text: &str) -> Vec<Piece> {
+    /// `text` with each thing it names by its name, and with `says` what the
+    /// text says of it.
+    fn cut(&self, text: &str, says: bool) -> Vec<Piece> {
         let words = |t: &str| Piece {
             text: t.to_string(),
             names: None,
@@ -831,10 +866,10 @@ impl Names {
             let first = self
                 .0
                 .iter()
-                .flat_map(|n| n.forms.iter().map(move |f| (n, f)))
-                .filter_map(|(n, f)| Some((rest.find(f.as_str())?, f.len(), n)))
-                .min_by_key(|(at, len, _)| (*at, std::cmp::Reverse(*len)));
-            let Some((at, len, n)) = first else {
+                .flat_map(|n| n.forms.iter().enumerate().map(move |(i, f)| (n, i, f)))
+                .filter_map(|(n, i, f)| Some((rest.find(f.as_str())?, f.len(), n, i == 0)))
+                .min_by_key(|(at, len, ..)| (*at, std::cmp::Reverse(*len)));
+            let Some((at, len, n, whole)) = first else {
                 break;
             };
             if at > 0 {
@@ -844,6 +879,9 @@ impl Names {
                 text: n.name.clone(),
                 names: Some(n.key.clone()),
             });
+            if says && whole && !n.tail.is_empty() {
+                out.push(words(&n.tail));
+            }
             rest = &rest[at + len..];
         }
         if !rest.is_empty() {
@@ -860,7 +898,7 @@ impl Names {
         let text = said(line);
         match line {
             Line::Record { depth, .. } => Row::Record {
-                pieces: self.cut(&text),
+                pieces: self.cut(&text, true),
                 text,
                 depth: *depth,
             },
@@ -896,20 +934,20 @@ impl Names {
                 change: change(*mark),
             },
             Line::Finding(_) => Row::Finding {
-                pieces: self.cut(&text),
+                pieces: self.cut(&text, true),
                 text,
             },
             Line::Stop { .. } => Row::Stop {
-                pieces: self.cut(&text),
+                pieces: self.cut(&text, true),
                 text,
             },
             Line::Move(m) => Row::Move {
-                pieces: self.cut(&text),
+                pieces: self.cut(&text, true),
                 text,
                 mover: who(m),
             },
             Line::Event(_) => Row::Event {
-                pieces: self.cut(&text),
+                pieces: self.cut(&text, true),
                 text,
             },
         }

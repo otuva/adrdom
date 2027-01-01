@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act as settled, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { Page } from './record';
+import type { Page, Row } from './record';
 import { entry, event, finding, open, page, question, thing, topic, work } from './test/page';
 
 const cut = question('q1', 'Does the kitchen cut an apple?');
@@ -130,6 +130,46 @@ describe('an answer', () => {
     await user.keyboard('s');
     expect(screen.getByText('Does the kitchen cut an apple?', { selector: 'h2 *' })).toBeDefined();
   });
+
+  it('leaves the owner on the move picked while it is written', async () => {
+    let write = () => {};
+    const written = new Promise<void>((done) => {
+      write = done;
+    });
+    const third = work('Does a slice keep its peel?', { kind: 'answer' }, { question: 'q3' });
+    const topics = [
+      topic('fruit', 'Fruit', [
+        [cut, 0],
+        [pick, 1],
+        [question('q3', 'Does a slice keep its peel?'), 1],
+      ]),
+    ];
+    const { user } = open('/', page({ topics }, [...answers, third]), async () => {
+      await written;
+      return {
+        done: { wrote: true, rows: [event('answered: the first')] },
+        then: page({ topics }, [answers[1], third]),
+      };
+    });
+    await heading('Does the kitchen cut an apple?');
+    await user.keyboard('a{Enter}');
+    await user.click(within(moves()).getByText('Does a slice keep its peel?'));
+    await heading('Does a slice keep its peel?');
+    await settled(async () => write());
+    await screen.findByText('answered: the first');
+    await heading('Does a slice keep its peel?');
+  });
+
+  it('shows the word of the reader on each thing it marked', async () => {
+    const marked = question('q1', 'Does the kitchen cut an apple?', {
+      reader: [
+        { kind: 'word', text: '', word: 'inconsistent', thing: thing('q2', 'Does the customer pick a slice?') },
+      ],
+    });
+    const { user } = open('/', page({ topics: [topic('fruit', 'Fruit', [[marked, 0]])] }, answers.slice(0, 1)));
+    await user.click(await screen.findByRole('button', { name: /Reader/ }));
+    expect(await screen.findByText('inconsistent')).toBeDefined();
+  });
 });
 
 describe('an approval', () => {
@@ -142,6 +182,7 @@ describe('an approval', () => {
     work('Fruit', {
       kind: 'approve',
       file: 'adrdom/decisions/fruit.md',
+      status: { name: 'changed', text: 'changed' },
       parts: [
         { head: null, question: fresh.key, change: 'added', rows: [] },
         {
@@ -161,10 +202,79 @@ describe('an approval', () => {
   it('shows a new question whole, a changed one by its lines, and what stays current apart', async () => {
     open('/', approve);
     await heading('What does cut an apple?');
-    expect(screen.getByText('Leaves force once it is answered')).toBeDefined();
+    expect(screen.getByText('Supersedes')).toBeDefined();
     expect(screen.getByText('- depends: fruit')).toBeDefined();
     expect(screen.getByText('+ depends: apple')).toBeDefined();
     await heading('Stays current');
+  });
+
+  it('of a file gone says so, with everything that goes with it', async () => {
+    const gone = work('adrdom/decisions/fruit.md', {
+      kind: 'approve',
+      file: 'adrdom/decisions/fruit.md',
+      status: { name: 'removed', text: 'removed' },
+      parts: [
+        {
+          head: entry(thing('q1', 'Does the kitchen cut an apple?')),
+          question: null,
+          change: 'removed',
+          rows: [],
+        },
+      ],
+      stays_current: [],
+    });
+    open('/', page({}, [gone]));
+    await screen.findByText('Does the kitchen cut an apple?');
+    expect(screen.getByText('removed')).toBeDefined();
+    expect(screen.getByText('Removed')).toBeDefined();
+    expect(screen.queryByText('Not changed')).toBeNull();
+  });
+
+  it('marks a question struck from the plan once', async () => {
+    const head: Row = { kind: 'entry', text: '', depth: 0, thing: thing('q9', 'Does the peel go?'), change: 'removed' };
+    const plan = work('Fruit', {
+      kind: 'approve',
+      file: 'adrdom/decisions/fruit.md',
+      status: { name: 'changed', text: 'changed' },
+      parts: [{ head, question: null, change: 'removed', rows: [] }],
+      stays_current: [],
+    });
+    open('/', page({ topics: [fruit] }, [plan]));
+    await screen.findByText('Does the peel go?');
+    expect(screen.getAllByText('Removed')).toHaveLength(1);
+  });
+
+  it('folds no line said of the file as a whole', async () => {
+    const said: Row = { kind: 'record', text: 'x', depth: 0, pieces: [{ text: 'in no commit', names: null }] };
+    const plan = work('Fruit', {
+      kind: 'approve',
+      file: 'adrdom/decisions/fruit.md',
+      status: { name: 'changed', text: 'changed' },
+      parts: [
+        { head: entry(thing('q1', 'Does the kitchen cut an apple?')), question: 'q1', change: 'none', rows: [] },
+        { head: null, question: null, change: 'none', rows: [said] },
+      ],
+      stays_current: [],
+    });
+    open('/', page({ topics: [fruit] }, [plan]));
+    const line = await screen.findByText('in no commit');
+    expect(line.closest('[role="region"]')).toBeNull();
+    expect(screen.getByText('Not changed')).toBeDefined();
+  });
+
+  it('shows the text the file holds when the owner comes back to the page', async () => {
+    const { hold } = open('/', approve);
+    await heading('What does cut an apple?');
+    const other = question('What does wash an apple?', 'What does wash an apple?', { version: null });
+    const { act } = approve.waiting.work[0];
+    if (act.kind !== 'approve') throw new Error('an approval waits');
+    hold(
+      page({ topics: [topic('fruit', 'Fruit', [[cut, 0], [other, 0]])] }, [
+        work('Fruit', { ...act, parts: [{ ...act.parts[0], question: other.key }] }),
+      ]),
+    );
+    fireEvent.focus(window);
+    await heading('What does wash an apple?');
   });
 
   it('signs the file', async () => {
@@ -190,6 +300,24 @@ describe('an approval', () => {
     await screen.findByRole('heading', { name: 'slice' });
     expect(sent.map((s) => s.body)).toEqual([{ file: 'adrdom/terms.md', entry: 'apple' }]);
   });
+});
+
+it('passes the check when its lines are notes, and counts what fails it alone', async () => {
+  const note = finding('a file waits for its approval');
+  const { user, hold } = open('/waiting', page({ check: { fails: 0, rows: [note] } }));
+  const button = async () => (await screen.findAllByRole('button', { name: /^Check/ })).at(-1)!;
+  expect((await button()).textContent).toBe('Checkok');
+  await user.click(await button());
+  const panel = await screen.findByRole('dialog');
+  expect(within(panel).getByText('Check passes.')).toBeDefined();
+  expect(within(panel).getByText('a file waits for its approval')).toBeDefined();
+
+  hold(page({ check: { fails: 1, rows: [finding('a broken file'), note] } }));
+  fireEvent.focus(window);
+  await within(panel).findByText('a broken file');
+  expect(within(panel).queryByText('Check passes.')).toBeNull();
+  await user.keyboard('{Escape}');
+  await waitFor(async () => expect((await button()).textContent).toBe('Check1'));
 });
 
 it('unbans the phrases typed in the check panel', async () => {

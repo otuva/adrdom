@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { focusManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Done, Page, Row } from './record';
 
 async function read<T>(path: string, init?: RequestInit): Promise<T> {
@@ -11,7 +11,19 @@ async function read<T>(path: string, init?: RequestInit): Promise<T> {
 
 const RECORD = ['record'];
 
-/** The whole record, asked again when the window takes the focus. */
+// The query library asks again when the tab is shown. A window beside the
+// terminal never hides, so the focus counts as well.
+focusManager.setEventListener((back) => {
+  const on = () => back();
+  window.addEventListener('visibilitychange', on);
+  window.addEventListener('focus', on);
+  return () => {
+    window.removeEventListener('visibilitychange', on);
+    window.removeEventListener('focus', on);
+  };
+});
+
+/** The whole record, asked again when the owner comes back to the page. */
 export function usePage() {
   return useQuery({ queryKey: RECORD, queryFn: () => read<Page>('/api/record') });
 }

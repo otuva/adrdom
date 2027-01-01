@@ -16,7 +16,9 @@ function Found({ row }: { row: Row }) {
     return (
       <Spotlight.Action
         label={row.thing.name}
-        description={row.thing.says ?? row.thing.status?.text}
+        description={[row.kind === 'word' && row.word, row.thing.says ?? row.thing.status?.text]
+          .filter(Boolean)
+          .join(' · ')}
         onClick={() => navigate(addressOf(at))}
       />
     );

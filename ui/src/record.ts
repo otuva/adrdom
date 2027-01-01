@@ -9,11 +9,13 @@ token: string, waiting: Waiting, topics: Array<Topic>, terms: Terms | null,
  * The blame files, and the topic files gone from disk whose removal
  * waits, each in its file form.
  */
-others: Array<Other>, 
+others: Array<Other>, check: Check, };
+
+export type Check = { 
 /**
- * What `adr check` prints.
+ * How many of its lines fail it: none when it passes, whatever it notes.
  */
-check: Array<Row>, };
+fails: number, rows: Array<Row>, };
 
 export type Waiting = { findings: Array<Row>, work: Array<Work>, 
 /**
@@ -42,7 +44,11 @@ line: Row, act: Act, };
 
 export type Who = "owner" | "agent" | "builder" | "not_yet";
 
-export type Act = { "kind": "approve", file: string, parts: Array<Part>, 
+export type Act = { "kind": "approve", file: string, 
+/**
+ * Of the file: a removed one is signed as gone.
+ */
+status: State, parts: Array<Part>, 
 /**
  * The decisions that stay current through a changed depends line,
  * apart from every other change.

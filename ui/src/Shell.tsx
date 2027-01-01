@@ -16,7 +16,7 @@ import { spotlight } from '@mantine/spotlight';
 import { IconSearch, IconShieldCheck } from '@tabler/icons-react';
 import { useEffect, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { Check, faults } from './Check';
+import { Check } from './Check';
 import { useRecords } from './records';
 
 /** The height of the bar at the top, which a screen of panes leaves out. */
@@ -45,7 +45,7 @@ export function Shell({
   }, [pathname, search, close]);
 
   const owed = page.waiting.work.filter((w) => w.mover === 'owner').length;
-  const failing = faults(page.check).length;
+  const failing = page.check.fails;
   return (
     <AppShell
       header={{ height: BAR }}

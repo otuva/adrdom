@@ -59,6 +59,29 @@ it('opens the tree down to a question found by the search', async () => {
   );
 });
 
+it('marks a retired term, in the list and alone', async () => {
+  const said = { kind: 'record' as const, text: 'retired: yes', depth: 1, pieces: [{ text: 'retired: yes', names: null }] };
+  const retired = {
+    ...term('t2', 'pome', 'A fruit with a core.'),
+    part: { head: null, question: null, change: 'none' as const, rows: [said] },
+  };
+  open('/terms/t2', page({ ...record, terms: { ...record.terms!, entries: [apple, retired] } }));
+  await heading('pome');
+  expect(screen.getAllByText('retired: yes')).toHaveLength(2);
+});
+
+it('shows an entry gone from the terms file', async () => {
+  const gone = {
+    head: entry(thing('t3', 'pear')),
+    question: null,
+    change: 'removed' as const,
+    rows: [{ kind: 'change' as const, text: '- ## pear', change: 'removed' as const }],
+  };
+  open('/terms', page({ ...record, terms: { ...record.terms!, parts: [gone] } }));
+  expect(await screen.findByText('pear')).toBeDefined();
+  expect(screen.getByText('- ## pear')).toBeDefined();
+});
+
 it('defines a term where it stands', async () => {
   const { user } = open('/topic/fruit/q1', record);
   await user.hover(await screen.findByRole('link', { name: 'apple' }));

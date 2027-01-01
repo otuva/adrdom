@@ -11,6 +11,8 @@ function Changed({ part }: { part: Part }) {
   const { held } = useRecords();
   const at = part.question === null ? undefined : held.get(part.question);
   const question = at?.kind === 'question' ? at.question : undefined;
+  // A thing new or gone carries its mark in its own line.
+  const marked = part.head && 'change' in part.head && part.head.change !== 'none';
   return (
     <Paper withBorder p="lg">
       {question && part.change === 'added' ? (
@@ -18,11 +20,11 @@ function Changed({ part }: { part: Part }) {
       ) : (
         <Stack gap="md">
           <Stack gap="xs" align="flex-start">
-            <ChangeBadge change={part.change} />
+            {!marked && <ChangeBadge change={part.change} />}
             {part.head && <Lines rows={[part.head]} />}
           </Stack>
           <Lines rows={part.rows} gap={4} />
-          {question && <Supersedes question={question} open />}
+          {question && <Supersedes question={question} />}
           {question && <Behind question={question} />}
         </Stack>
       )}
@@ -36,8 +38,9 @@ function entries(parts: Part[]): Row[] {
 
 /** What the approval of a file signs. */
 export function Approval({ act }: { act: Approve }) {
-  const changed = act.parts.filter((part) => part.change !== 'none');
-  const same = act.parts.filter((part) => part.change === 'none');
+  // What is said of no one thing of the file is never folded away.
+  const same = act.parts.filter((part) => part.change === 'none' && part.head);
+  const changed = act.parts.filter((part) => !same.includes(part));
   return (
     <Stack gap="xl">
       {changed.map((part, i) => (
