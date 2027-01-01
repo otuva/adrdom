@@ -11,6 +11,7 @@ import {
 import { useMediaQuery } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
+import { PartLines } from './Approval';
 import { Back, Status, StatusIcon } from './icons';
 import { ChangeBadge, Lines } from './lines';
 import { Concerns } from './moves';
@@ -126,7 +127,7 @@ function TopicWhole({ topic, picked }: { topic: Topic; picked?: string }) {
   return (
     <Stack gap="lg">
       <Head name={topic.name} file={topic.file} status={topic.status} />
-      <Concerns rows={topic.concerns} />
+      <Concerns rows={topic.concerns} on={topic.name} />
       <Summary rows={topic.summary} />
       <TopicTree key={topic.key} topic={topic} picked={picked} />
       {topic.out_of_plan.length > 0 && (
@@ -154,7 +155,7 @@ function TermsWhole({ terms, picked }: { terms: Terms; picked?: string }) {
   return (
     <Stack gap="lg">
       <Head name="Terms file" file={terms.file} status={terms.status} />
-      <Concerns rows={terms.concerns} />
+      <Concerns rows={terms.concerns} on={terms.file} />
       <div>
         {terms.entries.map((term) => (
           <NavLink
@@ -173,7 +174,10 @@ function TermsWhole({ terms, picked }: { terms: Terms; picked?: string }) {
         ))}
       </div>
       {terms.parts.map((part, i) => (
-        <Lines key={i} rows={part.head ? [part.head, ...part.rows] : part.rows} gap={4} />
+        <Stack key={i} gap={4}>
+          {part.head && <Lines rows={[part.head]} />}
+          <PartLines part={part} />
+        </Stack>
       ))}
     </Stack>
   );
@@ -190,7 +194,7 @@ function TermWhole({ term }: { term: Term }) {
           <Body>{term.aliases.join(', ')}</Body>
         </Stack>
       )}
-      {term.part.rows.length > 0 && <Lines rows={term.part.rows} gap={4} />}
+      <PartLines part={term.part} />
       {term.stands_on_it.length > 0 && (
         <Stack gap="xs">
           <Label over={3}>Stands on it</Label>
@@ -223,7 +227,7 @@ export function TopicScreen() {
                 key: question.key,
                 whole: (
                   <Stack gap="lg">
-                    <Concerns rows={question.concerns} />
+                    <Concerns rows={question.concerns} on={question.key} />
                     <Question question={question} />
                   </Stack>
                 ),

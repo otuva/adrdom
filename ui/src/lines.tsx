@@ -20,18 +20,26 @@ export function ChangeBadge({ change }: { change: Change }) {
   );
 }
 
+/** A link in a running text: marked where it stands, as a list needs not. */
+export function TextLink({ to, children, ...rest }: { to: string; children: ReactNode }) {
+  return (
+    <Anchor
+      {...rest}
+      component={Link}
+      to={to}
+      inherit
+      td="underline dotted 1px var(--mantine-color-gray-5)"
+    >
+      {children}
+    </Anchor>
+  );
+}
+
 function TermWord({ term, children }: { term: Term; children: ReactNode }) {
   return (
     <HoverCard width={320} openDelay={250} withArrow>
       <HoverCard.Target>
-        <Anchor
-          component={Link}
-          to={addressOf({ kind: 'term', term })}
-          inherit
-          td="underline dotted 1px var(--mantine-color-gray-5)"
-        >
-          {children}
-        </Anchor>
+        <TextLink to={addressOf({ kind: 'term', term })}>{children}</TextLink>
       </HoverCard.Target>
       <HoverCard.Dropdown>
         <Name>{term.name}</Name>
@@ -55,9 +63,9 @@ export function Words({ pieces }: { pieces: Piece[] }) {
         {piece.text}
       </TermWord>
     ) : (
-      <Anchor key={i} component={Link} to={addressOf(thing)} inherit>
+      <TextLink key={i} to={addressOf(thing)}>
         {piece.text}
-      </Anchor>
+      </TextLink>
     );
   });
 }

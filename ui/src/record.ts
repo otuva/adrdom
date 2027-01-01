@@ -135,6 +135,10 @@ rest: Array<string>, stands_on: Array<Row>, supersedes: Array<Row>, stands_on_it
  */
 near: Array<Near>, 
 /**
+ * What `show --neighbours` prints of a question with none on record.
+ */
+near_none: string | null, 
+/**
  * Its words that pair no term.
  */
 no_term: Array<string>, 

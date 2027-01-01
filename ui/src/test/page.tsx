@@ -60,6 +60,7 @@ export function question(key: string, heading: string, more: Partial<Question> =
     stands_on_it: [],
     replaced_by: [],
     near: [],
+    near_none: null,
     no_term: [],
     concerns: [],
     version: '1234',

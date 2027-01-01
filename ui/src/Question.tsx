@@ -124,6 +124,7 @@ export function Behind({ question }: { question: Asked }) {
           <Neighbours near={marked} />
         </Stack>
       )}
+      {question.near_none && <Note>{question.near_none}</Note>}
       <div>
         <Fold label="Neighbours" count={near.length}>
           <Neighbours near={near} />

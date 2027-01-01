@@ -438,7 +438,8 @@ describe('an approval', () => {
     }));
     await user.click(await screen.findByRole('button', { name: 'Approve' }));
     expect(await screen.findByText('approved: the file')).toBeDefined();
-    expect(screen.getByText('Nothing waits for you')).toBeDefined();
+    expect(screen.getByText('nothing has a move')).toBeDefined();
+    expect(screen.queryByText('Nothing waits for you')).toBeNull();
     expect(sent[0].body).toEqual({ file: 'adrdom/decisions/fruit.md' });
   });
 

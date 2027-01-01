@@ -42,6 +42,7 @@ const RED = 'var(--mantine-color-red-text)';
 const YELLOW = 'light-dark(var(--mantine-color-orange-text), var(--mantine-color-yellow-text))';
 
 const STATUS: Record<string, { icon: Icon; color?: string }> = {
+  approved: { icon: IconCircleCheck, color: GREEN },
   asked: { icon: IconHelpCircle, color: YELLOW },
   'changed since asked': { icon: IconPencil, color: YELLOW },
   new: { icon: IconCirclePlus, color: YELLOW },
@@ -52,15 +53,12 @@ const STATUS: Record<string, { icon: Icon; color?: string }> = {
   removed: { icon: IconCircleMinus, color: RED },
 };
 
-/** What waits for nothing says nothing: a file approved, and a question
-    answered, whose option says it. */
-const atRest = (state: State) => state.name === 'approved' || state.name === 'answered';
-
 /** The status of a thing, its word beside the icon; `version` is for the
-    thing itself, never for what names it. */
+    thing itself, never for what names it. An answered question says it by its
+    option. */
 export function Status({ state, version }: { state: State; version?: boolean }) {
   const { icon: Drawn, color } = STATUS[state.name] ?? { icon: IconArchive };
-  return atRest(state) ? null : (
+  return state.name === 'answered' ? null : (
     <Group component="span" gap={4} wrap="nowrap" display="inline-flex">
       <Drawn size={SIZE} color={color} aria-hidden />
       <Label>{version ? state.text : state.name}</Label>
@@ -68,10 +66,10 @@ export function Status({ state, version }: { state: State; version?: boolean }) 
   );
 }
 
-/** The status of a thing where a list has room for the icon alone. */
+/** The status of a file in a list, which marks what is not approved. */
 export function StatusIcon({ state }: { state: State }) {
   const { icon, color } = STATUS[state.name] ?? { icon: IconArchive };
-  return atRest(state) ? null : <Alone icon={icon} color={color} says={state.name} />;
+  return state.name === 'approved' ? null : <Alone icon={icon} color={color} says={state.name} />;
 }
 
 export const WORK: Record<Does, { icon: Icon; says: string }> = {

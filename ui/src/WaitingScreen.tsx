@@ -40,7 +40,7 @@ function List({ picked }: { picked?: Work }) {
               <Movers>{label}</Movers>
               {moves.map((w) => {
                 const to = address(w);
-                const move = <Moved work={w} name={w.title} />;
+                const move = <Moved work={w} />;
                 return to ? (
                   <NavLink
                     key={w.key}
@@ -267,8 +267,11 @@ export function WaitingScreen() {
     return (
       <Frame outcome={outcome}>
         <EmptyState
-          title={<Name>Nothing waits for you</Name>}
-          description={page.waiting.work.length === 0 ? page.waiting.nothing : undefined}
+          title={
+            <Name>
+              {page.waiting.work.length > 0 ? 'Nothing waits for you' : page.waiting.nothing}
+            </Name>
+          }
         />
       </Frame>
     );

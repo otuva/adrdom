@@ -209,6 +209,8 @@ struct Question {
     /// The questions and terms near it, each once, those the reader's word is
     /// printed of first.
     near: Vec<Near>,
+    /// What `show --neighbours` prints of a question with none on record.
+    near_none: Option<String>,
     /// Its words that pair no term.
     no_term: Vec<String>,
     /// The findings and moves of the question.
@@ -821,39 +823,43 @@ fn question(
     let blocks = show::blocks(r, rf, idx, Views::default());
     let pairs = words::pairs(rf, sec, &r.terms_list);
     let said = |text: &str| pieces(text, &pairs);
-    let mut q =
-        Question {
-            key: question_key(sec),
-            heading: said(sec.heading_text.trim()),
-            status: state(&crate::entry::question_status_of(&r.led, rf, sec)),
-            binds: blocks.binds.as_ref().map(out::text),
-            problem: None,
-            standard: None,
-            options: Vec::new(),
-            rest: Vec::new(),
-            stands_on: entries(names, &blocks.stands_on),
-            supersedes: superseded(r, names, sec),
-            stands_on_it: entries(names, &blocks.stands_on_it),
-            replaced_by: entries(names, &blocks.replaced_by),
-            near: near(planned, &blocks.reader),
-            no_term: words::no_entry_words(rf, sec, &pairs, &r.terms_list),
-            // The approval of the file is the file's, whatever waits for it.
-            concerns: names.rows(show::of_question(r, report, rf, idx).iter().filter(
+    let mut q = Question {
+        key: question_key(sec),
+        heading: said(sec.heading_text.trim()),
+        status: state(&crate::entry::question_status_of(&r.led, rf, sec)),
+        binds: blocks.binds.as_ref().map(out::text),
+        problem: None,
+        standard: None,
+        options: Vec::new(),
+        rest: Vec::new(),
+        stands_on: entries(names, &blocks.stands_on),
+        supersedes: superseded(r, names, sec),
+        stands_on_it: entries(names, &blocks.stands_on_it),
+        replaced_by: entries(names, &blocks.replaced_by),
+        near: near(planned, &blocks.reader),
+        near_none: planned
+            .filter(|q| !q.asked && q.heading_neighbours.is_empty() && q.body_neighbours.is_empty())
+            .map(|_| msg::show_no_records()),
+        no_term: words::no_entry_words(rf, sec, &pairs, &r.terms_list),
+        // The approval of the file is the file's, whatever waits for it.
+        concerns: names.rows(
+            show::of_question(r, report, rf, idx).iter().filter(
                 |l| !matches!(l, Line::Move(m) if matches!(m.kind, MoveKind::Approve { .. })),
-            )),
-            version: report.moves.iter().find_map(|m| match &m.kind {
-                MoveKind::Answer { id, version, .. } if sec.id.as_ref() == Some(id) => {
-                    Some(version.clone())
-                }
-                _ => None,
-            }),
-            tests: sec
-                .id
-                .as_ref()
-                .and_then(|id| r.ties().get(id))
-                .map(|at| at.iter().map(|t| visible(t)).collect())
-                .unwrap_or_default(),
-        };
+            ),
+        ),
+        version: report.moves.iter().find_map(|m| match &m.kind {
+            MoveKind::Answer { id, version, .. } if sec.id.as_ref() == Some(id) => {
+                Some(version.clone())
+            }
+            _ => None,
+        }),
+        tests: sec
+            .id
+            .as_ref()
+            .and_then(|id| r.ties().get(id))
+            .map(|at| at.iter().map(|t| visible(t)).collect())
+            .unwrap_or_default(),
+    };
     // The lines of its text, each where the page draws it; one that is no
     // line of a question's shape is kept as it is, never dropped.
     for line in &blocks.text {

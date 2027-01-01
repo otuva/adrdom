@@ -449,8 +449,25 @@ fn a_neighbour_of_both_steps_stands_once() {
         keys.sort();
         keys.dedup();
         assert_eq!(keys.len(), all, "{q:#}");
+        assert!(q["near_none"].is_null(), "{q:#}");
     }
     assert!(read > 0, "the reader read no pair: {page:#}");
+
+    // A question no step has read says so, as `show --neighbours` does.
+    write_record(
+        &dir,
+        REL,
+        &format!(
+            "{}\n{}",
+            two(),
+            question("Does a decision end?", "depends: decision")
+        ),
+    );
+    let page = record(&dir);
+    let last = &page["topics"][0]["questions"][2];
+    assert!(last["near"].as_array().unwrap().is_empty(), "{last:#}");
+    let said = last["near_none"].as_str().unwrap().to_string();
+    assert!(printed(&dir, &["show", REL, "--neighbours"]).contains(&said));
 }
 
 // adr: 644b43ce-be10-4e9a-a7d5-71b27c51e365

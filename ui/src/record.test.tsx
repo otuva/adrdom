@@ -1,6 +1,18 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
-import { entry, finding, open, page, part, question, record as said, term, thing, topic, work } from './test/page';
+import {
+  entry,
+  finding,
+  open,
+  page,
+  part,
+  question,
+  record as said,
+  term,
+  thing,
+  topic,
+  work,
+} from './test/page';
 
 const apple = term('t1', 'apple', 'The fruit of the tree Malus domestica.');
 const cut = question('q1', 'Does the kitchen cut an apple?', {
@@ -101,7 +113,7 @@ it('says the status of what waits alone: an answered question has its option', a
   open('/topic/fruit/q1', page({ topics: [topic('fruit', 'Fruit', [[answered, 0]])] }));
   await heading('Does the kitchen cut an apple?');
   expect(screen.queryByText(/answered/)).toBeNull();
-  expect(screen.queryByText('approved')).toBeNull();
+  expect(screen.getAllByText('approved')).toHaveLength(1);
   expect(screen.getAllByLabelText('Picked')).toHaveLength(1);
 });
 
@@ -115,4 +127,44 @@ it('says a move of the question by who makes it, and a finding whole', async () 
   expect(screen.getByText('a fault in it')).toBeDefined();
   expect(screen.getByRole('img', { name: 'Build' })).toBeDefined();
   expect(screen.getByText('Agent: build')).toBeDefined();
+});
+
+it('names what a move is on where that is not the thing on the screen', async () => {
+  const file = 'adrdom/terms.md';
+  const approve = (name: string) =>
+    work(name, { kind: 'approve_entry', file, name, part: null }, { note: file, place: file });
+  const commit = work('commit, after the owner approves adrdom/terms.md', { kind: 'none' }, {
+    mover: 'not_yet',
+    does: 'wait',
+  });
+  const moves = [approve('apple'), approve('slice'), commit];
+  const terms = { ...record.terms!, entries: [], concerns: moves.map((w) => w.line) };
+  const { user, at } = open('/terms', page({ terms }, moves));
+  await screen.findByRole('heading', { name: 'Terms file' });
+  expect(screen.getAllByText('You: approve')).toHaveLength(2);
+  expect(screen.getByText(commit.title)).toBeDefined();
+  await user.click(screen.getByRole('link', { name: 'slice' }));
+  expect(at()).toBe('/waiting?work=slice');
+});
+
+it('keeps the lines of a changed term that did not change', async () => {
+  const changed = {
+    ...apple,
+    part: part({
+      change: 'changed',
+      rows: [{ kind: 'change', text: '+ definition: A fruit.', change: 'added' }],
+      same: [said('replaced: pome = apple')],
+    }),
+  };
+  open('/terms/t1', page({ ...record, terms: { ...record.terms!, entries: [changed] } }));
+  await heading('apple');
+  expect(screen.getByText('+ definition: A fruit.')).toBeDefined();
+  expect(screen.getByText('replaced: pome = apple')).toBeDefined();
+});
+
+it('says of a question whose neighbours are not read that none is on record', async () => {
+  const unread = question('q1', 'Does the kitchen cut an apple?', { near_none: 'none on record yet' });
+  open('/topic/fruit/q1', page({ topics: [topic('fruit', 'Fruit', [[unread, 0]])] }));
+  await heading('Does the kitchen cut an apple?');
+  expect(screen.getByText('none on record yet')).toBeDefined();
 });

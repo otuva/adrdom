@@ -1,8 +1,7 @@
-import { Anchor, Box, Group, Stack } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
 import { WORK, WorkIcon } from './icons';
-import { Lines } from './lines';
+import { Lines, TextLink } from './lines';
 import { useRecords, workAddress } from './records';
 import type { Row, Who, Work } from './record';
 import { Name, Note } from './type';
@@ -15,8 +14,16 @@ export const MOVERS: [Who, string][] = [
   ['not_yet', 'Not yet'],
 ];
 
-/** A move: what it does as its icon, and what else it says under `name`. */
-export function Moved({ work, name }: { work: Work; name: ReactNode }) {
+/** A move: what it does as its icon, and what else there is to say of it. */
+export function Moved({
+  work,
+  name = work.title,
+  note = work.note,
+}: {
+  work: Work;
+  name?: ReactNode;
+  note?: string | null;
+}) {
   return (
     <Group gap="xs" wrap="nowrap" align="flex-start">
       <Box flex="none" mt={2}>
@@ -24,40 +31,43 @@ export function Moved({ work, name }: { work: Work; name: ReactNode }) {
       </Box>
       <div>
         <Name>{name}</Name>
-        {work.note && <Note>{work.note}</Note>}
+        {note && <Note>{note}</Note>}
       </div>
     </Group>
   );
 }
 
-/** The findings and moves of the thing they stand on: a move by who makes
-    it, the thing it is on being the one on the screen. */
-export function Concerns({ rows }: { rows: Row[] }) {
+/** A move where the thing `on` is on the screen: by who makes it, and by what
+    it is on when that is another thing. */
+function MoveOn({ work, on }: { work: Work; on: string }) {
+  const who = MOVERS.find(([mover]) => mover === work.mover)?.[1];
+  const act = work.does === 'wait' ? who : `${who}: ${WORK[work.does].says.toLowerCase()}`;
+  const own = work.question === on || work.title === on;
+  const name = own ? act : work.title;
+  // The place of a move is on the screen already.
+  const rest = work.note === work.place ? null : work.note;
+  return (
+    <Moved
+      work={work}
+      name={work.mover === 'owner' ? <TextLink to={workAddress(work)}>{name}</TextLink> : name}
+      note={own ? rest : [act, rest].filter(Boolean).join(', ')}
+    />
+  );
+}
+
+/** The findings and moves of the thing `on`: a question by its key, a topic by
+    its name, the terms file by its path. */
+export function Concerns({ rows, on }: { rows: Row[]; on: string }) {
   const { work } = useRecords().page.waiting;
   return (
     rows.length > 0 && (
       <Stack gap="xs">
         {rows.map((row) => {
           const move = work.find((w) => w.line.text === row.text);
-          if (!move) {
-            return <Lines key={row.text} rows={[row]} />;
-          }
-          const who = MOVERS.find(([mover]) => mover === move.mover)?.[1];
-          const does = move.does === 'wait' ? who : `${who}: ${WORK[move.does].says.toLowerCase()}`;
-          return (
-            <Moved
-              key={row.text}
-              work={move}
-              name={
-                move.mover === 'owner' ? (
-                  <Anchor component={Link} to={workAddress(move)} inherit>
-                    {does}
-                  </Anchor>
-                ) : (
-                  does
-                )
-              }
-            />
+          return move ? (
+            <MoveOn key={row.text} work={move} on={on} />
+          ) : (
+            <Lines key={row.text} rows={[row]} />
           );
         })}
       </Stack>
