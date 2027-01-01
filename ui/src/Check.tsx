@@ -1,23 +1,15 @@
-import { Drawer, Stack } from '@mantine/core';
+import { Marked } from './icons';
 import { Lines } from './lines';
+import { Panel } from './Panel';
 import { useRecords } from './records';
-import { Body, Name } from './type';
 
 /** What `adr check` prints. */
 export function Check({ opened, onClose }: { opened: boolean; onClose: () => void }) {
   const { check } = useRecords().page;
   return (
-    <Drawer
-      opened={opened}
-      onClose={onClose}
-      position="right"
-      size="lg"
-      title={<Name>Check</Name>}
-    >
-      <Stack gap="xl">
-        {check.fails === 0 && <Body>Check passes.</Body>}
-        {check.rows.length > 0 && <Lines rows={check.rows} />}
-      </Stack>
-    </Drawer>
+    <Panel name="Check" opened={opened} onClose={onClose}>
+      {check.fails === 0 && <Marked kind="done">Check passes</Marked>}
+      {check.rows.length > 0 && <Lines rows={check.rows} />}
+    </Panel>
   );
 }

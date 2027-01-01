@@ -1,6 +1,9 @@
-import { Alert, Stack } from '@mantine/core';
+import { Stack } from '@mantine/core';
+import { useEffect, useRef } from 'react';
 import type { useAct } from './api';
+import { Marked } from './icons';
 import { Lines } from './lines';
+import { Notice } from './notices';
 import { Note } from './type';
 
 /** The lines drawn of one act: a common word given to ban stands on thousands,
@@ -16,17 +19,24 @@ export function Outcome({
   act: ReturnType<typeof useAct>;
   nothing?: string;
 }) {
-  if (act.error) {
+  const { data, error, reset } = act;
+  // It stands over what was read: whoever acts at the end of that is brought up
+  // to it.
+  const notice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    notice.current?.scrollIntoView({ block: 'center' });
+  }, [data, error]);
+  if (error) {
     return (
-      <Alert variant="default" color="red" title="The act did not reach the tool">
-        {act.error.message}
-      </Alert>
+      <Notice ref={notice} title="The act did not reach the tool" onClose={reset}>
+        <Marked kind="fault">{error.message}</Marked>
+      </Notice>
     );
   }
-  if (!act.data) {
+  if (!data) {
     return null;
   }
-  const { wrote, rows } = act.data;
+  const { wrote, rows } = data;
   // A command that had nothing left to do prints nothing: no refusal.
   const title = wrote
     ? 'Written'
@@ -34,20 +44,13 @@ export function Outcome({
       ? 'Refused, nothing written'
       : nothing;
   return (
-    <Alert
-      variant="default"
-      color={wrote || rows.length === 0 ? 'green' : 'red'}
-      title={title}
-      withCloseButton
-      closeButtonLabel="Close"
-      onClose={act.reset}
-    >
+    <Notice ref={notice} title={title} onClose={reset}>
       {rows.length > 0 && (
         <Stack gap="sm">
           <Lines rows={rows.slice(0, DRAWN)} />
           {rows.length > DRAWN && <Note>{rows.length - DRAWN} more lines</Note>}
         </Stack>
       )}
-    </Alert>
+    </Notice>
   );
 }

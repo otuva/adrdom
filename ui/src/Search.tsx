@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useShow } from './api';
 import { Search as Glass } from './icons';
-import { Entry } from './lines';
+import { Listed } from './lines';
 import { addressOf, useRecords } from './records';
 import type { Row } from './record';
 import { Body } from './type';
@@ -17,7 +17,7 @@ function Found({ row }: { row: Row }) {
   if ('thing' in row && at) {
     return (
       <Spotlight.Action onClick={() => navigate(addressOf(at))}>
-        <Entry thing={row.thing} word={row.kind === 'word' ? row.word : undefined} listed />
+        <Listed thing={row.thing} word={row.kind === 'word' ? row.word : undefined} />
       </Spotlight.Action>
     );
   }

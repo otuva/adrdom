@@ -8,8 +8,8 @@ import type { Change } from './record';
 
 const MEDIUM = 'var(--mantine-font-weight-medium)';
 const BRIGHT = 'var(--mantine-color-bright)';
-/** What is read after the rest: a step back, and dark enough to read. */
-const QUIET = 'light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))';
+/** What is read after the rest, in the color Mantine's own parts say it in. */
+const QUIET = 'dimmed';
 
 /** The color of a changed line, dark enough to read on either scheme. */
 const CHANGED: Partial<Record<Change, string>> = {
@@ -19,12 +19,18 @@ const CHANGED: Partial<Record<Change, string>> = {
 
 type Said = { children: ReactNode };
 
-/** What the screen is on: a topic, a question, a term. */
-export function Heading({ level, children }: Said & { level: 1 | 2 }) {
-  return (
-    <Title order={level} size="h3" c={BRIGHT}>
+/** What the screen is on: a topic, a question, a term. A `part` of it, one
+    question of a file, is a size under it. With no `level` it is the name of a
+    panel, which Mantine puts in a heading. */
+export function Heading({ level, part, children }: Said & { level?: 1 | 2; part?: boolean }) {
+  return level ? (
+    <Title order={level} size={part ? 'h4' : 'h3'} c={BRIGHT}>
       {children}
     </Title>
+  ) : (
+    <Text span fz="h4" lh="h4" fw="var(--mantine-h4-font-weight)" c={BRIGHT}>
+      {children}
+    </Text>
   );
 }
 

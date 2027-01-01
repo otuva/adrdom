@@ -1,24 +1,19 @@
-import { Anchor, Badge, Box, Group, HoverCard, Stack, type MantineSpacing } from '@mantine/core';
+import {
+  Anchor,
+  Badge,
+  Box,
+  Group,
+  HoverCard,
+  NavLink,
+  Stack,
+  type MantineSpacing,
+} from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Mark, Status } from './icons';
+import { Marked, Status, stateOf } from './icons';
 import { addressOf, useRecords } from './records';
 import type { Change, Piece, Row, Term, Thing } from './record';
 import { Body, Name, Note } from './type';
-
-const CHANGE = {
-  added: { label: 'Added', color: 'green' },
-  removed: { label: 'Removed', color: 'red' },
-  changed: { label: 'Changed', color: 'yellow' },
-} as const;
-
-export function ChangeBadge({ change }: { change: Change }) {
-  return change === 'none' ? null : (
-    <Badge size="sm" color={CHANGE[change].color} autoContrast>
-      {CHANGE[change].label}
-    </Badge>
-  );
-}
 
 /** A link in a running text: marked where it stands, as a list needs not. */
 export function TextLink({ to, children, ...rest }: { to: string; children: ReactNode }) {
@@ -28,7 +23,7 @@ export function TextLink({ to, children, ...rest }: { to: string; children: Reac
       component={Link}
       to={to}
       inherit
-      td="underline dotted 1px var(--mantine-color-gray-5)"
+      td="underline dotted 1px light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3))"
     >
       {children}
     </Anchor>
@@ -70,61 +65,108 @@ export function Words({ pieces }: { pieces: Piece[] }) {
   });
 }
 
-/** A thing by its name, a link when the page holds it, and what it says: whole,
-    or one line of it where it is `brief`. `listed` it is a row of a list, which
-    is the link itself. `word` is the reader's on it. */
+/** The name of a thing, a link to it when the page holds it. */
+export function Linked({ thing, children }: { thing: Thing; children: ReactNode }) {
+  const held = useRecords().held.get(thing.key);
+  return held ? (
+    <Anchor component={Link} to={addressOf(held)} inherit>
+      {children}
+    </Anchor>
+  ) : (
+    children
+  );
+}
+
+/** What is said of a thing where it is named. */
+type Told = Partial<Pick<Thing, 'says' | 'set' | 'status'>>;
+
+/** A name over what the thing says, or over where it stands while it says
+    nothing. */
+function Named({
+  name,
+  thing: { says, set, status },
+  change = 'none',
+  word,
+  cut,
+}: {
+  name: ReactNode;
+  thing: Told;
+  change?: Change;
+  word?: string;
+  cut?: boolean;
+}) {
+  const mark = stateOf(change);
+  return (
+    <div>
+      <Group gap="xs">
+        {name}
+        {set && <Badge>{set}</Badge>}
+        {word && <Badge>{word}</Badge>}
+        {mark && <Status state={mark} />}
+      </Group>
+      {says && (cut ? <Note cut>{says}</Note> : <Body>{says}</Body>)}
+      {status && <Status state={status} />}
+    </div>
+  );
+}
+
+/** A thing where a text names it: a link to it, and what it says whole, or one
+    line of it where it is `brief`. `word` is the reader's on it. */
 export function Entry({
   thing,
   change,
   word,
   brief,
-  listed,
 }: {
   thing: Thing;
   change?: Change;
   word?: string;
   brief?: boolean;
-  listed?: boolean;
 }) {
-  const held = useRecords().held.get(thing.key);
-  const name = listed ? <Body>{thing.name}</Body> : <Name>{thing.name}</Name>;
   return (
-    <div>
-      <Group gap="xs">
-        {held && !listed ? (
-          <Anchor component={Link} to={addressOf(held)}>
-            {name}
-          </Anchor>
-        ) : (
-          name
-        )}
-        {thing.set && (
-          <Badge variant="default" size="sm">
-            {thing.set}
-          </Badge>
-        )}
-        {word && (
-          <Badge variant="default" size="sm">
-            {word}
-          </Badge>
-        )}
-        {thing.status && <Status state={thing.status} />}
-        {change && <ChangeBadge change={change} />}
-      </Group>
-      {thing.says &&
-        (brief || listed ? <Note cut>{thing.says}</Note> : <Body>{thing.says}</Body>)}
-    </div>
+    <Named
+      name={
+        <Name>
+          <Linked thing={thing}>{thing.name}</Linked>
+        </Name>
+      }
+      thing={thing}
+      change={change}
+      word={word}
+      cut={brief}
+    />
   );
 }
 
-function Marked({ kind, pieces }: { kind: 'done' | 'fault'; pieces: Piece[] }) {
+/** A thing in a list, whose row is the link. */
+export function Listed({ thing, word }: { thing: Told & { name: string }; word?: string }) {
+  return <Named name={<Body>{thing.name}</Body>} thing={thing} word={word} cut />;
+}
+
+/** A row of a list, the whole of it the way to what it names. */
+export function ListRow({
+  to,
+  picked,
+  mark,
+  px,
+  children,
+}: {
+  to: string;
+  picked: boolean;
+  mark?: ReactNode;
+  px?: MantineSpacing;
+  children: ReactNode;
+}) {
   return (
-    <Group gap="xs" wrap="nowrap" align="flex-start">
-      <Mark kind={kind} />
-      <Body>
-        <Words pieces={pieces} />
-      </Body>
-    </Group>
+    <NavLink
+      component={Link}
+      to={to}
+      label={children}
+      active={picked}
+      aria-current={picked ? 'page' : undefined}
+      rightSection={mark}
+      px={px}
+    />
   );
 }
 
@@ -135,24 +177,20 @@ function Line({ row, brief }: { row: Row; brief?: boolean }) {
       return <Entry thing={row.thing} change={row.change} brief={brief} />;
     case 'word':
       return <Entry thing={row.thing} word={row.word} brief={brief} />;
-    case 'status':
-      return (
-        <Group gap="xs">
-          <Name>{row.subject}</Name>
-          {row.change === 'none' ? (
-            <Status state={row.status} />
-          ) : (
-            <ChangeBadge change={row.change} />
-          )}
-        </Group>
-      );
+    case 'status': {
+      const status = stateOf(row.change) ?? row.status;
+      return <Named name={<Name>{row.subject}</Name>} thing={{ status }} />;
+    }
     case 'change':
       return <Body change={row.change}>{row.text}</Body>;
     case 'finding':
     case 'stop':
-      return <Marked kind="fault" pieces={row.pieces} />;
     case 'event':
-      return <Marked kind="done" pieces={row.pieces} />;
+      return (
+        <Marked kind={row.kind === 'event' ? 'done' : 'fault'}>
+          <Words pieces={row.pieces} />
+        </Marked>
+      );
     case 'move':
     case 'record': {
       const Said = row.kind === 'record' && row.note ? Note : Body;

@@ -1,10 +1,9 @@
-import { ActionIcon, Anchor, Box, Group, Tree, useTree, type TreeNodeData } from '@mantine/core';
+import { ActionIcon, Box, Group, Tree, useTree, type TreeNodeData } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router';
-import { Closed, Opened, Status } from './icons';
+import { Closed, Opened } from './icons';
+import { Listed, ListRow } from './lines';
 import { topicAddress } from './records';
 import type { Row, Topic } from './record';
-import { Body, Note } from './type';
 
 type Entry = Extract<Row, { kind: 'entry' }>;
 
@@ -40,15 +39,13 @@ function over(rows: Entry[], place: number) {
 export function TopicTree({ topic, picked }: { topic: Topic; picked?: string }) {
   const rows = useMemo(() => topic.tree.filter((row) => row.kind === 'entry'), [topic]);
   const data = useMemo(() => nest(rows), [rows]);
-  const places = rows.flatMap((row, i) => (row.thing.key === picked ? [i] : []));
+  const first = rows.findIndex((row) => row.thing.key === picked);
   const [closed, setClosed] = useState<string[]>([]);
   const tree = useTree({
     expandedState: Object.fromEntries(rows.map((_, i) => [i, !closed.includes(String(i))])),
     onExpandedStateChange: (now) => setClosed(Object.keys(now).filter((place) => !now[place])),
-    selectedState: places.map(String),
   });
   const root = useRef<HTMLUListElement>(null);
-  const first = places[0] ?? -1;
   useEffect(() => {
     const above = over(rows, first);
     setClosed((now) => now.filter((place) => !above.includes(Number(place))));
@@ -68,20 +65,13 @@ export function TopicTree({ topic, picked }: { topic: Topic; picked?: string }) 
       renderNode={({ node, expanded, hasChildren, elementProps }) => {
         const { thing } = rows[Number(node.value)];
         return (
-          <Group
-            {...elementProps}
-            gap={6}
-            py={6}
-            pe="xs"
-            bdrs="md"
-            wrap="nowrap"
-            align="flex-start"
-          >
+          <Group {...elementProps} gap={0} wrap="nowrap" align="flex-start">
             {hasChildren ? (
               <ActionIcon
                 variant="transparent"
                 c="inherit"
                 size="sm"
+                mt={6}
                 tabIndex={-1}
                 aria-label={expanded ? 'Close' : 'Open'}
                 onClick={() => tree.toggleExpanded(node.value)}
@@ -91,18 +81,13 @@ export function TopicTree({ topic, picked }: { topic: Topic; picked?: string }) 
             ) : (
               <Box w={22} flex="none" />
             )}
-            <div>
-              <Anchor
-                component={Link}
-                to={`${topicAddress(topic)}/${encodeURIComponent(thing.key)}`}
-                display="block"
-                aria-current={thing.key === picked ? 'page' : undefined}
-              >
-                <Body>{node.label}</Body>
-              </Anchor>
-              {thing.says && <Note cut>{thing.says}</Note>}
-              {thing.status && <Status state={thing.status} />}
-            </div>
+            <ListRow
+              to={`${topicAddress(topic)}/${encodeURIComponent(thing.key)}`}
+              picked={thing.key === picked}
+              px={6}
+            >
+              <Listed thing={thing} />
+            </ListRow>
           </Group>
         );
       }}

@@ -1,10 +1,11 @@
 import { Box, Group, Paper, Radio, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Fold } from './fold';
-import { Mark, Status } from './icons';
+import { Head } from './Head';
+import { Picked } from './icons';
 import { Entry, Lines, Words } from './lines';
-import type { Choice, Near, Piece, Question as Asked, Row } from './record';
-import { Body, Heading, Label, Name, Note } from './type';
+import type { Choice, Near, Piece, Question as Asked, Row, State } from './record';
+import { Body, Label, Name, Note } from './type';
 
 /** A line of a question: what it is, in a column of its own, and the line. */
 function Said({ label, pieces }: { label: string; pieces: Piece[] | null }) {
@@ -64,7 +65,7 @@ function Options({ options, pick }: { options: Choice[]; pick?: Pick }) {
             option={option}
             mark={
               option.picked ? (
-                <Mark kind="done" says="Picked" />
+                <Picked />
               ) : (
                 answered && <Box w={18} flex="none" />
               )
@@ -151,34 +152,35 @@ export function Behind({ question, brief }: { question: Asked; brief?: boolean }
 }
 
 /** A question whole: the one place it is drawn, read, signed or answered.
-    `mark` is what an approval says of it, in place of its status. Where it is
-    read and not acted on, what it names is `brief`. */
+    `part` of a file that is signed, it says what the approval says of it, in
+    place of its status. Where it is read and not acted on, what it names is
+    `brief`. */
 export function Question({
   question,
   place,
-  mark,
+  part,
   apart,
   pick,
   brief,
 }: {
   question: Asked;
   place?: string;
-  mark?: ReactNode;
+  part?: { state?: State };
   apart?: string[];
   pick?: Pick;
   brief?: boolean;
 }) {
+  // An answered question says so by its option.
+  const own = question.status.name === 'answered' ? undefined : question.status;
   return (
     <Stack gap="lg">
-      <Stack gap={4}>
-        <Group gap="xs">
-          {place && <Label>{place}</Label>}
-          {mark === undefined ? <Status state={question.status} version /> : mark}
-        </Group>
-        <Heading level={2}>
-          <Words pieces={question.heading} />
-        </Heading>
-      </Stack>
+      <Head
+        level={2}
+        part={part !== undefined}
+        name={<Words pieces={question.heading} />}
+        state={part ? part.state : own}
+        place={place}
+      />
       <Stack gap="xs">
         <Said label="Problem" pieces={question.problem} />
         <Said label="Standard" pieces={question.standard} />

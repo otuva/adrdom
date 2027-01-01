@@ -1,43 +1,37 @@
-import {
-  Anchor,
-  Box,
-  EmptyState,
-  Group,
-  NavLink,
-  ScrollArea,
-  Splitter,
-  Stack,
-} from '@mantine/core';
+import { Anchor, Box, Group, ScrollArea, Splitter, Stack } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useEffect, type ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
-import { PartLines } from './Approval';
+import { PartLines, PartWhole } from './Approval';
 import { Fold } from './fold';
-import { Back, Status, StatusIcon } from './icons';
-import { ChangeBadge, Lines } from './lines';
+import { Head } from './Head';
+import { Back, Status, stateOf } from './icons';
+import { Listed, ListRow, Lines } from './lines';
 import { Concerns } from './moves';
+import { Nothing } from './notices';
 import { Question } from './Question';
 import { addressOf, topicAddress, useRecords } from './records';
 import type { Row, State, Term, Terms, Topic } from './record';
 import { BAR, Reading, Shell } from './Shell';
 import { TopicTree } from './TopicTree';
-import { Body, Heading, Label, Note } from './type';
+import { Body, Label, Note } from './type';
 
 function fileAddress(file: string) {
   return `/file/${encodeURIComponent(file)}`;
 }
 
+/** The files, each marked while it is not approved as it stands. */
 function List({ at }: { at: string }) {
   const { page } = useRecords();
-  const link = (to: string, label: string, state?: State) => (
-    <NavLink
+  const link = (to: string, name: string, state?: State) => (
+    <ListRow
       key={to}
-      component={Link}
       to={to}
-      label={<Body>{label}</Body>}
-      active={to === at}
-      rightSection={state && <StatusIcon state={state} />}
-    />
+      picked={to === at}
+      mark={state && state.name !== 'approved' && <Status state={state} />}
+    >
+      <Listed thing={{ name }} />
+    </ListRow>
   );
   return (
     <nav aria-label="Topics">
@@ -118,18 +112,6 @@ function Panes({
   );
 }
 
-function Head({ name, file, status }: { name: string; file: string; status: State }) {
-  return (
-    <Stack gap={4}>
-      <Group gap="xs">
-        <Heading level={1}>{name}</Heading>
-        <Status state={status} />
-      </Group>
-      <Note>{file}</Note>
-    </Stack>
-  );
-}
-
 /** The summary, a sentence a line: the first line says what it is. */
 function Summary({ rows }: { rows: Row[] }) {
   const wide = useWide();
@@ -152,7 +134,7 @@ function Summary({ rows }: { rows: Row[] }) {
 function TopicWhole({ topic }: { topic: Topic }) {
   return (
     <>
-      <Head name={topic.name} file={topic.file} status={topic.status} />
+      <Head level={1} name={topic.name} state={topic.status} place={topic.file} />
       <Concerns rows={topic.concerns} on={topic.name} />
       <Summary rows={topic.summary} />
     </>
@@ -177,8 +159,9 @@ function TopicList({ topic, picked }: { topic: Topic; picked?: string }) {
     that it is retired. */
 function TermMark({ term }: { term: Term }) {
   const { change, rows } = term.part;
-  return change !== 'none' ? (
-    <ChangeBadge change={change} />
+  const state = stateOf(change);
+  return state ? (
+    <Status state={state} />
   ) : (
     rows.map((row) => <Note key={row.text}>{row.text}</Note>)
   );
@@ -187,13 +170,10 @@ function TermMark({ term }: { term: Term }) {
 function TermsWhole({ terms }: { terms: Terms }) {
   return (
     <>
-      <Head name="Terms file" file={terms.file} status={terms.status} />
+      <Head level={1} name="Terms file" state={terms.status} place={terms.file} />
       <Concerns rows={terms.concerns} on={terms.file} />
       {terms.parts.map((part, i) => (
-        <Stack key={i} gap={4}>
-          {part.head && <Lines rows={[part.head]} />}
-          <PartLines part={part} />
-        </Stack>
+        <PartWhole key={i} part={part} />
       ))}
     </>
   );
@@ -203,19 +183,14 @@ function TermsList({ terms, picked }: { terms: Terms; picked?: string }) {
   return (
     <nav aria-label="Terms">
       {terms.entries.map((term) => (
-        <NavLink
+        <ListRow
           key={term.key}
-          component={Link}
           to={addressOf({ kind: 'term', term })}
-          label={
-            <>
-              <Body>{term.name}</Body>
-              <Note cut>{term.definition}</Note>
-            </>
-          }
-          active={term.key === picked}
-          rightSection={<TermMark term={term} />}
-        />
+          picked={term.key === picked}
+          mark={<TermMark term={term} />}
+        >
+          <Listed thing={{ name: term.name, says: term.definition }} />
+        </ListRow>
       ))}
     </nav>
   );
@@ -224,7 +199,7 @@ function TermsList({ terms, picked }: { terms: Terms; picked?: string }) {
 function TermWhole({ term }: { term: Term }) {
   return (
     <Stack gap="lg">
-      <Heading level={2}>{term.name}</Heading>
+      <Head level={2} name={term.name} state={stateOf(term.part.change)} />
       <Body>{term.definition}</Body>
       {term.aliases.length > 0 && (
         <Stack gap={4}>
@@ -304,7 +279,7 @@ export function FileScreen() {
   return other ? (
     <Shell screen="record" list={<List at={fileAddress(other.file)} />}>
       <Reading>
-        <Heading level={1}>{other.file}</Heading>
+        <Head level={1} name={other.file} />
         <Lines rows={other.rows} />
       </Reading>
     </Shell>
@@ -324,7 +299,9 @@ export function RecordHome() {
   }
   return (
     <Shell screen="record" list={<List at="" />}>
-      <EmptyState title={<Label>No topic in the record</Label>} p="xl" />
+      <Reading>
+        <Nothing says="No topic in the record" />
+      </Reading>
     </Shell>
   );
 }

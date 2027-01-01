@@ -1,5 +1,5 @@
 import { act as settled, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Page, Row } from './record';
 import { ban, entry, event, finding, open, page, part, question, record, term, thing, topic, work } from './test/page';
 
@@ -64,6 +64,19 @@ describe('the list', () => {
     expect(at()).toBe('/topic/fruit');
   });
 
+  it('goes from a small screen once a move is picked, the one shown as well', async () => {
+    const { user } = open('/', both);
+    await heading('Does the kitchen cut an apple?');
+    const list = () => screen.getByLabelText('List');
+    const shown = () => list().querySelector('[data-opened]') !== null;
+    for (const name of ['Does the customer pick a slice?', 'Does the customer pick a slice?']) {
+      await user.click(list());
+      expect(shown()).toBe(true);
+      await user.click(within(moves()).getByText(name));
+      expect(shown()).toBe(false);
+    }
+  });
+
   it('links a move of another to its question', async () => {
     const builds = work('Does the customer pick a slice?', { kind: 'none' }, { mover: 'agent', question: 'q2' });
     const { user, at } = open('/waiting', page({ topics: [fruit] }, [builds]));
@@ -94,6 +107,11 @@ describe('an answer', () => {
     }
     await user.keyboard('{Enter}');
     expect(sent).toEqual([]);
+    const send = screen.getByRole<HTMLButtonElement>('button', { name: 'Answer' });
+    expect(send.disabled).toBe(true);
+    await user.keyboard('b');
+    expect(send.textContent).toBe('Answer B');
+    expect(send.disabled).toBe(false);
   });
 
   it('is not the picked letter when Enter falls on another option', async () => {
@@ -128,8 +146,13 @@ describe('an answer', () => {
       done: { wrote: false, rows: [finding('not a valid version')] },
     }));
     await heading('Does the kitchen cut an apple?');
+    // Whoever reads the end of a long question is brought up to it.
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
     await user.keyboard('a{Enter}');
     expect(await screen.findByText('not a valid version')).toBeDefined();
+    const brought = scroll.mock.contexts.at(-1) as HTMLElement;
+    expect(within(brought).getByText('Refused, nothing written')).toBeDefined();
+    scroll.mockRestore();
     await heading('Does the kitchen cut an apple?');
   });
 
@@ -270,8 +293,7 @@ describe('an approval', () => {
   it('marks once what is new, and says no status of it', async () => {
     open('/', approve);
     await heading('What does cut an apple?');
-    expect(screen.getAllByText('Added')).toHaveLength(1);
-    expect(screen.queryByText('Changed')).toBeNull();
+    expect(screen.getAllByText('added')).toHaveLength(1);
     expect(screen.queryByText('changed')).toBeNull();
     expect(screen.queryByText('not asked')).toBeNull();
   });
@@ -283,7 +305,7 @@ describe('an approval', () => {
     open('/', page({ topics: approve.topics }, [work('Fruit', whole)]));
     await heading('What does cut an apple?');
     expect(screen.getByText('new')).toBeDefined();
-    expect(screen.queryByText('Added')).toBeNull();
+    expect(screen.queryByText('added')).toBeNull();
   });
 
   it('tells of a decision that stays current there alone, with its answers', async () => {
@@ -320,8 +342,7 @@ describe('an approval', () => {
     });
     open('/', page({}, [gone]));
     await screen.findByText('Does the kitchen cut an apple?');
-    expect(screen.getByText('removed')).toBeDefined();
-    expect(screen.queryByText('Removed')).toBeNull();
+    expect(screen.getAllByText('removed')).toHaveLength(1);
     expect(screen.queryByText('Not changed')).toBeNull();
   });
 
@@ -382,7 +403,7 @@ describe('an approval', () => {
     });
     open('/', page({}, [gone]));
     await screen.findByRole('heading', { name: 'pear' });
-    expect(screen.getByText('Removed')).toBeDefined();
+    expect(screen.getByText('removed')).toBeDefined();
   });
 
   it('marks a question struck from the plan once', async () => {
@@ -396,7 +417,7 @@ describe('an approval', () => {
     });
     open('/', page({ topics: [fruit] }, [plan]));
     await screen.findByText('Does the peel go?');
-    expect(screen.getAllByText('Removed')).toHaveLength(1);
+    expect(screen.getAllByText('removed')).toHaveLength(1);
   });
 
   it('folds no line said of the file as a whole', async () => {
@@ -431,6 +452,16 @@ describe('an approval', () => {
     await heading('What does wash an apple?');
   });
 
+  it('is skipped by S as an answer is', async () => {
+    const entryOf = (name: string) =>
+      work(name, { kind: 'approve_entry', file: 'adrdom/terms.md', name, part: null });
+    const { user, sent } = open('/', page({}, [entryOf('apple'), entryOf('slice')]));
+    await screen.findByRole('heading', { name: 'apple' });
+    await user.keyboard('s');
+    await screen.findByRole('heading', { name: 'slice' });
+    expect(sent).toEqual([]);
+  });
+
   it('signs the file', async () => {
     const { user, sent } = open('/', approve, () => ({
       done: { wrote: true, rows: [event('approved: the file')] },
@@ -438,7 +469,7 @@ describe('an approval', () => {
     }));
     await user.click(await screen.findByRole('button', { name: 'Approve' }));
     expect(await screen.findByText('approved: the file')).toBeDefined();
-    expect(screen.getByText('nothing has a move')).toBeDefined();
+    expect(screen.getByText('Nothing has a move')).toBeDefined();
     expect(screen.queryByText('Nothing waits for you')).toBeNull();
     expect(sent[0].body).toEqual({ file: 'adrdom/decisions/fruit.md' });
   });
@@ -465,13 +496,13 @@ it('passes the check when its lines are notes, and counts what fails it alone', 
   expect(within(await button()).getByRole('img', { name: 'Check passes' })).toBeDefined();
   await user.click(await button());
   const panel = await screen.findByRole('dialog');
-  expect(within(panel).getByText('Check passes.')).toBeDefined();
+  expect(within(panel).getByText('Check passes')).toBeDefined();
   expect(within(panel).getByText('a file waits for its approval')).toBeDefined();
 
   hold(page({ check: { fails: 1, rows: [finding('a broken file'), note] } }));
   fireEvent.focus(window);
   await within(panel).findByText('a broken file');
-  expect(within(panel).queryByText('Check passes.')).toBeNull();
+  expect(within(panel).queryByText('Check passes')).toBeNull();
   await user.keyboard('{Escape}');
   await waitFor(async () => expect((await button()).textContent).toBe('Check1'));
 });
@@ -494,6 +525,7 @@ describe('the bans panel', () => {
       }),
     );
     const panel = await bansPanel(user);
+    expect(panel.getByText('3333cccc4444')).toBeDefined();
     await user.click(panel.getAllByRole('button', { name: 'Unban' })[1]);
     expect(await panel.findByText('unbanned: a phrase')).toBeDefined();
     expect(sent.map((s) => [s.path, s.body])).toEqual([['/api/unban', { hash: two.key }]]);
@@ -518,7 +550,7 @@ describe('the bans panel', () => {
     const panel = await bansPanel(user);
     const field = panel.getByLabelText<HTMLTextAreaElement>('Phrases');
     await user.type(field, 'purple walrus');
-    await user.click(panel.getByRole('combobox', { name: 'Term of a ban' }));
+    await user.click(panel.getByRole('combobox', { name: 'Related term (optional)' }));
     expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['apple']);
     await user.click(screen.getByRole('option', { name: 'apple' }));
     await user.click(panel.getByRole('button', { name: 'Ban' }));
@@ -566,7 +598,7 @@ describe('the bans panel', () => {
   it('sends nothing while no phrase is typed', async () => {
     const { user } = open('/waiting', page());
     const panel = await bansPanel(user);
-    expect(panel.getByText('nothing is banned')).toBeDefined();
+    expect(panel.getByText('Nothing is banned')).toBeDefined();
     const closed = () => panel.getByRole<HTMLButtonElement>('button', { name: 'Ban' }).disabled;
     expect(closed()).toBe(true);
     await user.type(panel.getByLabelText('Phrases'), '  {enter}');

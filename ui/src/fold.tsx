@@ -20,11 +20,7 @@ export function Fold({
           <Accordion.Control>
             <Group gap="xs">
               <Label>{label}</Label>
-              {count !== undefined && (
-                <Badge variant="default" size="sm">
-                  {count}
-                </Badge>
-              )}
+              {count !== undefined && <Badge>{count}</Badge>}
             </Group>
           </Accordion.Control>
           <Accordion.Panel>{children}</Accordion.Panel>

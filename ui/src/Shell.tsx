@@ -5,8 +5,8 @@ import {
   Burger,
   Button,
   Container,
+  Flex,
   Group,
-  Indicator,
   Input,
   Kbd,
   ScrollArea,
@@ -25,12 +25,49 @@ import { useRecords } from './records';
 /** The height of the bar at the top, which a screen of panes leaves out. */
 export const BAR = 56;
 
+/** The sides of a tab: the whole of the bar has to fit on a small screen. */
+const TAB = { base: 'xs', sm: 'md' };
+
 /** What is read, on either screen: one column, as wide as a line is read. */
 export function Reading({ children }: { children: ReactNode }) {
   return (
     <Container size="md" py="lg">
       <Stack gap="lg">{children}</Stack>
     </Container>
+  );
+}
+
+type Opens = { icon: ReactNode; says: string; onClick: () => void };
+
+/** What opens from the bar, by its icon where the bar has no room for more. */
+function BarIcon({ icon, says, onClick }: Opens) {
+  return (
+    <ActionIcon
+      variant="default"
+      size="input-sm"
+      hiddenFrom="sm"
+      aria-label={says}
+      onClick={onClick}
+    >
+      {icon}
+    </ActionIcon>
+  );
+}
+
+function BarButton({ icon, says, count = 0, onClick }: Opens & { count?: number }) {
+  return (
+    <>
+      <BarIcon icon={icon} says={says} onClick={onClick} />
+      <Button
+        variant="default"
+        visibleFrom="sm"
+        leftSection={icon}
+        rightSection={count > 0 && <Badge>{count}</Badge>}
+        onClick={onClick}
+      >
+        {says}
+      </Button>
+    </>
   );
 }
 
@@ -51,11 +88,12 @@ export function Shell({
   const [checked, check] = useDisclosure();
   const [banned, bans] = useDisclosure();
   const navigate = useNavigate();
-  const { pathname, search } = useLocation();
-  // What is picked in the list shows in its place on a small screen.
+  const { key: visit } = useLocation();
+  // What is picked in the list shows in its place on a small screen, the one
+  // that was there as well.
   useEffect(() => {
     close();
-  }, [pathname, search, close]);
+  }, [visit, close]);
 
   const owed = page.waiting.work.filter((w) => w.mover === 'owner').length;
   const failing = page.check.fails;
@@ -77,15 +115,18 @@ export function Shell({
               <Tabs.List h="100%" miw="max-content">
                 <Tabs.Tab
                   value="waiting"
-                  rightSection={owed > 0 && <Badge variant="default" size="sm">{owed}</Badge>}
+                  px={TAB}
+                  rightSection={owed > 0 && <Badge>{owed}</Badge>}
                 >
                   Waiting
                 </Tabs.Tab>
-                <Tabs.Tab value="record">Record</Tabs.Tab>
+                <Tabs.Tab value="record" px={TAB}>
+                  Record
+                </Tabs.Tab>
               </Tabs.List>
             </Tabs>
           </Group>
-          <Group gap="xs" wrap="nowrap">
+          <Flex gap={{ base: 6, sm: 'xs' }}>
             <Input
               component="button"
               pointer
@@ -98,61 +139,15 @@ export function Shell({
             >
               Search
             </Input>
-            <ActionIcon
-              variant="default"
-              size="input-sm"
-              hiddenFrom="sm"
-              aria-label="Search"
-              onClick={spotlight.open}
-            >
-              <Search />
-            </ActionIcon>
-            <Indicator
-              hiddenFrom="sm"
-              color="red"
-              label={failing}
-              size={16}
-              offset={4}
-              disabled={failing === 0}
-              autoContrast
-            >
-              <ActionIcon variant="default" size="input-sm" aria-label="Check" onClick={check.open}>
-                <CheckIcon fails={failing > 0} />
-              </ActionIcon>
-            </Indicator>
-            <Button
-              variant="default"
-              visibleFrom="sm"
+            <BarIcon icon={<Search />} says="Search" onClick={spotlight.open} />
+            <BarButton
+              icon={<CheckIcon fails={failing > 0} />}
+              says="Check"
+              count={failing}
               onClick={check.open}
-              leftSection={<CheckIcon fails={failing > 0} />}
-              rightSection={
-                failing > 0 && (
-                  <Badge size="sm" color="red" autoContrast>
-                    {failing}
-                  </Badge>
-                )
-              }
-            >
-              Check
-            </Button>
-            <ActionIcon
-              variant="default"
-              size="input-sm"
-              hiddenFrom="sm"
-              aria-label="Bans"
-              onClick={bans.open}
-            >
-              <Banned />
-            </ActionIcon>
-            <Button
-              variant="default"
-              visibleFrom="sm"
-              onClick={bans.open}
-              leftSection={<Banned />}
-            >
-              Bans
-            </Button>
-          </Group>
+            />
+            <BarButton icon={<Banned />} says="Bans" onClick={bans.open} />
+          </Flex>
         </Group>
       </AppShell.Header>
       <AppShell.Navbar>
