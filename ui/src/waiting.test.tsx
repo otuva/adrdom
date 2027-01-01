@@ -260,6 +260,25 @@ describe('an approval', () => {
     await heading('What does cut an apple?');
   });
 
+  it('leaves the screen to no finished move that comes to wait again', async () => {
+    const term = (name: string) =>
+      work(name, { kind: 'approve_entry', file: 'adrdom/terms.md', name, part: null });
+    const { user, hold } = open('/', page({}, [term('apple')]), () => ({
+      done: { wrote: true, rows: [event('approved: term apple')] },
+      then: page({}, [term('pear')]),
+    }));
+    const title = (name: string) => screen.findByRole('heading', { name, level: 1 });
+    await title('apple');
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    await title('pear');
+    hold(page({}, [term('apple'), term('pear')]));
+    fireEvent.focus(window);
+    const again = await within(moves()).findByText('apple');
+    await title('pear');
+    await user.click(again);
+    await title('apple');
+  });
+
   it('of a term gone says so', async () => {
     const gone = work('pear', {
       kind: 'approve_entry',

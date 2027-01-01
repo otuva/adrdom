@@ -11,7 +11,7 @@ import {
 } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useAct, type Act as Sent } from './api';
 import { Approval } from './Approval';
 import { ChangeBadge, Lines, MOVER, Status } from './lines';
@@ -265,20 +265,21 @@ export function WaitingScreen() {
   const act = useAct(page.token);
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const asked = params.get('work');
-  const now = useRef(asked);
+  const { key: visit } = useLocation();
+  const now = useRef(visit);
   useEffect(() => {
-    now.current = asked;
-  }, [asked]);
+    now.current = visit;
+  }, [visit]);
   const owed = page.waiting.work.filter((w) => w.mover === 'owner');
-  // The move on the screen stays there while it waits, whatever comes to wait
-  // before it.
-  const [shown, setShown] = useState<string>();
+  // The address picks the move when the owner goes to it. The record read
+  // again never does: the move on the screen stays there while it waits.
+  const [shown, setShown] = useState<{ visit?: string; key?: string }>({});
   const of = (key?: string | null) => owed.find((w) => w.key === key);
-  const picked = of(asked) ?? of(shown) ?? owed[0];
+  const went = visit !== shown.visit;
+  const picked = (went ? of(params.get('work')) : undefined) ?? of(shown.key) ?? owed[0];
   const key = picked?.key;
-  if (key !== shown) {
-    setShown(key);
+  if (went || key !== shown.key) {
+    setShown({ visit, key });
   }
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -303,7 +304,7 @@ export function WaitingScreen() {
     pending: act.isPending,
     // The next one opens, unless the owner went to another meanwhile.
     send: (sent) =>
-      act.mutate(sent, { onSuccess: (done) => done.wrote && now.current === asked && skip() }),
+      act.mutate(sent, { onSuccess: (done) => done.wrote && now.current === visit && skip() }),
   };
   const on = picked.question === null ? undefined : held.get(picked.question);
   if (on?.kind === 'question' && on.question.version !== null) {
