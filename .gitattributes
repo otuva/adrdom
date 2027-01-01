@@ -1,1 +1,4 @@
 * text=auto eol=lf
+# Written by `npm run build` and by a cargo test: read their sources.
+/assets/page/** -diff linguist-generated=true
+/ui/src/record.ts linguist-generated=true

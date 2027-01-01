@@ -1,11 +1,10 @@
 //! The one printer: every line a command prints is a `Line`, and a line has
-//! exactly two renderings, one for the terminal (`text`) and one for the page
-//! (`html`), so the page shows what the terminal prints (per "Does the ui
-//! show what the terminal prints?", 7857d633 A). A command that writes
-//! nothing prints what it read, with the findings and the moves (per "What
-//! does a command print of what it reads in the records?", f699dd2d A); a command that writes
+//! one text (`text`), which the terminal prints and the page shows (per "Does
+//! the ui render what the commands print?", a9e9e370 A). A command that
+//! writes nothing prints what it read, with the findings and the moves (per
+//! "What does show print of the records?", 0b065754 A); a command that writes
 //! prints one event per row or file it wrote, or the finding that stopped it
-//! (per "What does a command that writes print?", 069a6b4a A).
+//! (per "What does a writing command print?", 8846f6d1 A).
 mod kinds;
 mod rendering;
 mod style;
@@ -13,7 +12,7 @@ mod style;
 pub use crate::entry::Form;
 pub use kinds::{Event, Status};
 pub(crate) use rendering::word_is_marked;
-pub use rendering::{esc, html, id_html, is_hidden, text, visible};
+pub use rendering::{is_hidden, text, visible};
 pub use style::{groups, present, render, render_lines, Group, Style};
 
 use crate::approval::Side;
@@ -29,6 +28,14 @@ pub enum Line {
     /// it (a decision's heading at 1, its picked option at 2).
     Record {
         depth: usize,
+        text: String,
+    },
+    /// A line of a part of a file beyond its latest approval: the side of the
+    /// change it is on and the line as the file holds it, printed with the
+    /// marks of a diff (per "Does show print what changed in a file since its
+    /// latest approval?", a99d89df A).
+    Change {
+        side: Side,
         text: String,
     },
     /// A thing in the records and its status; `mark` is the side of a

@@ -43,13 +43,15 @@ mod tree;
 mod whole;
 mod words;
 
+pub(crate) use bare::{listing, Item, Listing};
+pub(crate) use concern::of_question;
 pub(crate) use file::{
-    file_form_lines, neighbours_map, neighbours_of, terms_file_lines, topic_file_status_line,
+    file_form, neighbours_map, terms_file_lines, topic_file_status_line, topic_name,
 };
 pub(crate) use findings::{terms_report, topic_file_report_judged};
-pub(crate) use listing::{listed_report_judged, rest, unreadable_topic_lines};
-pub(crate) use topic::{summary_lines, term_dependents, topic_file_parts};
+pub(crate) use topic::{approval_parts, summary_lines, term_dependents, Stays, TopicFileLines};
 pub(crate) use tree::{file_lines as tree_file_lines, superseded as tree_superseded};
+pub(crate) use whole::blocks;
 
 use crate::blame;
 use crate::ledger::{self, Ledger};
@@ -372,21 +374,32 @@ pub fn run(args: Vec<String>, all: bool, views: Views) -> i32 {
             text: msg::record_line(&r.root.display().to_string()),
         });
     }
-    let shown = if args.is_empty() {
-        Ok(bare::bare(&r, all, views))
-    } else {
-        match name::resolve(&r, &args) {
-            Some(targets) => whole::targets(&r, &targets, views),
-            None => Ok(words::words(&r, &args, all, views)),
-        }
-    };
-    match shown {
+    match printed(&r, &args, all, views) {
         Ok(shown) => lines.extend(shown),
         Err(refusal) => {
             out::eprint(&[out::refusal(Command::Show, &refusal)]);
             return 1;
         }
     }
-    out::print(&whole::binds_once(lines));
+    out::print(&lines);
     0
+}
+
+/// The lines `adr show <args>` prints of the records `r`, or the refusal: the
+/// terminal prints them, the search of the page lists them.
+pub(crate) fn printed(
+    r: &Records,
+    args: &[String],
+    all: bool,
+    views: Views,
+) -> Result<Vec<Line>, String> {
+    let lines = if args.is_empty() {
+        bare::bare(r, all, views)
+    } else {
+        match name::resolve(r, args) {
+            Some(targets) => whole::targets(r, &targets, views)?,
+            None => words::words(r, args, all, views),
+        }
+    };
+    Ok(whole::binds_once(lines))
 }

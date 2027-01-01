@@ -32,8 +32,8 @@ pub(super) fn topic_file_lines(r: &Records, rf: &RecordFile, views: Views) -> Ve
     let TopicFileLines {
         mut listing,
         stays_current,
-    } = topic_file_parts(r, rf, views);
-    listing.extend(stays_current);
+    } = parts_of(r, rf, views, false);
+    listing.extend(stays_current.iter().map(Stays::line));
     listing
 }
 
@@ -74,12 +74,35 @@ pub(crate) fn summary_lines(rf: &RecordFile) -> Vec<Line> {
 /// the page shows it as a block of its own.
 pub(crate) struct TopicFileLines {
     pub(crate) listing: Vec<Line>,
-    pub(crate) stays_current: Vec<Line>,
+    pub(crate) stays_current: Vec<Stays>,
 }
 
-/// `TopicFileLines` of `rf`.
-pub(crate) fn topic_file_parts(r: &Records, rf: &RecordFile, views: Views) -> TopicFileLines {
-    parts_of(r, rf, views, false)
+/// A decision that stays current through a changed depends line.
+pub(crate) struct Stays {
+    pub(crate) decision: Entry,
+    /// The superseded questions its line stood on and stands on no more.
+    pub(crate) off: Vec<Entry>,
+    /// The question whose supersedes line carries it, and the answers it
+    /// stays current under.
+    pub(crate) carried: Option<(Entry, record::AnswerSet)>,
+}
+
+impl Stays {
+    pub(crate) fn line(&self) -> Line {
+        Line::Record {
+            depth: 0,
+            text: msg::show_stays_current(
+                &self.off,
+                &self.decision,
+                self.carried.as_ref().map(|(by, set)| (by, set)),
+            ),
+        }
+    }
+}
+
+/// What the approval of `rf` reads, in the two parts of the file form.
+pub(crate) fn approval_parts(r: &Records, rf: &RecordFile) -> TopicFileLines {
+    parts_of(r, rf, Views::default(), true)
 }
 
 /// `TopicFileLines` of `rf`; with `open_only`, a question answered and
@@ -219,20 +242,13 @@ pub(super) fn parts_of(
     let stays_current = changes
         .stays_current
         .iter()
-        .map(|d| {
-            let off: Vec<Entry> = d.off.iter().filter_map(|id| r.book().of_id(id)).collect();
-            Line::Record {
-                depth: 0,
-                text: msg::show_stays_current(
-                    &off,
-                    &Entry::of_heading(led, rf, &d.heading),
-                    d.carried
-                        .as_ref()
-                        .map(|c| (Entry::of_heading(led, rf, &c.by), &c.set))
-                        .as_ref()
-                        .map(|(by, set)| (by, *set)),
-                ),
-            }
+        .map(|d| Stays {
+            decision: Entry::of_heading(led, rf, &d.heading),
+            off: d.off.iter().filter_map(|id| r.book().of_id(id)).collect(),
+            carried: d
+                .carried
+                .as_ref()
+                .map(|c| (Entry::of_heading(led, rf, &c.by), c.set.clone())),
         })
         .collect();
     TopicFileLines {

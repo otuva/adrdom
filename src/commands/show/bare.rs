@@ -9,7 +9,7 @@ use super::concern::{subject, For};
 use super::file::{blame_file_status_line, file_status, terms_file_lines};
 use super::findings::{blame_report, removed_report, terms_report};
 use super::listing::{listed_report_judged, unreadable_blame_lines, unreadable_topic_lines};
-use super::topic::{parts_of, reader_lines, reference_and_body_lines};
+use super::topic::{parts_of, reader_lines, reference_and_body_lines, Stays};
 use super::{Records, Views};
 use crate::commands::check::Waiting;
 use crate::entry::Entry;
@@ -25,11 +25,17 @@ use crate::status::{self, FileStatus};
 /// The most moves a bare run prints unless `--all` lifts it.
 pub(super) const CAP: usize = 10;
 
-/// What a bare run prints.
-pub(super) fn bare(r: &Records, all: bool, views: Views) -> Vec<Line> {
-    if let Some(place) = &r.satellite {
-        return satellite(r, place);
-    }
+/// What has a move in the records: the findings of every file, and after
+/// them each move in the order it is printed, with the file it is filed
+/// under. What a bare run prints and the page lists (per "Does the ui render
+/// what the commands print?", a9e9e370 A).
+pub(crate) struct Listing {
+    pub(crate) findings: Vec<Line>,
+    pub(crate) items: Vec<(String, Item)>,
+}
+
+/// `Listing` of the records of `r`.
+pub(crate) fn listing(r: &Records) -> Listing {
     // The report of each file with the path of the file: the terms file
     // first, while it waits for its approval, approve, ask and answer stop
     // on it in every topic file (per "Does the tool stop while the terms
@@ -94,7 +100,21 @@ pub(super) fn bare(r: &Records, all: bool, views: Views) -> Vec<Line> {
             .map(|row| Line::Finding(crate::commands::check::satellite_missing_finding(row))),
     );
     findings.extend(unreadable_blame_lines(r));
+    Listing {
+        findings,
+        items: tagged,
+    }
+}
 
+/// What a bare run prints.
+pub(super) fn bare(r: &Records, all: bool, views: Views) -> Vec<Line> {
+    if let Some(place) = &r.satellite {
+        return satellite(r, place);
+    }
+    let Listing {
+        findings,
+        items: tagged,
+    } = listing(r);
     if findings.is_empty() && tagged.is_empty() {
         return vec![Line::Record {
             depth: 0,
@@ -197,7 +217,7 @@ fn ordered(
 
 /// One thing of the list a bare run prints: a move, or a finding whose
 /// move its own line names (a tie out of force).
-enum Item {
+pub(crate) enum Item {
     Move(Move),
     Finding(Finding),
 }
@@ -304,7 +324,7 @@ fn approval_of(r: &Records, path: &str, views: Views) -> Vec<Line> {
     if let Some(rf) = r.topic_files.iter().find(|rf| rf.rel == path) {
         let parts = parts_of(r, rf, views, true);
         let mut lines = parts.listing;
-        lines.extend(parts.stays_current);
+        lines.extend(parts.stays_current.iter().map(Stays::line));
         return lines;
     }
     if path == repo::TERMS_PATH {

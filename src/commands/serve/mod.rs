@@ -1,14 +1,8 @@
-//! The owner's page: served by the binary on loopback, token-gated. Every
-//! page shows the lines the terminal prints (per "Does the ui show what the
-//! terminal prints?", 7857d633 A): statuses, findings and moves from the
-//! one computation, the events of an act from its outcome.
-mod answer;
-mod data;
-mod decisions;
-mod html;
-mod overview;
-mod terms;
-mod tree;
+//! The owner's page: served by the binary on loopback, token-gated. Every act
+//! on it runs the code its command runs, and answers with the lines the
+//! command prints (per "Does the ui render what the commands print?",
+//! a9e9e370 A).
+mod page;
 mod words;
 
 use crate::actions;
@@ -17,6 +11,7 @@ use crate::msg::{self, Actor};
 use crate::out::{self, Line};
 use crate::repo;
 use crate::rules::Command;
+use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
 use tiny_http::{Header, Method, Request, Response, Server};
@@ -77,12 +72,8 @@ pub fn run(port: u16) -> i32 {
         text: format!("open: http://127.0.0.1:{}/?t={}", bound_port, token),
     }]);
 
-    // What each act printed, kept under a key of its own that its redirect
-    // carries, and shown once on the page that redirect leads to: two tabs
-    // never read each other's lines.
-    let mut acts = Acts::default();
     for request in server.incoming_requests() {
-        handle(request, &root, &token, &mut acts);
+        handle(request, &root, &token);
     }
 
     0
@@ -90,51 +81,41 @@ pub fn run(port: u16) -> i32 {
 
 // --- request handling -----------------------------------------------------
 
-/// The lines of the acts not yet shown, each under the key its redirect
-/// carries (`?r=<key>`), the oldest dropped past `Acts::KEEP`.
-#[derive(Default)]
-struct Acts {
-    held: Vec<(String, Vec<Line>)>,
-}
+/// The header an act carries the token in, beside the cookie: a page of
+/// another site can send neither.
+const TOKEN_HEADER: &str = "X-Adr-Token";
 
-impl Acts {
-    const KEEP: usize = 16;
-
-    /// Keeps `lines` and returns the key that reads them back.
-    fn keep(&mut self, lines: Vec<Line>) -> String {
-        let key = uuid::Uuid::new_v4().simple().to_string();
-        self.held.push((key.clone(), lines));
-        if self.held.len() > Self::KEEP {
-            self.held.remove(0);
-        }
-        key
-    }
-
-    /// The lines kept under `key`, once.
-    fn take(&mut self, key: Option<&String>) -> Vec<Line> {
-        let Some(key) = key else { return Vec::new() };
-        match self.held.iter().position(|(k, _)| k == key) {
-            Some(i) => self.held.remove(i).1,
-            None => Vec::new(),
-        }
-    }
-}
-
-/// The most of a request's body the page reads: a form of its own is a few
+/// The most of a request's body the server reads: an act of the page is a few
 /// hundred bytes.
 const BODY_LIMIT: u64 = 64 * 1024;
 
+/// The page: written from `ui/` by `npm run build`, and held in the binary.
+const INDEX: &str = include_str!("../../../assets/page/index.html");
+const SCRIPT: &str = include_str!("../../../assets/page/app.js");
+const STYLE: &str = include_str!("../../../assets/page/app.css");
+
+/// What the page may load and run: its own script and its own style, and no
+/// word to another host. Its components write style attributes, so a style
+/// written in the page is let through; a script never is.
+const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
+     font-src data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; \
+     frame-ancestors 'none'";
+
 enum Reply {
-    Html(u16, String),
-    Redirect(String, Option<String>),
+    Text(u16, String),
+    /// A part of the page, with its content type.
+    Page(&'static str, &'static str),
+    Json(String),
+    /// To a path, with the cookie set.
+    Redirect(String, String),
     Status(u16),
 }
 
-fn handle(mut request: Request, root: &Path, token: &str, acts: &mut Acts) {
+fn handle(mut request: Request, root: &Path, token: &str) {
     let method = request.method().clone();
     let raw_url = request.url().to_string();
     let (path, query_string) = split_path_query(&raw_url);
-    let query = parse_form(&query_string);
+    let query = parse_query(&query_string);
 
     if path == "/favicon.ico" {
         send(request, Reply::Status(204));
@@ -149,10 +130,7 @@ fn handle(mut request: Request, root: &Path, token: &str, acts: &mut Acts) {
         if let Some(t) = query.get("t") {
             if token_eq(t, token) {
                 let dest = strip_query_key(&path, &query_string, "t");
-                send(
-                    request,
-                    Reply::Redirect(dest, Some(cookie_header_value(token))),
-                );
+                send(request, Reply::Redirect(dest, cookie_header_value(token)));
                 return;
             }
         }
@@ -162,10 +140,19 @@ fn handle(mut request: Request, root: &Path, token: &str, acts: &mut Acts) {
     // its body is read.
     let cookie_ok = cookie_token.as_deref().is_some_and(|c| token_eq(c, token));
     if !cookie_ok {
-        send(request, Reply::Html(403, html::forbidden_page()));
+        send(request, Reply::Text(403, msg::link_not_valid()));
         return;
     }
     let body = if method == Method::Post {
+        let sent = request
+            .headers()
+            .iter()
+            .find(|h| h.field.equiv(TOKEN_HEADER))
+            .is_some_and(|h| token_eq(h.value.as_str(), token));
+        if !sent {
+            send(request, Reply::Text(403, msg::link_not_valid()));
+            return;
+        }
         if request.body_length().is_some_and(|n| n as u64 > BODY_LIMIT) {
             send(request, Reply::Status(413));
             return;
@@ -179,89 +166,74 @@ fn handle(mut request: Request, root: &Path, token: &str, acts: &mut Acts) {
     } else {
         String::new()
     };
-    let form = parse_form(&body);
-    if method == Method::Post && !form.get("t").is_some_and(|t| token_eq(t, token)) {
-        send(request, Reply::Html(403, html::forbidden_page()));
-        return;
-    }
+    let act: Value = match method {
+        Method::Post => match serde_json::from_str(&body) {
+            Ok(v) => v,
+            Err(_) => {
+                send(request, Reply::Status(400));
+                return;
+            }
+        },
+        _ => Value::Null,
+    };
 
     let reply = match (method, path.as_str()) {
-        (Method::Get, "/") => {
-            let last = acts.take(query.get("r"));
-            Reply::Html(
-                200,
-                overview::render_index(&Records::load(root.to_path_buf()), &last, token),
-            )
+        (Method::Get, "/api/record") => {
+            json(&page::page(&Records::load(root.to_path_buf()), token))
         }
-        (Method::Get, "/next") => {
-            let last = acts.take(query.get("r"));
-            let r = Records::load(root.to_path_buf());
-            Reply::Html(
-                200,
-                answer::render_next(&r, &last, query.get("after"), query.get("show"), token),
-            )
+        (Method::Get, "/api/show") => json(&page::search(
+            &Records::load(root.to_path_buf()),
+            query.get("q").map_or("", String::as_str),
+        )),
+        (Method::Post, "/api/approve") => done(root, &handle_approve(root, &act)),
+        (Method::Post, "/api/answer") => done(root, &handle_answer(root, &act)),
+        (Method::Post, "/api/unban") => done(root, &handle_unban(root, &act)),
+        (Method::Get, "/app.js") => Reply::Page("text/javascript; charset=utf-8", SCRIPT),
+        (Method::Get, "/app.css") => Reply::Page("text/css; charset=utf-8", STYLE),
+        // Every other address is one of the page's own: it reads it itself.
+        (Method::Get, path) if !path.starts_with("/api/") => {
+            Reply::Page("text/html; charset=utf-8", INDEX)
         }
-        (Method::Get, "/decisions") => {
-            let last = acts.take(query.get("r"));
-            Reply::Html(
-                200,
-                decisions::render_decisions(&Records::load(root.to_path_buf()), &last),
-            )
-        }
-        (Method::Get, "/tree") => {
-            let last = acts.take(query.get("r"));
-            Reply::Html(
-                200,
-                tree::render_tree(&Records::load(root.to_path_buf()), &last),
-            )
-        }
-        (Method::Get, "/terms") => {
-            let last = acts.take(query.get("r"));
-            Reply::Html(
-                200,
-                terms::render_terms(&Records::load(root.to_path_buf()), &last, token),
-            )
-        }
-        (Method::Post, "/approve") => {
-            let key = acts.keep(handle_approve(root, &form));
-            Reply::Redirect(format!("/?r={}", key), None)
-        }
-        (Method::Post, "/answer") => {
-            // An answer moves on to the next question; a stop shows the
-            // same question again with the findings above it.
-            let id = form.get("id").cloned().unwrap_or_default();
-            let lines = handle_answer(root, &form);
-            let wrote = lines.iter().any(|l| matches!(l, Line::Event(_)));
-            let key = acts.keep(lines);
-            let place = if wrote { "after" } else { "show" };
-            Reply::Redirect(
-                format!("/next?r={}&{}={}", key, place, percent_encode(&id)),
-                None,
-            )
-        }
-        (Method::Post, "/unban") => {
-            let key = acts.keep(handle_unban(root, &form));
-            Reply::Redirect(format!("/?r={}", key), None)
-        }
-        _ => Reply::Html(404, html::simple_page("Not found", "<p>Not found.</p>")),
+        _ => Reply::Status(404),
     };
 
     send(request, reply);
 }
 
+/// The lines of an act, read against the records it left.
+fn done(root: &Path, lines: &[Line]) -> Reply {
+    json(&page::done(&Records::load(root.to_path_buf()), lines))
+}
+
+fn json(value: &impl serde::Serialize) -> Reply {
+    Reply::Json(serde_json::to_string(value).expect("the page's types hold no map of other keys"))
+}
+
 fn send(request: Request, reply: Reply) {
     match reply {
-        Reply::Html(code, body) => {
+        Reply::Text(code, body) => {
             let resp = Response::from_string(body)
                 .with_status_code(code)
-                .with_header(header("Content-Type", "text/html; charset=utf-8"));
+                .with_header(header("Content-Type", "text/plain; charset=utf-8"));
+            let _ = request.respond(resp);
+        }
+        Reply::Page(kind, body) => {
+            let resp = Response::from_string(body)
+                .with_header(header("Content-Type", kind))
+                .with_header(header("Content-Security-Policy", POLICY))
+                .with_header(header("Cache-Control", "no-store"));
+            let _ = request.respond(resp);
+        }
+        Reply::Json(body) => {
+            let resp = Response::from_string(body)
+                .with_header(header("Content-Type", "application/json; charset=utf-8"))
+                .with_header(header("Cache-Control", "no-store"));
             let _ = request.respond(resp);
         }
         Reply::Redirect(location, cookie) => {
-            let mut resp = Response::empty(302).with_header(header("Location", &location));
-            if let Some(c) = cookie {
-                resp.add_header(header("Set-Cookie", &c));
-            }
+            let resp = Response::empty(302)
+                .with_header(header("Location", &location))
+                .with_header(header("Set-Cookie", &cookie));
             let _ = request.respond(resp);
         }
         Reply::Status(code) => {
@@ -294,54 +266,47 @@ fn act_lines(result: Result<actions::Outcome, actions::Stops>) -> Vec<Line> {
     }
 }
 
-fn handle_approve(root: &Path, form: &HashMap<String, String>) -> Vec<Line> {
-    let file = form.get("file").cloned().unwrap_or_default();
-    // The one entry of the terms file a control approves (da0dc8b1).
-    let entry = form
-        .get("entry")
-        .map(String::as_str)
-        .filter(|e| !e.is_empty());
-    act_lines(actions::do_approve(root, &root.join(&file), entry))
+/// The text an act carries under `key`; empty when it carries none.
+fn field<'a>(act: &'a Value, key: &str) -> &'a str {
+    act[key].as_str().unwrap_or_default()
 }
 
-fn handle_answer(root: &Path, form: &HashMap<String, String>) -> Vec<Line> {
-    let id = form.get("id").cloned().unwrap_or_default();
-    // Per "Does an answer carry the version of the question the owner
-    // read?": the page's hidden `v` field carries the version shown on the
-    // form it displayed; a missing field (never happens from this page's
-    // own form, only from a hand-crafted POST) never matches a real
-    // section's hash and so refuses the same way a stale one does.
-    let version = form.get("v").cloned().unwrap_or_default();
-    let value = form
-        .get("answer")
-        .map(|s| s.trim().to_string())
-        .unwrap_or_default();
+fn handle_approve(root: &Path, act: &Value) -> Vec<Line> {
+    // The one entry of the terms file a control approves (da0dc8b1).
+    let entry = Some(field(act, "entry")).filter(|e| !e.is_empty());
+    act_lines(actions::do_approve(
+        root,
+        &root.join(field(act, "file")),
+        entry,
+    ))
+}
 
-    // The Refuse button posts `answer=refuse`; everything else is a letter.
-    if value == "refuse" {
-        return act_lines(actions::do_refuse(root, &id, &version));
+fn handle_answer(root: &Path, act: &Value) -> Vec<Line> {
+    let id = field(act, "id");
+    // Per "Does an answer carry the version of the question the owner
+    // read?": the version the page showed. A missing one never matches a
+    // question's and is refused as a stale one is.
+    let version = field(act, "version");
+    let answer = field(act, "answer").trim();
+
+    // An answer is a letter, or `refuse`, as the command takes it.
+    if answer == "refuse" {
+        return act_lines(actions::do_refuse(root, id, version));
     }
-    // Same letter parsing the CLI uses (`actions::parse_letter`), so a
-    // lowercase or multi-character selection refuses the same way here as
-    // it does from the terminal; an empty selection (no field posted at
-    // all -- never happens from this page's own form) keeps its own
-    // message, since there is nothing malformed to name.
-    match actions::parse_letter(&value) {
-        Some(letter) => act_lines(actions::do_answer(root, &id, &version, letter)),
-        None if value.is_empty() => out::stop(
-            Command::Answer,
-            &msg::missing_answer_selection(&id, &version),
-        ),
+    match actions::parse_letter(answer) {
+        Some(letter) => act_lines(actions::do_answer(root, id, version, letter)),
+        None if answer.is_empty() => {
+            out::stop(Command::Answer, &msg::missing_answer_selection(id, version))
+        }
         None => out::stop(
             Command::Answer,
-            &msg::invalid_letter(&value, &format!("{}@{}", id, version)),
+            &msg::invalid_letter(answer, &format!("{}@{}", id, version)),
         ),
     }
 }
 
-fn handle_unban(root: &Path, form: &HashMap<String, String>) -> Vec<Line> {
-    let lines = form.get("lines").cloned().unwrap_or_default();
-    act_lines(actions::do_unban(root, &lines))
+fn handle_unban(root: &Path, act: &Value) -> Vec<Line> {
+    act_lines(actions::do_unban(root, field(act, "phrases")))
 }
 
 // --- small hand-rolled parsers/encoders (no extra crates) ---------------
@@ -371,7 +336,7 @@ fn strip_query_key(path: &str, query: &str, key: &str) -> String {
     }
 }
 
-fn parse_form(s: &str) -> HashMap<String, String> {
+fn parse_query(s: &str) -> HashMap<String, String> {
     let mut map = HashMap::new();
     if s.is_empty() {
         return map;
@@ -429,19 +394,6 @@ fn percent_decode(s: &str) -> String {
         }
     }
     String::from_utf8_lossy(&out).to_string()
-}
-
-fn percent_encode(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.as_bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(*b as char)
-            }
-            _ => out.push_str(&format!("%{:02X}", b)),
-        }
-    }
-    out
 }
 
 fn cookie_value(headers: &[Header], name: &str) -> Option<String> {

@@ -21,3 +21,8 @@ pub fn missing_answer_selection(id: &str, version: &str) -> String {
         }),
     )
 }
+
+/// What a request without the page's cookie reads.
+pub fn link_not_valid() -> String {
+    "This link is not valid. adr serve prints a new link every time it starts: open the one it printed last.".to_string()
+}

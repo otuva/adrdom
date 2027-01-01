@@ -28,6 +28,17 @@ pub enum Side {
     Added,
 }
 
+impl Side {
+    /// The mark of a diff a line on this side is printed with.
+    pub fn mark(self) -> char {
+        match self {
+            Side::Both => ' ',
+            Side::Removed => '-',
+            Side::Added => '+',
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiffLine {
     pub side: Side,
@@ -38,12 +49,7 @@ impl DiffLine {
     /// The line as `show` prints it: `+ `, `- ` or two spaces, then the text,
     /// the marks of a diff.
     pub fn marked(&self) -> String {
-        let mark = match self.side {
-            Side::Both => " ",
-            Side::Removed => "-",
-            Side::Added => "+",
-        };
-        format!("{} {}", mark, self.text)
+        format!("{} {}", self.side.mark(), self.text)
     }
 }
 

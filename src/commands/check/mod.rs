@@ -18,7 +18,7 @@ mod waiting;
 pub(crate) use banned::collect_targets;
 pub(crate) use satellite::report as satellite_report;
 pub(crate) use tests::satellite_missing_finding;
-pub(crate) use waiting::{count_lines, work};
+pub(crate) use waiting::work;
 pub use waiting::{Wait, Waiting};
 
 use crate::depends;
@@ -497,6 +497,13 @@ pub fn run(staged: bool, message: Option<PathBuf>, since: Option<String>, push: 
     } else {
         1
     };
+    out::print(&report_lines(report));
+    exit_code
+}
+
+/// The lines `check` prints of its report: what stopped it, the failures,
+/// the notes, the count of what waits for a builder, the moves.
+pub(crate) fn report_lines(report: view::CheckReport) -> Vec<Line> {
     let mut lines: Vec<Line> = report.stops.into_iter().map(stopped).collect();
     lines.extend(
         report
@@ -507,8 +514,7 @@ pub fn run(staged: bool, message: Option<PathBuf>, since: Option<String>, push: 
     );
     lines.extend(waiting::count_lines(&report.waiting));
     lines.extend(report.moves.into_iter().map(Line::Move));
-    out::print(&lines);
-    exit_code
+    lines
 }
 
 /// `check` in a satellite (per "What does check in a satellite read the

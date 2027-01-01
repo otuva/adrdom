@@ -14,7 +14,7 @@ const OPEN: &str = "Is the widget gate open?";
 const WIDE: &str = "Is the widget gate wide?";
 const TALL: &str = "Is the widget gate tall?";
 const BINDS: &str = "the decision is the option the owner picked; the rest explains it";
-const EXPLAINS: &str = "topic summary: explains the decisions below";
+const EXPLAINS: &str = "topic summary: explains the decisions";
 
 /// A question whose option texts are its own, so a print of one is told from
 /// a print of another.

@@ -95,22 +95,14 @@ pub enum Group {
 impl Group {
     fn of(line: &Line) -> Group {
         match line {
-            Line::Record { .. } | Line::Status { .. } | Line::Word { .. } | Line::Entry { .. } => {
-                Group::Questions
-            }
+            Line::Record { .. }
+            | Line::Change { .. }
+            | Line::Status { .. }
+            | Line::Word { .. }
+            | Line::Entry { .. } => Group::Questions,
             Line::Finding(_) | Line::Stop { .. } => Group::Findings,
             Line::Move(_) => Group::Moves,
             Line::Event(_) => Group::Events,
-        }
-    }
-
-    /// The class of a group's element on the page.
-    pub fn class(self) -> &'static str {
-        match self {
-            Group::Questions => "questions",
-            Group::Findings => "findings",
-            Group::Moves => "moves",
-            Group::Events => "events",
         }
     }
 
@@ -180,7 +172,7 @@ fn status_colour(status: &Status) -> Option<&'static str> {
 fn painted(line: &Line) -> String {
     let t = text(line);
     match line {
-        Line::Record { .. } => t,
+        Line::Record { .. } | Line::Change { .. } => t,
         Line::Status { status, mark, .. } => {
             let Some(code) = status_colour(status) else {
                 return t;
@@ -431,23 +423,18 @@ pub fn render(lines: &[Line], style: Style) -> String {
 mod tests {
     use super::*;
     use crate::moves::{Move, MoveKind};
+    use crate::out::word_is_marked;
     use crate::out::Event;
-    use crate::out::{html, word_is_marked};
     use crate::rules::{Command, Finding};
 
     #[test]
-    fn a_closes_word_prints_with_its_letter_in_red_and_one_page_class() {
+    fn a_closes_word_prints_with_its_letter_in_red() {
         let l = Line::Word {
             word: "closes B".to_string(),
             entry: crate::entry::Entry::bare("Does it?", "x.md", QuestionStatus::NotAsked),
         };
         assert_eq!(text(&l), "  [closes B] \"Does it?\" x.md (not asked)");
         assert_eq!(painted(&l), format!("\x1b[1;31m{}\x1b[0m", text(&l)));
-        assert!(
-            html(&l).starts_with("<p class=\"word word-closes\">"),
-            "{}",
-            html(&l)
-        );
         assert!(
             word_is_marked("closes B") && word_is_marked("same") && !word_is_marked("unrelated")
         );
@@ -697,7 +684,6 @@ mod tests {
         let want = vec![format!("  {} =A", id)];
         assert_eq!(render_lines(&l, shaped), want);
         assert_eq!(render_lines(&l, Style::PLAIN), want);
-        assert!(super::super::html(&l[0]).contains("<span class=\"set\">=A</span>"));
     }
 
     // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
@@ -706,7 +692,7 @@ mod tests {
     //
     // An entry is one line piped, two on a terminal (the tail under the
     // rest), and with colour the id is dim and a status bracket takes its
-    // colour; the page shows the same words.
+    // colour.
     #[test]
     fn an_entry_is_one_line_piped_two_shaped_and_coloured_by_its_status() {
         use crate::entry::{Entry, Tail};
@@ -745,13 +731,6 @@ mod tests {
         );
         assert!(both[0].contains("\u{1b}[2m11111111\u{1b}[0m"));
         assert_eq!(both[1], "    \u{1b}[32m[answered A]\u{1b}[0m");
-        let page = html(&l[0]);
-        assert!(
-            page.starts_with("<p class=\"entry depth-1\"><span class=\"id\">1111")
-                && page.contains("tail s-answered\">[answered A]</span>"),
-            "{}",
-            page
-        );
     }
 
     // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
@@ -759,7 +738,7 @@ mod tests {
     // A thing asked for whole prints its identifier in full, with its file.
     // In a listing it prints the opening of the identifier, the one show
     // takes; in the listing of its own file it leaves the file out too, the
-    // line that heads the listing names it. The page shows the same words.
+    // line that heads the listing names it.
     #[test]
     fn an_entry_prints_its_identifier_and_its_file_as_its_form_says() {
         use crate::entry::{Entry, Tail};
@@ -798,19 +777,12 @@ mod tests {
             render_lines(&in_file, shaped),
             vec!["11111111 \"Does it?\"", "  Yes."]
         );
-        assert!(html(&whole[0]).contains(&format!("<span class=\"id\">{id}</span>")));
-        let page = html(&in_file[0]);
-        assert!(
-            page.contains("<span class=\"id\">11111111</span>") && !page.contains("class=\"file\""),
-            "{}",
-            page
-        );
     }
 
     // adr: d9e7a3fc-1539-4aeb-a83a-d2332e3cedee
     //
     // An entry with no file leaves the file out, and a bare identifier is
-    // the identifier alone, on a terminal and on the page.
+    // the identifier alone.
     #[test]
     fn an_entry_with_no_file_or_only_an_identifier_leaves_out_what_it_lacks() {
         use crate::entry::Entry;
@@ -823,10 +795,6 @@ mod tests {
             shape: true,
         };
         assert_eq!(render_lines(&l, shaped), vec![id]);
-        assert_eq!(
-            html(&l[0]),
-            format!("<p class=\"entry depth-0\"><span class=\"id\">{id}</span></p>")
-        );
         let no_file = Entry::bare("Does x hold?", "", QuestionStatus::NotAsked);
         let l = [Line::entry(0, no_file)];
         assert_eq!(
@@ -837,7 +805,6 @@ mod tests {
             render_lines(&l, shaped),
             vec!["\"Does x hold?\"", "  [not asked]"]
         );
-        assert!(!html(&l[0]).contains("class=\"file\""), "{}", html(&l[0]));
     }
 }
 
