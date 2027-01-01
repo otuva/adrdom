@@ -9,11 +9,31 @@ token: string, waiting: Waiting, topics: Array<Topic>, terms: Terms | null,
  * The blame files, and the topic files gone from disk whose removal
  * waits, each in its file form.
  */
-others: Array<Other>, check: Check, 
+others: Array<Other>, check: Check, bans: Bans, };
+
+export type Bans = { banned: Array<Ban>, 
 /**
- * What `adr show --bans` prints.
+ * The line it prints with no phrase banned.
  */
-bans: Array<Row>, };
+nothing: Row | null, };
+
+export type Ban = { 
+/**
+ * The hash, by which the page lifts it.
+ */
+key: string, 
+/**
+ * The opening of the hash, which names it: the phrase is held nowhere.
+ */
+name: string, 
+/**
+ * The day, the number of words and the term.
+ */
+says: Array<Piece>, 
+/**
+ * The line as printed.
+ */
+line: Row, };
 
 export type Check = { 
 /**

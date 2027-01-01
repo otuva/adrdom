@@ -41,7 +41,7 @@ export type Act =
   | { path: '/api/approve'; file: string; entry?: string }
   | { path: '/api/answer'; id: string; version: string; answer: string }
   | { path: '/api/ban'; phrases: string; term?: string }
-  | { path: '/api/unban'; phrases: string };
+  | { path: '/api/unban'; hash: string };
 
 /** An owner's act. It settles once the page holds the record the act left. */
 export function useAct(token: string) {

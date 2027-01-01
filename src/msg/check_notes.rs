@@ -169,6 +169,15 @@ pub fn unban_not_banned(n: usize, next: Next) -> String {
     refuse(format!("line {} of the input: not banned", n), next)
 }
 
+/// A ban the owner picked that is lifted: `opening` is the opening of its
+/// hash.
+pub fn ban_not_in_force(opening: &str) -> String {
+    refuse(
+        format!("{}: not banned", opening),
+        Next::owner_runs(Cmd::adr("show --bans")),
+    )
+}
+
 /// The finding on line `n` of the input of `ban` or `unban`, which holds text
 /// and no word: nothing a phrase is made of.
 pub fn input_line_without_word(n: usize, next: Next) -> String {

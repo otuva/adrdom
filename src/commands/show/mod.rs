@@ -45,7 +45,7 @@ mod tree;
 mod whole;
 mod words;
 
-pub(crate) use bans::bans;
+pub(crate) use bans::{bans, no_bans};
 pub(crate) use bare::{listing, Item, Listing};
 pub(crate) use concern::of_question;
 pub(crate) use file::{
@@ -403,7 +403,7 @@ pub(crate) fn printed(
     views: Views,
 ) -> Result<Vec<Line>, String> {
     let lines = if views.bans {
-        bans(r)
+        bans::lines(r)
     } else if args.is_empty() {
         bare::bare(r, all, views)
     } else {

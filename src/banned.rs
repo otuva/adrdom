@@ -123,6 +123,11 @@ impl Entry {
     }
 }
 
+/// The opening of `hash`, by which a line names a ban.
+pub fn opening(hash: &str) -> &str {
+    hash.get(..12).unwrap_or(hash)
+}
+
 /// What `ban` or `unban` was given on its input: one phrase a line, each with
 /// the 1-based line it stands on. A blank line gives nothing.
 pub struct Given {

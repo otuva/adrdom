@@ -6,10 +6,9 @@ import { useRecords } from './records';
 import { Outcome } from './Outcome';
 import { Name } from './type';
 
-/** The phrases typed, and the two acts on them. */
-function Phrases() {
+/** The phrases typed, and the act on them. */
+function Phrases({ act }: { act: ReturnType<typeof useAct> }) {
   const { page } = useRecords();
-  const act = useAct(page.token);
   const [phrases, setPhrases] = useState('');
   const [term, setTerm] = useState<string | null>(null);
   const terms = page.terms?.entries.filter((entry) => entry.takes_ban) ?? [];
@@ -24,14 +23,13 @@ function Phrases() {
       setTerm(null);
     }
   };
-  const running = (path: Act['path']) => act.isPending && act.variables.path === path;
 
   return (
     <Stack gap="sm">
       <Textarea
         label="Phrases"
         description="One phrase a line"
-        placeholder="A phrase to ban or unban"
+        placeholder="A phrase to ban"
         autosize
         minRows={2}
         maxRows={8}
@@ -53,29 +51,22 @@ function Phrases() {
       )}
       <Group justify="flex-end">
         <Button
-          variant="default"
-          loading={running('/api/unban')}
-          disabled={empty || running('/api/ban')}
-          onClick={() => run({ path: '/api/unban', phrases })}
-        >
-          Unban
-        </Button>
-        <Button
-          loading={running('/api/ban')}
-          disabled={empty || running('/api/unban')}
+          loading={act.isPending}
+          disabled={empty}
           onClick={() => run({ path: '/api/ban', phrases, term: term ?? undefined })}
         >
           Ban
         </Button>
       </Group>
-      <Outcome act={act} nothing="Already banned" />
     </Stack>
   );
 }
 
-/** What `adr show --bans` prints, and the acts that ban and lift a ban. */
+/** What `adr show --bans` prints, each ban with the act that lifts it, and the
+    act that bans. */
 export function Bans({ opened, onClose }: { opened: boolean; onClose: () => void }) {
-  const { bans } = useRecords().page;
+  const { bans, token } = useRecords().page;
+  const act = useAct(token);
   return (
     <Drawer
       opened={opened}
@@ -85,9 +76,22 @@ export function Bans({ opened, onClose }: { opened: boolean; onClose: () => void
       title={<Name>Bans</Name>}
     >
       <Stack gap="xl">
-        <Lines rows={bans} />
+        <Outcome act={act} nothing="Already banned" />
+        {bans.nothing && <Lines rows={[bans.nothing]} />}
+        {bans.banned.map((ban) => (
+          <Group key={ban.key} justify="space-between" wrap="nowrap">
+            <Lines rows={[ban.line]} />
+            <Button
+              variant="default"
+              disabled={act.isPending}
+              onClick={() => act.mutate({ path: '/api/unban', hash: ban.key })}
+            >
+              Unban
+            </Button>
+          </Group>
+        ))}
         <Divider />
-        <Phrases />
+        <Phrases act={act} />
       </Stack>
     </Drawer>
   );

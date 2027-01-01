@@ -148,14 +148,14 @@ pub(super) fn check_banned_ledger(led: &Ledger, root: &Path, source: &Source) ->
     {
         out.push(Failure::said(
             Class::Banned,
-            msg::banned_missing_from_file(hash_prefix(h)),
+            msg::banned_missing_from_file(banned::opening(h)),
         ));
     }
 
     for h in in_file.keys().filter(|h| !ever_banned.contains(*h)) {
         out.push(Failure::said(
             Class::Banned,
-            msg::banned_missing_from_ledger(hash_prefix(h)),
+            msg::banned_missing_from_ledger(banned::opening(h)),
         ));
     }
 
@@ -165,7 +165,7 @@ pub(super) fn check_banned_ledger(led: &Ledger, root: &Path, source: &Source) ->
     {
         out.push(Failure::said(
             Class::Banned,
-            msg::banned_unbanned_but_in_file(hash_prefix(h)),
+            msg::banned_unbanned_but_in_file(banned::opening(h)),
         ));
     }
 
@@ -173,21 +173,17 @@ pub(super) fn check_banned_ledger(led: &Ledger, root: &Path, source: &Source) ->
         if row.words.is_none() {
             out.push(Failure::said(
                 Class::Banned,
-                msg::banned_row_without_words(hash_prefix(h)),
+                msg::banned_row_without_words(banned::opening(h)),
             ));
         } else if in_file.get(h).is_some_and(|line| line.words != row.words) {
             out.push(Failure::said(
                 Class::Banned,
-                msg::banned_words_differ(hash_prefix(h)),
+                msg::banned_words_differ(banned::opening(h)),
             ));
         }
     }
 
     out
-}
-
-fn hash_prefix(h: &str) -> &str {
-    &h[..h.len().min(12)]
 }
 
 /// `adrdom/state/banned.sha256` through `source` (per "Does check at a

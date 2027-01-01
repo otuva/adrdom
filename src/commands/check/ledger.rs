@@ -528,10 +528,7 @@ fn rows_identical(a: &Row, b: &Row) -> bool {
         && a.version == b.version
 }
 
-/// A hash's first 12 hex characters, the same prefix length
-/// `commands/check/banned.rs`'s own `hash_prefix` reports a banned hash
-/// with -- kept as its own copy here rather than importing that (private)
-/// helper, so this file and that one stay free to change independently.
+/// The opening of the hash of a row, as a line names a ban by it.
 fn short_hash(h: &str) -> &str {
-    &h[..h.len().min(12)]
+    crate::banned::opening(h)
 }

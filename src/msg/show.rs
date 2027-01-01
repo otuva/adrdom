@@ -66,9 +66,15 @@ pub fn show_nothing_has_a_move() -> String {
     "nothing has a move".to_string()
 }
 
-/// A phrase banned now: the day it was banned, how many words it holds when
-/// its row says so, and the name of its term when it has one.
-pub fn show_ban(day: &str, words: Option<usize>, term: Option<&str>) -> String {
+/// A phrase banned now: the opening of its hash, which names it, and what
+/// `ban_says` says of it.
+pub fn show_ban(opening: &str, says: &str) -> String {
+    format!("{} {}", opening, says)
+}
+
+/// What is said of a phrase banned now: the day it was banned, how many words
+/// it holds when its row says so, and the name of its term when it has one.
+pub fn ban_says(day: &str, words: Option<usize>, term: Option<&str>) -> String {
     let words = match words {
         Some(1) => " of 1 word".to_string(),
         Some(n) => format!(" of {} words", n),

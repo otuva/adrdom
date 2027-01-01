@@ -10,7 +10,7 @@ mod spent;
 
 pub use answer::{do_answer, do_refuse};
 pub use approve::do_approve;
-pub(crate) use ban::{ban_command, ban_term, do_ban, do_unban, rebuild_ban_list};
+pub(crate) use ban::{ban_command, ban_term, do_ban, do_unban, do_unban_picked, rebuild_ban_list};
 
 use crate::ledger::{self, Ledger};
 use crate::msg;

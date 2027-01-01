@@ -328,7 +328,8 @@ fn an_act_prints_and_writes_what_its_command_does() {
         assert_eq!(rows_since(&page, &p), rows_since(&terminal, &c), "{case}");
     }
 
-    // Unban, of a phrase banned.
+    // Unban, of a ban picked in the list: the phrase is typed in the
+    // terminal alone.
     let banned = || {
         let dir = asked();
         let out = adr(&dir, &["ban"], &[], "purple walrus\n");
@@ -337,11 +338,21 @@ fn an_act_prints_and_writes_what_its_command_does() {
     };
     let (page, terminal) = (banned(), banned());
     let (p, c) = (ledger(&page), ledger(&terminal));
-    let act = Served::start(&page).act("/api/unban", json!({ "phrases": "purple walrus" }));
+    let hash = adr::record::sha256_hex("purple walrus");
+    let act = Served::start(&page).act("/api/unban", json!({ "hash": hash }));
     let out = command(&terminal, &["unban"], "purple walrus\n");
     assert!(act.wrote, "{:?}", act.lines);
     assert_eq!(trimmed(&act.lines), printed(&out));
     assert_eq!(rows_since(&page, &p), rows_since(&terminal, &c));
+
+    // A ban lifted since the page was read, and no ban at all, write nothing.
+    for hash in [hash.as_str(), "", "no hash"] {
+        let held = ledger(&page);
+        let act = Served::start(&page).act("/api/unban", json!({ "hash": hash }));
+        assert!(!act.wrote, "{hash:?}: {:?}", act.lines);
+        assert!(act.lines[0].contains("not banned"), "{:?}", act.lines);
+        assert_eq!(ledger(&page), held, "{hash:?}");
+    }
 }
 
 // adr: 11be073c-ce91-44d8-833a-ef0b5e0b1672

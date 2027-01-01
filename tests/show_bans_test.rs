@@ -7,7 +7,7 @@ use common::*;
 // adr: 375a51df-6817-40e5-afba-647a2147f3c2
 //
 // One line for each ban the ledger holds in force, the oldest first, with the
-// day, the number of words and the term; a ban lifted is gone from it, and
+// opening of its hash, the day, the number of words and the term; a ban lifted is gone from it, and
 // with none left one line says so.
 #[test]
 fn show_bans_lists_every_ban_in_force_and_no_phrase() {
@@ -55,20 +55,26 @@ fn show_bans_lists_every_ban_in_force_and_no_phrase() {
         "",
         "2026-03-03T10:00:00Z",
     );
+    let opening = |phrase: &str| hash(phrase)[..12].to_string();
+    let widget = format!(
+        "{} banned 2026-03-02: a phrase of 2 words, term \"widget\"\n",
+        opening("zorblax quuxly")
+    );
     assert_eq!(
         bans(&dir),
-        "banned 2026-03-01: a phrase of 1 word\n\
-         banned 2026-03-02: a phrase of 2 words, term \"widget\"\n\
-         banned 2026-03-03: a phrase\n"
+        format!(
+            "{} banned 2026-03-01: a phrase of 1 word\n\
+             {widget}\
+             {} banned 2026-03-03: a phrase\n",
+            opening("frobnic"),
+            opening("glimmerat")
+        )
     );
 
     for phrase in ["frobnic\n", "glimmerat\n"] {
         assert!(adr_owner(&dir, &["unban"], phrase).status.success());
     }
-    assert_eq!(
-        bans(&dir),
-        "banned 2026-03-02: a phrase of 2 words, term \"widget\"\n"
-    );
+    assert_eq!(bans(&dir), widget);
 
     // A view of the whole record: it narrows to nothing named.
     assert!(!adr(&dir, &["show", "--bans", "widget"], &[], "")

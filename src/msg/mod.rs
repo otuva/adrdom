@@ -960,6 +960,7 @@ mod tests {
             ledger_dropped_set_holds_letter("id-1", "A").text(),
             ledger_dropped_not_standing_on("id-1", "id-2").text(),
             unban_not_banned(2, Next::owner_runs(Cmd::adr("unban"))),
+            ban_not_in_force("0123456789ab"),
             input_line_without_word(2, Next::owner_runs(Cmd::adr("unban"))),
             no_phrase_given(Next::agent_runs(Cmd::adr("ban"))),
             message_file_unreadable("m.txt", e),

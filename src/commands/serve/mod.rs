@@ -315,7 +315,7 @@ fn handle_ban(root: &Path, act: &Value) -> Vec<Line> {
 }
 
 fn handle_unban(root: &Path, act: &Value) -> Vec<Line> {
-    act_lines(actions::do_unban(root, field(act, "phrases")))
+    act_lines(actions::do_unban_picked(root, field(act, "hash")))
 }
 
 // --- small hand-rolled parsers/encoders (no extra crates) ---------------

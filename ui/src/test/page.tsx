@@ -6,6 +6,7 @@ import { App } from '../App';
 import { Providers } from '../Providers';
 import type {
   Act,
+  Ban,
   Does,
   Done,
   Page,
@@ -90,6 +91,12 @@ export function record(text: string, note = false): Row {
   return { kind: 'record', text, depth: 0, pieces: words(text), note };
 }
 
+/** A ban by its hash, of which the first twelve letters name it. */
+export function ban(key: string, says: string): Ban {
+  const name = key.slice(0, 12);
+  return { key, name, says: words(says), line: record(`${name} ${says}`) };
+}
+
 export function part(more: Partial<Part> = {}): Part {
   return { head: null, question: null, change: 'none', rows: [], same: [], ...more };
 }
@@ -133,7 +140,7 @@ export function page(more: Partial<Page> = {}, moves: Work[] = [], findings: Row
     terms: null,
     others: [],
     check: { fails: 0, rows: [] },
-    bans: [record('nothing is banned')],
+    bans: { banned: [], nothing: record('nothing is banned') },
     ...more,
   };
 }

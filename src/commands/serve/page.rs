@@ -53,8 +53,26 @@ struct Page {
     /// waits, each in its file form.
     others: Vec<Other>,
     check: Check,
-    /// What `adr show --bans` prints.
-    bans: Vec<Row>,
+    bans: Bans,
+}
+
+/// What `adr show --bans` prints.
+struct Bans {
+    banned: Vec<Ban>,
+    /// The line it prints with no phrase banned.
+    nothing: Option<Row>,
+}
+
+/// A phrase banned now.
+struct Ban {
+    /// The hash, by which the page lifts it.
+    key: String,
+    /// The opening of the hash, which names it: the phrase is held nowhere.
+    name: String,
+    /// The day, the number of words and the term.
+    says: Vec<Piece>,
+    /// The line as printed.
+    line: Row,
 }
 
 /// What `adr check` prints.
@@ -377,7 +395,23 @@ pub(super) fn page(r: &Records, token: &str) -> Page {
             })
             .collect(),
         check,
-        bans: names.rows(&show::bans(r)),
+        bans: bans(r, names),
+    }
+}
+
+fn bans(r: &Records, names: &Names) -> Bans {
+    let banned: Vec<Ban> = show::bans(r)
+        .into_iter()
+        .map(|ban| Ban {
+            line: names.row(&ban.line()),
+            says: names.cut(&ban.says, true),
+            name: ban.name().to_string(),
+            key: ban.hash,
+        })
+        .collect();
+    Bans {
+        nothing: banned.is_empty().then(|| names.row(&show::no_bans())),
+        banned,
     }
 }
 

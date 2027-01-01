@@ -114,7 +114,7 @@ $ tail -1 adrdom/state/ledger.tsv
 | `plan <file>` | do the file's next step, print the move |
 | `read` | read current decisions against each other |
 | `show [name or words]` | the moves; a decision, term or file by id, heading, name or words |
-| `show --bans` | what is banned: the day, the number of words and the term |
+| `show --bans` | what is banned: the opening of its hash, the day, the number of words and the term |
 | `check` | what the hooks run |
 | `ban` | ban the lines on stdin |
 

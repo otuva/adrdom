@@ -149,14 +149,19 @@ pub(crate) fn rebuild_ban_list(root: &Path) -> Result<Outcome, Stops> {
     })
 }
 
-/// Lifts the ban on each line of `input`, one phrase a line.
+/// The hashes banned now: what the ledger says is banned (per "Does check
+/// hold the ban list equal to the ledger?"), the set `ban` reads too. A ban
+/// list that drifted from it, or cannot be read, changes nothing here.
+fn banned_hashes(root: &Path) -> BTreeSet<String> {
+    banned::currently_banned(&ledger::read(&root.join(crate::repo::LEDGER_PATH)))
+        .into_iter()
+        .map(|e| e.hash)
+        .collect()
+}
+
+/// Lifts the ban on each line of `input`, one phrase a line: the command.
 pub(crate) fn do_unban(root: &Path, input: &str) -> Result<Outcome, Stops> {
-    let led = ledger::read(&root.join(crate::repo::LEDGER_PATH));
-    // What is banned is what the ledger says is banned (per "Does check hold
-    // the ban list equal to the ledger?"), the set `ban` reads too: a ban
-    // list that drifted from it, or cannot be read, changes nothing here.
-    let banned_now = banned::currently_banned(&led);
-    let is_banned = |h: &str| banned_now.iter().any(|e| e.hash == h);
+    let banned_now = banned_hashes(root);
 
     // Each line given is one phrase, read as `ban` reads it, and lifts that
     // phrase alone: a ban on one of its words is another phrase's. A line
@@ -169,7 +174,7 @@ pub(crate) fn do_unban(root: &Path, input: &str) -> Result<Outcome, Stops> {
     } = Given::read(input, None, &again);
     let mut lifted: BTreeSet<String> = BTreeSet::new();
     for (n, phrase) in phrases {
-        if is_banned(&phrase.hash) {
+        if banned_now.contains(&phrase.hash) {
             lifted.insert(phrase.hash);
         } else {
             faults.insert(n, msg::unban_not_banned(n, again.clone()));
@@ -182,17 +187,33 @@ pub(crate) fn do_unban(root: &Path, input: &str) -> Result<Outcome, Stops> {
     if lifted.is_empty() {
         return Err(input_findings);
     }
+    let mut outcome = lift(root, lifted)?;
+    outcome.input_findings = input_findings;
+    Ok(outcome)
+}
 
+/// Lifts the one ban `hash` names: the page, where the owner picks it in the
+/// list and types no phrase.
+pub(crate) fn do_unban_picked(root: &Path, hash: &str) -> Result<Outcome, Stops> {
+    if !banned_hashes(root).contains(hash) {
+        return Err(stop(
+            Command::Unban,
+            msg::ban_not_in_force(banned::opening(hash)),
+        ));
+    }
+    lift(root, BTreeSet::from([hash.to_string()]))
+}
+
+/// Lifts the bans on `hashes`, each banned now: all that unban writes.
+fn lift(root: &Path, hashes: BTreeSet<String>) -> Result<Outcome, Stops> {
     let rows = write_bans(
         root,
         Command::Unban,
         "unbanned",
-        lifted.into_iter().map(|hash| (hash, String::new())),
+        hashes.into_iter().map(|hash| (hash, String::new())),
         msg::after_fix_owner_runs(Cmd::adr("unban")),
     )?;
-    let mut outcome = Outcome::of_rows(&rows, &HashMap::new());
-    outcome.input_findings = input_findings;
-    Ok(outcome)
+    Ok(Outcome::of_rows(&rows, &HashMap::new()))
 }
 
 /// Writes one ledger row of `event`, `banned` or `unbanned`, for each hash
