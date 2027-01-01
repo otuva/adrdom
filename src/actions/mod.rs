@@ -17,7 +17,7 @@ use crate::record::{self, RecordFile};
 use crate::rules::{self, Class, Command, Finding};
 use crate::state::{self, TermsLoad};
 use crate::terms;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 /// What an owner act wrote: one event per ledger row it appended, in the
@@ -27,7 +27,7 @@ use std::path::Path;
 pub struct Outcome {
     pub events: Vec<crate::out::Event>,
     /// Findings on what the owner gave the act that stopped none of it
-    /// (a phrase given to unban that was not banned), each with its move:
+    /// (a line given to unban that lifts nothing), each with its move:
     /// printed apart from the events, on standard error.
     pub input_findings: Vec<Line>,
 }
@@ -274,31 +274,34 @@ pub fn do_unban(root: &Path, input: &str) -> Result<Outcome, Stops> {
     let is_banned = |h: &str| banned_now.iter().any(|e| e.hash == h);
 
     // Each line given is one phrase, read as `ban` reads it, and lifts that
-    // phrase alone: a ban on one of its words is another phrase's.
+    // phrase alone: a ban on one of its words is another phrase's. A line
+    // that lifts nothing is a finding on the input, in the order of its
+    // lines, never dropped without a word.
+    let given = crate::banned::Given::read(input, None);
+    let again = || msg::Next::owner_runs(crate::moves::Cmd::adr("unban"));
+    let mut faults: BTreeMap<usize, String> = given
+        .without_word
+        .into_iter()
+        .map(|n| (n, msg::input_line_without_word(n, again())))
+        .collect();
     let mut to_remove: BTreeSet<String> = BTreeSet::new();
-    let mut not_banned = 0;
-    for phrase in input
-        .lines()
-        .filter_map(|line| crate::banned::Entry::of_phrase(line, None))
-    {
+    for (n, phrase) in given.phrases {
         if is_banned(&phrase.hash) {
             to_remove.insert(phrase.hash);
         } else {
-            not_banned += 1;
+            faults.insert(n, msg::unban_not_banned(n, again()));
         }
     }
-    // The phrases given that were not banned: a finding on the input, as a
-    // count of the phrases given, never dropped without a word.
-    let input_findings: Vec<Line> = if not_banned == 0 {
-        Vec::new()
-    } else {
-        stop(Command::Unban, msg::unban_not_banned(not_banned))
-    };
+    let input_findings: Vec<Line> = faults
+        .values()
+        .flat_map(|fault| stop(Command::Unban, fault))
+        .collect();
 
     if to_remove.is_empty() {
-        return Ok(Outcome {
-            events: Vec::new(),
-            input_findings,
+        return Err(if input_findings.is_empty() {
+            stop(Command::Unban, msg::no_phrase_given(again()))
+        } else {
+            input_findings
         });
     }
 

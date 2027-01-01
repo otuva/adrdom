@@ -113,13 +113,12 @@ fn unban_prints_one_line_for_the_word_it_unbanned() {
 
     let out = adr_owner(&dir, &["unban"], "zebra\nquagga\n");
     assert!(out.status.success(), "{}", stderr(&out));
-    // One line for the one unbanned row; a word that was not banned writes
-    // no row and prints nothing (per "What does a command that writes
-    // print?", 069a6b4a A).
+    // One line for the one unbanned row; a phrase that was not banned writes
+    // no row, and is a finding on standard error.
     assert_eq!(stdout(&out), "unbanned: a phrase\n", "{}", stdout(&out));
 
     let out = adr_owner(&dir, &["unban"], "quagga\n");
-    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
     assert_eq!(stdout(&out), "", "{}", stdout(&out));
 }
 

@@ -87,7 +87,7 @@ enum Command {
         #[arg(long)]
         rebuild: bool,
     },
-    /// Owner: lift a ban
+    /// Owner: unban phrases read from stdin, one a line
     Unban,
     /// Owner: serve the owner's page on 127.0.0.1
     Serve {

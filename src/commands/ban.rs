@@ -1,7 +1,7 @@
-use crate::banned::{self, Entry, Scan};
+use crate::banned::{self, Entry, Given, Scan};
 use crate::commands::check::places;
 use crate::ledger;
-use crate::msg::{self, Actor};
+use crate::msg::{self, Act, Actor, Next, Part};
 use crate::out::{self, Event};
 use crate::repo;
 use crate::rules;
@@ -111,12 +111,24 @@ pub fn run(term: Option<String>, rebuild: bool) -> i32 {
     let led = ledger::read(&ledger_path);
     let banned_now: Vec<Entry> = banned::currently_banned(&led);
     // Each line given is one phrase, and each phrase one hash; a line with
-    // no word in it holds none.
+    // no word in it holds none, and is said: nothing of it is banned.
+    let given = Given::read(&input, uuid.as_deref());
+    let wordless = !given.without_word.is_empty();
+    for n in given.without_word {
+        let next = Next::agent_then_runs(Act::Rewrites(Part::Line), again.clone());
+        out::eprint_stop(Command::Ban, &msg::input_line_without_word(n, next));
+    }
+    if given.phrases.is_empty() {
+        if !wordless {
+            out::eprint_stop(
+                Command::Ban,
+                &msg::no_phrase_given(Next::agent_runs(again.clone())),
+            );
+        }
+        return 1;
+    }
     let mut new: Vec<Entry> = Vec::new();
-    for phrase in input
-        .lines()
-        .filter_map(|line| Entry::of_phrase(line, uuid.clone()))
-    {
+    for (_, phrase) in given.phrases {
         if !banned_now.iter().chain(&new).any(|e| e.hash == phrase.hash) {
             new.push(phrase);
         }

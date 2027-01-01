@@ -162,14 +162,22 @@ pub fn approve_entry_on_other_file(rel: &str) -> Said {
     )
 }
 
-/// The finding on unban's input when `n` (never 0) of the phrases given were
-/// not banned. A count and never the phrases: one given here may be a
-/// misspelling of a banned one.
-pub fn unban_not_banned(n: usize) -> String {
-    refuse(
-        format!("unban: {} of the phrases given were not banned", n),
-        Next::owner_runs(Cmd::adr("unban")),
-    )
+/// The finding on line `n` of unban's input, whose phrase is not banned. By
+/// its line and never the phrase: one given here may be a misspelling of a
+/// banned one.
+pub fn unban_not_banned(n: usize, next: Next) -> String {
+    refuse(format!("line {} of the input: not banned", n), next)
+}
+
+/// The finding on line `n` of the input of `ban` or `unban`, which holds text
+/// and no word: nothing a phrase is made of.
+pub fn input_line_without_word(n: usize, next: Next) -> String {
+    refuse(format!("line {} of the input: holds no word", n), next)
+}
+
+/// `ban` or `unban` with no phrase on its input.
+pub fn no_phrase_given(next: Next) -> String {
+    refuse("no phrase given".to_string(), next)
 }
 
 /// `check --message <file>` could not read the commit message file.

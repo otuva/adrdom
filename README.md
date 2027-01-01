@@ -122,7 +122,7 @@ $ tail -1 adrdom/state/ledger.tsv
 | `approve <file> [entry]` | topic file (and ask its questions), terms entry or blame file |
 | `answer <id>@<version> <letter\|refuse>` | pick an option, or refuse the question |
 | `serve` | owner's page on 127.0.0.1 |
-| `unban` | lift a ban |
+| `unban` | unban the lines on stdin |
 | `uninstall` | remove what install wrote outside `adrdom/` |
 
 ## Contributing

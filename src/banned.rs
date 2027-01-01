@@ -115,6 +115,32 @@ impl Entry {
     }
 }
 
+/// What `ban` or `unban` was given on its input: one phrase a line, each with
+/// the 1-based line it stands on. A blank line gives nothing.
+pub struct Given {
+    pub phrases: Vec<(usize, Entry)>,
+    /// The lines that hold text and no word, and so no phrase.
+    pub without_word: Vec<usize>,
+}
+
+impl Given {
+    /// Reads `input`, each phrase under `term`.
+    pub fn read(input: &str, term: Option<&str>) -> Given {
+        let mut given = Given {
+            phrases: Vec::new(),
+            without_word: Vec::new(),
+        };
+        for (i, line) in input.lines().enumerate() {
+            match Entry::of_phrase(line, term.map(str::to_string)) {
+                Some(phrase) => given.phrases.push((i + 1, phrase)),
+                None if line.trim().is_empty() => {}
+                None => given.without_word.push(i + 1),
+            }
+        }
+        given
+    }
+}
+
 /// Every line of the ban list at `path`, in file order.
 pub fn read_entries(path: &Path) -> Vec<Entry> {
     parse_entries(&fs::read_to_string(path).unwrap_or_default())
