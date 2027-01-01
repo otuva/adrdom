@@ -89,6 +89,20 @@ Standard: tools that support several agents write each agent's own configuration
 
 **Answer:** A
 
+### What does install write for one agent?
+depends: Does install write outside adrdom?
+supersedes: What does install write for one agent?
+
+Problem: an agent reads the brief from AGENTS.md, and nothing in the agent's own rules forbids an owner command.
+Standard: AGENTS.md is the one instruction file coding agents read; a tool writes an agent's own file only for what AGENTS.md cannot hold.
+
+- A) That agent's permission file alone, which forbids every owner command, derived from the one list of owner commands.
+  Why: the brief has one place, AGENTS.md, and one list feeds every agent's permission file.
+  Costs: an instruction file that imports AGENTS.md is the repository's own; install neither writes nor removes it.
+- B) That agent's permission file and its instruction file, which imports AGENTS.md and is created when missing.
+  Why: an agent that does not read AGENTS.md still loads the brief.
+  Costs: one more file per agent to write, check and remove, for a brief the agent reads anyway.
+
 ### Does every sentence of the brief come from a decision?
 depends: 4f925b13-ad16-48b8-acd1-3e30d6e308b6
 id: de5ed5b1-3a83-4403-8953-941cb7e94390
