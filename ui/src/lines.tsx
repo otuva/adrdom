@@ -1,52 +1,16 @@
-import {
-  Anchor,
-  Badge,
-  Box,
-  Group,
-  HoverCard,
-  Stack,
-  Text,
-  ThemeIcon,
-  type MantineSpacing,
-} from '@mantine/core';
-import { IconCheck, IconExclamationMark } from '@tabler/icons-react';
+import { Anchor, Badge, Box, Group, HoverCard, Stack, type MantineSpacing } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { Mark, Status } from './icons';
 import { addressOf, useRecords } from './records';
-import type { Change, Piece, Row, State, Term, Thing, Who } from './record';
-
-const STATUS_COLOR: Record<string, string> = {
-  approved: 'green',
-  answered: 'green',
-  asked: 'blue',
-  'not asked': 'yellow',
-  'no body': 'yellow',
-  'changed since asked': 'yellow',
-  new: 'yellow',
-  changed: 'yellow',
-  refused: 'red',
-  removed: 'red',
-};
-
-export function Status({ state }: { state: State }) {
-  return (
-    <Badge variant="dot" size="sm" color={STATUS_COLOR[state.name] ?? 'gray'}>
-      {state.text}
-    </Badge>
-  );
-}
+import type { Change, Piece, Row, Term, Thing, Who } from './record';
+import { Body, Name } from './type';
 
 const CHANGE = {
   added: { label: 'Added', color: 'green' },
   removed: { label: 'Removed', color: 'red' },
   changed: { label: 'Changed', color: 'yellow' },
 } as const;
-
-/** The color of a changed line, dark enough to read on either scheme. */
-const LINE: Partial<Record<Change, string>> = {
-  added: 'light-dark(var(--mantine-color-green-9), var(--mantine-color-green-4))',
-  removed: 'light-dark(var(--mantine-color-red-9), var(--mantine-color-red-4))',
-};
 
 export function ChangeBadge({ change }: { change: Change }) {
   return change === 'none' ? null : (
@@ -71,17 +35,14 @@ function TermWord({ term, children }: { term: Term; children: ReactNode }) {
           component={Link}
           to={addressOf({ kind: 'term', term })}
           inherit
-          c="inherit"
           td="underline dotted 1px var(--mantine-color-gray-5)"
         >
           {children}
         </Anchor>
       </HoverCard.Target>
       <HoverCard.Dropdown>
-        <Text size="sm" fw="var(--mantine-font-weight-medium)">
-          {term.name}
-        </Text>
-        <Text size="sm">{term.definition}</Text>
+        <Name>{term.name}</Name>
+        <Body>{term.definition}</Body>
       </HoverCard.Dropdown>
     </HoverCard>
   );
@@ -116,11 +77,11 @@ function Entry({ thing, change, word }: { thing: Thing; change?: Change; word?: 
     <div>
       <Group gap="xs">
         {held ? (
-          <Anchor component={Link} to={addressOf(held)} size="sm">
-            {thing.name}
+          <Anchor component={Link} to={addressOf(held)}>
+            <Name>{thing.name}</Name>
           </Anchor>
         ) : (
-          <Text size="sm">{thing.name}</Text>
+          <Name>{thing.name}</Name>
         )}
         {thing.set && (
           <Badge variant="default" size="sm">
@@ -135,20 +96,18 @@ function Entry({ thing, change, word }: { thing: Thing; change?: Change; word?: 
         {thing.status && <Status state={thing.status} />}
         {change && <ChangeBadge change={change} />}
       </Group>
-      {thing.says && <Text size="sm">{thing.says}</Text>}
+      {thing.says && <Body>{thing.says}</Body>}
     </div>
   );
 }
 
-function Marked({ color, icon, pieces }: { color: string; icon: ReactNode; pieces: Piece[] }) {
+function Marked({ kind, pieces }: { kind: 'done' | 'fault'; pieces: Piece[] }) {
   return (
     <Group gap="xs" wrap="nowrap" align="flex-start">
-      <ThemeIcon color={color} size="xs" radius="xl" mt={3} autoContrast>
-        {icon}
-      </ThemeIcon>
-      <Text size="sm">
+      <Mark kind={kind} />
+      <Body>
         <Words pieces={pieces} />
-      </Text>
+      </Body>
     </Group>
   );
 }
@@ -163,28 +122,24 @@ function Line({ row }: { row: Row }) {
     case 'status':
       return (
         <Group gap="xs">
-          <Text size="sm">{row.subject}</Text>
+          <Name>{row.subject}</Name>
           <Status state={row.status} />
           <ChangeBadge change={row.change} />
         </Group>
       );
     case 'change':
-      return (
-        <Text size="sm" c={LINE[row.change]}>
-          {row.text}
-        </Text>
-      );
+      return <Body change={row.change}>{row.text}</Body>;
     case 'finding':
     case 'stop':
-      return <Marked color="red" icon={<IconExclamationMark size={12} />} pieces={row.pieces} />;
+      return <Marked kind="fault" pieces={row.pieces} />;
     case 'event':
-      return <Marked color="green" icon={<IconCheck size={12} />} pieces={row.pieces} />;
+      return <Marked kind="done" pieces={row.pieces} />;
     case 'move':
     case 'record':
       return (
-        <Text size="sm">
+        <Body>
           <Words pieces={row.pieces} />
-        </Text>
+        </Body>
       );
   }
 }

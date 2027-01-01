@@ -1,10 +1,10 @@
-import { ActionIcon, Anchor, Box, Group, Text, Tree, useTree, type TreeNodeData } from '@mantine/core';
-import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
+import { ActionIcon, Anchor, Box, Group, Tree, useTree, type TreeNodeData } from '@mantine/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { Status } from './lines';
+import { Closed, Opened, Status } from './icons';
 import { topicAddress } from './records';
 import type { Row, Topic } from './record';
+import { Body, Name } from './type';
 
 type Entry = Extract<Row, { kind: 'entry' }>;
 
@@ -78,7 +78,7 @@ export function TopicTree({ topic, picked }: { topic: Topic; picked?: string }) 
                 aria-label={expanded ? 'Close' : 'Open'}
                 onClick={() => tree.toggleExpanded(node.value)}
               >
-                {expanded ? <IconChevronDown size={16} /> : <IconChevronRight size={16} />}
+                {expanded ? <Opened /> : <Closed />}
               </ActionIcon>
             ) : (
               <Box w={22} flex="none" />
@@ -87,15 +87,12 @@ export function TopicTree({ topic, picked }: { topic: Topic; picked?: string }) 
               <Anchor
                 component={Link}
                 to={`${topicAddress(topic)}/${encodeURIComponent(thing.key)}`}
-                size="sm"
                 display="block"
-                c="inherit"
-                fw="var(--mantine-font-weight-medium)"
                 aria-current={thing.key === picked ? 'page' : undefined}
               >
-                {node.label}
+                <Name>{node.label}</Name>
               </Anchor>
-              {thing.says && <Text size="sm">{thing.says}</Text>}
+              {thing.says && <Body>{thing.says}</Body>}
               {thing.status && <Status state={thing.status} />}
             </div>
           </Group>

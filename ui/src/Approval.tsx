@@ -1,8 +1,9 @@
-import { Accordion, Paper, Stack, Title } from '@mantine/core';
+import { Accordion, Paper, Stack } from '@mantine/core';
 import { ChangeBadge, Lines } from './lines';
 import { Behind, Question, Supersedes } from './Question';
 import { useRecords } from './records';
 import type { Act, Part, Row } from './record';
+import { Label } from './type';
 
 type Approve = Extract<Act, { kind: 'approve' }>;
 
@@ -48,9 +49,7 @@ export function Approval({ act }: { act: Approve }) {
       ))}
       {act.stays_current.length > 0 && (
         <Stack gap="sm">
-          <Title order={2} size="h4">
-            Stays current
-          </Title>
+          <Label over={2}>Stays current</Label>
           <Paper withBorder p="lg">
             <Lines rows={act.stays_current} />
           </Paper>
@@ -59,7 +58,9 @@ export function Approval({ act }: { act: Approve }) {
       {same.length > 0 && (
         <Accordion variant="separated">
           <Accordion.Item value="same">
-            <Accordion.Control>Not changed</Accordion.Control>
+            <Accordion.Control>
+              <Label>Not changed</Label>
+            </Accordion.Control>
             <Accordion.Panel>
               <Lines rows={lines(same)} />
             </Accordion.Panel>

@@ -9,19 +9,18 @@ import {
   ScrollArea,
   Splitter,
   Stack,
-  Text,
-  Title,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconArrowLeft } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
-import { ChangeBadge, Lines, Status } from './lines';
+import { Back, Status, StatusIcon } from './icons';
+import { ChangeBadge, Lines } from './lines';
 import { Question } from './Question';
 import { addressOf, topicAddress, useRecords } from './records';
 import type { Row, State, Term, Terms, Topic } from './record';
 import { BAR, Shell } from './Shell';
 import { TopicTree } from './TopicTree';
+import { Body, Heading, Label, Name, Note } from './type';
 
 function fileAddress(file: string) {
   return `/file/${encodeURIComponent(file)}`;
@@ -34,9 +33,9 @@ function List({ at }: { at: string }) {
       key={to}
       component={Link}
       to={to}
-      label={label}
+      label={<Name>{label}</Name>}
       active={to === at}
-      rightSection={state && state.name !== 'approved' && <Status state={state} />}
+      rightSection={state && state.name !== 'approved' && <StatusIcon state={state} />}
     />
   );
   return (
@@ -69,10 +68,10 @@ function Panes({
       <Box p="md">
         {picked ? (
           <Stack gap="md">
-            <Anchor component={Link} to={back} size="sm">
+            <Anchor component={Link} to={back}>
               <Group gap={6}>
-                <IconArrowLeft size={16} />
-                {name}
+                <Back />
+                <Label>{name}</Label>
               </Group>
             </Anchor>
             {picked.whole}
@@ -103,12 +102,10 @@ function Head({ name, file, status }: { name: string; file: string; status: Stat
   return (
     <Stack gap={4}>
       <Group gap="xs">
-        <Title order={1} size="h2" c="var(--mantine-color-bright)">
-          {name}
-        </Title>
+        <Heading level={1}>{name}</Heading>
         <Status state={status} />
       </Group>
-      <Text size="xs">{file}</Text>
+      <Note>{file}</Note>
     </Stack>
   );
 }
@@ -129,8 +126,8 @@ function Summary({ rows }: { rows: Row[] }) {
   return (
     head && (
       <Stack gap={4}>
-        <Text>{sentences.map((row) => row.text).join(' ')}</Text>
-        <Text size="xs">{head.text}</Text>
+        <Body>{sentences.map((row) => row.text).join(' ')}</Body>
+        <Note>{head.text}</Note>
       </Stack>
     )
   );
@@ -145,9 +142,7 @@ function TopicWhole({ topic, picked }: { topic: Topic; picked?: string }) {
       <TopicTree key={topic.key} topic={topic} picked={picked} />
       {topic.out_of_plan.length > 0 && (
         <Stack gap="xs">
-          <Title order={2} size="h4">
-            Out of the plan
-          </Title>
+          <Label over={2}>Out of the plan</Label>
           <Lines rows={topic.out_of_plan} />
         </Stack>
       )}
@@ -181,8 +176,8 @@ function TermsWhole({ terms, picked }: { terms: Terms; picked?: string }) {
             key={term.key}
             component={Link}
             to={addressOf({ kind: 'term', term })}
-            label={term.name}
-            description={term.definition}
+            label={<Name>{term.name}</Name>}
+            description={<Body>{term.definition}</Body>}
             active={term.key === picked}
             rightSection={<TermMark term={term} />}
           />
@@ -198,17 +193,18 @@ function TermsWhole({ terms, picked }: { terms: Terms; picked?: string }) {
 function TermWhole({ term }: { term: Term }) {
   return (
     <Stack gap="lg">
-      <Title order={2} size="h3" c="var(--mantine-color-bright)">
-        {term.name}
-      </Title>
-      <Text>{term.definition}</Text>
-      {term.aliases.length > 0 && <Text size="sm">Aliases: {term.aliases.join(', ')}</Text>}
+      <Heading level={2}>{term.name}</Heading>
+      <Body>{term.definition}</Body>
+      {term.aliases.length > 0 && (
+        <Stack gap={4}>
+          <Label over={3}>Aliases</Label>
+          <Body>{term.aliases.join(', ')}</Body>
+        </Stack>
+      )}
       {term.part.rows.length > 0 && <Lines rows={term.part.rows} gap={4} />}
       {term.stands_on_it.length > 0 && (
         <Stack gap="xs">
-          <Title order={3} size="h4">
-            Stands on it
-          </Title>
+          <Label over={3}>Stands on it</Label>
           <Lines rows={term.stands_on_it} />
         </Stack>
       )}
@@ -277,9 +273,7 @@ export function FileScreen() {
   return other ? (
     <Shell screen="record" list={<List at={fileAddress(other.file)} />}>
       <Stack gap="lg" p="lg">
-        <Title order={1} size="h2" c="var(--mantine-color-bright)">
-          {other.file}
-        </Title>
+        <Heading level={1}>{other.file}</Heading>
         <Lines rows={other.rows} />
       </Stack>
     </Shell>

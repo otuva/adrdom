@@ -13,10 +13,10 @@ import {
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { spotlight } from '@mantine/spotlight';
-import { IconSearch, IconShieldCheck } from '@tabler/icons-react';
 import { useEffect, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Check } from './Check';
+import { Search, Shield } from './icons';
 import { useRecords } from './records';
 
 /** The height of the bar at the top, which a screen of panes leaves out. */
@@ -64,7 +64,7 @@ export function Shell({
               <Tabs.List h="100%" miw="max-content">
                 <Tabs.Tab
                   value="waiting"
-                  rightSection={owed > 0 && <Badge size="sm">{owed}</Badge>}
+                  rightSection={owed > 0 && <Badge variant="default" size="sm">{owed}</Badge>}
                 >
                   Waiting
                 </Tabs.Tab>
@@ -78,7 +78,7 @@ export function Shell({
               pointer
               visibleFrom="sm"
               w={260}
-              leftSection={<IconSearch size={16} />}
+              leftSection={<Search />}
               rightSection={<Kbd size="xs">Ctrl K</Kbd>}
               rightSectionWidth={64}
               onClick={spotlight.open}
@@ -92,7 +92,7 @@ export function Shell({
               aria-label="Search"
               onClick={spotlight.open}
             >
-              <IconSearch size={16} />
+              <Search />
             </ActionIcon>
             <Indicator
               hiddenFrom="sm"
@@ -104,7 +104,7 @@ export function Shell({
               autoContrast
             >
               <ActionIcon variant="default" size="input-sm" aria-label="Check" onClick={check.open}>
-                <IconShieldCheck size={16} />
+                <Shield />
               </ActionIcon>
             </Indicator>
             <Button

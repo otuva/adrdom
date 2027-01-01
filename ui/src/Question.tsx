@@ -1,33 +1,24 @@
-import {
-  Accordion,
-  Anchor,
-  Badge,
-  Group,
-  Paper,
-  Radio,
-  Stack,
-  Text,
-  ThemeIcon,
-  Title,
-} from '@mantine/core';
-import { IconCheck } from '@tabler/icons-react';
+import { Accordion, Anchor, Badge, Box, Group, Paper, Radio, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ChangeBadge, Lines, Status, Words } from './lines';
+import { Mark, Status } from './icons';
+import { ChangeBadge, Lines, Words } from './lines';
 import { addressOf, useRecords } from './records';
 import type { Change, Choice, Piece, Question as Asked, Row } from './record';
+import { Body, Heading, Label, Name, Note } from './type';
 
-const MEDIUM = 'var(--mantine-font-weight-medium)';
-
+/** A line of a question: what it is, in a column of its own, and the line. */
 function Said({ label, pieces }: { label: string; pieces: Piece[] | null }) {
   return (
     pieces && (
-      <Text size="sm">
-        <Text span inherit fw={MEDIUM}>
-          {label}:{' '}
-        </Text>
-        <Words pieces={pieces} />
-      </Text>
+      <Group gap="xs" wrap="nowrap" align="baseline">
+        <Box w={64} flex="none">
+          <Label>{label}</Label>
+        </Box>
+        <Body>
+          <Words pieces={pieces} />
+        </Body>
+      </Group>
     )
   );
 }
@@ -37,9 +28,9 @@ function Option({ option, mark }: { option: Choice; mark: ReactNode }) {
     <Group wrap="nowrap" align="flex-start" gap="sm">
       {mark}
       <Stack gap={4}>
-        <Text fw={MEDIUM}>
+        <Name>
           {option.letter}) <Words pieces={option.sentence} />
-        </Text>
+        </Name>
         <Said label="Why" pieces={option.why} />
         <Said label="Costs" pieces={option.costs} />
       </Stack>
@@ -71,11 +62,7 @@ function Options({ options, pick }: { options: Choice[]; pick?: Pick }) {
           <Option
             option={option}
             mark={
-              option.picked && (
-                <ThemeIcon color="green" size="sm" radius="xl" mt={2} autoContrast aria-label="Picked">
-                  <IconCheck size={14} />
-                </ThemeIcon>
-              )
+              option.picked && <Mark kind="done" says="Picked" />
             }
           />
         </Paper>
@@ -88,7 +75,7 @@ function Block({ label, rows }: { label: string; rows: Row[] }) {
   return (
     rows.length > 0 && (
       <Stack gap="xs">
-        <Title order={4}>{label}</Title>
+        <Label over={3}>{label}</Label>
         <Lines rows={rows} />
       </Stack>
     )
@@ -101,7 +88,7 @@ function Fold({ label, count, children }: { label: string; count: number; childr
       <Accordion.Item value={label}>
         <Accordion.Control>
           <Group gap="xs">
-            {label}
+            <Label>{label}</Label>
             <Badge variant="default" size="sm">
               {count}
             </Badge>
@@ -122,13 +109,11 @@ function Terms({ question }: { question: Asked }) {
         return (
           thing?.kind === 'term' && (
             <div key={key}>
-              <Text size="sm">
-                <Anchor component={Link} to={addressOf(thing)} inherit>
-                  {thing.term.name}
-                </Anchor>{' '}
-                ({forms.join(', ')})
-              </Text>
-              <Text size="sm">{thing.term.definition}</Text>
+              <Anchor component={Link} to={addressOf(thing)}>
+                <Name>{thing.term.name}</Name>
+              </Anchor>
+              <Note>{forms.join(', ')}</Note>
+              <Body>{thing.term.definition}</Body>
             </div>
           )
         );
@@ -157,14 +142,12 @@ export function Behind({ question }: { question: Asked }) {
         <Terms question={question} />
       </Fold>
       <Fold label="Words of no term" count={question.no_term.length}>
-        <Text size="sm">{question.no_term.join(', ')}</Text>
+        <Body>{question.no_term.join(', ')}</Body>
       </Fold>
       <Fold label="Tests" count={question.tests.length}>
         <Stack gap={4}>
           {question.tests.map((test) => (
-            <Text key={test} size="sm">
-              {test}
-            </Text>
+            <Body key={test}>{test}</Body>
           ))}
         </Stack>
       </Fold>
@@ -186,7 +169,7 @@ export function Question({
     <Stack gap="lg">
       <Stack gap="xs">
         <Group gap="xs">
-          <Status state={question.status} />
+          <Status state={question.status} version />
           {question.tier !== null && (
             <Badge variant="default" size="sm">
               tier {question.tier}
@@ -194,22 +177,20 @@ export function Question({
           )}
           <ChangeBadge change={change} />
         </Group>
-        <Title order={2} size="h3" c="var(--mantine-color-bright)">
+        <Heading level={2}>
           <Words pieces={question.heading} />
-        </Title>
+        </Heading>
       </Stack>
       <Stack gap="xs">
         <Said label="Problem" pieces={question.problem} />
         <Said label="Standard" pieces={question.standard} />
         {question.rest.map((line, i) => (
-          <Text key={i} size="sm">
-            {line}
-          </Text>
+          <Body key={i}>{line}</Body>
         ))}
       </Stack>
       <Stack gap="xs">
         <Options options={question.options} pick={pick} />
-        {question.binds && <Text size="xs">{question.binds}</Text>}
+        {question.binds && <Note>{question.binds}</Note>}
       </Stack>
       <Block label="Stands on" rows={question.stands_on} />
       <Supersedes question={question} />

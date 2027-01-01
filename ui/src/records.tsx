@@ -1,7 +1,8 @@
-import { Alert, Center, Dialog, Loader, Text } from '@mantine/core';
+import { Alert, Center, Dialog, Loader } from '@mantine/core';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { usePage } from './api';
 import type { Page, Question, Term, Topic } from './record';
+import { Body } from './type';
 
 /** A thing of the records that has an address on the page. */
 export type Held =
@@ -62,7 +63,7 @@ export function RecordsProvider({ children }: { children: ReactNode }) {
     <Context.Provider value={records}>
       {children}
       <Dialog opened={error !== null}>
-        <Text size="sm">The page is not up to date: {error?.message}</Text>
+        <Body>The page is not up to date: {error?.message}</Body>
       </Dialog>
     </Context.Provider>
   );

@@ -9,6 +9,7 @@
     "check": "tsc --noEmit && vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "6.0.2",
     "@mantine/core": "9.9.3",
     "@mantine/hooks": "9.9.3",
     "@mantine/spotlight": "9.9.3",

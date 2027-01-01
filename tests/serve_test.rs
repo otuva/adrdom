@@ -189,6 +189,7 @@ fn the_binary_serves_the_page() {
             "default-src 'none'",
             "script-src 'self'",
             "connect-src 'self'",
+            "font-src data:",
             "form-action 'none'",
             "frame-ancestors 'none'",
         ] {
@@ -212,6 +213,13 @@ fn the_binary_serves_the_page() {
         assert_eq!(resp.header("Content-Type"), Some(kind), "{path}");
         assert!(!resp.body.is_empty(), "{path}");
         assert_eq!(served.request("GET", path, &[], "").status, 403, "{path}");
+    }
+    // The style holds its fonts: it asks for no file the binary does not hold.
+    let style = served.get("/app.css").body;
+    assert!(style.contains("url(data:font/woff2"));
+    for at in style.split("url(").skip(1) {
+        let at = at.trim_start_matches(['"', '\'']);
+        assert!(at.starts_with("data:"), "{}", &at[..at.len().min(60)]);
     }
     assert_eq!(served.request("GET", "/", &[], "").status, 403);
     assert_eq!(served.get("/api/other").status, 404);

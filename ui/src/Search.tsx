@@ -1,12 +1,13 @@
-import { Loader, Text } from '@mantine/core';
+import { Box, Loader } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { Spotlight } from '@mantine/spotlight';
-import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useShow } from './api';
+import { Search as Glass } from './icons';
 import { addressOf, useRecords } from './records';
 import type { Row } from './record';
+import { Body } from './type';
 
 function Found({ row }: { row: Row }) {
   const { held } = useRecords();
@@ -24,9 +25,9 @@ function Found({ row }: { row: Row }) {
     );
   }
   return (
-    <Text size="sm" px="md" py={4}>
-      {row.text}
-    </Text>
+    <Box px="md" py={4}>
+      <Body>{row.text}</Body>
+    </Box>
   );
 }
 
@@ -46,7 +47,7 @@ export function Search() {
     >
       <Spotlight.Search
         placeholder="Words, a heading, a term or an identifier"
-        leftSection={<IconSearch size={18} />}
+        leftSection={<Glass />}
         rightSection={isFetching && <Loader size="xs" />}
       />
       <Spotlight.ActionsList>

@@ -1,25 +1,17 @@
-import {
-  Button,
-  Container,
-  EmptyState,
-  Group,
-  NavLink,
-  Paper,
-  Stack,
-  Text,
-  Title,
-} from '@mantine/core';
+import { Box, Button, Container, EmptyState, Group, NavLink, Paper, Stack } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useAct, type Act as Sent } from './api';
 import { Approval } from './Approval';
-import { ChangeBadge, Lines, MOVER, Status } from './lines';
+import { Status } from './icons';
+import { ChangeBadge, Lines, MOVER } from './lines';
 import { Outcome } from './Outcome';
 import { Question } from './Question';
 import { addressOf, useRecords } from './records';
 import type { Question as Asked, Who, Work } from './record';
 import { Shell } from './Shell';
+import { Body, Heading, Label, Name, Note } from './type';
 
 function workAddress(work: Work) {
   return `/waiting?work=${encodeURIComponent(work.key)}`;
@@ -32,11 +24,11 @@ const DOES: Record<Work['act']['kind'], string> = {
   none: '',
 };
 
-function Label({ children }: { children: ReactNode }) {
+function Movers({ children }: { children: ReactNode }) {
   return (
-    <Text size="sm" fw="var(--mantine-font-weight-medium)" px="sm" pt="md" pb={4}>
-      {children}
-    </Text>
+    <Box px="sm" pt="md" pb={4}>
+      <Label>{children}</Label>
+    </Box>
   );
 }
 
@@ -48,20 +40,22 @@ function List({ picked }: { picked?: Work }) {
   const owed = of('owner');
   return (
     <nav aria-label="Moves">
-      <Label>Waiting for you: {owed.length}</Label>
+      <Movers>Waiting for you: {owed.length}</Movers>
       {owed.map((w) => (
         <NavLink
           key={w.key}
           component={Link}
           to={workAddress(w)}
-          label={w.title}
-          description={w.act.kind === 'answer' ? `Answer · ${w.place}` : DOES[w.act.kind]}
+          label={<Name>{w.title}</Name>}
+          description={
+            <Note>{w.act.kind === 'answer' ? `Answer · ${w.place}` : DOES[w.act.kind]}</Note>
+          }
           active={w === picked}
         />
       ))}
       {findings.length > 0 && (
         <>
-          <Label>Findings: {findings.length}</Label>
+          <Movers>Findings: {findings.length}</Movers>
           <Stack px="sm" py={4}>
             <Lines rows={findings} />
           </Stack>
@@ -72,17 +66,17 @@ function List({ picked }: { picked?: Work }) {
         return (
           moves.length > 0 && (
             <div key={who}>
-              <Label>
+              <Movers>
                 {MOVER[who]}: {moves.length}
-              </Label>
+              </Movers>
               {moves.map((w) => {
                 const on = w.question === null ? undefined : held.get(w.question);
                 return on ? (
-                  <NavLink key={w.key} component={Link} to={addressOf(on)} label={w.title} />
+                  <NavLink key={w.key} component={Link} to={addressOf(on)} label={<Name>{w.title}</Name>} />
                 ) : (
-                  <Text key={w.key} size="sm" px="sm" py={8}>
-                    {w.title}
-                  </Text>
+                  <Box key={w.key} px="sm" py={8}>
+                    <Body>{w.title}</Body>
+                  </Box>
                 );
               })}
             </div>
@@ -177,13 +171,11 @@ function ApproveWork(acts: Acts) {
     >
       <div>
         <Group gap="xs">
-          <Title order={1} size="h2" c="var(--mantine-color-bright)">
-            {picked.title}
-          </Title>
+          <Heading level={1}>{picked.title}</Heading>
           {act.kind === 'approve' && <Status state={act.status} />}
           {act.kind === 'approve_entry' && act.part && <ChangeBadge change={act.part.change} />}
         </Group>
-        <Text size="xs">{act.file}</Text>
+        <Note>{act.file}</Note>
       </div>
       {act.kind === 'approve' ? (
         <Approval act={act} />
@@ -254,7 +246,7 @@ function AnswerWork({ question, version, ...acts }: Acts & { question: Asked; ve
         </>
       }
     >
-      <Text size="sm">{picked.place}</Text>
+      <Note>{picked.place}</Note>
       <Question question={question} pick={{ letter, onPick: setLetter }} />
     </Frame>
   );

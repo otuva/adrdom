@@ -98,7 +98,7 @@ const STYLE: &str = include_str!("../../../assets/page/app.css");
 /// word to another host. Its components write style attributes, so a style
 /// written in the page is let through; a script never is.
 const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
-     img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; \
+     font-src data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; \
      frame-ancestors 'none'";
 
 enum Reply {

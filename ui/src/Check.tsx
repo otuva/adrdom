@@ -1,9 +1,10 @@
-import { Button, Divider, Drawer, Group, Stack, Text, Textarea } from '@mantine/core';
+import { Button, Divider, Drawer, Group, Stack, Textarea } from '@mantine/core';
 import { useState } from 'react';
 import { useAct } from './api';
 import { Lines } from './lines';
 import { useRecords } from './records';
 import { Outcome } from './Outcome';
+import { Body } from './type';
 
 function Unban() {
   const act = useAct(useRecords().page.token);
@@ -48,14 +49,10 @@ export function Check({ opened, onClose }: { opened: boolean; onClose: () => voi
       onClose={onClose}
       position="right"
       size="lg"
-      title={
-        <Text span size="lg" fw="var(--mantine-font-weight-bold)">
-          Check
-        </Text>
-      }
+      title="Check"
     >
       <Stack gap="xl">
-        {check.fails === 0 && <Text size="sm">Check passes.</Text>}
+        {check.fails === 0 && <Body>Check passes.</Body>}
         {check.rows.length > 0 && <Lines rows={check.rows} />}
         <Divider />
         <Unban />

@@ -9,6 +9,8 @@ export default defineConfig({
     outDir: '../assets/page',
     emptyOutDir: true,
     cssCodeSplit: false,
+    // The fonts go into app.css.
+    assetsInlineLimit: Number.MAX_SAFE_INTEGER,
     modulePreload: false,
     license: { fileName: 'licenses.md' },
     chunkSizeWarningLimit: 1000,

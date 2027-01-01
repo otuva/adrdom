@@ -22,3 +22,15 @@ it('leaves the computing to the tool', () => {
     expect(text, file).not.toMatch(/<(Diff|Highlight)\b|highlightQuery|<Spotlight\s/);
   }
 });
+
+it('takes every text from type.tsx and every icon from icons.tsx', () => {
+  for (const [file, text] of Object.entries(sources)) {
+    if (file !== './type.tsx') {
+      expect(text, file).not.toMatch(/<(Text|Title)\b/);
+      expect(text, file).not.toMatch(/\b(size="h\d"|fz=|fw=)/);
+    }
+    if (file !== './icons.tsx') {
+      expect(text, file).not.toMatch(/@tabler\/icons-react/);
+    }
+  }
+});
