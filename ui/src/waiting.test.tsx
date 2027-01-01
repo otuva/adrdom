@@ -559,12 +559,22 @@ describe('the bans panel', () => {
     expect(sent.map((s) => s.body)).toEqual([{ phrases: 'walrus' }]);
   });
 
+  it('draws the first lines of a common word and counts the rest', async () => {
+    const rows = Array.from({ length: 250 }, (_, i) => finding(`a.md:${i + 1}: in use`));
+    const { user } = open('/waiting', page(), () => ({ done: { wrote: false, rows } }));
+    const panel = await bansPanel(user);
+    await user.type(panel.getByLabelText('Phrases'), 'the');
+    await user.click(panel.getByRole('button', { name: 'Ban' }));
+    expect(await panel.findByText('150 more lines')).toBeDefined();
+    expect(panel.getAllByText(/in use$/)).toHaveLength(100);
+  });
+
   it('calls a phrase banned before no refusal', async () => {
     const { user } = open('/waiting', page(), () => ({ done: { wrote: false, rows: [] } }));
     const panel = await bansPanel(user);
     await user.type(panel.getByLabelText('Phrases'), 'walrus');
     await user.click(panel.getByRole('button', { name: 'Ban' }));
-    expect(await panel.findByText('Nothing new to write')).toBeDefined();
+    expect(await panel.findByText('Already banned')).toBeDefined();
     expect(panel.queryByText('Refused, nothing written')).toBeNull();
   });
 

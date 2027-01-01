@@ -21,6 +21,7 @@ function Phrases() {
     // where it stands: the text typed stays to be read beside it.
     if (done.rows.every((row) => row.kind === 'event')) {
       setPhrases('');
+      setTerm(null);
     }
   };
   const running = (path: Act['path']) => act.isPending && act.variables.path === path;
@@ -67,7 +68,7 @@ function Phrases() {
           Ban
         </Button>
       </Group>
-      <Outcome act={act} />
+      <Outcome act={act} nothing="Already banned" />
     </Stack>
   );
 }
