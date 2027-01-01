@@ -49,8 +49,7 @@ fn walk<'a>(v: &'a Value, out: &mut Vec<&'a Value>) {
     }
 }
 
-/// The lines the page shows as lines: each row, each move of the waiting
-/// list and each neighbour.
+/// The lines the page shows as lines.
 fn lines_of(page: &Value) -> Vec<String> {
     const ROWS: [&str; 9] = [
         "record", "change", "status", "word", "entry", "finding", "stop", "move", "event",
@@ -59,11 +58,8 @@ fn lines_of(page: &Value) -> Vec<String> {
     walk(page, &mut all);
     let mut out = Vec::new();
     for v in all {
-        if v["kind"].as_str().is_some_and(|k| ROWS.contains(&k)) || v["mover"].is_string() {
+        if v["kind"].as_str().is_some_and(|k| ROWS.contains(&k)) {
             out.push(v["text"].as_str().unwrap().trim_start().to_string());
-        }
-        for n in v["neighbours"].as_array().into_iter().flatten() {
-            out.push(n.as_str().unwrap().to_string());
         }
     }
     out
@@ -241,7 +237,22 @@ fn the_page_shows_what_the_commands_print_at_every_step() {
         "the second waits for the first or is asked with it: {page:#}"
     );
 
+    // A line names a question by its name alone, and the page knows which.
+    let waits = work(&page, "none")[0];
+    assert_eq!(
+        waits["title"],
+        "not yet: \"Does a decision last?\" waits for \"Does a decision hold?\""
+    );
     let ids = extract_ids(&std::fs::read_to_string(dir.join(REL)).unwrap());
+    assert_eq!(waits["question"], ids[1]);
+    let named: Vec<&str> = waits["line"]["pieces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|p| p["names"].as_str())
+        .collect();
+    assert_eq!(named, [ids[1].as_str(), ids[0].as_str()]);
+
     for id in &ids {
         assert!(adr_answer(&dir, id, "A").status.success());
     }
@@ -255,7 +266,7 @@ fn the_page_shows_what_the_commands_print_at_every_step() {
     assert_eq!(names(&first["stands_on_it"]), ["Does a decision last?"]);
 
     // A question that supersedes the first: what leaves force with its
-    // answer stands beside the approval.
+    // answer stands with the question the approval signs.
     let mut text = std::fs::read_to_string(dir.join(REL)).unwrap();
     text.push_str(&format!(
         "\n{}",
@@ -268,10 +279,17 @@ fn the_page_shows_what_the_commands_print_at_every_step() {
     plan_record(&dir, REL);
     let page = assert_page_is_terminal(&dir, "superseding");
     let act = &work(&page, "approve")[0]["act"];
+    assert_eq!(act["parts"][0]["question"], "What does a decision hold?");
+    let superseding = page["topics"][0]["questions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|q| q["key"] == act["parts"][0]["question"])
+        .unwrap();
     assert_eq!(
-        names(&act["leaves_force"][0]["rows"]),
+        names(&superseding["supersedes"]),
         ["Does a decision hold?", "Does a decision last?"],
-        "{act:#}"
+        "{superseding:#}"
     );
 
     // A fault in the file: the finding, and no approval offered.
@@ -326,7 +344,7 @@ fn each_waiting_term_is_approved_alone() {
     assert_eq!(of(&work(&page, "approve_entry")), ["kelp"]);
 }
 
-// adr: 3762e14b-6dfe-45ee-b407-d2718e817348
+// adr: 5a9d5075-6e44-48ac-8c86-f5e4d7280f74
 //
 // A decision that stays current through a changed depends line is shown
 // apart from every other change of the plan.

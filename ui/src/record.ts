@@ -25,25 +25,29 @@ export type Work = { key: string, mover: Who,
 /**
  * The topic the move is filed under, its path when it has none.
  */
-place: string, title: string, 
+place: string, 
+/**
+ * What the act is on; of a move of another, the move with each thing
+ * it names by its name alone.
+ */
+title: string, 
+/**
+ * The key of the question the move is for.
+ */
+question: string | null, 
 /**
  * The move as printed.
  */
-text: string, act: Act, };
+line: Row, act: Act, };
 
 export type Who = "owner" | "agent" | "builder" | "not_yet";
 
 export type Act = { "kind": "approve", file: string, parts: Array<Part>, 
 /**
- * The open questions of the file that supersede, each with the
- * decisions that leave force with its answer.
- */
-leaves_force: Array<Part>, 
-/**
  * The decisions that stay current through a changed depends line,
  * apart from every other change.
  */
-stays_current: Array<Row>, } | { "kind": "approve_entry", file: string, name: string, part: Part | null, } | { "kind": "answer", topic: string, question: string, } | { "kind": "none", };
+stays_current: Array<Row>, } | { "kind": "approve_entry", file: string, name: string, part: Part | null, } | { "kind": "answer", } | { "kind": "none", };
 
 export type Part = { head: Row | null, 
 /**
@@ -84,7 +88,7 @@ binds: string | null, problem: Array<Piece> | null, standard: Array<Piece> | nul
 /**
  * Every other line of its text, as the file holds it.
  */
-rest: Array<string>, stands_on: Array<Row>, supersedes: Array<Row>, stands_on_it: Array<Row>, replaced_by: Array<Row>, reader: Array<Row>, neighbours: Array<string>, 
+rest: Array<string>, stands_on: Array<Row>, supersedes: Array<Row>, stands_on_it: Array<Row>, replaced_by: Array<Row>, reader: Array<Row>, neighbours: Array<Row>, 
 /**
  * The terms its words pair, each with the forms it uses.
  */
@@ -108,7 +112,7 @@ tests: Array<string>, };
 
 export type Choice = { letter: string, sentence: Array<Piece>, why: Array<Piece> | null, costs: Array<Piece> | null, picked: boolean, };
 
-export type Piece = { text: string, term: string | null, };
+export type Piece = { text: string, names: string | null, };
 
 export type Used = { term: string, forms: Array<string>, };
 
@@ -146,6 +150,6 @@ says: string | null,
  */
 set: string | null, };
 
-export type Row = { "kind": "record", text: string, depth: number, } | { "kind": "change", text: string, change: Change, } | { "kind": "status", text: string, subject: string, status: State, change: Change, } | { "kind": "word", text: string, word: string, thing: Thing, } | { "kind": "entry", text: string, depth: number, thing: Thing, change: Change, } | { "kind": "finding", text: string, } | { "kind": "stop", text: string, } | { "kind": "move", text: string, mover: Who, } | { "kind": "event", text: string, };
+export type Row = { "kind": "record", text: string, depth: number, pieces: Array<Piece>, } | { "kind": "change", text: string, change: Change, } | { "kind": "status", text: string, subject: string, status: State, change: Change, } | { "kind": "word", text: string, word: string, thing: Thing, } | { "kind": "entry", text: string, depth: number, thing: Thing, change: Change, } | { "kind": "finding", text: string, pieces: Array<Piece>, } | { "kind": "stop", text: string, pieces: Array<Piece>, } | { "kind": "move", text: string, pieces: Array<Piece>, mover: Who, } | { "kind": "event", text: string, pieces: Array<Piece>, };
 
 export type Done = { wrote: boolean, rows: Array<Row>, };

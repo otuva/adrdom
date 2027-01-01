@@ -171,13 +171,18 @@ fn handle(mut request: Request, root: &Path, token: &str) {
             &Records::load(root.to_path_buf()),
             query.get("q").map_or("", String::as_str),
         )),
-        (Method::Post, "/api/approve") => json(&page::done(&handle_approve(root, &act))),
-        (Method::Post, "/api/answer") => json(&page::done(&handle_answer(root, &act))),
-        (Method::Post, "/api/unban") => json(&page::done(&handle_unban(root, &act))),
+        (Method::Post, "/api/approve") => done(root, &handle_approve(root, &act)),
+        (Method::Post, "/api/answer") => done(root, &handle_answer(root, &act)),
+        (Method::Post, "/api/unban") => done(root, &handle_unban(root, &act)),
         _ => Reply::Status(404),
     };
 
     send(request, reply);
+}
+
+/// The lines of an act, read against the records it left.
+fn done(root: &Path, lines: &[Line]) -> Reply {
+    json(&page::done(&Records::load(root.to_path_buf()), lines))
 }
 
 fn json(value: &impl serde::Serialize) -> Reply {
